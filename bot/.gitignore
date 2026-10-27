@@ -5,3 +5,6 @@ node_modules/
 # Operator data for Impressum and Datenschutz, and the generated module that carries it
 /config.local.json
 /tgcloud/lib/generated.js
+# The server runner: bot token and the purchase ledger
+/.env
+/data/
