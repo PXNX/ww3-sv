@@ -39,6 +39,9 @@ export interface MatchState {
 	lastMove: { from: Square; to: Square } | null;
 }
 
+export const playerColor: Color = 'w';
+export const putinColor: Color = opposite(playerColor);
+
 /** Points per pawn's worth of material taken from Putin, and the bonuses for finishing the match */
 const POINTS_PER_PAWN = 10;
 const WIN_BONUS = 500;
@@ -103,8 +106,21 @@ export function stealCard(state: MatchState, id: CardId): MatchState {
 	return { ...state, hand, actions: [...state.actions, `v:${id}`] };
 }
 
+/**
+ * Chess status with one 4D Chess house rule: once Putin is down to his bare king while the player
+ * still has an army, he cannot escape with a draw. Stalemating him, repeating moves, the fifty-move
+ * rule or a lone minor piece all count as a win for the player instead of a draw.
+ */
 export function matchStatus(state: MatchState): GameStatus {
-	return gameStatus(state.position, state.history);
+	const status = gameStatus(state.position, state.history);
+	if (
+		status.kind === 'draw' &&
+		material(state.position.board, putinColor) === 0 &&
+		material(state.position.board, playerColor) > 0
+	) {
+		return { kind: 'checkmate', winner: playerColor };
+	}
+	return status;
 }
 
 /** Rebuilds a match from its first hand and saved actions; null when any of them is not valid */
@@ -156,6 +172,3 @@ export function finalScore(state: MatchState, status: GameStatus): number {
 	}
 	return score;
 }
-
-export const playerColor: Color = 'w';
-export const putinColor: Color = opposite(playerColor);
