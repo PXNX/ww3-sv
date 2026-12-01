@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveFromText } from './chess';
+import { moveFromText, positionFromRows, positionKey, type Position } from './chess';
 import {
 	createMatch,
 	finalScore,
@@ -15,6 +15,12 @@ import {
 import type { CardId } from './cards';
 
 const HAND: CardId[] = ['plague', 'gotcha-ball', 'bear-hug'];
+
+const withPosition = (position: Position): MatchState => ({
+	...createMatch(HAND),
+	position,
+	history: [positionKey(position)]
+});
 
 const move = (match: MatchState, text: string) =>
 	playMove(match, moveFromText(match.position, text)!);
@@ -74,5 +80,95 @@ describe('match', () => {
 			500 + (50 - 3) * 10 + 3 * 50
 		);
 		expect(finalScore(match, { kind: 'draw', reason: 'stalemate' })).toBe(100);
+	});
+	it('never lets a bare Putin king escape with a draw', () => {
+		// Stalemate: Black to move with only his king and no legal move
+		const stalemate = withPosition(
+			positionFromRows(
+				[
+					'k.......',
+					'..Q.....',
+					'.K......',
+					'........',
+					'........',
+					'........',
+					'........',
+					'........'
+				],
+				'b'
+			)
+		);
+		expect(matchStatus(stalemate)).toEqual({ kind: 'checkmate', winner: 'w' });
+
+		// A lone minor piece cannot mate, but Putin has nothing left either
+		const minor = withPosition(
+			positionFromRows(
+				[
+					'k.......',
+					'........',
+					'..K.....',
+					'...B....',
+					'........',
+					'........',
+					'........',
+					'........'
+				],
+				'b'
+			)
+		);
+		expect(matchStatus(minor)).toEqual({ kind: 'checkmate', winner: 'w' });
+
+		// The fifty-move rule
+		const slow = withPosition({
+			...positionFromRows(
+				[
+					'k.......',
+					'........',
+					'..K.....',
+					'........',
+					'........',
+					'........',
+					'........',
+					'.......R'
+				],
+				'b'
+			),
+			halfmoveClock: 100
+		});
+		expect(matchStatus(slow)).toEqual({ kind: 'checkmate', winner: 'w' });
+
+		// Bare kings on both sides stay a draw, and so does a stalemated player
+		const bare = withPosition(
+			positionFromRows(
+				[
+					'k.......',
+					'........',
+					'..K.....',
+					'........',
+					'........',
+					'........',
+					'........',
+					'........'
+				],
+				'b'
+			)
+		);
+		expect(matchStatus(bare)).toEqual({ kind: 'draw', reason: 'insufficient-material' });
+		const stalemated = withPosition(
+			positionFromRows(
+				[
+					'K.......',
+					'..q.....',
+					'.k......',
+					'........',
+					'........',
+					'........',
+					'........',
+					'........'
+				],
+				'w'
+			)
+		);
+		expect(matchStatus(stalemated)).toEqual({ kind: 'draw', reason: 'stalemate' });
 	});
 });
