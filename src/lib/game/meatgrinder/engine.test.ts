@@ -1,116 +1,93 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
+	BASE_HP,
 	applyGate,
-	chooseGate,
-	createRun,
-	enemyCount,
-	generateWave,
-	isPositive,
-	MAX_SOLDIERS,
-	resolveBattle,
-	STARTING_SOLDIERS,
-	type Gate
+	createState,
+	LANES,
+	makeGates,
+	send,
+	tick,
+	waveTotal
 } from './engine.js';
 
-const random = () => createRandom(42);
+const r = () => createRandom(7);
 
-describe('Meat Grinder gates', () => {
-	it('grows the waves steadily', () => {
-		expect(enemyCount(1)).toBe(5);
-		expect(enemyCount(2)).toBe(7);
-		expect(enemyCount(3)).toBe(10);
-		expect(enemyCount(4)).toBe(12);
+describe('meatgrinder engine', () => {
+	it('creates a playing state with gates and base hp', () => {
+		const s = createState(r());
+		expect(s.status).toBe('playing');
+		expect(s.baseHp).toBe(BASE_HP);
+		expect(s.gates).toHaveLength(LANES);
+		expect(s.ready).toBeGreaterThan(0);
+		expect(s.wave).toBe(1);
 	});
 
-	it.each<[Gate, number]>([
-		[{ id: 'a', kind: 'add', amount: 8 }, 20],
-		[{ id: 'a', kind: 'subtract', amount: 5 }, 7],
-		[{ id: 'a', kind: 'multiply', amount: 3 }, 36],
-		[{ id: 'a', kind: 'divide', amount: 2 }, 6]
-	])('applies $kind gates to twelve soldiers', (gate, expected) => {
-		expect(applyGate(12, gate)).toBe(expected);
-	});
-
-	it('never lets the squad drop below zero or pass the display cap', () => {
-		expect(applyGate(3, { id: 'a', kind: 'subtract', amount: 10 })).toBe(0);
-		expect(applyGate(90, { id: 'a', kind: 'multiply', amount: 3 })).toBe(MAX_SOLDIERS);
-	});
-
-	it('treats add and multiply as blue gates, subtract and divide as red', () => {
-		expect(isPositive({ id: 'a', kind: 'add', amount: 2 })).toBe(true);
-		expect(isPositive({ id: 'a', kind: 'multiply', amount: 2 })).toBe(true);
-		expect(isPositive({ id: 'a', kind: 'subtract', amount: 2 })).toBe(false);
-		expect(isPositive({ id: 'a', kind: 'divide', amount: 2 })).toBe(false);
-	});
-});
-
-describe('Meat Grinder waves', () => {
-	it('offers three distinct gates with both colours, and a way to survive', () => {
-		for (let round = 1; round <= 30; round++) {
-			const wave = generateWave(round, 3, random());
-			expect(wave.gates, `round ${round}`).toHaveLength(3);
-			expect(new Set(wave.gates.map((gate) => gate.id)).size).toBe(3);
-			expect(wave.gates.some(isPositive)).toBe(true);
-			expect(wave.gates.some((gate) => !isPositive(gate))).toBe(true);
-			expect(wave.gates.some((gate) => applyGate(3, gate) > wave.enemies)).toBe(true);
-		}
-	});
-});
-
-describe('Meat Grinder battles', () => {
-	it('costs one soldier per enemy and ends the run when nobody survives', () => {
-		expect(resolveBattle(12, 5)).toEqual({ enemies: 5, losses: 5, survivors: 7, won: true });
-		expect(resolveBattle(5, 5)).toEqual({ enemies: 5, losses: 5, survivors: 0, won: false });
-		expect(resolveBattle(2, 9)).toEqual({ enemies: 9, losses: 2, survivors: 0, won: false });
-	});
-});
-
-describe('a Meat Grinder run', () => {
-	it('starts with twelve soldiers and scores the surviving squad', () => {
-		const state = createRun(random());
-		expect(state.soldiers).toBe(STARTING_SOLDIERS);
-		expect(state.round).toBe(1);
-		expect(state.score).toBe(STARTING_SOLDIERS);
-		expect(state.lastBattle).toBeNull();
-		expect(state.over).toBe(false);
-	});
-
-	it('takes the chosen gate, fights the wave and reads the next one', () => {
-		const state = createRun(random());
-		const gate = state.gates.find((candidate) => isPositive(candidate))!;
-		const { state: next, event } = chooseGate(state, gate.id, random());
-		expect(event).toMatchObject({
-			gate,
-			before: STARTING_SOLDIERS,
-			afterGate: applyGate(STARTING_SOLDIERS, gate),
-			round: 1
-		});
-		expect(next.gatesPassed).toBe(1);
-		if (event!.won) {
-			expect(next.round).toBe(2);
-			expect(next.soldiers).toBe(event!.survivors);
-			expect(next.score).toBe(100 + event!.survivors);
-			expect(next.enemies).toBe(enemyCount(2));
-		} else {
-			expect(next.over).toBe(true);
+	it('always has at least one positive gate', () => {
+		for (let seed = 0; seed < 50; seed++) {
+			const gates = makeGates(3, createRandom(seed));
+			expect(gates.some((g) => g.kind === 'add' || g.kind === 'multiply')).toBe(true);
 		}
 	});
 
-	it('ends the run on a wipe and ignores later choices', () => {
-		const state = createRun(random());
-		const current = { ...state, soldiers: 1, gates: [{ id: 'a', kind: 'subtract', amount: 1 } as Gate] };
-		const lost = chooseGate(current, 'a', random());
-		expect(lost.state.over).toBe(true);
-		expect(lost.event?.won).toBe(false);
-		expect(chooseGate(lost.state, 'a', random()).event).toBeNull();
-		expect(lost.state.score).toBe(0);
+	it('applyGate modifies count and clamps', () => {
+		expect(applyGate(10, { lane: 0, kind: 'add', amount: 5 })).toBe(15);
+		expect(applyGate(10, { lane: 0, kind: 'subtract', amount: 3 })).toBe(7);
+		expect(applyGate(10, { lane: 0, kind: 'multiply', amount: 2 })).toBe(20);
+		expect(applyGate(10, { lane: 0, kind: 'divide', amount: 2 })).toBe(5);
+		expect(applyGate(2, { lane: 0, kind: 'subtract', amount: 10 })).toBe(0);
 	});
 
-	it('counts every lost soldier across the run', () => {
-		const first = createRun(random());
-		const gate = first.gates.find((candidate) => isPositive(candidate))!;
-		const { state: second, event } = chooseGate(first, gate.id, random());
-		expect(second.totalLost).toBe(event!.losses);
+	it('send moves ready soldiers into a lane and clears ready', () => {
+		const s = createState(r());
+		const ready = s.ready;
+		const next = send(s, 1);
+		expect(next.ready).toBe(0);
+		expect(next.units.some((u) => u.side === 'friendly' && u.lane === 1 && u.hp === ready)).toBe(true);
+	});
+
+	it('ignores send when not playing or lane invalid or no ready', () => {
+		const s = createState(r());
+		expect(send({ ...s, status: 'over' }, 0)).toEqual({ ...s, status: 'over' });
+		expect(send(s, -1)).toBe(s);
+		expect(send(s, 99)).toBe(s);
+		expect(send({ ...s, ready: 0 }, 0).units.length).toBe(s.units.length);
+	});
+
+	it('tick moves soviets down and can damage base', () => {
+		let s = createState(r());
+		s = { ...s, units: [{ id: 1, lane: 0, y: 95, hp: 1, side: 'soviet', gated: true }], baseHp: 2 };
+		const next = tick(s, 500, r());
+		expect(next.baseHp).toBe(1);
+	});
+
+	it('friendly and soviet collide and deal 1-for-1 damage', () => {
+		let s = createState(r());
+		s = {
+			...s,
+			units: [
+				{ id: 1, lane: 1, y: 50, hp: 3, side: 'friendly', gated: true },
+				{ id: 2, lane: 1, y: 50, hp: 2, side: 'soviet', gated: true }
+			]
+		};
+		const next = tick(s, 16, r());
+		const f = next.units.find((u) => u.id === 1);
+		const sv = next.units.find((u) => u.id === 2);
+		expect(f?.hp ?? 0).toBe(1);
+		expect(sv).toBeUndefined(); // dead removed
+		expect(next.kills).toBe(2);
+		expect(next.score).toBeGreaterThan(0);
+	});
+
+	it('game ends when base hp reaches 0', () => {
+		let s = createState(r());
+		s = { ...s, baseHp: 1, units: [{ id: 1, lane: 0, y: 95.5, hp: 1, side: 'soviet', gated: true }] };
+		const next = tick(s, 200, r());
+		expect(next.status).toBe('over');
+		expect(next.baseHp).toBe(0);
+	});
+
+	it('wave total grows with wave number', () => {
+		expect(waveTotal(2)).toBeGreaterThan(waveTotal(1));
 	});
 });
