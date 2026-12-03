@@ -4861,7 +4861,7 @@
 	"admin_this_game": "في هذه اللعبة",
 	"admin_ads_unavailable": "خادم الإعلانات غير متاح حاليًا.",
 	"admin_generated": "حتى {time}",
-	"mode_story_name": "Story Mode",
+	"mode_story_name": "Raidzone",
 	"mode_story_description": "Answer radio calls from three commanders, complete the daily campaign and unlock a Raid Zone supply drop.",
 	"story_progress": "{done}/{total} calls answered",
 	"story_call_label": "Call {current} of {total}",
@@ -4975,5 +4975,13 @@
 	"firewall_tutorial_scan": "أنفاق الفحص الحمراء يتم تفتيشها هذه الجولة. أرسل صندوقًا إليها وسيصادر، ما يرفع الشبهة بقوة.",
 	"firewall_tutorial_wait": "الانتظار يبرد الشبهة، لكن الطلب يشيخ. إذا وصلت مهلة إلى صفر، يُلغى.",
 	"firewall_tutorial_proxy": "سلاسل الوكلاء تسلّم عبر أأمن نفق مفتوح بنصف الأجر وبدون حرارة. لديك اثنتان فقط.",
-	"firewall_tutorial_close": "حسنًا"
+	"firewall_tutorial_close": "حسنًا",
+	"story_loading": "جارٍ التحميل...",
+	"purr_chapter_none": "دائرة الشموع",
+	"purr_chapter_mercy": "فصل الرحمة",
+	"purr_chapter_shadows": "فصل الظلال",
+	"purr_chapter_plenty": "فصل الوفرة",
+	"purr_epilogue_clean": "وجدت كل قطة مكانها. الدائرة صامدة.",
+	"purr_epilogue_pact": "خُتم العهد. الدائرة صامدة، لكنها تتذكر.",
+	"purr_epilogue_sloppy": "الدائرة صامدة، رغم أن بعض الكفوف زلت."
 }
