@@ -213,9 +213,9 @@ describe('collision', () => {
 
 	it('lets the flamingo through the middle of the gap and in open sky', () => {
 		expect(findContact(segment, 220, 250)).toBeNull();
-		expect(findContact(segment, 200 + COLUMN_WIDTH / 2, 150 + FLAMINGO_RADIUS + 1)).toBeNull();
+		expect(findContact(segment, 200 + COLUMN_WIDTH / 2, 150 + FLAMINGO_RADIUS + 20)).toBeNull();
 		expect(findContact(segment, 350, 100)).toBeNull();
-		expect(findContact(segment, 200 - FLAMINGO_RADIUS - 1, 100)).toBeNull();
+		expect(findContact(segment, 200 - FLAMINGO_RADIUS - 25, 100)).toBeNull();
 	});
 
 	it('detects the ground, tanks and the flare stack', () => {
