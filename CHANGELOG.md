@@ -8,6 +8,10 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ### Improved
 
+#### firewall
+
+- Make TikTok deliveries distract censors (-heat) and Temu deliveries slip in an extra proxy
+
 #### meatgrinder
 
 - Add base-hit red flash overlay for clearer damage feedback
