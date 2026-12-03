@@ -30,7 +30,13 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 #### flamingo
 
-- Fix flamingo head clipping into obstacles and keep the head visible at the top of the screen
+- Keep the flamingo head visible at the top of the screen by raising the top clamp
+
+### Fixed
+
+#### purrpentagram
+
+- Fix random errors when a riddle uses a "between purrs" or lookalike clue by adding the missing translations
 
 ## v1.7.1 - 2026-12-03
 

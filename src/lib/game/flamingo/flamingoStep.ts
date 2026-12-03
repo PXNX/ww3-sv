@@ -52,7 +52,7 @@ export const NEXT_SEGMENT_CLEARANCE = 160;
 export const OVERSHOOT_MARGIN = 30;
 export const READY_Y = 250;
 /** Keep the flamingo head visible below the top of the sky */
-const FLAMINGO_TOP = FLAMINGO_RADIUS + 26;
+const FLAMINGO_TOP = FLAMINGO_RADIUS + 56;
 export const STRIKE_BOUNCE_VELOCITY = -560;
 /** Striking the bridge bounces the flamingo up as hard as a flap, so the next gap stays reachable */
 export const BRIDGE_BOUNCE_VELOCITY = FLAP_VELOCITY;
@@ -172,37 +172,33 @@ function birdAngle(vy: number): number {
 /** What a flamingo at (x, y) touches in the given segment, if anything */
 export function findContact(segment: Segment, x: number, y: number, vy = 0): Contact | null {
 	const r = FLAMINGO_RADIUS;
-	const a = birdAngle(vy);
-	// Head circle follows the drawn head/neck so the beak doesn't clip into obstacles.
-	const hx = x + Math.cos(a) * 18 + Math.sin(a) * 16;
-	const hy = y + Math.sin(a) * 18 - Math.cos(a) * 16;
-	const hr = 4;
 	for (const column of segment.columns) {
-		if (column.x - BRIDGE_OVERHANG > x + r + 24 || column.x + COLUMN_WIDTH + BRIDGE_OVERHANG < x - r - 24) {
+		if (
+			column.x - BRIDGE_OVERHANG > x + r + 24 ||
+			column.x + COLUMN_WIDTH + BRIDGE_OVERHANG < x - r - 24
+		) {
 			continue;
 		}
 		if (column.kind === 'bridge') {
 			// Open sky above, and a brought-down bridge is no longer in the way
-			if (!column.struck && (circleHitsRect(x, y, r, bridgeRect(column)) || circleHitsRect(hx, hy, hr, bridgeRect(column)))) {
+			if (!column.struck && circleHitsRect(x, y, r, bridgeRect(column))) {
 				return { kind: 'bridge', column };
 			}
 			continue;
 		}
 		const top = topRect(column);
 		const bottom = bottomRect(column);
-		if (circleHitsRect(x, y, r, top) || circleHitsRect(hx, hy, hr, top)) return { kind: 'column', cause: column.top };
-		if (circleHitsRect(x, y, r, bottom) || circleHitsRect(hx, hy, hr, bottom)) return { kind: 'column', cause: column.kind };
+		if (circleHitsRect(x, y, r, top)) return { kind: 'column', cause: column.top };
+		if (circleHitsRect(x, y, r, bottom)) return { kind: 'column', cause: column.kind };
 	}
 	if (!segment.strike) {
 		const { tanks, flare } = segment.refinery;
 		for (let index = 0; index < tanks.length; index++) {
-			const tr = tankRect(tanks[index]);
-			if (circleHitsRect(x, y, r, tr) || circleHitsRect(hx, hy, hr, tr)) return { kind: 'tank', index };
+			if (circleHitsRect(x, y, r, tankRect(tanks[index]))) return { kind: 'tank', index };
 		}
-		const fr = flareRect(flare);
-		if (circleHitsRect(x, y, r, fr) || circleHitsRect(hx, hy, hr, fr)) return { kind: 'flare' };
+		if (circleHitsRect(x, y, r, flareRect(flare))) return { kind: 'flare' };
 	}
-	if (y + r >= GROUND_Y || hy + hr >= GROUND_Y) return { kind: 'ground' };
+	if (y + r >= GROUND_Y) return { kind: 'ground' };
 	if (segment.passed === segment.columns.length && !segment.strike) {
 		if (x - r > segment.refinery.endX + OVERSHOOT_MARGIN) return { kind: 'overshoot' };
 	}
