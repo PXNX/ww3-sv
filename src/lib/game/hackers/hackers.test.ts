@@ -413,7 +413,7 @@ describe('own hardware', () => {
 		expect(hardwareCost('cpu', 0)).toBe(150);
 		expect(hardwareCost('cpu', 1)!).toBeGreaterThan(hardwareCost('cpu', 0)!);
 		expect(hardwareCost('gpu', hardwareSpec('gpu').maxLevel)).toBeNull();
-		expect(HARDWARE_SPECS.map((spec) => spec.id)).toEqual(['cpu', 'ram', 'gpu']);
+		expect(HARDWARE_SPECS.map((spec) => spec.id)).toEqual(['cpu', 'ram', 'gpu', 'cable']);
 	});
 
 	it('turns levels into mining, trace and siphon multipliers', () => {
@@ -429,10 +429,10 @@ describe('own hardware', () => {
 	});
 
 	it('guards what comes out of local storage', () => {
-		expect(isHardware({ cpu: 5, ram: 0, gpu: 5 })).toBe(true);
-		expect(isHardware({ cpu: 6, ram: 0, gpu: 0 })).toBe(false);
-		expect(isHardware({ cpu: 1.5, ram: 0, gpu: 0 })).toBe(false);
-		expect(isHardware({ cpu: 1, ram: -1, gpu: 0 })).toBe(false);
+		expect(isHardware({ cpu: 5, ram: 0, gpu: 5, cable: 0 })).toBe(true);
+		expect(isHardware({ cpu: 6, ram: 0, gpu: 0, cable: 0 })).toBe(false);
+		expect(isHardware({ cpu: 1.5, ram: 0, gpu: 0, cable: 0 })).toBe(false);
+		expect(isHardware({ cpu: 1, ram: -1, gpu: 0, cable: 0 })).toBe(false);
 		expect(isHardware(null)).toBe(false);
 	});
 
