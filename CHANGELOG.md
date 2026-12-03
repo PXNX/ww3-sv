@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### Changed
+
+#### raid
+
+- Fold Story Mode into Raid Campaign: play Zelensky, Merz, and Musk story dialogs as linear mission briefings on the Outpost run
+- Redesign the campaign Outpost as a linear map with authored enemy groups, arena checkpoints, and character objectives
+
+#### story
+
+- Remove Story Mode as a separate game; its campaign now lives inside Raid Zone
+
 ### Improved
 
 #### firewall
