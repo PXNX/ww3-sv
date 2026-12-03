@@ -63,11 +63,24 @@
 	let cssWidth = 1;
 	let cssHeight = 1;
 	let mapOpen = $state(false);
+	let shakeMs = 0; let shakeX = 0; let shakeY = 0; let prevHurt = 0; let lastFrame = 0;
 
 	function draw() {
 		if (!canvas || !context) return;
+		const now = performance.now();
+		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
+		lastFrame = now;
+		if (game.hurtCount > prevHurt) { shakeMs = 260; prevHurt = game.hurtCount; }
+		else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
+		if (shakeMs > 0) {
+			shakeMs -= dt;
+			const m = (shakeMs / 260) * 4;
+			shakeX = (Math.random() - 0.5) * m;
+			shakeY = (Math.random() - 0.5) * m;
+		} else { shakeX = 0; shakeY = 0; }
 		const ratio = window.devicePixelRatio || 1;
-		context.setTransform(ratio, 0, 0, ratio, 0, 0);
+		context.setTransform(ratio, 0, 0, ratio, shakeX * ratio, shakeY * ratio);
+		context.clearRect(-20, -20, cssWidth + 40, cssHeight + 40);
 		drawRaid(context, game.state, cssWidth, cssHeight, { ...game.sceneExtras(), look });
 	}
 
