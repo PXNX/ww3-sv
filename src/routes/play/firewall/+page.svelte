@@ -114,7 +114,8 @@
 		sayAlice(m.firewall_alice_intro());
 		floatTimer = setInterval(() => { if (!jacket.possessed) floatJacket(); }, 1800);
 		possessTimer = setInterval(() => {
-			if (!jacket.possessed && Math.random() < 0.28) triggerPossession();
+			const chance = 0.18 + (game.suspicion / 100) * 0.35;
+			if (!jacket.possessed && Math.random() < chance) triggerPossession();
 		}, 4200);
 		return () => {
 			if (floatTimer) clearInterval(floatTimer);
@@ -260,7 +261,7 @@
 				<span>{MAX_SUSPICION}%</span>
 			</div>
 			<div class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15" role="meter" aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })} aria-valuemin={0} aria-valuemax={MAX_SUSPICION} aria-valuenow={Math.round(game.suspicion)}>
-				<div class="h-full bg-tie-red" style:width="{game.suspicion}%"></div>
+				<div class="h-full bg-tie-red transition-[width]" class:animate-pulse={game.suspicion > 70} style:width="{game.suspicion}%"></div>
 			</div>
 		</div>
 
