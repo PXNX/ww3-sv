@@ -82,6 +82,7 @@
 	import IconChevronRight from '~icons/lucide/chevron-right';
 	import IconCoins from '~icons/lucide/coins';
 	import IconCrosshair from '~icons/lucide/crosshair';
+	import IconMap from '~icons/lucide/map';
 	import IconGift from '~icons/lucide/gift';
 	import IconRepeat from '~icons/lucide/repeat';
 	import IconShield from '~icons/lucide/shield';
@@ -253,6 +254,15 @@
 				best: null,
 				color: 'border-[#0f7f73] bg-[#22c3b0]',
 				bestColor: 'text-[#d6fff8]'
+			},
+			{
+				id: 'campaign',
+				icon: IconMap,
+				name: m.raid_lobby_mode_campaign(),
+				hint: m.raid_lobby_mode_campaign_hint(),
+				best: null,
+				color: 'border-[#5b4a1a] bg-linear-to-b from-[#c9a84c] to-[#8b7426]',
+				bestColor: 'text-[#fff1c2]'
 			}
 		];
 	});
@@ -330,12 +340,12 @@
 			</section>
 
 			<!-- The three ways to play it -->
-			<div class="grid grid-cols-3 gap-2.5 px-1">
+			<div class="grid grid-cols-2 gap-2.5 px-1 sm:grid-cols-4">
 				{#each modes as mode (mode.id)}
 					<button
 						type="button"
 						class="mode flex -skew-x-6 flex-col items-start gap-0.5 rounded-xl border-b-5 px-2.5 py-2 text-start shadow-[0_4px_0_rgb(0_0_0/0.25)] active:translate-y-0.5 {mode.color}"
-						onclick={() => onStart(map, mode.id)}
+						onclick={() => onStart(mode.id === 'campaign' ? 'outpost' : map, mode.id)}
 					>
 						<span class="flex max-w-full items-center gap-1.5">
 							<mode.icon class="size-6 shrink-0 stroke-[2.5]" aria-hidden="true" />

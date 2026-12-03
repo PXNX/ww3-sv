@@ -504,6 +504,39 @@ export interface Defense {
 	cashedOut: boolean;
 }
 
+export type CampaignObjectiveKind = 'collect' | 'clear' | 'terminal';
+export interface CampaignObjective {
+	id: string;
+	kind: CampaignObjectiveKind;
+	/** World position of the objective marker/area */
+	x: number;
+	y: number;
+	radius: number;
+	target: number;
+	progress: number;
+	done: boolean;
+	/** i18n key or plain label */
+	label: string;
+}
+
+export interface CampaignMission {
+	id: string;
+	title: string;
+	/** Dialog shown when mission becomes active */
+	dialog: string;
+	speaker: string;
+	objectives: CampaignObjective[];
+	reward: { xp: number; gold: number; scrap: number };
+}
+
+export interface CampaignState {
+	missions: CampaignMission[];
+	index: number;
+	/** Dialog currently shown; null when dismissed */
+	dialog: { speaker: string; text: string; title: string } | null;
+	complete: boolean;
+}
+
 export interface RaidState {
 	mapId: MapId;
 	/** The endless hunt, or a boss fight against the clock */
@@ -516,6 +549,8 @@ export interface RaidState {
 	victoryMs: number;
 	/** The command post, waves and pot of a defense; null in the other modes */
 	defense: Defense | null;
+	/** Linear campaign missions/dialogs; null outside campaign mode */
+	campaign: CampaignState | null;
 	map: RaidMap;
 	timeMs: number;
 	playerLevel: number;
@@ -664,6 +699,54 @@ export interface RaidOptions {
 	mode?: RaidMode;
 }
 
+function createCampaign(map: RaidMap): CampaignState {
+	const cx = map.spawn.x;
+	const cy = map.spawn.y;
+	return {
+		index: 0,
+		complete: false,
+		dialog: {
+			speaker: 'Zelensky',
+			title: 'Secure the outpost',
+			text: 'The outpost is cut off. Collect the supply crates, clear the hostiles, then get the Starlink terminal back online. One mission at a time.'
+		},
+		missions: [
+			{
+				id: 'supplies',
+				title: 'Collect supplies',
+				speaker: 'Zelensky',
+				dialog: 'We need those supply crates before we can hold this ground. Grab all three - they are marked on your map.',
+				reward: { xp: 80, gold: 60, scrap: 20 },
+				objectives: [
+					{ id: 'collect-1', kind: 'collect', x: cx - 320, y: cy - 220, radius: 34, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
+					{ id: 'collect-2', kind: 'collect', x: cx + 340, y: cy - 180, radius: 34, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
+					{ id: 'collect-3', kind: 'collect', x: cx - 260, y: cy + 260, radius: 34, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' }
+				]
+			},
+			{
+				id: 'clear',
+				title: 'Clear the area',
+				speaker: 'Merz',
+				dialog: 'The perimeter is not secure. Clear the hostiles around the outpost so we can move the terminal crew in safely.',
+				reward: { xp: 120, gold: 90, scrap: 30 },
+				objectives: [
+					{ id: 'clear-1', kind: 'clear', x: cx, y: cy - 40, radius: 280, target: 8, progress: 0, done: false, label: 'raid_campaign_objective_clear' }
+				]
+			},
+			{
+				id: 'terminal',
+				title: 'Unlock Starlink terminal',
+				speaker: 'Musk',
+				dialog: 'The Starlink terminal is right by the radar dish. Get to it and bring the uplink online. I need signal, not excuses.',
+				reward: { xp: 160, gold: 120, scrap: 40 },
+				objectives: [
+					{ id: 'terminal-1', kind: 'terminal', x: cx, y: cy - Math.round(map.height * 0.22), radius: 60, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_terminal' }
+				]
+			}
+		]
+	};
+}
+
 export function createRaid(
 	mapId: MapId,
 	loadout: Loadout,
@@ -696,6 +779,7 @@ export function createRaid(
 						cashedOut: false
 					}
 				: null,
+		campaign: mode === 'campaign' ? createCampaign(map) : null,
 		map,
 		timeMs: 0,
 		playerLevel,
@@ -753,7 +837,7 @@ export function createRaid(
 		spawnMs: 900,
 		// A defense brings its bosses with the checkpoint waves instead
 		nextBossMs:
-			mode === 'boss' ? BOSS_FIGHT_SPAWN_MS : mode === 'defense' ? Infinity : FIRST_BOSS_MS,
+			mode === 'boss' ? BOSS_FIGHT_SPAWN_MS : mode === 'defense' || mode === 'campaign' ? Infinity : FIRST_BOSS_MS,
 		revivesLeft: REVIVES_PER_RAID,
 		down: false,
 		over: false,
@@ -1264,8 +1348,59 @@ function refreshStats(state: RaidState) {
 // ---------------------------------------------------------------------------------------------
 // Step
 
+export function dismissCampaignDialog(state: RaidState) {
+	const c = state.campaign;
+	if (!c?.dialog) return;
+	c.dialog = null;
+	if (c.complete && !state.over) {
+		state.won = true;
+		state.victoryMs = 1200;
+	}
+}
+
+function currentCampaignMission(c: CampaignState): CampaignMission | null {
+	return c.missions[c.index] ?? null;
+}
+
+function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
+	const c = state.campaign;
+	if (!c || c.complete) return;
+	const mission = currentCampaignMission(c);
+	if (!mission) { c.complete = true; return; }
+
+	const px = state.player.x;
+	const py = state.player.y;
+	for (const obj of mission.objectives) {
+		if (obj.done) continue;
+		if (obj.kind === 'collect' || obj.kind === 'terminal') {
+			if (Math.hypot(px - obj.x, py - obj.y) <= obj.radius) {
+				obj.progress = obj.target;
+				obj.done = true;
+			}
+		} else if (obj.kind === 'clear') {
+			// progress tracked by kill hook; just check completion
+			if (obj.progress >= obj.target) obj.done = true;
+		}
+	}
+
+	if (mission.objectives.every((o) => o.done)) {
+		state.xp += mission.reward.xp;
+		state.gold += mission.reward.gold;
+		state.scrap += mission.reward.scrap;
+		c.index += 1;
+		const next = currentCampaignMission(c);
+		if (next) {
+			c.dialog = { speaker: next.speaker, title: next.title, text: next.dialog };
+		} else {
+			c.complete = true;
+			c.dialog = { speaker: 'Commander', title: 'Campaign', text: 'All missions complete. Outpost secured.' };
+		}
+	}
+}
+
 export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEvent[] {
 	if (!active(state)) return [];
+	if (state.campaign?.dialog) return [];
 	const events: RaidEvent[] = [];
 	const dt = dtMs / 1000;
 	if (state.won) {
@@ -1305,6 +1440,7 @@ export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEv
 	moveEnemyBullets(state, dtMs, events);
 	updateShells(state, dtMs, events);
 	updateLoot(state, dtMs, events);
+	updateCampaign(state, dtMs, events);
 	spawn(state, random, dtMs, events);
 	return events;
 }
@@ -1964,6 +2100,16 @@ function defeat(state: RaidState, enemy: Enemy, events: RaidEvent[]) {
 	state.xp += xp;
 	state.kills += 1;
 	state.killsBy[enemy.archetype] += 1;
+	if (state.campaign && !state.campaign.complete) {
+		const mission = state.campaign.missions[state.campaign.index];
+		if (mission) {
+			for (const obj of mission.objectives) {
+				if (obj.kind === 'clear' && !obj.done && Math.hypot(enemy.x - obj.x, enemy.y - obj.y) <= obj.radius) {
+					obj.progress = Math.min(obj.target, obj.progress + 1);
+				}
+			}
+		}
+	}
 	if (enemy.archetype === 'boss') state.bossKills += 1;
 	if (enemy.variant === 'super') state.superKills += 1;
 	if (enemy.variant === 'mega') state.megaKills += 1;
@@ -2831,9 +2977,31 @@ function spawnDefense(state: RaidState, random: Random, dtMs: number, events: Ra
 	events.push({ type: 'wave-cleared', wave: defense.wave, vote: checkpoint });
 }
 
+function spawnCampaign(state: RaidState, random: Random, dtMs: number) {
+	const c = state.campaign;
+	if (!c || c.complete) return;
+	const mission = c.missions[c.index];
+	if (!mission) return;
+	const clear = mission.objectives.find((o) => o.kind === 'clear' && !o.done);
+	state.spawnMs -= dtMs;
+	if (state.spawnMs > 0) return;
+	state.spawnMs = 2200 + random() * 1200;
+	const regular = state.enemies.filter((e) => e.archetype !== 'boss').length;
+	if (regular >= 10) return;
+	const archetype = pickWeighted(random, archetypeWeights(1.5));
+	const spot = clear
+		? { x: clear.x + (random() - 0.5) * clear.radius, y: clear.y + (random() - 0.5) * clear.radius }
+		: undefined;
+	spawnEnemy(state, random, archetype === 'boss' ? 'grunt' : archetype, 'normal', spot);
+}
+
 function spawn(state: RaidState, random: Random, dtMs: number, events: RaidEvent[]) {
 	if (state.defense) {
 		spawnDefense(state, random, dtMs, events);
+		return;
+	}
+	if (state.mode === 'campaign') {
+		spawnCampaign(state, random, dtMs);
 		return;
 	}
 	const minutes = minutesOf(state);
