@@ -47,7 +47,6 @@ import IconFactory from '~icons/lucide/factory';
 import IconTerminal from '~icons/lucide/terminal';
 import IconMap from '~icons/lucide/map';
 import IconTreePalm from '~icons/lucide/tree-palm';
-import IconBookOpen from '~icons/lucide/book-open';
 import IconBrickWall from '~icons/lucide/brick-wall';
 
 export type ModeId =
@@ -105,7 +104,6 @@ export type ModeId =
 	| 'gpugrid'
 	| 'feedtuner'
 	| 'modelhearing'
-	| 'story'
 	| 'meatgrinder'
 	| 'firewall';
 
@@ -673,16 +671,6 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['amodei', 'huang', 'xi'],
 		name: m.mode_modelhearing_name,
 		description: m.mode_modelhearing_description
-	},
-	{
-		id: 'story',
-		status: 'playable',
-		href: '/play/story',
-		icon: IconBookOpen,
-		tileClass: 'bg-banner-slate',
-		leaders: ['zelensky', 'merz', 'musk'],
-		name: m.mode_story_name,
-		description: m.mode_story_description
 	},
 	{
 		id: 'meatgrinder',

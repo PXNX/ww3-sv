@@ -10,6 +10,7 @@
  * (double XP, an elite surge, rapid skills or a gold rush) can be switched on from outside. Each
  * step returns events for sounds and effects.
  */
+import { m } from '#lib/paraglide/messages.js';
 import { pickWeighted, randomInt, type Random } from '#lib/game/random.js';
 import { updateSandstorms, type Flung, type Tornado } from './sandstorm';
 import {
@@ -505,6 +506,7 @@ export interface Defense {
 }
 
 export type CampaignObjectiveKind = 'collect' | 'clear' | 'terminal';
+
 export interface CampaignObjective {
 	id: string;
 	kind: CampaignObjectiveKind;
@@ -519,21 +521,32 @@ export interface CampaignObjective {
 	label: string;
 }
 
+export interface CampaignEnemyGroup {
+	x: number;
+	y: number;
+	/** Spawned once when the mission becomes active */
+	spawned?: boolean;
+	enemies: { archetype: Archetype; variant?: Variant }[];
+}
+
 export interface CampaignMission {
 	id: string;
 	title: string;
-	/** Dialog shown when mission becomes active */
-	dialog: string;
 	speaker: string;
+	/** Dialog shown when the mission becomes active */
+	dialog: string;
+	/** Dialog shown when the mission is completed, before advancing */
+	doneDialog?: string;
 	objectives: CampaignObjective[];
+	enemyGroups: CampaignEnemyGroup[];
 	reward: { xp: number; gold: number; scrap: number };
 }
 
 export interface CampaignState {
 	missions: CampaignMission[];
 	index: number;
-	/** Dialog currently shown; null when dismissed */
-	dialog: { speaker: string; text: string; title: string } | null;
+	/** Dialog currently shown; null when dismissed. `done` marks a mission-completion dialog. */
+	dialog: { speaker: string; text: string; title: string; done?: boolean } | null;
 	complete: boolean;
 }
 
@@ -701,46 +714,150 @@ export interface RaidOptions {
 
 function createCampaign(map: RaidMap): CampaignState {
 	const cx = map.spawn.x;
-	const cy = map.spawn.y;
+	const top = 360;
+	const y = (share: number) => Math.round(map.height * share);
 	return {
 		index: 0,
 		complete: false,
 		dialog: {
 			speaker: 'Zelensky',
-			title: 'Secure the outpost',
-			text: 'The outpost is cut off. Collect the supply crates, clear the hostiles, then get the Starlink terminal back online. One mission at a time.'
+			title: 'Outpost Run',
+			text: m.story_swarm_briefing()
 		},
 		missions: [
 			{
-				id: 'supplies',
-				title: 'Collect supplies',
+				id: 'swarm',
+				title: 'Drone Swarm',
 				speaker: 'Zelensky',
-				dialog: 'We need those supply crates before we can hold this ground. Grab all three - they are marked on your map.',
+				dialog: m.story_swarm_briefing(),
+				doneDialog: m.story_swarm_right(),
 				reward: { xp: 80, gold: 60, scrap: 20 },
 				objectives: [
-					{ id: 'collect-1', kind: 'collect', x: cx - 320, y: cy - 220, radius: 34, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
-					{ id: 'collect-2', kind: 'collect', x: cx + 340, y: cy - 180, radius: 34, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
-					{ id: 'collect-3', kind: 'collect', x: cx - 260, y: cy + 260, radius: 34, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' }
+					{
+						id: 'swarm-clear',
+						kind: 'clear',
+						x: cx,
+						y: y(0.82),
+						radius: 260,
+						target: 6,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_clear'
+					}
+				],
+				enemyGroups: [
+					{ x: cx - 120, y: y(0.83), enemies: [{ archetype: 'drone' }, { archetype: 'drone' }, { archetype: 'grunt' }] },
+					{ x: cx + 140, y: y(0.8), enemies: [{ archetype: 'drone' }, { archetype: 'fast' }, { archetype: 'grunt' }] }
 				]
 			},
 			{
-				id: 'clear',
-				title: 'Clear the area',
+				id: 'convoy',
+				title: 'Convoy Supplies',
+				speaker: 'Zelensky',
+				dialog: m.story_convoy_briefing(),
+				doneDialog: m.story_convoy_right(),
+				reward: { xp: 100, gold: 75, scrap: 25 },
+				objectives: [
+					{ id: 'convoy-c1', kind: 'collect', x: cx - 220, y: y(0.68), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
+					{ id: 'convoy-c2', kind: 'collect', x: cx + 200, y: y(0.66), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
+					{ id: 'convoy-c3', kind: 'collect', x: cx, y: y(0.62), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' }
+				],
+				enemyGroups: [
+					{ x: cx - 180, y: y(0.68), enemies: [{ archetype: 'grunt' }, { archetype: 'ranged' }] },
+					{ x: cx + 170, y: y(0.65), enemies: [{ archetype: 'grunt' }, { archetype: 'fast' }] }
+				]
+			},
+			{
+				id: 'ledger',
+				title: 'Ledger Recovery',
 				speaker: 'Merz',
-				dialog: 'The perimeter is not secure. Clear the hostiles around the outpost so we can move the terminal crew in safely.',
-				reward: { xp: 120, gold: 90, scrap: 30 },
+				dialog: m.story_ledger_briefing(),
+				doneDialog: m.story_ledger_right(),
+				reward: { xp: 110, gold: 80, scrap: 30 },
 				objectives: [
-					{ id: 'clear-1', kind: 'clear', x: cx, y: cy - 40, radius: 280, target: 8, progress: 0, done: false, label: 'raid_campaign_objective_clear' }
+					{ id: 'ledger-c1', kind: 'collect', x: cx - 180, y: y(0.52), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
+					{ id: 'ledger-c2', kind: 'collect', x: cx + 190, y: y(0.49), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' }
+				],
+				enemyGroups: [
+					{ x: cx, y: y(0.53), enemies: [{ archetype: 'grunt' }, { archetype: 'grunt' }, { archetype: 'medic' }] },
+					{ x: cx + 160, y: y(0.5), enemies: [{ archetype: 'ranged' }, { archetype: 'fast' }] }
 				]
 			},
 			{
-				id: 'terminal',
-				title: 'Unlock Starlink terminal',
-				speaker: 'Musk',
-				dialog: 'The Starlink terminal is right by the radar dish. Get to it and bring the uplink online. I need signal, not excuses.',
-				reward: { xp: 160, gold: 120, scrap: 40 },
+				id: 'prices',
+				title: 'Price Control',
+				speaker: 'Merz',
+				dialog: m.story_prices_briefing(),
+				doneDialog: m.story_prices_right(),
+				reward: { xp: 130, gold: 95, scrap: 35 },
 				objectives: [
-					{ id: 'terminal-1', kind: 'terminal', x: cx, y: cy - Math.round(map.height * 0.22), radius: 60, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_terminal' }
+					{
+						id: 'prices-clear',
+						kind: 'clear',
+						x: cx,
+						y: y(0.37),
+						radius: 280,
+						target: 8,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_clear'
+					}
+				],
+				enemyGroups: [
+					{ x: cx - 160, y: y(0.39), enemies: [{ archetype: 'heavy' }, { archetype: 'grunt' }] },
+					{ x: cx + 150, y: y(0.36), enemies: [{ archetype: 'ranged' }, { archetype: 'ranged' }, { archetype: 'grunt' }] },
+					{ x: cx, y: y(0.34), enemies: [{ archetype: 'fast' }, { archetype: 'fast' }] }
+				]
+			},
+			{
+				id: 'uplink',
+				title: 'Starlink Uplink',
+				speaker: 'Musk',
+				dialog: m.story_uplink_briefing(),
+				doneDialog: m.story_uplink_right(),
+				reward: { xp: 150, gold: 110, scrap: 40 },
+				objectives: [
+					{
+						id: 'uplink-terminal',
+						kind: 'terminal',
+						x: cx,
+						y: y(0.22),
+						radius: 64,
+						target: 1,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_terminal'
+					}
+				],
+				enemyGroups: [
+					{ x: cx - 120, y: y(0.24), enemies: [{ archetype: 'drone' }, { archetype: 'drone' }, { archetype: 'grunt' }] },
+					{ x: cx + 130, y: y(0.21), enemies: [{ archetype: 'mortar' }, { archetype: 'grunt' }] }
+				]
+			},
+			{
+				id: 'target',
+				title: 'Final Target',
+				speaker: 'Musk',
+				dialog: m.story_target_briefing(),
+				doneDialog: m.story_target_right(),
+				reward: { xp: 200, gold: 150, scrap: 60 },
+				objectives: [
+					{
+						id: 'target-clear',
+						kind: 'clear',
+						x: cx,
+						y: y(0.1),
+						radius: 260,
+						target: 10,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_clear'
+					}
+				],
+				enemyGroups: [
+					{ x: cx - 140, y: y(0.12), enemies: [{ archetype: 'heavy' }, { archetype: 'ranged' }] },
+					{ x: cx + 140, y: y(0.11), enemies: [{ archetype: 'heavy' }, { archetype: 'fast' }, { archetype: 'fast' }] },
+					{ x: cx, y: y(0.08), enemies: [{ archetype: 'pion' }, { archetype: 'grunt' }, { archetype: 'grunt' }] }
 				]
 			}
 		]
@@ -1348,25 +1465,67 @@ function refreshStats(state: RaidState) {
 // ---------------------------------------------------------------------------------------------
 // Step
 
-export function dismissCampaignDialog(state: RaidState) {
+function currentCampaignMission(c: CampaignState): CampaignMission | null {
+	return c.missions[c.index] ?? null;
+}
+
+function activateCampaignMission(state: RaidState, random: Random) {
+	const c = state.campaign;
+	if (!c) return;
+	const mission = currentCampaignMission(c);
+	if (!mission) return;
+	for (const group of mission.enemyGroups) {
+		if (group.spawned) continue;
+		group.spawned = true;
+		for (let i = 0; i < group.enemies.length; i++) {
+			const spec = group.enemies[i];
+			const angle = (i / Math.max(1, group.enemies.length)) * Math.PI * 2;
+			const jitter = 18 + random() * 24;
+			spawnEnemy(state, random, spec.archetype, spec.variant ?? 'normal', {
+				x: group.x + Math.cos(angle) * jitter,
+				y: group.y + Math.sin(angle) * jitter
+			});
+		}
+	}
+}
+
+export function dismissCampaignDialog(state: RaidState, random: Random = createRandom(state.nextId * 9973)) {
 	const c = state.campaign;
 	if (!c?.dialog) return;
+	const wasDone = c.dialog.done === true;
 	c.dialog = null;
+	if (wasDone) {
+		// Mission completion dialog dismissed: advance to next mission or finish campaign.
+		c.index += 1;
+		const next = currentCampaignMission(c);
+		if (next) {
+			c.dialog = { speaker: next.speaker, title: next.title, text: next.dialog };
+		} else {
+			c.complete = true;
+			c.dialog = {
+				speaker: 'Commander',
+				title: m.raid_campaign_all_complete(),
+				text: m.raid_campaign_all_complete()
+			};
+		}
+		return;
+	}
+	// Intro dialog dismissed: spawn mission enemies if not already spawned.
+	activateCampaignMission(state, random);
 	if (c.complete && !state.over) {
 		state.won = true;
 		state.victoryMs = 1200;
 	}
 }
 
-function currentCampaignMission(c: CampaignState): CampaignMission | null {
-	return c.missions[c.index] ?? null;
-}
-
 function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
 	const c = state.campaign;
-	if (!c || c.complete) return;
+	if (!c || c.complete || c.dialog) return;
 	const mission = currentCampaignMission(c);
-	if (!mission) { c.complete = true; return; }
+	if (!mission) {
+		c.complete = true;
+		return;
+	}
 
 	const px = state.player.x;
 	const py = state.player.y;
@@ -1378,7 +1537,6 @@ function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
 				obj.done = true;
 			}
 		} else if (obj.kind === 'clear') {
-			// progress tracked by kill hook; just check completion
 			if (obj.progress >= obj.target) obj.done = true;
 		}
 	}
@@ -1387,13 +1545,21 @@ function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
 		state.xp += mission.reward.xp;
 		state.gold += mission.reward.gold;
 		state.scrap += mission.reward.scrap;
-		c.index += 1;
-		const next = currentCampaignMission(c);
-		if (next) {
-			c.dialog = { speaker: next.speaker, title: next.title, text: next.dialog };
+		if (mission.doneDialog) {
+			c.dialog = { speaker: mission.speaker, title: mission.title, text: mission.doneDialog, done: true };
 		} else {
-			c.complete = true;
-			c.dialog = { speaker: 'Commander', title: 'Campaign', text: 'All missions complete. Outpost secured.' };
+			c.index += 1;
+			const next = currentCampaignMission(c);
+			if (next) {
+				c.dialog = { speaker: next.speaker, title: next.title, text: next.dialog };
+			} else {
+				c.complete = true;
+				c.dialog = {
+					speaker: 'Commander',
+					title: m.raid_campaign_all_complete(),
+					text: m.raid_campaign_all_complete()
+				};
+			}
 		}
 	}
 }
@@ -2979,20 +3145,25 @@ function spawnDefense(state: RaidState, random: Random, dtMs: number, events: Ra
 
 function spawnCampaign(state: RaidState, random: Random, dtMs: number) {
 	const c = state.campaign;
-	if (!c || c.complete) return;
+	if (!c || c.complete || c.dialog) return;
 	const mission = c.missions[c.index];
 	if (!mission) return;
 	const clear = mission.objectives.find((o) => o.kind === 'clear' && !o.done);
+	if (!clear) return;
+	// Authored groups are the main encounters; only drip-feed if the clear objective
+	// is running dry so the player cannot get stuck.
+	const near = state.enemies.filter(
+		(e) => e.archetype !== 'boss' && Math.hypot(e.x - clear.x, e.y - clear.y) <= clear.radius * 1.2
+	).length;
+	if (near > 2) return;
 	state.spawnMs -= dtMs;
 	if (state.spawnMs > 0) return;
-	state.spawnMs = 2200 + random() * 1200;
-	const regular = state.enemies.filter((e) => e.archetype !== 'boss').length;
-	if (regular >= 10) return;
+	state.spawnMs = 2800 + random() * 1600;
 	const archetype = pickWeighted(random, archetypeWeights(1.5));
-	const spot = clear
-		? { x: clear.x + (random() - 0.5) * clear.radius, y: clear.y + (random() - 0.5) * clear.radius }
-		: undefined;
-	spawnEnemy(state, random, archetype === 'boss' ? 'grunt' : archetype, 'normal', spot);
+	spawnEnemy(state, random, archetype === 'boss' ? 'grunt' : archetype, 'normal', {
+		x: clear.x + (random() - 0.5) * clear.radius * 0.8,
+		y: clear.y + (random() - 0.5) * clear.radius * 0.8
+	});
 }
 
 function spawn(state: RaidState, random: Random, dtMs: number, events: RaidEvent[]) {

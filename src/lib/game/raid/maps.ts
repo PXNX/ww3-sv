@@ -192,34 +192,16 @@ const RECIPES: Record<MapId, MapRecipe> = {
 	outpost: {
 		id: 'outpost',
 		seed: 4404,
-		width: 2400,
-		height: 1700,
+		width: 1400,
+		height: 3800,
 		difficulty: 1.1,
 		reward: 1.2,
 		itemLevelBonus: 1,
 		palette: { ground: '#8d9772', groundDark: '#6f7858', groundLight: '#b3bc94', edge: '#4e553d' },
-		landmarks: [
-			{ x: 0.5, y: 0.28, r: 78, kind: 'radar' },
-			{ x: 0.22, y: 0.62, r: 54, kind: 'crates' },
-			{ x: 0.78, y: 0.62, r: 54, kind: 'crates' },
-			{ x: 0.5, y: 0.72, r: 50, kind: 'wreck' }
-		],
-		scatter: [
-			{ kind: 'rock', min: 22, max: 38, count: 16 },
-			{ kind: 'barrels', min: 20, max: 30, count: 14 },
-			{ kind: 'crates', min: 20, max: 30, count: 12 },
-			{ kind: 'tree', min: 24, max: 36, count: 10 }
-		],
-		decor: [
-			{ kind: 'grass', min: 10, max: 18, count: 120 },
-			{ kind: 'crater', min: 28, max: 52, count: 18 },
-			{ kind: 'tracks', min: 50, max: 110, count: 20 },
-			{ kind: 'mud', min: 40, max: 90, count: 14 }
-		],
-		terrain: [
-			{ kind: 'mud', min: 60, max: 110, count: 8 },
-			{ kind: 'oil', min: 50, max: 90, count: 4 }
-		]
+		landmarks: [],
+		scatter: [],
+		decor: [],
+		terrain: []
 	}
 };
 
@@ -316,13 +298,116 @@ function buildMap(recipe: MapRecipe): RaidMap {
 	};
 }
 
+function buildOutpost(): RaidMap {
+	const width = 1400;
+	const height = 3800;
+	const spawn = { x: width / 2, y: height - 260 };
+	const obstacles: Obstacle[] = [];
+	const decor: Decor[] = [];
+	const terrain: Terrain[] = [];
+	let seed = 1;
+	const wall = (x: number, y: number, r: number, kind: ObstacleKind = 'rock') => {
+		obstacles.push({ x: Math.round(x), y: Math.round(y), r, kind, seed: seed++ % 1000 });
+	};
+	const wallLine = (
+		x1: number,
+		y1: number,
+		x2: number,
+		y2: number,
+		r: number,
+		step: number,
+		kind: ObstacleKind = 'rock'
+	) => {
+		const dist = Math.hypot(x2 - x1, y2 - y1);
+		const count = Math.max(1, Math.floor(dist / step));
+		for (let i = 0; i <= count; i++) {
+			const t = i / count;
+			wall(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, r, kind);
+		}
+	};
+	const boxArena = (cx: number, cy: number, w: number, h: number, gapY: number, gapW: number) => {
+		const left = cx - w / 2;
+		const right = cx + w / 2;
+		const top = cy - h / 2;
+		const bottom = cy + h / 2;
+		// side walls
+		wallLine(left, top, left, bottom, 34, 52, 'rock');
+		wallLine(right, top, right, bottom, 34, 52, 'rock');
+		// top wall with gap
+		wallLine(left, top, cx - gapW / 2, top, 34, 52, 'crates');
+		wallLine(cx + gapW / 2, top, right, top, 34, 52, 'crates');
+		// bottom wall with gap
+		wallLine(left, bottom, cx - gapW / 2, bottom, 34, 52, 'crates');
+		wallLine(cx + gapW / 2, bottom, right, bottom, 34, 52, 'crates');
+		// some cover inside
+		wall(cx - w * 0.22, cy - h * 0.15, 30, 'barrels');
+		wall(cx + w * 0.22, cy + h * 0.12, 30, 'wreck');
+		wall(cx, cy + h * 0.28, 26, 'crates');
+	};
+
+	// Outer boundary walls
+	wallLine(60, 60, width - 60, 60, 36, 54, 'rock');
+	wallLine(60, height - 60, width - 60, height - 60, 36, 54, 'rock');
+	wallLine(60, 60, 60, height - 60, 36, 54, 'rock');
+	wallLine(width - 60, 60, width - 60, height - 60, 36, 54, 'rock');
+
+	// Linear arenas/gates from bottom (spawn) to top (final)
+	boxArena(width / 2, 3080, 980, 520, 0, 260); // swarm area
+	boxArena(width / 2, 2520, 980, 520, 0, 260); // convoy area
+	boxArena(width / 2, 1960, 980, 520, 0, 260); // ledger area
+	boxArena(width / 2, 1400, 980, 520, 0, 260); // prices area
+	boxArena(width / 2, 840, 980, 520, 0, 260); // uplink area
+	boxArena(width / 2, 340, 980, 460, 0, 220); // final area
+
+	// Landmarks
+	wall(width / 2, 320, 72, 'radar');
+	wall(width / 2 - 220, 2500, 40, 'wreck');
+	wall(width / 2 + 230, 1900, 40, 'wreck');
+	wall(width / 2 - 200, 1320, 36, 'crates');
+	wall(width / 2 + 210, 860, 36, 'crates');
+
+	// Decor
+	for (let i = 0; i < 160; i++) {
+		decor.push({
+			x: 100 + (i * 73) % (width - 200),
+			y: 80 + (i * 131) % (height - 160),
+			size: 10 + (i % 5) * 4,
+			kind: i % 4 === 0 ? 'tracks' : i % 4 === 1 ? 'crater' : i % 4 === 2 ? 'mud' : 'grass',
+			seed: i
+		});
+	}
+	for (let i = 0; i < 10; i++) {
+		terrain.push({
+			x: 200 + (i * 97) % (width - 400),
+			y: 300 + i * 330,
+			r: 70 + (i % 3) * 20,
+			kind: i % 3 === 0 ? 'mud' : 'oil',
+			seed: i * 17
+		});
+	}
+
+	return {
+		id: 'outpost',
+		width,
+		height,
+		difficulty: 1.1,
+		reward: 1.2,
+		itemLevelBonus: 1,
+		palette: { ground: '#8d9772', groundDark: '#6f7858', groundLight: '#b3bc94', edge: '#4e553d' },
+		spawn,
+		obstacles,
+		decor,
+		terrain
+	};
+}
+
 const built = new Map<MapId, RaidMap>();
 
 /** The map layout; generated on first use and then shared */
 export function raidMap(id: MapId): RaidMap {
 	let map = built.get(id);
 	if (!map) {
-		map = buildMap(RECIPES[id]);
+		map = id === 'outpost' ? buildOutpost() : buildMap(RECIPES[id]);
 		built.set(id, map);
 	}
 	return map;
