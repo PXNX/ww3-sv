@@ -6,6 +6,12 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### Improved
+
+#### firewall
+
+- Add Chinese spy Alice Huang, a floating ghost leather jacket that drifts around and possesses Jensen Huang, animated character scene, and playful spy/dialogue reactions
+
 ## v1.7.1 - 2026-12-03
 
 Raid Campaign moves into Raid Zone as the Outpost campaign map

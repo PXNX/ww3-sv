@@ -2,6 +2,8 @@
 	Great Firewall: get Novideo GPU crates through four tunnels before Xi's censors sweep them.
 	Higher tiers pay more but leave more heat; waiting cools the sensors and ages the order;
 	two proxy chains slip a crate through without a trace.
+	Features Alice Huang, a Chinese spy, and Jensen Huang's ghostly leather jacket that floats around
+	and occasionally possesses him.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -20,6 +22,8 @@
 		type FirewallState
 	} from '#lib/game/firewall/state.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
+	import { guestPortrait } from '#lib/theme/cameos.js';
+	import { leaderById } from '#lib/theme/leaders.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
@@ -28,15 +32,93 @@
 
 	const KEY = ['firewall', 'score'] as const;
 	const modeName = m.mode_firewall_name();
+	const jensen = leaderById('huang');
+	const alicePortrait = guestPortrait('alice-huang');
+	const jacketSrc = '/assets/cameos/leather-jacket.svg';
 
 	let game = $state(createFirewall(createRandom(randomSeed())));
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
 	let showTutorial = $state(false);
 
+	// Ghost jacket + possession state
+	let jacket = $state({ x: 68, y: 18, rot: -8, scale: 1, possessed: false, target: 'float' as 'float' | 'jensen' });
+	let aliceLine = $state('');
+	let jensenLine = $state('');
+	let possessedMs = $state(0);
+	let floatTimer: ReturnType<typeof setInterval> | null = null;
+	let possessTimer: ReturnType<typeof setInterval> | null = null;
+	let aliceTimer: ReturnType<typeof setTimeout> | null = null;
+	let jensenTimer: ReturnType<typeof setTimeout> | null = null;
+	let possessEndTimer: ReturnType<typeof setTimeout> | null = null;
+
+	const aliceLines = () => [
+		m.firewall_alice_1(),
+		m.firewall_alice_2(),
+		m.firewall_alice_3(),
+		m.firewall_alice_4(),
+		m.firewall_alice_5(),
+		m.firewall_alice_6()
+	];
+	const jensenLines = () => [m.firewall_jensen_1(), m.firewall_jensen_2(), m.firewall_jensen_3(), m.firewall_jensen_4()];
+	const possessedLines = () => [m.firewall_possessed_1(), m.firewall_possessed_2(), m.firewall_possessed_3()];
+
+	function pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]!; }
+
+	function sayAlice(line?: string) {
+		aliceLine = line ?? pick(aliceLines());
+		if (aliceTimer) clearTimeout(aliceTimer);
+		aliceTimer = setTimeout(() => { aliceLine = ''; }, 3200);
+	}
+	function sayJensen(line?: string) {
+		jensenLine = line ?? pick(jensenLines());
+		if (jensenTimer) clearTimeout(jensenTimer);
+		jensenTimer = setTimeout(() => { jensenLine = ''; }, 3200);
+	}
+
+	function floatJacket() {
+		if (jacket.possessed) return;
+		// random float around the scene
+		jacket.x = 15 + Math.random() * 70;
+		jacket.y = 5 + Math.random() * 45;
+		jacket.rot = -18 + Math.random() * 36;
+		jacket.scale = 0.85 + Math.random() * 0.3;
+	}
+
+	function triggerPossession() {
+		if (jacket.possessed || game.status !== 'playing') return;
+		jacket.possessed = true;
+		jacket.target = 'jensen';
+		jacket.x = 18;
+		jacket.y = 8;
+		jacket.rot = 0;
+		jacket.scale = 1.05;
+		possessedMs = 2600;
+		sayJensen(pick(possessedLines()));
+		sayAlice(m.firewall_alice_possessed());
+		if (possessEndTimer) clearTimeout(possessEndTimer);
+		possessEndTimer = setTimeout(() => {
+			jacket.possessed = false;
+			jacket.target = 'float';
+			floatJacket();
+		}, possessedMs);
+	}
+
 	onMount(() => {
 		best = highscores().get(KEY);
 		showTutorial = firstPlay('firewall');
+		sayAlice(m.firewall_alice_intro());
+		floatTimer = setInterval(() => { if (!jacket.possessed) floatJacket(); }, 1800);
+		possessTimer = setInterval(() => {
+			if (!jacket.possessed && Math.random() < 0.28) triggerPossession();
+		}, 4200);
+		return () => {
+			if (floatTimer) clearInterval(floatTimer);
+			if (possessTimer) clearInterval(possessTimer);
+			if (aliceTimer) clearTimeout(aliceTimer);
+			if (jensenTimer) clearTimeout(jensenTimer);
+			if (possessEndTimer) clearTimeout(possessEndTimer);
+		};
 	});
 
 	const kindText = {
@@ -47,11 +129,19 @@
 	};
 
 	function finish(next: FirewallState) {
+		const prevSwept = game.swept.length;
 		game = next;
+		if (next.last?.outcome === 'seized') { sayAlice(m.firewall_alice_seized()); sayJensen(m.firewall_jensen_seized()); }
+		else if (next.last?.outcome === 'delivered') { sayAlice(pick(aliceLines())); if (Math.random() < 0.4) sayJensen(pick(jensenLines())); }
+		else if (next.last?.outcome === 'proxy') { sayAlice(m.firewall_alice_proxy()); }
+		else if (next.last?.outcome === 'expired') { sayAlice(m.firewall_alice_expired()); }
+		else if (next.last?.outcome === 'wait') { sayAlice(m.firewall_alice_wait()); }
 		if (next.status !== 'playing') {
 			const result = highscores().submit(KEY, next.score);
 			best = result.best;
 			isNewBest = result.isNewBest;
+			if (next.status === 'won') sayJensen(m.firewall_jensen_win());
+			else sayAlice(m.firewall_alice_lost());
 		}
 	}
 
@@ -59,142 +149,114 @@
 		if (game.status !== 'playing') return;
 		finish(send(game, lane, createRandom(randomSeed())));
 	}
-
-	function waitTurn() {
-		if (game.status !== 'playing') return;
-		finish(wait(game, createRandom(randomSeed())));
-	}
-
-	function useProxy() {
-		if (game.status !== 'playing') return;
-		finish(proxy(game, createRandom(randomSeed())));
-	}
-
+	function waitTurn() { if (game.status !== 'playing') return; finish(wait(game, createRandom(randomSeed()))); }
+	function useProxy() { if (game.status !== 'playing') return; finish(proxy(game, createRandom(randomSeed()))); }
 	function restart() {
 		game = createFirewall(createRandom(randomSeed()));
 		isNewBest = false;
+		jacket.possessed = false;
+		floatJacket();
+		sayAlice(m.firewall_alice_intro());
 	}
 </script>
 
 <GameShell title={modeName} score={game.score} {best}>
 	{#snippet actions()}
-		<button
-			type="button"
-			class="btn-chunky px-2 py-1 text-sm sm:px-3"
-			aria-label={m.firewall_tutorial_title()}
-			onclick={() => (showTutorial = true)}
-		>
+		<button type="button" class="btn-chunky px-2 py-1 text-sm sm:px-3" aria-label={m.firewall_tutorial_title()} onclick={() => (showTutorial = true)}>
 			<IconHelp class="size-4" aria-hidden="true" />
 			<span class="hidden sm:inline">{m.firewall_tutorial_title()}</span>
 		</button>
 	{/snippet}
 
 	<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
-		<p class="text-sm leading-snug" dir="auto">
-			{m.firewall_goal({ quota: QUOTA, turns: MAX_TURNS })}
-		</p>
+		<!-- Character scene: Jensen, ghost jacket, Alice spy -->
+		<div class="relative overflow-hidden rounded-[18px_10px_20px_12px] border-3 border-ink bg-gradient-to-b from-[#1a1f2e] via-[#2a2238] to-[#1f2937] p-3 shadow-[4px_4px_0_var(--color-ink)]" style="min-height: 170px;">
+			<div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(circle at 20% 30%, #7dd3fc 0, transparent 35%), radial-gradient(circle at 80% 20%, #f0c44c 0, transparent 28%), radial-gradient(circle at 60% 80%, #ef4444 0, transparent 30%);"></div>
+			<div class="relative flex items-end justify-between gap-2">
+				<!-- Jensen -->
+				<div class="relative flex w-[38%] flex-col items-center">
+					<div class="relative">
+						<img src={jensen.portrait} alt={jensen.name()} class="size-20 rounded-[18px] border-3 border-ink bg-paper object-cover shadow-[3px_3px_0_rgba(0,0,0,0.4)] sm:size-24 {jacket.possessed ? 'possessed-jensen' : ''}" width="96" height="96" />
+						{#if jacket.possessed}
+							<div class="absolute -inset-2 rounded-[22px] border-2 border-[#7dd3fc] animate-pulse opacity-80"></div>
+							<div class="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#7dd3fc] px-2 py-0.5 text-[10px] font-bold text-ink shadow">POSSESSED</div>
+						{/if}
+					</div>
+					<p class="mt-1 rounded bg-black/40 px-2 py-0.5 text-[11px] font-bold text-white" dir="auto">{jensen.name()}</p>
+					{#if jensenLine}
+						<div class="speech-bubble mt-1 max-w-[10rem] rounded-xl border-2 border-ink bg-paper p-1.5 text-[10px] font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]" dir="auto">{jensenLine}</div>
+					{/if}
+				</div>
 
-		<div
-			data-tutorial="hud"
-			class="flex flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-3 shadow-[3px_3px_0_var(--color-ink)]"
-		>
-			<div
-				class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums"
-			>
+				<!-- Floating ghost jacket -->
+				<div class="pointer-events-none absolute z-20 transition-all duration-[1600ms] ease-in-out {jacket.possessed ? 'jacket-possess' : 'jacket-float'}"
+					style="left:{jacket.x}%; top:{jacket.y}%; transform: translate(-50%, -50%) rotate({jacket.rot}deg) scale({jacket.scale});">
+					<img src={jacketSrc} alt="" class="h-16 w-20 drop-shadow-[0_0_12px_rgba(125,211,252,0.8)] sm:h-20 sm:w-24" width="96" height="80" />
+					{#if !jacket.possessed}
+						<div class="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/50 px-1.5 text-[9px] font-bold text-[#7dd3fc]">ghost jacket</div>
+					{/if}
+				</div>
+
+				<!-- Alice Huang -->
+				<div class="relative flex w-[38%] flex-col items-center">
+					<div class="relative">
+						<img src={alicePortrait} alt="Alice Huang" class="size-20 rounded-[18px] border-3 border-[#b3263a] bg-paper object-cover shadow-[3px_3px_0_rgba(179,38,58,0.5)] sm:size-24" width="96" height="96" />
+						<div class="absolute -right-1 -top-1 rounded-full bg-[#b3263a] px-1.5 py-0.5 text-[9px] font-bold text-white shadow">SPY</div>
+					</div>
+					<p class="mt-1 rounded bg-[#b3263a]/80 px-2 py-0.5 text-[11px] font-bold text-white" dir="auto">{m.firewall_alice_name()}</p>
+					{#if aliceLine}
+						<div class="speech-bubble mt-1 max-w-[10rem] rounded-xl border-2 border-[#b3263a] bg-paper p-1.5 text-[10px] font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]" dir="auto">{aliceLine}</div>
+					{/if}
+				</div>
+			</div>
+		</div>
+
+		<p class="text-sm leading-snug" dir="auto">{m.firewall_goal({ quota: QUOTA, turns: MAX_TURNS })}</p>
+
+		<div data-tutorial="hud" class="flex flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-3 shadow-[3px_3px_0_var(--color-ink)]">
+			<div class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums">
 				<span dir="auto">{m.firewall_round({ round: game.turn + 1, total: MAX_TURNS })}</span>
 				<span dir="auto">{m.firewall_delivered({ count: game.delivered, quota: QUOTA })}</span>
 				<span dir="auto">{m.firewall_proxies({ count: game.proxies })}</span>
 			</div>
-			<div
-				class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums"
-			>
+			<div class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums">
 				<span dir="auto">{m.firewall_suspicion({ value: Math.round(game.suspicion) })}</span>
 				<span>{MAX_SUSPICION}%</span>
 			</div>
-			<div
-				class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
-				role="meter"
-				aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })}
-				aria-valuemin={0}
-				aria-valuemax={MAX_SUSPICION}
-				aria-valuenow={Math.round(game.suspicion)}
-			>
+			<div class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15" role="meter" aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })} aria-valuemin={0} aria-valuemax={MAX_SUSPICION} aria-valuenow={Math.round(game.suspicion)}>
 				<div class="h-full bg-tie-red" style:width="{game.suspicion}%"></div>
 			</div>
 		</div>
 
 		{#if game.status === 'playing' && game.crate}
-			<div
-				class="sticker rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard)"
-			>
+			<div class="sticker rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard)">
 				<p class="text-lg leading-snug font-bold" dir="auto">
-					{m.firewall_crate({
-						kind: kindText[game.crate.kind](),
-						count: game.crate.size,
-						value: game.crate.points,
-						heat: game.crate.heat
-					})}
+					{m.firewall_crate({ kind: kindText[game.crate.kind](), count: game.crate.size, value: game.crate.points, heat: game.crate.heat })}
 				</p>
-				<p class="text-sm font-bold text-tie-red" dir="auto">
-					{m.firewall_ttl({ count: game.crate.ttl })}
-				</p>
+				<p class="text-sm font-bold text-tie-red" dir="auto">{m.firewall_ttl({ count: game.crate.ttl })}</p>
 			</div>
 
 			<div data-tutorial="tunnels" class="grid grid-cols-4 gap-2">
 				{#each LANE_TIERS as tier, lane (lane)}
 					{@const swept = game.swept.includes(lane)}
-					<button
-						type="button"
-						class="btn-chunky flex min-h-24 flex-col items-center justify-center gap-1 px-1 py-2 text-center {swept
-							? 'bg-tie-red text-paper'
-							: 'bg-paper'}"
-						aria-label={m.firewall_gate({
-							number: lane + 1,
-							tier,
-							heat: laneHeat(tier, game.crate.heat)
-						})}
-						onclick={() => choose(lane)}
-					>
+					<button type="button" class="btn-chunky flex min-h-24 flex-col items-center justify-center gap-1 px-1 py-2 text-center {swept ? 'bg-tie-red text-paper' : 'bg-paper'}" aria-label={m.firewall_gate({ number: lane + 1, tier, heat: laneHeat(tier, game.crate.heat) })} onclick={() => choose(lane)}>
 						<span class="font-display text-lg font-bold">{lane + 1}</span>
 						<span class="text-xs">{m.firewall_tier({ tier })}</span>
 						<span class="text-xs">+{laneHeat(tier, game.crate.heat)}</span>
-						{#if swept}
-							<span class="rounded border border-current px-1 text-[10px] font-bold">
-								{m.firewall_scan()}
-							</span>
-						{/if}
+						{#if swept}<span class="rounded border border-current px-1 text-[10px] font-bold">{m.firewall_scan()}</span>{/if}
 					</button>
 				{/each}
 			</div>
 
 			<div class="grid grid-cols-2 gap-2">
-				<button
-					type="button"
-					data-tutorial="wait"
-					class="btn-chunky bg-khaki px-2 py-2 text-xs"
-					onclick={waitTurn}
-				>
-					{m.firewall_wait()}
-				</button>
-				<button
-					type="button"
-					data-tutorial="proxy"
-					class="btn-chunky bg-sky px-2 py-2 text-xs"
-					disabled={game.proxies <= 0}
-					onclick={useProxy}
-				>
-					{m.firewall_proxy({ count: game.proxies })}
-				</button>
+				<button type="button" data-tutorial="wait" class="btn-chunky bg-khaki px-2 py-2 text-xs" onclick={waitTurn}>{m.firewall_wait()}</button>
+				<button type="button" data-tutorial="proxy" class="btn-chunky bg-sky px-2 py-2 text-xs" disabled={game.proxies <= 0} onclick={useProxy}>{m.firewall_proxy({ count: game.proxies })}</button>
 			</div>
 
 			{#if game.last}
 				<p class="text-center text-sm font-bold" dir="auto" aria-live="polite">
 					{#if game.last.outcome === 'delivered'}
-						{m.firewall_last_delivered({
-							lane: game.last.lane + 1,
-							points: game.last.points,
-							heat: game.last.heat
-						})}
+						{m.firewall_last_delivered({ lane: game.last.lane + 1, points: game.last.points, heat: game.last.heat })}
 					{:else if game.last.outcome === 'seized'}
 						{m.firewall_last_seized({ lane: game.last.lane + 1 })}
 					{:else if game.last.outcome === 'expired'}
@@ -207,27 +269,45 @@
 				</p>
 			{/if}
 		{:else}
-			<div
-				class="sticker flex flex-col gap-3 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-5 shadow-(--shadow-hard)"
-			>
-				<h2 class="font-display text-2xl font-bold" dir="auto">
-					{game.status === 'won' ? m.firewall_result_win({ quota: QUOTA }) : m.firewall_result_lose()}
-				</h2>
+			<div class="sticker flex flex-col gap-3 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-5 shadow-(--shadow-hard)">
+				<h2 class="font-display text-2xl font-bold" dir="auto">{game.status === 'won' ? m.firewall_result_win({ quota: QUOTA }) : m.firewall_result_lose()}</h2>
 				{#if isNewBest}
 					<p class="text-sm font-bold text-khaki" dir="auto">{m.game_best()}: {best}</p>
 				{/if}
-				<button type="button" class="btn-chunky bg-explosion-yellow px-4 py-2" onclick={restart}>
-					{m.firewall_restart()}
-				</button>
+				<button type="button" class="btn-chunky bg-explosion-yellow px-4 py-2" onclick={restart}>{m.firewall_restart()}</button>
 			</div>
 		{/if}
 	</section>
 </GameShell>
 
-<InteractiveTutorial
-	open={showTutorial}
-	title={m.firewall_tutorial_title()}
-	steps={tutorialSteps()}
-	closeLabel={m.firewall_tutorial_close()}
-	onclose={() => (showTutorial = false)}
-/>
+<InteractiveTutorial open={showTutorial} title={m.firewall_tutorial_title()} steps={tutorialSteps()} closeLabel={m.firewall_tutorial_close()} onclose={() => (showTutorial = false)} />
+
+<style>
+	.jacket-float {
+		animation: jacket-float 2.8s ease-in-out infinite alternate;
+		filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.7));
+	}
+	.jacket-possess {
+		filter: drop-shadow(0 0 18px rgba(125, 211, 252, 1));
+		z-index: 30;
+	}
+	.possessed-jensen {
+		animation: possessed-shake 0.18s linear infinite alternate;
+		filter: saturate(1.4) drop-shadow(0 0 10px rgba(125, 211, 252, 0.9));
+	}
+	.speech-bubble {
+		animation: pop-in 180ms ease-out;
+	}
+	@keyframes jacket-float {
+		from { margin-top: 0px; }
+		to { margin-top: -10px; }
+	}
+	@keyframes possessed-shake {
+		from { transform: rotate(-1.5deg) translateY(0); }
+		to { transform: rotate(1.5deg) translateY(-1px); }
+	}
+	@keyframes pop-in {
+		from { opacity: 0; transform: scale(0.92); }
+		to { opacity: 1; transform: scale(1); }
+	}
+</style>

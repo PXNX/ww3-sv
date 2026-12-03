@@ -184,7 +184,7 @@ export function cameoPortrait(id: CameoId): string {
 
 /** Guests that appear inside a mode or on the start screen rather than on the game-over roster */
 export type GuestId =
-	'vance' | 'kim' | 'maduro' | 'zuckerberg' | 'huang' | 'altman' | 'musk' | 'amodei';
+	'vance' | 'kim' | 'maduro' | 'zuckerberg' | 'huang' | 'altman' | 'musk' | 'amodei' | 'alice-huang';
 
 /** Add a guest here once its portrait is in static/assets/cameos/<id>.svg */
 const SUPPLIED_GUESTS: readonly GuestId[] = [
@@ -195,7 +195,8 @@ const SUPPLIED_GUESTS: readonly GuestId[] = [
 	'huang',
 	'altman',
 	'musk',
-	'amodei'
+	'amodei',
+	'alice-huang'
 ];
 
 export function guestPortrait(id: GuestId): string {
@@ -214,7 +215,8 @@ const GUEST_FLAGS: Record<GuestId, string> = {
 	huang: 'novideo',
 	altman: 'openai',
 	musk: 'spacex',
-	amodei: 'anthropic'
+	amodei: 'anthropic',
+	'alice-huang': 'cn'
 };
 
 export function guestFlag(id: GuestId): string {
