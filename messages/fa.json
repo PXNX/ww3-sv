@@ -4861,7 +4861,7 @@
 	"admin_this_game": "در این بازی",
 	"admin_ads_unavailable": "سرور تبلیغات اکنون در دسترس نیست.",
 	"admin_generated": "به‌روز تا {time}",
-	"mode_story_name": "Raidzone",
+	"mode_story_name": "حالت داستانی",
 	"mode_story_description": "Answer radio calls from three commanders, complete the daily campaign and unlock a Raid Zone supply drop.",
 	"story_progress": "{done}/{total} calls answered",
 	"story_call_label": "Call {current} of {total}",
