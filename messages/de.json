@@ -4861,7 +4861,7 @@
 	"admin_this_game": "In diesem Spiel",
 	"admin_ads_unavailable": "Der Anzeigen-Server ist gerade nicht erreichbar.",
 	"admin_generated": "Stand {time}",
-	"mode_story_name": "Raidzone",
+	"mode_story_name": "Story-Modus",
 	"mode_story_description": "Beantworte Funkrufe von drei Kommandanten, schließe die tägliche Kampagne ab und schalte einen Raid-Zone-Versorgungspaket frei.",
 	"story_progress": "{done}/{total} Rufe beantwortet",
 	"story_call_label": "Ruf {current} von {total}",
