@@ -20,7 +20,7 @@ export const WAIT_COOL = 16;
 export const SEIZED_SUSPICION = 26;
 export const EXPIRED_SUSPICION = 12;
 
-export type CrateKind = 'a100' | 'h100' | 'blackwell' | 'gaming';
+export type CrateKind = 'a100' | 'h100' | 'blackwell' | 'gaming' | 'temu' | 'tiktok' | 'winnie';
 
 export interface Crate {
 	kind: CrateKind;
@@ -54,12 +54,15 @@ interface CrateSpec {
 	heat: number;
 }
 
-/** Blackwell is the big prize: few crates, lots of heat */
+/** Blackwell is the big prize: few crates, lots of heat. Temu is cheap bait, TikTok is contraband data, Winnie is dangerously banned. */
 const CRATES: readonly { item: CrateSpec; weight: number }[] = [
 	{ item: { kind: 'a100', size: 1, points: 12, heat: 5 }, weight: 4 },
 	{ item: { kind: 'gaming', size: 1, points: 10, heat: 3 }, weight: 3 },
 	{ item: { kind: 'h100', size: 2, points: 22, heat: 9 }, weight: 4 },
-	{ item: { kind: 'blackwell', size: 3, points: 38, heat: 14 }, weight: 2 }
+	{ item: { kind: 'blackwell', size: 3, points: 38, heat: 14 }, weight: 2 },
+	{ item: { kind: 'temu', size: 2, points: 8, heat: 2 }, weight: 3 },
+	{ item: { kind: 'tiktok', size: 1, points: 16, heat: 7 }, weight: 3 },
+	{ item: { kind: 'winnie', size: 1, points: 30, heat: 18 }, weight: 1 }
 ];
 
 const clamp = (value: number) => Math.min(MAX_SUSPICION, Math.max(0, value));
