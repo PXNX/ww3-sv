@@ -62,8 +62,8 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 #### meatgrinder
 
-- A new gate-running game: pick blue gates that add or multiply soldiers, dodge red ones that
-  subtract or divide, then grind through the Soviet waves that charge after every gate
+- A 3-lane defense game: Soviet soldiers march down toward your base, and you send your ready
+  soldiers up through gates that add, multiply, subtract, or divide them to hold the line
 
 #### avatar
 
