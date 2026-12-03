@@ -25,6 +25,15 @@
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let wrap: HTMLDivElement | undefined = $state();
 	let raf: number | null = null;
+	let particles: { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; r: number }[] = [];
+	let shakeMs = 0;
+	let shakeX = 0;
+	let shakeY = 0;
+	let prevKills = 0;
+	let prevBaseHp = BASE_HP;
+	let prevWave = 1;
+	let waveBannerMs = 0;
+	let lastFrame = 0;
 
 	onMount(() => {
 		game.loadBest();
@@ -89,12 +98,76 @@
 		}
 		const ctx = c.getContext('2d');
 		if (!ctx) return;
-		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		ctx.clearRect(0, 0, cssW, cssH);
+		const now = performance.now();
+		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
+		lastFrame = now;
+
+		// juice: detect state changes
+		if (game.status === 'ready') {
+			prevKills = game.kills; prevBaseHp = game.baseHp; prevWave = game.wave;
+			particles = []; shakeMs = 0; waveBannerMs = 0;
+		}
+		if (game.kills > prevKills) {
+			const gained = Math.min(12, game.kills - prevKills);
+			for (let i = 0; i < gained * 2; i++) {
+				const lane = Math.floor(Math.random() * LANES);
+				const pad = 10;
+				const laneW = (cssW - pad * 2) / LANES;
+				particles.push({
+					x: pad + lane * laneW + laneW / 2 + (Math.random() - 0.5) * laneW * 0.6,
+					y: cssH * (0.25 + Math.random() * 0.45),
+					vx: (Math.random() - 0.5) * 90,
+					vy: (Math.random() - 0.8) * 90,
+					life: 450 + Math.random() * 350,
+					max: 450 + Math.random() * 350,
+					color: Math.random() < 0.5 ? '#f5c83a' : '#ff7a5a',
+					r: 1.5 + Math.random() * 2.5
+				});
+			}
+		}
+		if (game.baseHp < prevBaseHp) {
+			shakeMs = 320;
+			for (let i = 0; i < 18; i++) {
+				particles.push({
+					x: cssW * (0.2 + Math.random() * 0.6),
+					y: cssH * 0.93,
+					vx: (Math.random() - 0.5) * 120,
+					vy: -40 - Math.random() * 120,
+					life: 500 + Math.random() * 300,
+					max: 500 + Math.random() * 300,
+					color: Math.random() < 0.5 ? '#d94f4f' : '#f5c83a',
+					r: 2 + Math.random() * 3
+				});
+			}
+		}
+		if (game.wave > prevWave && game.status === 'playing') {
+			waveBannerMs = 1400;
+		}
+		prevKills = game.kills;
+		prevBaseHp = game.baseHp;
+		prevWave = game.wave;
+
+		if (shakeMs > 0) {
+			shakeMs -= dt;
+			const m = (shakeMs / 320) * 4;
+			shakeX = (Math.random() - 0.5) * m;
+			shakeY = (Math.random() - 0.5) * m;
+		} else { shakeX = 0; shakeY = 0; }
+		if (waveBannerMs > 0) waveBannerMs -= dt;
+		particles = particles.filter((p) => {
+			p.life -= dt;
+			p.x += (p.vx * dt) / 1000;
+			p.y += (p.vy * dt) / 1000;
+			p.vy += 120 * dt / 1000;
+			return p.life > 0;
+		});
+
+		ctx.setTransform(dpr, 0, 0, dpr, shakeX * dpr, shakeY * dpr);
+		ctx.clearRect(-10, -10, cssW + 20, cssH + 20);
 
 		// background overlay (image is on container)
 		ctx.fillStyle = 'rgba(20, 18, 12, 0.35)';
-		ctx.fillRect(0, 0, cssW, cssH);
+		ctx.fillRect(-10, -10, cssW + 20, cssH + 20);
 
 		const pad = 10;
 		const laneW = (cssW - pad * 2) / LANES;
@@ -161,6 +234,33 @@
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
 			ctx.fillText(String(u.hp), x, y);
+		}
+
+		// particles
+		for (const p of particles) {
+			ctx.globalAlpha = Math.max(0, p.life / p.max);
+			ctx.fillStyle = p.color;
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.globalAlpha = 1;
+
+		// wave banner
+		if (waveBannerMs > 0) {
+			const t = waveBannerMs / 1400;
+			const a = t > 0.7 ? (1 - t) / 0.3 : t < 0.15 ? t / 0.15 : 1;
+			ctx.globalAlpha = Math.max(0, Math.min(1, a)) * 0.95;
+			ctx.fillStyle = '#f5c83a';
+			ctx.strokeStyle = '#1b1b1b';
+			ctx.lineWidth = 4;
+			ctx.font = 'bold 34px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			const txt = `WAVE ${game.wave}`;
+			ctx.strokeText(txt, cssW / 2, cssH * 0.28);
+			ctx.fillText(txt, cssW / 2, cssH * 0.28);
+			ctx.globalAlpha = 1;
 		}
 
 		// base HP
