@@ -22,7 +22,7 @@
 		type FirewallState
 	} from '#lib/game/firewall/state.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
-	import { guestPortrait } from '#lib/theme/cameos.js';
+	import { cameoPortrait, guestPortrait } from '#lib/theme/cameos.js';
 	import { leaderById } from '#lib/theme/leaders.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';
@@ -125,17 +125,30 @@
 		a100: m.firewall_kind_a100,
 		gaming: m.firewall_kind_gaming,
 		h100: m.firewall_kind_h100,
-		blackwell: m.firewall_kind_blackwell
+		blackwell: m.firewall_kind_blackwell,
+		temu: m.firewall_kind_temu,
+		tiktok: m.firewall_kind_tiktok,
+		winnie: m.firewall_kind_winnie
 	};
 
 	function finish(next: FirewallState) {
-		const prevSwept = game.swept.length;
+		const prevCrate = game.crate;
 		game = next;
-		if (next.last?.outcome === 'seized') { sayAlice(m.firewall_alice_seized()); sayJensen(m.firewall_jensen_seized()); }
-		else if (next.last?.outcome === 'delivered') { sayAlice(pick(aliceLines())); if (Math.random() < 0.4) sayJensen(pick(jensenLines())); }
-		else if (next.last?.outcome === 'proxy') { sayAlice(m.firewall_alice_proxy()); }
-		else if (next.last?.outcome === 'expired') { sayAlice(m.firewall_alice_expired()); }
-		else if (next.last?.outcome === 'wait') { sayAlice(m.firewall_alice_wait()); }
+		if (next.last?.outcome === 'seized') {
+			if (prevCrate?.kind === 'winnie') { sayAlice(m.firewall_xi_seized()); sayJensen(m.firewall_jensen_seized()); }
+			else { sayAlice(m.firewall_alice_seized()); sayJensen(m.firewall_jensen_seized()); }
+		} else if (next.last?.outcome === 'delivered') {
+			if (prevCrate?.kind === 'winnie') { sayAlice(m.firewall_xi_winnie_delivered()); if (Math.random() < 0.5) sayJensen(pick(jensenLines())); }
+			else if (prevCrate?.kind === 'tiktok') { sayAlice(m.firewall_tiktok_delivered()); if (Math.random() < 0.35) sayJensen(pick(jensenLines())); }
+			else if (prevCrate?.kind === 'temu') { sayAlice(m.firewall_temu_delivered()); if (Math.random() < 0.25) sayJensen(pick(jensenLines())); }
+			else { sayAlice(pick(aliceLines())); if (Math.random() < 0.4) sayJensen(pick(jensenLines())); }
+		} else if (next.last?.outcome === 'proxy') {
+			sayAlice(m.firewall_alice_proxy());
+		} else if (next.last?.outcome === 'expired') {
+			sayAlice(m.firewall_alice_expired());
+		} else if (next.last?.outcome === 'wait') {
+			sayAlice(m.firewall_alice_wait());
+		}
 		if (next.status !== 'playing') {
 			const result = highscores().submit(KEY, next.score);
 			best = result.best;
@@ -234,6 +247,20 @@
 					{m.firewall_crate({ kind: kindText[game.crate.kind](), count: game.crate.size, value: game.crate.points, heat: game.crate.heat })}
 				</p>
 				<p class="text-sm font-bold text-tie-red" dir="auto">{m.firewall_ttl({ count: game.crate.ttl })}</p>
+				{#if game.crate.kind === 'winnie'}
+					<div class="mt-2 flex items-center gap-2 rounded-[10px_6px_12px_8px] border-2 border-tie-red bg-tie-red/10 p-2">
+						<img src={cameoPortrait('xi')} alt={m.firewall_xi_name()} class="size-10 rounded-full border-2 border-ink object-cover" width="40" height="40" />
+						<p class="text-xs font-bold text-tie-red" dir="auto">🐻 {m.firewall_xi_winnie()}</p>
+					</div>
+				{:else if game.crate.kind === 'tiktok'}
+					<div class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-black px-2 py-1.5 text-xs font-bold text-white" dir="auto">
+						♪ TikTok — censors are scrolling...
+					</div>
+				{:else if game.crate.kind === 'temu'}
+					<div class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-[#f97316]/20 px-2 py-1.5 text-xs font-bold text-ink" dir="auto">
+						🛒 Temu — suspiciously cheap, suspiciously orange.
+					</div>
+				{/if}
 			</div>
 
 			<div data-tutorial="tunnels" class="grid grid-cols-4 gap-2">
