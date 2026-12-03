@@ -11,6 +11,11 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 #### firewall
 
 - Add Chinese spy Alice Huang, a floating ghost leather jacket that drifts around and possesses Jensen Huang, animated character scene, and playful spy/dialogue reactions
+- Add an atmospheric cyber background image
+
+#### meatgrinder
+
+- Add an atmospheric battlefield background image
 
 ## v1.7.1 - 2026-12-03
 
