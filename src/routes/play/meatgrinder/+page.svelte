@@ -34,6 +34,7 @@
 	let prevWave = 1;
 	let waveBannerMs = 0;
 	let lastFrame = 0;
+	let hurtCount = $state(0);
 
 	onMount(() => {
 		game.loadBest();
@@ -127,6 +128,7 @@
 		}
 		if (game.baseHp < prevBaseHp) {
 			shakeMs = 320;
+			hurtCount += 1;
 			for (let i = 0; i < 18; i++) {
 				particles.push({
 					x: cssW * (0.2 + Math.random() * 0.6),
@@ -317,6 +319,11 @@
 		{:else}
 			<div class="relative overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)]" style="height: min(62vh, 520px); background-image: url('/assets/backgrounds/meatgrinder.svg'); background-size: cover; background-position: center;" bind:this={wrap} data-tutorial="field">
 				<canvas bind:this={canvas} class="absolute inset-0 h-full w-full" aria-label={m.mode_meatgrinder_name()}></canvas>
+				{#key hurtCount}
+					{#if hurtCount > 0 && game.status === 'playing'}
+						<div class="hurt pointer-events-none absolute inset-0 border-8 border-tie-red"></div>
+					{/if}
+				{/key}
 				{#if game.status === 'paused'}
 					<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/55 text-paper">
 						<p class="font-display text-2xl font-bold">{m.game_paused()}</p>
@@ -348,3 +355,9 @@
 </GameOverModal>
 
 <InteractiveTutorial open={showTutorial} title={m.meatgrinder_tutorial_title()} steps={tutorialSteps()} closeLabel={m.meatgrinder_tutorial_close()} onclose={() => (showTutorial = false)} />
+
+<style>
+	.hurt { animation: hurt 420ms ease-out forwards; }
+	@keyframes hurt { from { opacity: 0.85; } to { opacity: 0; } }
+	@media (prefers-reduced-motion: reduce) { .hurt { animation-duration: 1ms; } }
+</style>
