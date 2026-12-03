@@ -6,50 +6,189 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### Improved
+## v1.7.0 - 2026-12-03
+
+Raid Campaign: walkable linear story missions on a raid map
+
+### New
+#### meatgrinder
+- A 3-lane defense game: Soviet soldiers march down toward your base, and you send your ready soldiers up through gates that add, multiply, subtract, or divide them to hold the line
+- Add Meat Grinder gate-run game
+
+#### avatar
+- Gift unlocked cosmetics to friends: your own agent carries the parcel to them in a little animation; a shareable link works for anyone, and the bot credits the look once per account
+- Four free cosmetics from gift codes: `FLAMINGO` (a full pink flamingo suit), `SKY`, `ORANGE` and `SLATE` shirt colours
+- Every game now opens at least one agent cosmetic when you play it, and the catalogue starts with only a small basic set unlocked
+- Add halo, cowboy hat, star eyes, beard and clown nose looks
+- Unlock looks by best score and sell three new ones for Stars
+- Draw the flamingo suit and gate most options behind play
+- Gift cosmetics to friends with an animated delivery
+- Make the worn look react on result sheets
+
+#### alignment
+- Recalibration charges, a visible model mood and a streak bonus for steady answers
+- A new AI-control game: reward precise, creative or pleasing answers across eight prompts and keep the model helpful without letting it drift
+- Dario Amodei joins as an Anthropic guest, very serious about safety and even more serious about the invoice
+- Add AI reward-tuning game for Altman and Amodei
+- Give Amodei a voice on the result sheet and add the preview
+- Add model mood, recalibration and streak bonus
+
+#### gpugrid
+- Emergency coolant charges that drop the heat on every rack
+- A new Novideo scheduling game: send compute jobs to three racks, keeping them cool enough to avoid three thermal alarms
+- Add Novideo GPU scheduling game
+- Add emergency coolant charges
+
+#### feedtuner
+- Fact-checks that trade reach for a much bigger drop in outrage
+- A new Meta ranking game: promote, hold or demote posts while keeping reach up and outrage down
+- Add Meta feed ranking game
+- Add fact-checks that trade reach for calm
+
+#### modelhearing
+- A filibuster action that talks a witness down without spending a briefing
+- A new hearing game: Amodei argues to ban Chinese AI models while Huang, dating a Chinese spy, demands unlimited access; spend five briefings to hold the policy dial in the compromise band
+- Add the Amodei versus Huang Chinese-model hearing game
+- Add a filibuster action
+
+#### shop
+- A `PRO6M` gift code that grants six months of Pro and five revival tokens once per Telegram account, redeemable from a bot link, a Mini App link or the supply depot
+- Pro players get a warm gold wash and a slow sheen on the page, and the gift confirmation names the exact date Pro runs to
+- Redeem the Pro gift code through the account and show the result
+- Show the Pro gift duration and give Pro players a gold sheen
+- Unify wallet strip and add result-sheet hints
+- Surface starter pack, pro gifts and the weekly deal
+
+#### warroom
+- Pro grants a second council directive every day, so a campaign can move faster without changing what a directive costs
+- Give Pro a second council directive each day
+
+#### fleethunt
+- Pro adds a few extra shots and one more sonar scan to each day's supply, so a hunt lasts longer
+- Give Pro extra daily ammo and a scan
+
+#### convoy
+- Ship choice before a run: the tanker is balanced, the corvette trades a heart for speed and a narrower silhouette, and the tug is slow but efficient and starts with an escort
+- Add ship classes with distinct hull, speed and fuel traits
+
+#### balloon
+- Photos are now scored on altitude, framing and weather, shown after each snap, so lining up a good shot pays more than a drive-by
+- A forecast strip before launch shows the first two wind patterns to help plan the climb
+- Score photo composition and show a wind forecast
+
+#### vault
+- A heist timer: the vault locks when time runs out even with hearts left; matches buy time, the bonus pair buys more, and mismatches cost it
+- The banker glances towards the side of the grid hiding the gold-and-cheese pair until it is found
+- Add heist timer and a banker glance toward the bonus pair
+
+#### tycoon
+- Delivery contracts: a time-limited barrel target that pays a cash reward and a small permanent output bonus, offered again after each run
+- Pro extends away-time earnings to a 24-hour shift credited at full speed
+- The bank now shows the active contract's progress and time, and toasts announce new, completed and missed contracts
+- Add time-limited delivery contracts with a permanent output bonus
+- Give Pro a 24-hour full-speed offline shift
+
+#### beachhead
+- Squad synergies: boats carrying complementary troops hit harder — combined arms, fire support, field medics and breach-and-clear — with the active ones listed in the landing party sheet
+- Add squad synergies that boost complementary landing troops
+
+#### maze
+- Add breadcrumb trail and blocked-move feedback
+
+#### merge
+- Add three scored run objectives
+
+#### slice
+- Add formation volleys in later waves
+
+#### bot
+- Add PRO6M gift code granting six months of Pro
+- Add five revival tokens to the PRO6M gift and report its end date
+- Record and claim cosmetic gifts, with start-link support
+- Add starter pack, pro gifts and a fixed weekly cosmetic deal
+
+#### theme
+- Add Amodei as an Anthropic guest with portrait and flag
+
+#### killswitch
+- Add swarm relay chains that drop a whole group with one cut
+
+#### recon
+- Reward corroborated strikes and penalise reckless shots
+
+#### bordershift
+- Add queue control that buys patience on correct calls
+
+#### suez
+- Add a tide cycle that changes pull strength and queue growth
+
+#### whack
+- Add follow-up chains with a bonus for the second card
+
+#### assets
+- WebP mascot, stickers and emoji packs
+
+#### dome
+- Add swift and heavy interceptor types
+
+#### hackers
+- Add proxy hops that buy back trace
+- Add casebook story, epilogues and cast mail
+
+#### leakpatrol
+- Spread flood water into adjacent rooms
 
 #### falklands
+- Add reconnaissance sorties that soften hazard damage
 
+#### purrpentagram
+- Give the cats a tiny AI-lab brand mark on their rear
+- Add lookalikes, relational clues and story epilogues
+
+#### giftcode
+- Add four free cosmetics including the flamingo suit
+
+#### preview
+- Capture card screenshots for the four AI modes
+
+#### home
+- Add one-tap Continue for the last played game
+
+#### story
+- Add daily story campaign mode
+
+#### firewall
+- Add Great Firewall GPU smuggling mode
+
+#### raidcampaign
+- Add linear story raid campaign mode
+
+### Improved
+#### falklands
 - Two reconnaissance sorties: the next few zones are scouted and hazard damage is halved
 
 #### leakpatrol
-
 - Floods now push water into neighbouring rooms, so one lost room puts the next one at risk
 
 #### hackers
-
-- Three proxy hops per contract: burn one to knock 18 points off the trace meter when the firewall
-  is closing in
+- Three proxy hops per contract: burn one to knock 18 points off the trace meter when the firewall is closing in
 
 #### dome
-
-- Three selectable interceptors: a fast one for late leakers, a heavy one with a wide blast for
-  clusters (costing two rounds), and the balanced standard shot
+- Three selectable interceptors: a fast one for late leakers, a heavy one with a wide blast for clusters (costing two rounds), and the balanced standard shot
 
 #### whack
-
-- Follow-up chains: every third hit queues one more talking head in the same podium a moment later,
-  worth a bonus if you catch it before the statement ends
+- Follow-up chains: every third hit queues one more talking head in the same podium a moment later, worth a bonus if you catch it before the statement ends
 
 #### suez
-
-- A slow tide cycle: at high water the wedged ship moves more easily but the waiting queue grows
-  faster; at low water the queue eases off
+- A slow tide cycle: at high water the wedged ship moves more easily but the waiting queue grows faster; at low water the queue eases off
 
 #### bordershift
-
-- A queue-control meter: correct calls give the post more nerve and the next convoy waits longer;
-  wrong calls cost control and speed the queue up
+- A queue-control meter: correct calls give the post more nerve and the next convoy waits longer; wrong calls cost control and speed the queue up
 
 #### recon
-
-- Strikes backed by more sensor readings now pay a bonus; firing at an unread contact is reckless
-  and raises escalation
-
-### Improved
+- Strikes backed by more sensor readings now pay a bonus; firing at an unread contact is reckless and raises escalation
 
 #### home
-
 - A single one-tap Continue button on the start screen, with the last game's icon, opens the game you played last
 - A single wallet strip in the supply depot (coins, revives and ads left), with Pro kept to its own card
 - A short "why did that happen?" hint on lost result sheets, chosen by the game's play style
@@ -58,101 +197,30 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 - One cosmetic every week at a fixed 30% discount, with the price set by the bot
 - Your own agent appears on the result sheet: the worn look sparkles on a win and droops on a loss
 
-### New
+### Fixed
+#### shop
+- Distinguish bot failures from unknown gift codes
+
+#### bot
+- Stack the Pro gift on top of an active subscription
+
+#### home
+- Keep one Continue button and show the game's icon
+
+#### chess
+- A bare Putin king can no longer escape with a draw
+
+#### hackers
+- Add casebook mail thread and lore wiring
+
+#### story,purrpentagram
+- Restore missing i18n keys and rename story back to Raidzone
 
 #### meatgrinder
+- Redesign as 3-lane soviet defense with gates
 
-- A 3-lane defense game: Soviet soldiers march down toward your base, and you send your ready
-  soldiers up through gates that add, multiply, subtract, or divide them to hold the line
-
-#### avatar
-
-- Gift unlocked cosmetics to friends: your own agent carries the parcel to them in a little
-  animation; a shareable link works for anyone, and the bot credits the look once per account
-- Four free cosmetics from gift codes: `FLAMINGO` (a full pink flamingo suit), `SKY`, `ORANGE` and
-  `SLATE` shirt colours
-- Every game now opens at least one agent cosmetic when you play it, and the catalogue starts with
-  only a small basic set unlocked
-
-#### alignment
-
-- Recalibration charges, a visible model mood and a streak bonus for steady answers
-
-#### gpugrid
-
-- Emergency coolant charges that drop the heat on every rack
-
-#### feedtuner
-
-- Fact-checks that trade reach for a much bigger drop in outrage
-
-#### modelhearing
-
-- A filibuster action that talks a witness down without spending a briefing
-- A new hearing game: Amodei argues to ban Chinese AI models while Huang, dating a Chinese spy,
-  demands unlimited access; spend five briefings to hold the policy dial in the compromise band
-
-#### alignment
-
-- A new AI-control game: reward precise, creative or pleasing answers across eight prompts and keep
-  the model helpful without letting it drift
-- Dario Amodei joins as an Anthropic guest, very serious about safety and even more serious about
-  the invoice
-
-#### gpugrid
-
-- A new Novideo scheduling game: send compute jobs to three racks, keeping them cool enough to
-  avoid three thermal alarms
-
-#### feedtuner
-
-- A new Meta ranking game: promote, hold or demote posts while keeping reach up and outrage down
-
-#### shop
-
-- A `PRO6M` gift code that grants six months of Pro and five revival tokens once per Telegram
-  account, redeemable from a bot link, a Mini App link or the supply depot
-- Pro players get a warm gold wash and a slow sheen on the page, and the gift confirmation names the
-  exact date Pro runs to
-
-#### warroom
-
-- Pro grants a second council directive every day, so a campaign can move faster without changing
-  what a directive costs
-
-#### fleethunt
-
-- Pro adds a few extra shots and one more sonar scan to each day's supply, so a hunt lasts longer
-
-#### convoy
-
-- Ship choice before a run: the tanker is balanced, the corvette trades a heart for speed and a
-  narrower silhouette, and the tug is slow but efficient and starts with an escort
-
-#### balloon
-
-- Photos are now scored on altitude, framing and weather, shown after each snap, so lining up a
-  good shot pays more than a drive-by
-- A forecast strip before launch shows the first two wind patterns to help plan the climb
-
-#### vault
-
-- A heist timer: the vault locks when time runs out even with hearts left; matches buy time, the
-  bonus pair buys more, and mismatches cost it
-- The banker glances towards the side of the grid hiding the gold-and-cheese pair until it is found
-
-#### tycoon
-
-- Delivery contracts: a time-limited barrel target that pays a cash reward and a small permanent
-  output bonus, offered again after each run
-- Pro extends away-time earnings to a 24-hour shift credited at full speed
-- The bank now shows the active contract's progress and time, and toasts announce new, completed
-  and missed contracts
-
-#### beachhead
-
-- Squad synergies: boats carrying complementary troops hit harder — combined arms, fire support,
-  field medics and breach-and-clear — with the active ones listed in the landing party sheet
+#### story
+- Restore Story Mode name to avoid Raid Zone confusion
 
 ## v1.6.0 - 2026-11-28
 
