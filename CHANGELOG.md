@@ -60,11 +60,6 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ### New
 
-#### raidcampaign
-
-- Raid Campaign mode: walk a top-down raid map through six linear story missions, meet Zelensky,
-  Merz, and Musk in order, answer their radio calls, and fight through each combat encounter
-
 #### meatgrinder
 
 - A 3-lane defense game: Soviet soldiers march down toward your base, and you send your ready
