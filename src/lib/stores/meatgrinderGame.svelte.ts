@@ -100,7 +100,11 @@ export class MeatGrinderGame {
 		const now = performance.now();
 		const dt = Math.min(50, now - this.#last);
 		this.#last = now;
+		const prevKills = this.#state.kills;
+		const prevWave = this.#state.wave;
 		this.#state = tick(this.#state, dt, this.#random);
+		if (this.#state.kills > prevKills) soundManager().play('pop');
+		if (this.#state.wave > prevWave) soundManager().play('chime');
 		this.#sync();
 		if (this.#state.status === 'over') {
 			this.#finish();
