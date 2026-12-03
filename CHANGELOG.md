@@ -14,6 +14,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 - Winnie crates attract an extra censor sweep while on the board
 - Add floating score pop on delivery
 - Scale ghost-jacket possession and suspicion danger pulse with rising suspicion
+- Add haptic feedback for crate outcomes
 
 #### meatgrinder
 
@@ -21,6 +22,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 - Add kill and wave-clear sound cues
 - Grant bonus soldiers on wave clear
 - Add floating wave-clear score pop
+- Add haptic feedback for combat events
 
 #### whack
 
@@ -52,6 +54,10 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 - Add crash screen shake
 
 #### runcomrade
+
+- Add screen shake on hurt for stronger hit feedback
+
+#### raid
 
 - Add screen shake on hurt for stronger hit feedback
 
