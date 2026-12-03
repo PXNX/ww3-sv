@@ -85,7 +85,6 @@ export type ModeId =
 	| 'maple'
 	| 'rareearth'
 	| 'raid'
-	| 'raidcampaign'
 	| 'fleethunt'
 	| 'redsquare'
 	| 'petrobras'
@@ -473,16 +472,6 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['zelensky', 'putin'],
 		name: m.mode_raid_name,
 		description: m.mode_raid_description
-	},
-	{
-		id: 'raidcampaign',
-		status: 'playable',
-		href: '/play/raidcampaign',
-		icon: IconMap,
-		tileClass: 'bg-banner-slate',
-		leaders: ['zelensky', 'merz', 'musk'],
-		name: m.mode_raidcampaign_name,
-		description: m.mode_raidcampaign_description
 	},
 	{
 		id: 'fleethunt',
