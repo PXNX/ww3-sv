@@ -48,7 +48,6 @@ import IconTerminal from '~icons/lucide/terminal';
 import IconMap from '~icons/lucide/map';
 import IconTreePalm from '~icons/lucide/tree-palm';
 import IconBookOpen from '~icons/lucide/book-open';
-import IconBookOpen from '~icons/lucide/book-open';
 import IconBrickWall from '~icons/lucide/brick-wall';
 
 export type ModeId =

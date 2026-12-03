@@ -546,6 +546,27 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		value: '#f39c12',
 		// Playing modelhearing opens one more piece for the agent
 		requirement: { kind: 'game', modes: ['modelhearing'] }
+	},
+	{
+		id: 'play-firewall',
+		part: 'hairColor',
+		value: '#7f1d1d',
+		// Playing firewall opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['firewall'] }
+	},
+	{
+		id: 'play-story',
+		part: 'hairColor',
+		value: '#34495e',
+		// Playing story opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['story'] }
+	},
+	{
+		id: 'play-meatgrinder',
+		part: 'hairColor',
+		value: '#8b0000',
+		// Playing meatgrinder opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['meatgrinder'] }
 	}
 ];
 
