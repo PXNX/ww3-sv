@@ -83,6 +83,7 @@ import {
 	type Upgrades
 } from '#lib/game/hackers/software.js';
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
+import { caseBrief, caseDone } from '#lib/components/hackersCase.js';
 import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { localStore, type Store } from '#lib/services/storage.js';
@@ -866,6 +867,8 @@ export class HackersGame {
 			case 'contract':
 				this.input = [];
 				this.#say(m.hackers_log_connect({ ip: event.ip, system: event.system }));
+				// Other hermits' rigs have no case file in the cast's network
+				if (!this.#hack) this.#say(caseBrief(event.ip, event.system, event.n));
 				break;
 			case 'guess': {
 				const hits = event.marks.filter((mark) => mark === 'hit').length;
@@ -923,6 +926,7 @@ export class HackersGame {
 					break;
 				}
 				this.#say(m.hackers_log_done({ coins: event.points }));
+				if (!this.#hack) this.#say(caseDone(this.ip, event.n, event.points));
 				this.#play('sparkle', 0.9);
 				haptic().play(0.4);
 				this.#flash('ok');

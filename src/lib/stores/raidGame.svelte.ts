@@ -56,6 +56,7 @@ import {
 	type Crystal,
 	type GearItem
 } from '#lib/game/raid/items.js';
+import { STORY_DROP_GOLD, STORY_DROP_SCRAP, type GiftId } from '#lib/game/crossover/gifts.js';
 import { receive } from '#lib/stores/crossover.svelte.js';
 import {
 	bankHaul,
@@ -314,12 +315,24 @@ export class RaidGame {
 		const today = dateAt(this.#now());
 		const saved = parseProfile(this.#store().read<unknown>(PROFILE_KEY, null), today);
 		this.#setProfile(saved ?? newProfile(today));
-		// Prigozhin trained up in Beachhead brings his hammer along
+		// Prigozhin trained up in Beachhead brings his hammer along; the story campaign leaves a
+		// supply drop for the raid crew once every radio call has been answered
 		receive('raid', (ids) => {
-			if (!ids.includes('prigo-hammer') || this.profile.stash.length >= STASH_SIZE) return [];
-			const hammer = makeWeapon('hammer', 'rare', 3);
-			this.#setProfile({ ...this.profile, stash: [...this.profile.stash, hammer] });
-			return ['prigo-hammer'];
+			const taken: GiftId[] = [];
+			if (ids.includes('prigo-hammer') && this.profile.stash.length < STASH_SIZE) {
+				const hammer = makeWeapon('hammer', 'rare', 3);
+				this.#setProfile({ ...this.profile, stash: [...this.profile.stash, hammer] });
+				taken.push('prigo-hammer');
+			}
+			if (ids.includes('story-briefing')) {
+				this.#setProfile({
+					...this.profile,
+					gold: this.profile.gold + STORY_DROP_GOLD,
+					scrap: this.profile.scrap + STORY_DROP_SCRAP
+				});
+				taken.push('story-briefing');
+			}
+			return taken;
 		});
 		this.state = createRaid(this.map, this.profile.loadout, this.level);
 		this.#syncChrome();
