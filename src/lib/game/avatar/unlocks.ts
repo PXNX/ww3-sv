@@ -562,13 +562,6 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		requirement: { kind: 'game', modes: ['story'] }
 	},
 	{
-		id: 'play-raidcampaign',
-		part: 'hairColor',
-		value: '#4b5563',
-		// Playing raid campaign opens one more piece for the agent
-		requirement: { kind: 'game', modes: ['raidcampaign'] }
-	},
-	{
 		id: 'play-meatgrinder',
 		part: 'hairColor',
 		value: '#8b0000',

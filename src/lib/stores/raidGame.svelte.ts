@@ -91,6 +91,7 @@ import {
 	castVote,
 	createRaid,
 	currentBoss,
+	dismissCampaignDialog,
 	SELF,
 	equipFromHaul,
 	giveUp,
@@ -169,6 +170,15 @@ export interface DefenseHud {
 		stay: number;
 		voters: number;
 	} | null;
+}
+
+export interface CampaignHud {
+	index: number;
+	total: number;
+	title: string;
+	dialog: { speaker: string; title: string; text: string } | null;
+	complete: boolean;
+	objectives: { id: string; kind: 'collect' | 'clear' | 'terminal'; progress: number; target: number; done: boolean; label: string }[];
 }
 /** The same sound never plays more often than this, so a fast weapon does not drown the rest */
 const SOUND_GAP_MS = 70;
@@ -266,6 +276,8 @@ export class RaidGame {
 	timeLeft = $state<number | null>(null);
 	/** Defense: the command post, the wave, the pot and the vote; null in the other modes */
 	defense = $state.raw<DefenseHud | null>(null);
+	/** Campaign: linear missions, objectives and dialog; null outside campaign mode */
+	campaign = $state.raw<CampaignHud | null>(null);
 	/** The newest crystal picked up, for the toast */
 	crystalToast = $state.raw<{ crystal: Crystal; id: number } | null>(null);
 	/** The last piece of gear picked up, offered for equipping for a few seconds */
@@ -290,6 +302,7 @@ export class RaidGame {
 	#foundMs = 0;
 	#crystalMs = 0;
 	#defenseKey = '';
+	#campaignKey = '';
 	/** When each sound last played, on the raid clock */
 	#soundAt: Partial<Record<SoundId, number>> = {};
 	#clockMs = 0;
@@ -443,6 +456,8 @@ export class RaidGame {
 		this.crystalToast = null;
 		this.defense = null;
 		this.#defenseKey = '';
+		this.campaign = null;
+		this.#campaignKey = '';
 		this.result = null;
 		this.isNewBest = false;
 		this.#clockMs = 0;
@@ -537,6 +552,13 @@ export class RaidGame {
 	/** The player's vote at a defense checkpoint: leave with the pot, or keep holding */
 	vote(choice: VoteChoice) {
 		if (this.status === 'playing') this.#apply(castVote(this.state, SELF, choice));
+	}
+
+	dismissCampaignDialog() {
+		if (this.status === 'playing' || this.status === 'paused') {
+			dismissCampaignDialog(this.state);
+			this.#syncCampaign();
+		}
 	}
 
 	/** Puts the gear from the "found" card on */
@@ -1084,6 +1106,7 @@ export class RaidGame {
 				? Math.ceil(Math.max(0, state.timeLimitMs - state.timeMs) / 1000)
 				: null;
 		this.#syncDefense();
+		this.#syncCampaign();
 		const boss = currentBoss(state);
 		this.boss = boss
 			? { share: Math.max(0, Math.ceil((boss.hp / boss.maxHp) * 100) / 100), variant: boss.variant }
@@ -1137,6 +1160,29 @@ export class RaidGame {
 		if (key === this.#defenseKey) return;
 		this.#defenseKey = key;
 		this.defense = hud;
+	}
+
+	#syncCampaign() {
+		const c = this.state.campaign;
+		if (!c) {
+			if (this.campaign) this.campaign = null;
+			return;
+		}
+		const mission = c.missions[c.index];
+		const hud: CampaignHud = {
+			index: c.index,
+			total: c.missions.length,
+			title: mission?.title ?? '',
+			dialog: c.dialog ? { ...c.dialog } : null,
+			complete: c.complete,
+			objectives: mission
+				? mission.objectives.map((o) => ({ id: o.id, kind: o.kind, progress: o.progress, target: o.target, done: o.done, label: o.label }))
+				: []
+		};
+		const key = JSON.stringify(hud);
+		if (key === this.#campaignKey) return;
+		this.#campaignKey = key;
+		this.campaign = hud;
 	}
 
 	#outcome(): RaidOutcome {

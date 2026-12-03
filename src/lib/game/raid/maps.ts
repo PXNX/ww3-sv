@@ -188,6 +188,38 @@ const RECIPES: Record<MapId, MapRecipe> = {
 			{ kind: 'ice', min: 80, max: 150, count: 13 },
 			{ kind: 'mud', min: 50, max: 80, count: 3 }
 		]
+	},
+	outpost: {
+		id: 'outpost',
+		seed: 4404,
+		width: 2400,
+		height: 1700,
+		difficulty: 1.1,
+		reward: 1.2,
+		itemLevelBonus: 1,
+		palette: { ground: '#8d9772', groundDark: '#6f7858', groundLight: '#b3bc94', edge: '#4e553d' },
+		landmarks: [
+			{ x: 0.5, y: 0.28, r: 78, kind: 'radar' },
+			{ x: 0.22, y: 0.62, r: 54, kind: 'crates' },
+			{ x: 0.78, y: 0.62, r: 54, kind: 'crates' },
+			{ x: 0.5, y: 0.72, r: 50, kind: 'wreck' }
+		],
+		scatter: [
+			{ kind: 'rock', min: 22, max: 38, count: 16 },
+			{ kind: 'barrels', min: 20, max: 30, count: 14 },
+			{ kind: 'crates', min: 20, max: 30, count: 12 },
+			{ kind: 'tree', min: 24, max: 36, count: 10 }
+		],
+		decor: [
+			{ kind: 'grass', min: 10, max: 18, count: 120 },
+			{ kind: 'crater', min: 28, max: 52, count: 18 },
+			{ kind: 'tracks', min: 50, max: 110, count: 20 },
+			{ kind: 'mud', min: 40, max: 90, count: 14 }
+		],
+		terrain: [
+			{ kind: 'mud', min: 60, max: 110, count: 8 },
+			{ kind: 'oil', min: 50, max: 90, count: 4 }
+		]
 	}
 };
 

@@ -40,7 +40,6 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	dronewall: 'shooter',
 	fury: 'shooter',
 	raid: 'shooter',
-	raidcampaign: 'shooter',
 
 	// Fit, merge, link and slide: find the move that works
 	blocks: 'puzzle',
