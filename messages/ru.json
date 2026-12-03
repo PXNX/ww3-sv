@@ -4996,5 +4996,14 @@
 	"firewall_jensen_win": "Получилось! GPU прошли! Все получают ускорение!",
 	"firewall_possessed_1": "ТЕПЕРЬ Я — КОЖАНАЯ КУРТКА.",
 	"firewall_possessed_2": "CUDA-ЯДРА... ЗАХВАТЫВАЮТ... ДЖЕНСЕНА...",
-	"firewall_possessed_3": "ЭТО НЕ ПРИЗРАК, ЭТО ЗАПУСК ПРОДУКТА."
+	"firewall_possessed_3": "ЭТО НЕ ПРИЗРАК, ЭТО ЗАПУСК ПРОДУКТА.",
+	"firewall_kind_temu": "поддельный ящик Temu",
+	"firewall_kind_tiktok": "ящик серверов TikTok",
+	"firewall_kind_winnie": "запрещённый ящик с плюшевым Винни",
+	"firewall_xi_name": "Си Цзиньпин",
+	"firewall_xi_winnie": "Никто не видел никакого медведя. Подозрение очень даже реальное.",
+	"firewall_xi_seized": "Си конфисковал это лично. Медведя стерли из памяти.",
+	"firewall_xi_winnie_delivered": "Запрещённый плюшевый мишка прошёл. Не выкладывайте его в TikTok.",
+	"firewall_tiktok_delivered": "Серверы TikTok прошли. Алгоритм теперь на 3% хаотичнее.",
+	"firewall_temu_delivered": "Подделка Temu доставлена. Стоила $2 и почему-то включает GPU."
 }
