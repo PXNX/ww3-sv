@@ -21,6 +21,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 
 export type RunComradeStatus = 'ready' | 'playing' | 'paused' | 'over';
 
@@ -198,6 +199,7 @@ export class RunComradeGame {
 				this.#play(
 					event.kind === 'mine' ? 'mine-explosion' : event.kind === 'ditch' ? 'thud' : 'hit'
 				);
+				haptic().play(0.3);
 				break;
 			case 'smash':
 				this.effects.push({ kind: 'poof', x, y: y + 30, ageMs: 0, durationMs: 420 * short + 80 });
@@ -233,6 +235,7 @@ export class RunComradeGame {
 					durationMs: 900 * short + 150
 				});
 				this.#play('alarm');
+				haptic().play(0.35);
 				break;
 			case 'game-over':
 				this.#finish();
