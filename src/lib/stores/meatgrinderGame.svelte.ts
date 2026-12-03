@@ -6,6 +6,7 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { createState, send, tick, type MeatGrinderState } from '#lib/game/meatgrinder/engine.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 
 export type MeatGrinderStatus = 'ready' | 'playing' | 'paused' | 'over';
 
@@ -103,10 +104,11 @@ export class MeatGrinderGame {
 		const prevKills = this.#state.kills;
 		const prevWave = this.#state.wave;
 		this.#state = tick(this.#state, dt, this.#random);
-		if (this.#state.kills > prevKills) soundManager().play('pop');
-		if (this.#state.wave > prevWave) soundManager().play('chime');
+		if (this.#state.kills > prevKills) { soundManager().play('pop'); haptic().play(0.04); }
+		if (this.#state.wave > prevWave) { soundManager().play('chime'); haptic().play(0.12); }
 		this.#sync();
 		if (this.#state.status === 'over') {
+			haptic().play(0.35);
 			this.#finish();
 			return;
 		}

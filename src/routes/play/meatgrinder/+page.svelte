@@ -10,6 +10,7 @@
 	import { BASE_HP, BASE_Y, FIELD_HEIGHT, GATE_Y, LANES, isPositiveGate, type Gate } from '#lib/game/meatgrinder/engine.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
+	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { MeatGrinderGame } from '#lib/stores/meatgrinderGame.svelte.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
@@ -131,6 +132,7 @@
 		if (game.baseHp < prevBaseHp) {
 			shakeMs = 320;
 			hurtCount += 1;
+			haptic().play(0.3);
 			for (let i = 0; i < 18; i++) {
 				particles.push({
 					x: cssW * (0.2 + Math.random() * 0.6),
