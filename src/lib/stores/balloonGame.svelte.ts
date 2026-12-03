@@ -19,6 +19,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import { hitText } from '#lib/components/balloonText.js';
 
 export type BalloonStatus = 'ready' | 'playing' | 'paused' | 'over';
@@ -165,6 +166,7 @@ export class BalloonGame {
 				this.hurtCount += 1;
 				this.#popup(hitText(event.kind), false);
 				this.#play(event.kind === 'cloud' ? 'thunder' : 'hit');
+				haptic().play(0.3);
 				break;
 			case 'puff':
 				this.#popup(m.balloon_popup_puff(), false);
