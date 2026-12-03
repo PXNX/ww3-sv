@@ -262,6 +262,7 @@ export function tick(state: MeatGrinderState, dtMs: number, random: Random): Mea
 		s.waveTotal = waveTotal(s.wave);
 		s.gates = makeGates(s.wave, random);
 		s.score += s.wave * 50;
+		s.ready = Math.min(MAX_READY, s.ready + BATCH_SIZE); // breather bonus
 		s.nextSpawnMs = 1200; // brief breather
 	}
 
