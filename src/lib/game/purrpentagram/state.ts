@@ -6,7 +6,7 @@
 import { createRandom, type Random } from '#lib/game/random.js';
 import { createBody, type Body } from './body';
 import { createCandles, litCount, type Candle } from './candles';
-import { generateCats, RESTING_MOOD, type CatProfile } from './cats';
+import { generateCats, makeLookalikes, RESTING_MOOD, type CatProfile } from './cats';
 import { FIRST_EVENT_MS } from './config';
 import { PACT_TABLE, type PactId } from './pacts';
 import { catHearts, ritualScore } from './scoring';
@@ -143,6 +143,8 @@ export function createRitual(
 ): RitualState {
 	const rules = PACT_TABLE[pact];
 	const profiles = generateCats(random);
+	// A pair of lookalikes changes which clues can be used, so it comes before the riddle
+	makeLookalikes(profiles, random);
 	const riddle = generateRiddle(profiles, random);
 	const seatOf = assignSeats(riddle.target, random);
 	return {

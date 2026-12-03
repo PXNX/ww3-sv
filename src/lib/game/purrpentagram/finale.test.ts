@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CAT_COUNT } from './config';
-import { BANNER_DELAY_MS, BREATH_MS, BURST_MS, finaleStage, LINE_MS } from './finale';
+import {
+	BANNER_DELAY_MS,
+	BREATH_MS,
+	BURST_MS,
+	epilogueFor,
+	finaleStage,
+	LINE_MS
+} from './finale';
+import { createRitual } from './state';
 import { catHearts, MAX_HEARTS, ritualScore } from './scoring';
 import {
 	BARS,
@@ -11,6 +19,25 @@ import {
 	noteFrequency,
 	pitchClass
 } from './music';
+
+describe('epilogueFor', () => {
+	it('gives a flawless ritual its own closing line', () => {
+		const state = createRitual(1);
+		expect(epilogueFor(state)).toBe('clean');
+	});
+
+	it('remembers a pact when the ritual was not flawless', () => {
+		const state = createRitual(2, undefined, 'shadows');
+		state.mistakes = 1;
+		expect(epilogueFor(state)).toBe('pact');
+	});
+
+	it('falls back to a sloppy close for a plain ritual with slips', () => {
+		const state = createRitual(3);
+		state.mistakes = 2;
+		expect(epilogueFor(state)).toBe('sloppy');
+	});
+});
 
 describe('finaleStage', () => {
 	it('starts dark', () => {
