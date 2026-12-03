@@ -34,6 +34,7 @@
 	let effects = new FlamingoEffects(false);
 	let view: View = FIELD_VIEW;
 	const assets: RenderAssets = { explosion: [], supplied: {} };
+	let shakeMs = 0; let shakeX = 0; let shakeY = 0; let prevCrashed = false; let lastFrame = 0;
 
 	const approachText: Record<SiteKind, () => string> = {
 		refinery: m.flamingo_approach,
@@ -67,10 +68,23 @@
 
 	function render() {
 		if (!canvas || !context) return;
+		const now = performance.now();
+		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
+		lastFrame = now;
+		const crashed = !!game.sim.crash;
+		if (crashed && !prevCrashed) shakeMs = 280;
+		prevCrashed = crashed;
+		if (shakeMs > 0) {
+			shakeMs -= dt;
+			const m = (shakeMs / 280) * 4;
+			shakeX = (Math.random() - 0.5) * m;
+			shakeY = (Math.random() - 0.5) * m;
+		} else { shakeX = 0; shakeY = 0; }
 		const fit = fitView(canvas.width, canvas.height);
 		view = fit.view;
 		const { scale } = fit;
-		context.setTransform(scale, 0, 0, scale, -view.left * scale, -view.top * scale);
+		context.setTransform(scale, 0, 0, scale, (-view.left + shakeX) * scale, (-view.top + shakeY) * scale);
+		context.clearRect(view.left - 20, view.top - 20, view.right - view.left + 40, view.bottom - view.top + 40);
 		drawScene(context, game.sim, effects, assets, labels, view);
 	}
 
