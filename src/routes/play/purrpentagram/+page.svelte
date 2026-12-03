@@ -15,12 +15,12 @@
 	import PurrRiddleCard from '#lib/components/PurrRiddleCard.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { litCount } from '#lib/game/purrpentagram/candles.js';
-	import { finaleStage } from '#lib/game/purrpentagram/finale.js';
+	import { epilogueFor, finaleStage } from '#lib/game/purrpentagram/finale.js';
 	import { totalHearts } from '#lib/game/purrpentagram/state.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
-	import { eventText } from '#lib/theme/purrText.js';
+	import { epilogueText, eventText } from '#lib/theme/purrText.js';
 	import { PurrPentagramGame, type NoticeKind } from '#lib/stores/purrPentagramGame.svelte.js';
 	import IconCandle from '~icons/lucide/flame';
 	import IconDim from '~icons/lucide/moon';
@@ -188,6 +188,7 @@
 
 		<PurrRiddleCard
 			riddle={ritual.riddle}
+			pact={ritual.pact}
 			calm={game.reducedMotion}
 			joined={ritual.chain.length}
 			closed={ritual.closed}
@@ -218,6 +219,9 @@
 	>
 		{#if won}
 			<p dir="auto" class="riddle-font mb-3 text-sm leading-snug">{m.purr_win_subtitle()}</p>
+			<p dir="auto" class="mb-3 text-center text-xs leading-snug opacity-80">
+				{epilogueText(epilogueFor(ritual))}
+			</p>
 		{/if}
 		{#if won}
 			<div

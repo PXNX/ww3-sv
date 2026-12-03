@@ -2,12 +2,14 @@
  * The riddle: five clues, one per step of the ritual, each pointing at exactly one cat. The
  * clues are facts the player can find out in the room: what the cat looks like (its coat, what it
  * wears, whether it is possessed), the name on a tag a happy cat shows, how deep its purr is (heard,
- * and shown once the cat is happy) and how it reacts to what happens in the room. validateRiddle() checks the whole thing, so a generated riddle can
- * never be ambiguous, and isSolved() is the single test for "the ritual is right".
+ * and shown once the cat is happy) and how it reacts to what happens in the room. Two of the clues
+ * need comparing cats rather than reading one, so a player has to listen to more than one purr.
+ * validateRiddle() checks the whole thing, so a generated riddle can never be ambiguous, and
+ * isSolved() is the single test for "the ritual is right".
  */
 import { shuffle, type Random } from '#lib/game/random.js';
-import type { CatProfile, Coat, Personality, Quirk } from './cats';
 import { CAT_COUNT } from './config';
+import type { CatProfile, Coat, Lookalike, Personality, Quirk } from './cats';
 import { starSeat } from './geometry';
 import { reaction, type Animation, type RoomEvent } from './reactions';
 
@@ -45,7 +47,9 @@ export type Clue =
 	| { kind: 'name'; name: string }
 	/** 0 for the deepest purr of the five, 4 for the highest */
 	| { kind: 'purr'; rank: number }
-	| { kind: 'trait'; trait: TraitId };
+	| { kind: 'trait'; trait: TraitId }
+	/** The purr between two named cats: compare three purrs instead of reading one */
+	| { kind: 'between'; low: string; high: string };
 
 export type ClueKind = Clue['kind'];
 export const CLUE_KINDS: readonly ClueKind[] = [
@@ -54,11 +58,12 @@ export const CLUE_KINDS: readonly ClueKind[] = [
 	'possessed',
 	'name',
 	'purr',
-	'trait'
+	'trait',
+	'between'
 ];
 /** The clues that need the player to pet, listen and watch: every riddle has one of each */
 export const LEARNED_KINDS: readonly ClueKind[] = ['name', 'purr', 'trait'];
-/** The clues that can be read off the cat at a glance: a riddle has two different ones */
+/** The clues that can be read off the cat at a glance */
 export const VISIBLE_KINDS: readonly ClueKind[] = ['coat', 'quirk', 'possessed'];
 
 export interface Riddle {
@@ -66,6 +71,8 @@ export interface Riddle {
 	clues: Clue[];
 	/** Cat ids in ritual order */
 	target: number[];
+	/** The look a pair of cats shares tonight, so the verse can warn about it */
+	lookalike: Lookalike;
 }
 
 /** How many of the cats purr deeper than this one: its place in the pitch order, from 0 */
@@ -73,7 +80,7 @@ function purrPlace(cat: CatProfile, cats: readonly CatProfile[]): number {
 	return cats.filter((other) => other.purrRank < cat.purrRank).length;
 }
 
-/** Does this clue describe the cat? The purr clue is relative to the cats in the room. */
+/** Does this clue describe the cat? The purr clues are relative to the cats in the room. */
 export function catMatchesClue(cat: CatProfile, clue: Clue, cats: readonly CatProfile[]): boolean {
 	switch (clue.kind) {
 		case 'coat':
@@ -89,6 +96,13 @@ export function catMatchesClue(cat: CatProfile, clue: Clue, cats: readonly CatPr
 		case 'trait': {
 			const { event, animation } = TRAITS[clue.trait];
 			return reaction(cat, event).animation === animation;
+		}
+		case 'between': {
+			const low = cats.find((other) => other.name === clue.low);
+			const high = cats.find((other) => other.name === clue.high);
+			if (!low || !high) return false;
+			const place = purrPlace(cat, cats);
+			return place > purrPlace(low, cats) && place < purrPlace(high, cats);
 		}
 	}
 }
@@ -112,29 +126,60 @@ function clueFor(kind: ClueKind, cat: CatProfile, cats: readonly CatProfile[]): 
 			return { kind, rank: purrPlace(cat, cats) };
 		case 'trait':
 			return { kind, trait: TRAIT_OF[cat.personality] };
+		case 'between': {
+			const place = purrPlace(cat, cats);
+			const low = cats.find((other) => purrPlace(other, cats) === place - 1);
+			const high = cats.find((other) => purrPlace(other, cats) === place + 1);
+			// The deepest and highest purr have nobody on one side to compare with
+			return low && high ? { kind, low: low.name, high: high.name } : { kind: 'purr', rank: place };
+		}
 	}
 }
 
+/** A clue only earns a place in the verse when it points at exactly the cat for that step */
+function usableClue(kind: ClueKind, cat: CatProfile, cats: readonly CatProfile[]): Clue | null {
+	const clue = clueFor(kind, cat, cats);
+	// A comparison needs cats on both sides, otherwise it is just another purr clue
+	if (kind === 'between' && clue.kind !== 'between') return null;
+	const pointsAt = cluePointsAt(clue, cats);
+	return pointsAt.length === 1 && pointsAt[0] === cat.id ? clue : null;
+}
+
+/** The look that is no longer unique, if the seed gave two cats the same coat or hat */
+export function duplicatedLook(cats: readonly CatProfile[]): Lookalike {
+	if (new Set(cats.map((cat) => cat.coat)).size < CAT_COUNT) return 'coat';
+	if (new Set(cats.map((cat) => cat.quirk)).size < CAT_COUNT) return 'quirk';
+	return null;
+}
+
 /**
- * A fresh riddle: the cats are put in a random ritual order and each step gets a clue of its own
- * kind: a name, a purr and a habit, so the player has to pet, listen and watch, and two different
- * looks.
+ * A fresh riddle: the cats are put in a random ritual order. Three steps always ask for a name, a
+ * purr and a habit, so the player has to pet, listen and watch; the other two are drawn from the
+ * cats' looks, the possessed one and a comparison between purrs, whichever remains unambiguous.
  */
 export function generateRiddle(cats: readonly CatProfile[], random: Random): Riddle {
 	const target = shuffle(
 		random,
 		cats.map((cat) => cat.id)
 	);
-	const looks = shuffle(random, VISIBLE_KINDS).slice(0, 2);
-	const kinds = shuffle(random, [...LEARNED_KINDS, ...looks]);
-	// Only the possessed cat can be described as possessed, so that clue goes to its step
-	const possessedAt = kinds.indexOf('possessed');
-	if (possessedAt >= 0) {
-		const step = target.findIndex((id) => cats[id].possessed);
-		[kinds[possessedAt], kinds[step]] = [kinds[step], kinds[possessedAt]];
+	const steps = shuffle(random, [...target.keys()]);
+	const learned = shuffle(random, [...LEARNED_KINDS]);
+	const clues: Clue[] = new Array(cats.length);
+	learned.forEach((kind, index) => {
+		const step = steps[index];
+		const cat = cats[target[step]];
+		if (step !== undefined && cat) clues[step] = clueFor(kind, cat, cats);
+	});
+	const rest = steps.slice(learned.length);
+	const pool = shuffle(random, [...VISIBLE_KINDS, 'between']);
+	for (const step of rest) {
+		const cat = cats[target[step]];
+		if (!cat) continue;
+		// The pool is not consumed: a lookalike pair may need the same unambiguous clue twice
+		const clue = pool.map((kind) => usableClue(kind, cat, cats)).find((candidate) => candidate);
+		clues[step] = clue ?? clueFor('name', cat, cats);
 	}
-	const clues = target.map((id, step) => clueFor(kinds[step], cats[id], cats));
-	return { clues, target };
+	return { clues, target, lookalike: duplicatedLook(cats) };
 }
 
 /** Everything that is wrong with a riddle; an empty list means it can be solved in exactly one way */
