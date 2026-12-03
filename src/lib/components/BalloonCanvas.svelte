@@ -22,6 +22,7 @@
 	let context: CanvasRenderingContext2D | null = null;
 	/** CSS pixels per world unit */
 	let scale = 1;
+	let shakeMs = 0; let shakeX = 0; let shakeY = 0; let prevHurt = 0; let lastFrame = 0;
 	/** The pointer that holds the burner, so a second finger cannot release it */
 	let holder: number | null = null;
 
@@ -43,10 +44,17 @@
 
 	function draw() {
 		if (!canvas || !context) return;
+		const now = performance.now();
+		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
+		lastFrame = now;
+		if (game.hurtCount > prevHurt) { shakeMs = 260; prevHurt = game.hurtCount; }
+		else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
+		if (shakeMs > 0) { shakeMs -= dt; const m = (shakeMs / 260) * 3; shakeX = (Math.random() - 0.5) * m; shakeY = (Math.random() - 0.5) * m; } else { shakeX = 0; shakeY = 0; }
 		const ratio = window.devicePixelRatio || 1;
 		// The field's top edge (negative on a taller sky) is the top of the canvas
 		const top = game.state.field.top;
-		context.setTransform(scale * ratio, 0, 0, scale * ratio, 0, -top * scale * ratio);
+		context.setTransform(scale * ratio, 0, 0, scale * ratio, shakeX * scale * ratio, -top * scale * ratio + shakeY * scale * ratio);
+		context.clearRect(-20, top - 20, WORLD_WIDTH + 40, game.state.field.height + 40);
 		drawScene(context, game.state, game.sceneExtras());
 	}
 
