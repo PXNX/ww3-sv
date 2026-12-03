@@ -24,6 +24,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 #### whack
 
 - Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hits and mistakes
 
 #### slice
 
