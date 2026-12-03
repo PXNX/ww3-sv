@@ -6,6 +6,12 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### Fixed
+
+#### raid
+
+- Move campaign into outpost map with missions and dialogs
+
 ## v1.7.0 - 2026-12-03
 
 Raid Campaign: walkable linear story missions on a raid map

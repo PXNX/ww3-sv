@@ -5,7 +5,7 @@
  * milliseconds.
  */
 
-export const MAP_IDS = ['sunflower', 'strait', 'arctic'] as const;
+export const MAP_IDS = ['sunflower', 'strait', 'arctic', 'outpost'] as const;
 export type MapId = (typeof MAP_IDS)[number];
 
 export const PLAYER_RADIUS = 20;
@@ -851,7 +851,7 @@ export function megaChance(minutes: number): number {
  * boss fight (the battlefield's boss turns up at once; bring it down before the clock runs out, as
  * fast as possible) and the defense (hold a command post against waves for a growing reward pot)
  */
-export const RAID_MODES = ['hunt', 'boss', 'defense'] as const;
+export const RAID_MODES = ['hunt', 'boss', 'defense', 'campaign'] as const;
 export type RaidMode = (typeof RAID_MODES)[number];
 /** Time to bring the boss down in a boss fight */
 export const BOSS_FIGHT_MS = 180_000;

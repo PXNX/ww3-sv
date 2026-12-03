@@ -373,7 +373,25 @@
 					</div>
 				</div>
 			{/if}
-			{#if !game.defense || game.boss}
+			{#if game.campaign}
+				{@const camp = game.campaign}
+				<div class="w-full rounded-s-lg bg-linear-to-r from-[#2a2410]/90 via-[#2a2410]/60 to-transparent py-1.5 ps-3 pe-6 text-white">
+					<span class="block font-display text-[0.7rem] font-bold tracking-wide text-[#f0c44c] uppercase">
+						{m.raid_lobby_mode_campaign()} · {camp.index + 1}/{camp.total}
+					</span>
+					<span dir="auto" class="block text-sm leading-tight font-bold">{camp.title}</span>
+					<div class="mt-1 flex flex-col gap-0.5 text-[0.7rem] font-bold">
+						{#each camp.objectives as obj (obj.id)}
+							<span class={obj.done ? 'text-[#7ff0a0]' : 'text-white/90'}>
+								{obj.done ? '✓' : '•'}
+								{obj.kind === 'collect' ? m.raid_campaign_objective_collect() : obj.kind === 'clear' ? m.raid_campaign_objective_clear() : m.raid_campaign_objective_terminal()}
+								{#if obj.target > 1} ({obj.progress}/{obj.target}){/if}
+							</span>
+						{/each}
+					</div>
+				</div>
+			{/if}
+			{#if (!game.defense || game.boss) && !game.campaign}
 				<div
 					class="w-full rounded-s-lg bg-linear-to-r from-[#1b1036]/85 via-[#1b1036]/60 to-transparent py-1.5 ps-3 pe-6 text-white"
 				>
@@ -618,6 +636,18 @@
 			{#key game.crystalToast.id}
 				<RaidCrystalToast crystal={game.crystalToast.crystal} />
 			{/key}
+		</div>
+	{/if}
+
+	{#if game.campaign?.dialog && game.status === 'playing'}
+		{@const d = game.campaign.dialog}
+		<div class="absolute inset-0 z-30 flex items-end justify-center bg-black/45 p-4 sm:items-center" role="dialog" aria-modal="true">
+			<div class="pop-in w-full max-w-lg rounded-[16px_10px_18px_12px] border-3 border-ink bg-paper p-4 text-ink shadow-[4px_4px_0_var(--color-ink)]">
+				<p class="font-display text-xs font-bold uppercase tracking-wide opacity-70">{d.speaker}</p>
+				<h2 class="mb-2 text-xl font-bold">{d.title}</h2>
+				<p class="mb-4 text-sm leading-relaxed">{d.text}</p>
+				<button type="button" class="btn-chunky bg-explosion-yellow" onclick={() => game.dismissCampaignDialog()}>{m.raid_campaign_dialog_continue()}</button>
+			</div>
 		</div>
 	{/if}
 

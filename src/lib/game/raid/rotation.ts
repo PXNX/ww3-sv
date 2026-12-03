@@ -6,6 +6,8 @@
 import { MAP_IDS, type MapId } from './config';
 
 export const ROTATION_MS = 12 * 60 * 60 * 1000;
+/** Campaign map is played on demand, not in the regular rotation */
+export const ROTATION_MAPS = MAP_IDS.filter((id): id is Exclude<MapId, 'outpost'> => id !== 'outpost');
 
 /** Whole days from 1970-01-01 to the calendar day of this "YYYY-MM-DD" key */
 function dayOrdinal(day: string): number {
@@ -14,7 +16,7 @@ function dayOrdinal(day: string): number {
 }
 
 const mapOfSlot = (slot: number) =>
-	MAP_IDS[((slot % MAP_IDS.length) + MAP_IDS.length) % MAP_IDS.length];
+	ROTATION_MAPS[((slot % ROTATION_MAPS.length) + ROTATION_MAPS.length) % ROTATION_MAPS.length];
 
 /** The two battlefields of a local day, the morning one first */
 export function mapsOfDay(day: string): readonly [MapId, MapId] {
