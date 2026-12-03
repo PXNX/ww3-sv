@@ -17,7 +17,7 @@
 		type ProgramKind
 	} from '#lib/game/hackers/lore.js';
 	import { networkName } from '#lib/stores/hackersGame.svelte.js';
-	import { leaderById } from '#lib/theme/leaders.js';
+	import { awayText, castName } from './hackersCast';
 	import { mailBody, mailSubject } from './hackersMail';
 	import IconMail from '~icons/lucide/mail';
 	import IconNetwork from '~icons/lucide/network';
@@ -63,22 +63,8 @@
 	/** The mail open in the inbox */
 	let openMail = $state<number | null>(null);
 
-	const castName = (id: CastId): string =>
-		id === 'leader' ? m.hackers_cast_leader() : leaderById(id).name();
 	const castPortrait = (id: CastId): string | null =>
 		id === 'leader' ? null : leaderById(id).portrait;
-
-	const AWAY: Record<CastId, () => string> = {
-		putin: m.hackers_away_putin,
-		trump: m.hackers_away_trump,
-		kim: m.hackers_away_kim,
-		maduro: m.hackers_away_maduro,
-		zuckerberg: m.hackers_away_zuckerberg,
-		musk: m.hackers_away_musk,
-		altman: m.hackers_away_altman,
-		huang: m.hackers_away_huang,
-		leader: m.hackers_away_leader
-	};
 	const PROGRAM_NAME: Record<ProgramKind, () => string> = {
 		coffee: m.hackers_prog_coffee,
 		broom: m.hackers_prog_broom,
@@ -177,7 +163,7 @@
 					{m.hackers_desk_logged_in({ system: game.desktopSystem })}
 				</p>
 				<p class="text-[11px] italic opacity-70">
-					{castName(desktop.owner)}: “{AWAY[desktop.owner]()}”
+					{castName(desktop.owner)}: “{awayText(desktop.owner)}”
 				</p>
 			</div>
 		</div>

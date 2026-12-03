@@ -12,10 +12,13 @@ import {
 import { EMAILS, NETWORK } from '#lib/game/hackers/lore.js';
 import { HACKERS_PROFILE_KEY, isProfile as isHackersProfile } from '#lib/game/hackers/profile.js';
 import { parseProfile as parseRaid } from '#lib/game/raid/profile.js';
+import { dayKey } from '#lib/game/random.js';
+import { isComplete, STORY_KEY, withCurrentCampaign } from '#lib/game/story/campaign.js';
 import type { Store } from '#lib/services/storage.js';
 
-export type GiftId = 'prigo-hammer' | 'raid-veteran' | 'hackers-archive' | 'hackers-network';
-export type GiftGame = 'beachhead' | 'raid' | 'hackers' | 'career';
+export type GiftId =
+	'prigo-hammer' | 'raid-veteran' | 'hackers-archive' | 'hackers-network' | 'story-briefing';
+export type GiftGame = 'beachhead' | 'raid' | 'hackers' | 'career' | 'story';
 
 export interface Gift {
 	id: GiftId;
@@ -31,7 +34,9 @@ export const GIFTS: readonly Gift[] = [
 	// Every email of the cast read: the Supreme Leader pays in Fake News
 	{ id: 'hackers-archive', from: 'hackers', to: 'career' },
 	// Half the network found: a stash of free DogeLite for the hermit's bank
-	{ id: 'hackers-network', from: 'hackers', to: 'hackers' }
+	{ id: 'hackers-network', from: 'hackers', to: 'hackers' },
+	// Every story call answered: the raid crew finds a supply drop waiting in the lobby
+	{ id: 'story-briefing', from: 'story', to: 'raid' }
 ];
 
 /** Where the claimed gifts are listed */
@@ -42,6 +47,9 @@ export const RAID_VETERAN_RAIDS = 10;
 export const NETWORK_GIFT_SYSTEMS = 3;
 export const ARCHIVE_COINS = 300;
 export const NETWORK_DOGELITE = 500;
+/** What finishing the story campaign puts in the raid profile */
+export const STORY_DROP_GOLD = 300;
+export const STORY_DROP_SCRAP = 80;
 
 /** What the conditions need, read from each game's save */
 export interface CrossoverProgress {
@@ -49,9 +57,10 @@ export interface CrossoverProgress {
 	raids: number;
 	hackersMail: number;
 	hackersNetwork: number;
+	storyComplete: boolean;
 }
 
-export function readProgress(store: Store): CrossoverProgress {
+export function readProgress(store: Store, now: Date = new Date()): CrossoverProgress {
 	const beachhead = parseBeachhead(store.read<unknown>(BEACHHEAD_SAVE_KEY, null));
 	const raid = parseRaid(store.read<unknown>('raid:profile', null));
 	const hackers = store.read<unknown>(HACKERS_PROFILE_KEY, null);
@@ -60,7 +69,8 @@ export function readProgress(store: Store): CrossoverProgress {
 		beachheadHeroLevel: beachhead?.hero.level ?? 0,
 		raids: raid?.raids ?? 0,
 		hackersMail: new Set(profile?.lore ?? []).size,
-		hackersNetwork: new Set(profile?.network ?? []).size
+		hackersNetwork: new Set(profile?.network ?? []).size,
+		storyComplete: isComplete(withCurrentCampaign(store.read<unknown>(STORY_KEY, null), now))
 	};
 }
 
@@ -74,13 +84,27 @@ export function earned(id: GiftId, progress: CrossoverProgress): boolean {
 			return progress.hackersMail >= EMAILS.length;
 		case 'hackers-network':
 			return progress.hackersNetwork >= Math.min(NETWORK_GIFT_SYSTEMS, NETWORK.length);
+		case 'story-briefing':
+			return progress.storyComplete;
 	}
 }
 
-export function claimedGifts(store: Store): GiftId[] {
+/** The daily story drop is stamped with its day, so a new campaign can pay out again */
+const storyClaimKey = (day: string) => `story-briefing:${day}`;
+
+export function claimedGifts(store: Store, now: Date = new Date()): GiftId[] {
 	const value = store.read<unknown>(CLAIMED_KEY, []);
 	if (!Array.isArray(value)) return [];
-	return value.filter((id): id is GiftId => GIFTS.some((gift) => gift.id === id));
+	const claimed = value.filter(
+		(id): id is string =>
+			typeof id === 'string' &&
+			(GIFTS.some((gift) => gift.id === id) || id.startsWith('story-briefing:'))
+	);
+	const daily = claimed.includes(storyClaimKey(dayKey(now)));
+	const ids = claimed.filter(
+		(id): id is GiftId => id !== 'story-briefing' && GIFTS.some((gift) => gift.id === id)
+	);
+	return daily ? [...ids, 'story-briefing'] : ids;
 }
 
 /** The gifts a game should receive now: earned and not claimed yet */
@@ -94,8 +118,13 @@ export function dueGifts(
 	).map((gift) => gift.id);
 }
 
-/** Marks gifts as received */
-export function markClaimed(store: Store, ids: readonly GiftId[]): void {
+/** Marks gifts as received; the daily story drop is stamped with today so tomorrow is fresh */
+export function markClaimed(store: Store, ids: readonly GiftId[], now: Date = new Date()): void {
 	if (ids.length === 0) return;
-	store.write(CLAIMED_KEY, [...new Set([...claimedGifts(store), ...ids])]);
+	const raw = store.read<unknown>(CLAIMED_KEY, []);
+	const entries = Array.isArray(raw)
+		? raw.filter((id): id is string => typeof id === 'string')
+		: [];
+	const marked = ids.map((id) => (id === 'story-briefing' ? storyClaimKey(dayKey(now)) : id));
+	store.write(CLAIMED_KEY, [...new Set([...entries, ...marked])]);
 }
