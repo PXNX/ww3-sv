@@ -6,40 +6,54 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### Changed
+## v1.7.2 - 2026-12-03
+
+Firewall contraband crates, Purr Pentagram fix, and combat juice
+
+### New
+#### firewall
+- Add Alice Huang spy and ghost leather jacket possession
+- Add tiktok temu and winnie crates
+- Add delivery shake and pop feedback
+
+#### games
+- Add background images to meatgrinder and firewall
 
 #### raid
+- Fold story mode into linear campaign outpost
 
+#### meatgrinder
+- Add kill particles shake and wave banner
+
+### Improved
+#### raid
 - Fold Story Mode into Raid Campaign: play Zelensky, Merz, and Musk story dialogs as linear mission briefings on the Outpost run
 - Redesign the campaign Outpost as a linear map with authored enemy groups, arena checkpoints, and character objectives
 
 #### story
-
 - Remove Story Mode as a separate game; its campaign now lives inside Raid Zone
 
-### Improved
-
 #### firewall
-
 - Add Chinese spy Alice Huang, a floating ghost leather jacket that drifts around and possesses Jensen Huang, animated character scene, and playful spy/dialogue reactions
 - Add an atmospheric cyber background image
 - Add TikTok server, Temu knockoff, and banned Winnie-the-Pooh/Xi Jinping contraband crates with special reactions and alerts
 - Add delivery shake and pop feedback on crate outcomes
 
 #### meatgrinder
-
 - Add an atmospheric battlefield background image
 - Add kill particles, base-hit shake, and a wave-clear banner for punchier combat feedback
 
 #### flamingo
-
 - Keep the flamingo head visible at the top of the screen by raising the top clamp
 
 ### Fixed
-
 #### purrpentagram
-
 - Fix random errors when a riddle uses a "between purrs" or lookalike clue by adding the missing translations
+
+#### flamingo
+- Prevent head clipping into obstacles and top cutoff
+
+- Stabilize purr pentagram clues and flamingo top clamp
 
 ## v1.7.1 - 2026-12-03
 
