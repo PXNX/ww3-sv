@@ -4861,7 +4861,7 @@
 	"admin_this_game": "У цій грі",
 	"admin_ads_unavailable": "Сервер реклами зараз недоступний.",
 	"admin_generated": "Станом на {time}",
-	"mode_story_name": "Story Mode",
+	"mode_story_name": "Raidzone",
 	"mode_story_description": "Answer radio calls from three commanders, complete the daily campaign and unlock a Raid Zone supply drop.",
 	"story_progress": "{done}/{total} calls answered",
 	"story_call_label": "Call {current} of {total}",
@@ -4975,5 +4975,13 @@
 	"firewall_tutorial_scan": "Червоні тунелі СКАН перевіряють цього раунду. Надішлеш туди ящик — конфіскують і підозра стрибне.",
 	"firewall_tutorial_wait": "Очікування охолоджує підозру, але замовлення старіє. Якщо дедлайн стане нулем, його скасують.",
 	"firewall_tutorial_proxy": "Ланцюги проксі доставляють через найбезпечніший вільний тунель за півціни й без жару. У тебе лише два.",
-	"firewall_tutorial_close": "Зрозуміло"
+	"firewall_tutorial_close": "Зрозуміло",
+	"story_loading": "Завантаження...",
+	"purr_chapter_none": "Коло свічок",
+	"purr_chapter_mercy": "Розділ милосердя",
+	"purr_chapter_shadows": "Розділ тіней",
+	"purr_chapter_plenty": "Розділ достатку",
+	"purr_epilogue_clean": "Кожна кішка знайшла своє місце. Коло тримається.",
+	"purr_epilogue_pact": "Угоду скріплено. Коло тримається, але пам'ятає.",
+	"purr_epilogue_sloppy": "Коло тримається, хоч кілька лапок і послизнулися."
 }
