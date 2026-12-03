@@ -3,7 +3,9 @@
  * uses. Kept in one place so the riddle, the notes and the screen-reader labels all say the same.
  */
 import { m } from '#lib/paraglide/messages.js';
-import type { Coat, Quirk } from '#lib/game/purrpentagram/cats.js';
+import type { Coat, Lookalike, Quirk } from '#lib/game/purrpentagram/cats.js';
+import type { Epilogue } from '#lib/game/purrpentagram/finale.js';
+import type { PactId } from '#lib/game/purrpentagram/pacts.js';
 import type { RoomEvent } from '#lib/game/purrpentagram/reactions.js';
 import type { Clue, TraitId } from '#lib/game/purrpentagram/riddle.js';
 
@@ -65,6 +67,19 @@ const STEP: readonly (() => string)[] = [
 	m.purr_step_5
 ];
 
+const CHAPTER: Record<PactId, () => string> = {
+	none: m.purr_chapter_none,
+	mercy: m.purr_chapter_mercy,
+	shadows: m.purr_chapter_shadows,
+	plenty: m.purr_chapter_plenty
+};
+
+const EPILOGUE: Record<Epilogue, () => string> = {
+	clean: m.purr_epilogue_clean,
+	pact: m.purr_epilogue_pact,
+	sloppy: m.purr_epilogue_sloppy
+};
+
 /** "the black cat", for the label of a cat */
 export const coatText = (coat: Coat): string => COAT[coat]();
 
@@ -83,8 +98,20 @@ export function clueText(clue: Clue): string {
 			return PURR[clue.rank]();
 		case 'trait':
 			return TRAIT[clue.trait]();
+		case 'between':
+			return m.purr_clue_between({ low: clue.low, high: clue.high });
 	}
 }
+
+/** The pact gives each ritual its own chapter heading on the verse card */
+export const chapterText = (pact: PactId): string => CHAPTER[pact]();
+
+/** A warning when two cats share a look, so the pair clue never feels like a trick */
+export const lookalikeText = (lookalike: Lookalike): string =>
+	lookalike ? m.purr_riddle_lookalike() : '';
+
+/** The closing line on the result sheet */
+export const epilogueText = (epilogue: Epilogue): string => EPILOGUE[epilogue]();
 
 /** "First, to wake the circle: the cat in a coat of midnight" */
 export const stepText = (step: number, clue: Clue): string =>
