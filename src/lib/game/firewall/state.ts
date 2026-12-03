@@ -79,19 +79,21 @@ function sweepCount(turn: number): number {
 	return 3;
 }
 
-function nextSwept(turn: number, random: Random): number[] {
-	return shuffle(random, LANE_TIERS.map((_, index) => index)).slice(0, sweepCount(turn));
+function nextSwept(turn: number, random: Random, bonus = 0): number[] {
+	const count = Math.min(LANES - 1, sweepCount(turn) + bonus);
+	return shuffle(random, LANE_TIERS.map((_, index) => index)).slice(0, count);
 }
 
 export function createFirewall(random: Random): FirewallState {
+	const crate = nextCrate(random);
 	return {
 		turn: 0,
 		delivered: 0,
 		suspicion: 0,
 		score: 0,
 		status: 'playing',
-		crate: nextCrate(random),
-		swept: nextSwept(0, random),
+		crate,
+		swept: nextSwept(0, random, crate.kind === 'winnie' ? 1 : 0),
 		proxies: PROXY_CHAINS,
 		last: null
 	};
@@ -131,6 +133,8 @@ function advance(state: FirewallState, change: Advance): FirewallState {
 					: 'playing';
 	// A clean finish keeps the heat the player ended on: the quieter the run, the bigger the bonus
 	const stealth = status === 'won' ? Math.round((MAX_SUSPICION - raw) * 2) : 0;
+	const crate = status === 'playing' ? (change.crate ?? nextCrate(change.random)) : null;
+	const winnieBonus = crate?.kind === 'winnie' ? 1 : 0;
 	return {
 		...state,
 		turn,
@@ -138,8 +142,8 @@ function advance(state: FirewallState, change: Advance): FirewallState {
 		suspicion: status === 'playing' ? Math.max(0, raw - COOL_PER_TURN) : raw,
 		score: state.score + change.points + stealth,
 		status,
-		crate: status === 'playing' ? (change.crate ?? nextCrate(change.random)) : null,
-		swept: status === 'playing' ? nextSwept(turn, change.random) : [],
+		crate,
+		swept: status === 'playing' ? nextSwept(turn, change.random, winnieBonus) : [],
 		last: change.last
 	};
 }
