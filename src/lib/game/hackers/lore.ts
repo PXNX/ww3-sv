@@ -72,7 +72,10 @@ export const EMAILS: readonly Email[] = [
 	{ from: 'kim', to: 'all' },
 	{ from: 'zuckerberg', to: 'all' },
 	{ from: 'huang', to: 'all' },
-	{ from: 'altman', to: 'all' }
+	{ from: 'altman', to: 'all' },
+	// The casebook thread: the boss asks for a paper trail, Musk replies with a link
+	{ from: 'leader', to: 'all' },
+	{ from: 'musk', to: 'leader' }
 ];
 
 /**
