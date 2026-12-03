@@ -556,7 +556,7 @@ export class RaidGame {
 
 	dismissCampaignDialog() {
 		if (this.status === 'playing' || this.status === 'paused') {
-			dismissCampaignDialog(this.state);
+			dismissCampaignDialog(this.state, this.#random);
 			this.#syncCampaign();
 		}
 	}
