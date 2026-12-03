@@ -60,6 +60,11 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ### New
 
+#### meatgrinder
+
+- A new gate-running game: pick blue gates that add or multiply soldiers, dodge red ones that
+  subtract or divide, then grind through the Soviet waves that charge after every gate
+
 #### avatar
 
 - Gift unlocked cosmetics to friends: your own agent carries the parcel to them in a little
