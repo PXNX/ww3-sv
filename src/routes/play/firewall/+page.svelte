@@ -168,7 +168,7 @@
 		</button>
 	{/snippet}
 
-	<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
+	<section class="mx-auto flex w-full max-w-xl flex-col gap-3 rounded-[16px_10px_18px_12px] p-2 sm:p-3" style="background-image: linear-gradient(rgba(18,12,16,0.72), rgba(18,12,16,0.72)), url('/assets/backgrounds/firewall.svg'); background-size: cover; background-position: center;">
 		<!-- Character scene: Jensen, ghost jacket, Alice spy -->
 		<div class="relative overflow-hidden rounded-[18px_10px_20px_12px] border-3 border-ink bg-gradient-to-b from-[#1a1f2e] via-[#2a2238] to-[#1f2937] p-3 shadow-[4px_4px_0_var(--color-ink)]" style="min-height: 170px;">
 			<div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(circle at 20% 30%, #7dd3fc 0, transparent 35%), radial-gradient(circle at 80% 20%, #f0c44c 0, transparent 28%), radial-gradient(circle at 60% 80%, #ef4444 0, transparent 30%);"></div>

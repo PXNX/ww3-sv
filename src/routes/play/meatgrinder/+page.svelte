@@ -92,8 +92,8 @@
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.clearRect(0, 0, cssW, cssH);
 
-		// background
-		ctx.fillStyle = '#1a1d14';
+		// background overlay (image is on container)
+		ctx.fillStyle = 'rgba(20, 18, 12, 0.35)';
 		ctx.fillRect(0, 0, cssW, cssH);
 
 		const pad = 10;
@@ -103,7 +103,7 @@
 
 		// lanes
 		for (let i = 0; i < LANES; i++) {
-			ctx.fillStyle = i % 2 === 0 ? '#23281b' : '#1f2418';
+			ctx.fillStyle = i % 2 === 0 ? 'rgba(35, 40, 27, 0.52)' : 'rgba(31, 36, 24, 0.45)';
 			ctx.fillRect(laneX(i), 0, laneW, cssH);
 			if (i > 0) {
 				ctx.strokeStyle = 'rgba(255,255,255,0.08)';
@@ -215,7 +215,7 @@
 				<button type="button" class="btn-chunky bg-explosion-yellow px-6 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" onclick={() => game.start()}>{m.meatgrinder_start_button()}</button>
 			</div>
 		{:else}
-			<div class="relative overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)]" style="height: min(62vh, 520px);" bind:this={wrap} data-tutorial="field">
+			<div class="relative overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)]" style="height: min(62vh, 520px); background-image: url('/assets/backgrounds/meatgrinder.svg'); background-size: cover; background-position: center;" bind:this={wrap} data-tutorial="field">
 				<canvas bind:this={canvas} class="absolute inset-0 h-full w-full" aria-label={m.mode_meatgrinder_name()}></canvas>
 				{#if game.status === 'paused'}
 					<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/55 text-paper">
