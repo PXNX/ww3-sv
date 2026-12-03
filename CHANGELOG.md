@@ -49,6 +49,10 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 - Add crash screen shake
 
+#### runcomrade
+
+- Add screen shake on hurt for stronger hit feedback
+
 ## v1.7.2 - 2026-12-03
 
 Firewall contraband crates, Purr Pentagram fix, and combat juice
