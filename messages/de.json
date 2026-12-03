@@ -4861,7 +4861,7 @@
 	"admin_this_game": "In diesem Spiel",
 	"admin_ads_unavailable": "Der Anzeigen-Server ist gerade nicht erreichbar.",
 	"admin_generated": "Stand {time}",
-	"mode_story_name": "Story-Modus",
+	"mode_story_name": "Raidzone",
 	"mode_story_description": "Beantworte Funkrufe von drei Kommandanten, schließe die tägliche Kampagne ab und schalte einen Raid-Zone-Versorgungspaket frei.",
 	"story_progress": "{done}/{total} Rufe beantwortet",
 	"story_call_label": "Ruf {current} von {total}",
@@ -4975,5 +4975,13 @@
 	"firewall_tutorial_scan": "Rote SCAN-Tunnel werden diese Runde durchsucht. Schickst du eine Kiste dorthin, wird sie beschlagnahmt und der Verdacht steigt stark.",
 	"firewall_tutorial_wait": "Warten kühlt den Verdacht, aber der Auftrag altert. Erreicht die Frist null, wird er gestrichen.",
 	"firewall_tutorial_proxy": "Proxy-Ketten liefern durch den sichersten freien Tunnel für halbe Bezahlung und keine Hitze. Du hast nur zwei.",
-	"firewall_tutorial_close": "Alles klar"
+	"firewall_tutorial_close": "Alles klar",
+	"story_loading": "Laden...",
+	"purr_chapter_none": "Der Kreis der Kerzen",
+	"purr_chapter_mercy": "Das Kapitel der Gnade",
+	"purr_chapter_shadows": "Das Kapitel der Schatten",
+	"purr_chapter_plenty": "Das Kapitel der Fülle",
+	"purr_epilogue_clean": "Jede Katze hat ihren Platz gefunden. Der Kreis hält.",
+	"purr_epilogue_pact": "Der Pakt ist besiegelt. Der Kreis hält, aber er erinnert sich.",
+	"purr_epilogue_sloppy": "Der Kreis hält, auch wenn ein paar Pfoten danebengetreten sind."
 }

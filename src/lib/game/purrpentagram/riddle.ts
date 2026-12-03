@@ -171,7 +171,7 @@ export function generateRiddle(cats: readonly CatProfile[], random: Random): Rid
 		if (step !== undefined && cat) clues[step] = clueFor(kind, cat, cats);
 	});
 	const rest = steps.slice(learned.length);
-	const pool = shuffle(random, [...VISIBLE_KINDS, 'between']);
+	const pool = shuffle(random, [...VISIBLE_KINDS, 'between' as ClueKind]);
 	for (const step of rest) {
 		const cat = cats[target[step]];
 		if (!cat) continue;
