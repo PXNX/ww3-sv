@@ -4861,7 +4861,7 @@
 	"admin_this_game": "В этой игре",
 	"admin_ads_unavailable": "Сервер рекламы сейчас недоступен.",
 	"admin_generated": "По состоянию на {time}",
-	"mode_story_name": "Story Mode",
+	"mode_story_name": "Raidzone",
 	"mode_story_description": "Answer radio calls from three commanders, complete the daily campaign and unlock a Raid Zone supply drop.",
 	"story_progress": "{done}/{total} calls answered",
 	"story_call_label": "Call {current} of {total}",
@@ -4975,5 +4975,13 @@
 	"firewall_tutorial_scan": "Красные туннели СКАН проверяют в этом раунде. Отправишь туда ящик — конфискуют, подозрение резко вырастет.",
 	"firewall_tutorial_wait": "Ожидание охлаждает подозрение, но заказ стареет. Если дедлайн станет нулём, его отменят.",
 	"firewall_tutorial_proxy": "Цепочки прокси доставляют через самый безопасный свободный туннель за полцены и без жара. У тебя только две.",
-	"firewall_tutorial_close": "Понятно"
+	"firewall_tutorial_close": "Понятно",
+	"story_loading": "Загрузка...",
+	"purr_chapter_none": "Круг свечей",
+	"purr_chapter_mercy": "Глава милосердия",
+	"purr_chapter_shadows": "Глава теней",
+	"purr_chapter_plenty": "Глава изобилия",
+	"purr_epilogue_clean": "Каждая кошка нашла своё место. Круг держится.",
+	"purr_epilogue_pact": "Договор скреплён. Круг держится, но помнит.",
+	"purr_epilogue_sloppy": "Круг держится, хоть несколько лап и споткнулись."
 }

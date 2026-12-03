@@ -4861,7 +4861,7 @@
 	"admin_this_game": "در این بازی",
 	"admin_ads_unavailable": "سرور تبلیغات اکنون در دسترس نیست.",
 	"admin_generated": "به‌روز تا {time}",
-	"mode_story_name": "Story Mode",
+	"mode_story_name": "Raidzone",
 	"mode_story_description": "Answer radio calls from three commanders, complete the daily campaign and unlock a Raid Zone supply drop.",
 	"story_progress": "{done}/{total} calls answered",
 	"story_call_label": "Call {current} of {total}",
@@ -4975,5 +4975,13 @@
 	"firewall_tutorial_scan": "تونلهای قرمز اسکنشده این دور بازرسی میشوند. اگر جعبه بفرستی مصادره میشود و سوءظن جهش میکند.",
 	"firewall_tutorial_wait": "صبر کردن سوءظن را کم میکند، اما سفارش قدیمی میشود. اگر مهلت صفر شود، لغو میشود.",
 	"firewall_tutorial_proxy": "زنجیرههای پروکسی از امنترین تونل باز با نصف دستمزد و بدون حرارت تحویل میدهند. فقط دو تا داری.",
-	"firewall_tutorial_close": "فهمیدم"
+	"firewall_tutorial_close": "فهمیدم",
+	"story_loading": "در حال بارگذاری...",
+	"purr_chapter_none": "دایره شمعها",
+	"purr_chapter_mercy": "فصل رحمت",
+	"purr_chapter_shadows": "فصل سایهها",
+	"purr_chapter_plenty": "فصل فراوانی",
+	"purr_epilogue_clean": "هر گربه جای خود را پیدا کرد. دایره پابرجاست.",
+	"purr_epilogue_pact": "پیمان بسته شد. دایره پابرجاست، اما به یاد دارد.",
+	"purr_epilogue_sloppy": "دایره پابرجاست، هرچند چند پنجه لغزید."
 }
