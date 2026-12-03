@@ -21,19 +21,22 @@ import { m } from '#lib/paraglide/messages.js';
 export const MAP_NAMES: Record<MapId, () => string> = {
 	sunflower: m.raid_map_sunflower_name,
 	strait: m.raid_map_strait_name,
-	arctic: m.raid_map_arctic_name
+	arctic: m.raid_map_arctic_name,
+	outpost: m.raid_map_outpost_name
 };
 
 export const MAP_DESCRIPTIONS: Record<MapId, () => string> = {
 	sunflower: m.raid_map_sunflower_description,
 	strait: m.raid_map_strait_description,
-	arctic: m.raid_map_arctic_description
+	arctic: m.raid_map_arctic_description,
+	outpost: m.raid_map_outpost_description
 };
 
 export const BOSS_NAMES: Record<MapId, () => string> = {
 	sunflower: m.raid_boss_sunflower,
 	strait: m.raid_boss_strait,
-	arctic: m.raid_boss_arctic
+	arctic: m.raid_boss_arctic,
+	outpost: m.raid_boss_outpost
 };
 
 export const WEAPON_NAMES: Record<WeaponKind, () => string> = {

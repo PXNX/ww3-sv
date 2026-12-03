@@ -46,6 +46,7 @@ import type { Decor, Obstacle, Terrain } from './maps';
 import type {
 	Ally,
 	Bullet,
+	CampaignState,
 	Enemy,
 	FirePool,
 	FriendlyDrone,
@@ -262,6 +263,7 @@ function drawWorld(
 		if (enemy.archetype === 'boss' && enemy.slamWindupMs > 0) drawSlamWarning(context, enemy);
 	}
 	if (state.defense) drawPost(context, state.defense.objective, time);
+	if (state.campaign) drawCampaignObjectives(context, state.campaign, time);
 	for (const shell of state.shells) drawShellMarker(context, shell);
 	for (const fire of state.fires) {
 		if (visible(camera, fire.x, fire.y, fire.radius)) drawFirePool(context, fire, time);
@@ -377,6 +379,73 @@ function drawTornado(context: CanvasRenderingContext2D, tornado: Tornado, time: 
 		);
 	}
 	context.restore();
+}
+
+function drawCampaignObjectives(context: CanvasRenderingContext2D, campaign: CampaignState, time: number) {
+	const mission = campaign.missions[campaign.index];
+	if (!mission) return;
+	for (const obj of mission.objectives) {
+		if (obj.done) continue;
+		if (obj.kind === 'collect') {
+			context.save();
+			context.translate(obj.x, obj.y);
+			context.fillStyle = '#d4a017';
+			context.strokeStyle = INK;
+			context.lineWidth = 3;
+			context.fillRect(-16, -12, 32, 24);
+			context.strokeRect(-16, -12, 32, 24);
+			context.beginPath();
+			context.moveTo(-16, -2); context.lineTo(16, -2);
+			context.moveTo(0, -12); context.lineTo(0, 12);
+			context.stroke();
+			context.fillStyle = PAPER;
+			context.font = 'bold 11px system-ui, sans-serif';
+			context.textAlign = 'center';
+			context.fillText('SUPPLY', 0, -20);
+			context.restore();
+		} else if (obj.kind === 'clear') {
+			context.save();
+			context.strokeStyle = 'rgba(229,72,77,0.75)';
+			context.lineWidth = 3;
+			context.setLineDash([10, 8]);
+			context.beginPath();
+			context.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
+			context.stroke();
+			context.setLineDash([]);
+			context.fillStyle = 'rgba(229,72,77,0.12)';
+			context.fill();
+			context.fillStyle = PAPER;
+			context.font = 'bold 12px system-ui, sans-serif';
+			context.textAlign = 'center';
+			context.fillText(`${obj.progress}/${obj.target}`, obj.x, obj.y - obj.radius - 10);
+			context.restore();
+		} else if (obj.kind === 'terminal') {
+			const pulse = 0.5 + Math.sin(time / 250) * 0.2;
+			context.save();
+			context.translate(obj.x, obj.y);
+			context.strokeStyle = `rgba(120,220,255,${pulse})`;
+			context.lineWidth = 3;
+			context.beginPath();
+			context.arc(0, 0, obj.radius, 0, Math.PI * 2);
+			context.stroke();
+			context.fillStyle = '#1f2937';
+			context.strokeStyle = INK;
+			context.lineWidth = 3;
+			context.fillRect(-18, -24, 36, 30);
+			context.strokeRect(-18, -24, 36, 30);
+			context.fillStyle = '#7dd3fc';
+			context.fillRect(-12, -18, 24, 12);
+			context.strokeStyle = INK;
+			context.lineWidth = 3;
+			context.beginPath(); context.moveTo(0, 6); context.lineTo(0, 26); context.stroke();
+			context.beginPath(); context.moveTo(-14, 26); context.lineTo(14, 26); context.stroke();
+			context.fillStyle = PAPER;
+			context.font = 'bold 11px system-ui, sans-serif';
+			context.textAlign = 'center';
+			context.fillText('STARLINK', 0, -34);
+			context.restore();
+		}
+	}
 }
 
 /** The command post of a defense: sandbags around a bunker with an antenna and a flag */
@@ -1104,7 +1173,8 @@ const SUPPORT: readonly Enemy['archetype'][] = ['drone', 'medic', 'mortar', 'art
 const CAMO: Record<MapId, { main: string; dark: string }> = {
 	sunflower: { main: '#6d7c45', dark: '#4b5a2e' },
 	strait: { main: '#c9a35d', dark: '#8a6a32' },
-	arctic: { main: '#e6eef5', dark: '#9fb3c4' }
+	arctic: { main: '#e6eef5', dark: '#9fb3c4' },
+	outpost: { main: '#6f7a55', dark: '#4f5840' }
 };
 
 /** A medic glows for a moment after each healing pulse */
@@ -1602,6 +1672,19 @@ function drawCast(context: CanvasRenderingContext2D, enemy: Enemy, mapId: MapId,
 			drawCrown(context, x, y - r * 0.7, r * 0.35);
 			eyes(context, x, y - r * 0.1, facing, r * 0.2, r * 0.11);
 			break;
+		default: {
+			const base = isElite(enemy.archetype) ? ELITE : enemy.archetype === 'heavy' ? '#6b7280' : '#7a8a5a';
+			circle(context, x, y, r, tint(flash, base));
+			context.fillStyle = tint(flash, '#4b5563');
+			context.beginPath();
+			context.arc(x, y - r * 0.25, r * 0.9, Math.PI, Math.PI * 2);
+			context.fill();
+			context.lineWidth = 2.5;
+			context.strokeStyle = INK;
+			context.stroke();
+			eyes(context, x, y + r * 0.05, facing, r * 0.28, r * 0.18);
+			break;
+		}
 	}
 	if (enemy.variant === 'mega') drawCrown(context, x + r * 0.7, y - r * 0.9, r * 0.25, RED);
 }
