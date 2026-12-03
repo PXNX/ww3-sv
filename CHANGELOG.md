@@ -6,10 +6,56 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### Improved
+## v1.7.3 - 2026-12-03
+
+Haptic feedback and hurt shake polish
+
+### New
+#### meatgrinder
+- Add base-hit red flash overlay
+- Add kill and wave sound cues
+- Grant bonus soldiers on wave clear
+- Add floating wave-clear score pop
+- Add haptic feedback for combat events
+
+#### whack
+- Add screen shake on hurt
+- Add haptic feedback on hits and mistakes
 
 #### firewall
+- Make tiktok and temu crates affect gameplay
+- Winnie crate attracts extra censor sweep
+- Add floating score pop on delivery
+- Scale possession chance with suspicion
+- Add haptic feedback for crate outcomes
 
+#### slice
+- Add screen shake on hurt
+
+#### games
+- Add hurt shake to balloon gpsliar suez venezuela
+
+#### flamingo
+- Add crash screen shake
+
+#### runcomrade
+- Add screen shake on hurt
+- Add haptic feedback on hurt
+
+#### raid
+- Add screen shake on hurt
+
+#### suez
+- Add haptic feedback on overflow
+
+#### balloon
+- Add haptic feedback on hit
+
+#### venezuela
+- Add haptic feedback on hurt
+
+### Improved
+#### firewall
 - Make TikTok deliveries distract censors (-heat) and Temu deliveries slip in an extra proxy
 - Winnie crates attract an extra censor sweep while on the board
 - Add floating score pop on delivery
@@ -17,7 +63,6 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 - Add haptic feedback for crate outcomes
 
 #### meatgrinder
-
 - Add base-hit red flash overlay for clearer damage feedback
 - Add kill and wave-clear sound cues
 - Grant bonus soldiers on wave clear
@@ -25,44 +70,35 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 - Add haptic feedback for combat events
 
 #### whack
-
 - Add screen shake on hurt for stronger hit feedback
 - Add haptic feedback on hits and mistakes
 
 #### slice
-
 - Add screen shake on hurt for stronger hit feedback
 
 #### balloon
-
 - Add screen shake on hurt for stronger hit feedback
 - Add haptic feedback on hits
 
 #### gpsliar
-
 - Add screen shake on hurt for stronger hit feedback
 
 #### suez
-
 - Add screen shake on hurt for stronger hit feedback
 - Add haptic feedback on overflow damage
 
 #### venezuela
-
 - Add screen shake on hurt for stronger hit feedback
 - Add haptic feedback on hurt
 
 #### flamingo
-
 - Add crash screen shake
 
 #### runcomrade
-
 - Add screen shake on hurt for stronger hit feedback
 - Add haptic feedback on hurt
 
 #### raid
-
 - Add screen shake on hurt for stronger hit feedback
 
 ## v1.7.2 - 2026-12-03
