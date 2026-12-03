@@ -12,6 +12,7 @@
 	import { onMount } from 'svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
+	import { caseEpilogue } from '#lib/components/hackersCase.js';
 	import HackersBoot from '#lib/components/HackersBoot.svelte';
 	import HackersBreach from '#lib/components/HackersBreach.svelte';
 	import HackersDesktop from '#lib/components/HackersDesktop.svelte';
@@ -349,6 +350,9 @@
 		drawBoard={game.drawBoard}
 		onRetry={() => game.start()}
 	>
+		<p dir="auto" class="mx-auto max-w-md text-center text-xs leading-relaxed opacity-80">
+			{caseEpilogue(game.completed, game.score, game.lore.length, game.network.length)}
+		</p>
 		<dl class="flex justify-center gap-6">
 			<div class="flex flex-col items-center">
 				<dt class="text-xs font-bold uppercase">{m.hackers_stat_contracts()}</dt>

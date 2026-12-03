@@ -15,7 +15,8 @@
 		'prigo-hammer': m.crossover_gift_prigo_hammer,
 		'raid-veteran': m.crossover_gift_raid_veteran,
 		'hackers-archive': m.crossover_gift_hackers_archive,
-		'hackers-network': m.crossover_gift_hackers_network
+		'hackers-network': m.crossover_gift_hackers_network,
+		'story-briefing': m.crossover_gift_story_briefing
 	};
 
 	const gameName = (game: GiftGame): string =>

@@ -26,15 +26,9 @@
 	import type { RivalProblem } from '#lib/stores/hackersGame.svelte.js';
 	import { EMAILS, NETWORK, type CastId } from '#lib/game/hackers/lore.js';
 	import { networkName } from '#lib/stores/hackersGame.svelte.js';
-	import { leaderById } from '#lib/theme/leaders.js';
+	import { caseBrief } from './hackersCase';
+	import { castName } from './hackersCast';
 	import { mailBody, mailSubject } from './hackersMail';
-
-	const castName = (id: CastId | 'all'): string =>
-		id === 'all'
-			? m.hackers_mail_everyone()
-			: id === 'leader'
-				? m.hackers_cast_leader()
-				: leaderById(id).name();
 
 	let { game }: { game: HackersGame } = $props();
 
@@ -141,6 +135,7 @@
 			`  ${m.hackers_term_help_players()}`,
 			`  ${m.hackers_term_help_firewall()}`,
 			`  ${m.hackers_term_help_whois()}`,
+			`  ${m.hackers_term_help_brief()}`,
 			`  ${m.hackers_term_help_hardware()}`,
 			`  ${m.hackers_term_help_hack()}`,
 			`  ${m.hackers_term_help_mail()}`,
@@ -268,6 +263,7 @@
 		'targets',
 		'players',
 		'firewall',
+		'brief',
 		'hardware',
 		'mail',
 		'neofetch',
@@ -325,6 +321,9 @@
 			case 'whois':
 				if (args[0] && IP_PATTERN.test(args[0])) void whois(args[0]);
 				else say(m.hackers_term_unknown_ip({ ip: args[0] ?? '' }));
+				break;
+			case 'brief':
+				say(caseBrief(game.ip, game.system, game.contractNumber));
 				break;
 			case 'mail':
 			case 'archive':
