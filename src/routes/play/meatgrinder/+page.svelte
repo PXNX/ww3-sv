@@ -35,6 +35,8 @@
 	let waveBannerMs = 0;
 	let lastFrame = 0;
 	let hurtCount = $state(0);
+	let scorePop = $state<{ text: string; key: number } | null>(null);
+	let scorePopKey = 0;
 
 	onMount(() => {
 		game.loadBest();
@@ -144,6 +146,10 @@
 		}
 		if (game.wave > prevWave && game.status === 'playing') {
 			waveBannerMs = 1400;
+			scorePopKey += 1;
+			const k = scorePopKey;
+			scorePop = { text: `+${game.wave * 50}`, key: k };
+			setTimeout(() => { if (scorePop?.key === k) scorePop = null; }, 1100);
 		}
 		prevKills = game.kills;
 		prevBaseHp = game.baseHp;
@@ -324,6 +330,11 @@
 						<div class="hurt pointer-events-none absolute inset-0 border-8 border-tie-red"></div>
 					{/if}
 				{/key}
+				{#if scorePop}
+					{#key scorePop.key}
+						<div class="score-pop pointer-events-none absolute left-1/2 top-[22%] z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]">{scorePop.text}</div>
+					{/key}
+				{/if}
 				{#if game.status === 'paused'}
 					<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/55 text-paper">
 						<p class="font-display text-2xl font-bold">{m.game_paused()}</p>
@@ -358,6 +369,12 @@
 
 <style>
 	.hurt { animation: hurt 420ms ease-out forwards; }
+	.score-pop { animation: score-pop 1100ms ease-out forwards; }
 	@keyframes hurt { from { opacity: 0.85; } to { opacity: 0; } }
-	@media (prefers-reduced-motion: reduce) { .hurt { animation-duration: 1ms; } }
+	@keyframes score-pop {
+		0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+		15% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+		100% { opacity: 0; transform: translate(-50%, -36px) scale(1); }
+	}
+	@media (prefers-reduced-motion: reduce) { .hurt, .score-pop { animation-duration: 1ms; } }
 </style>
