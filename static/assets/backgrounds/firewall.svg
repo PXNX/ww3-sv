@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a1016"/>
+      <stop offset="50%" stop-color="#221018"/>
+      <stop offset="100%" stop-color="#120c10"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ff4d6d" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="1200" fill="url(#bg)"/>
+  <rect width="800" height="1200" fill="url(#grid)"/>
+  <g stroke="#ff4d6d" stroke-opacity="0.12" stroke-width="2" fill="none">
+    <path d="M0 200 H200 L260 260 H540 L600 200 H800"/>
+    <path d="M0 520 H160 L220 580 H580 L640 520 H800"/>
+    <path d="M0 860 H240 L300 920 H500 L560 860 H800"/>
+  </g>
+  <g fill="#ff4d6d" fill-opacity="0.08">
+    <circle cx="120" cy="160" r="90"/><circle cx="680" cy="360" r="120"/><circle cx="400" cy="760" r="160"/><circle cx="160" cy="980" r="110"/>
+  </g>
+  <g stroke="#7dd3fc" stroke-opacity="0.08" stroke-width="1.5" fill="none">
+    <path d="M80 0 V1200 M240 0 V1200 M400 0 V1200 M560 0 V1200 M720 0 V1200"/>
+  </g>
+</svg>
