@@ -20,7 +20,9 @@ const SUBJECTS: (() => string)[] = [
 	m.hackers_mail_12_subject,
 	m.hackers_mail_13_subject,
 	m.hackers_mail_14_subject,
-	m.hackers_mail_15_subject
+	m.hackers_mail_15_subject,
+	m.hackers_mail_16_subject,
+	m.hackers_mail_17_subject
 ];
 
 const BODIES: (() => string)[] = [
@@ -39,7 +41,9 @@ const BODIES: (() => string)[] = [
 	m.hackers_mail_12_body,
 	m.hackers_mail_13_body,
 	m.hackers_mail_14_body,
-	m.hackers_mail_15_body
+	m.hackers_mail_15_body,
+	m.hackers_mail_16_body,
+	m.hackers_mail_17_body
 ];
 
 export const mailSubject = (id: number): string => SUBJECTS[id]?.() ?? '';
