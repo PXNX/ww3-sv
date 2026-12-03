@@ -3,8 +3,9 @@ import { m } from '#lib/paraglide/messages.js';
 
 export function tutorialSteps(): TutorialStep[] {
 	return [
-		{ title: m.meatgrinder_tutorial_title(), text: m.meatgrinder_tutorial_gates() },
-		{ title: m.meatgrinder_tutorial_title(), text: m.meatgrinder_tutorial_colours(), target: '[data-tutorial="gates"]' },
-		{ title: m.meatgrinder_tutorial_title(), text: m.meatgrinder_tutorial_battle(), target: '[data-tutorial="hud"]' }
+		{ title: m.meatgrinder_tutorial_title(), text: m.meatgrinder_tutorial_defend() },
+		{ title: m.meatgrinder_tutorial_title(), text: m.meatgrinder_tutorial_gates(), target: '[data-tutorial="gates"]', action: 'tap' },
+		{ title: m.meatgrinder_tutorial_title(), text: m.meatgrinder_tutorial_waves(), target: '[data-tutorial="field"]' },
+		{ title: m.meatgrinder_tutorial_title(), text: m.meatgrinder_tutorial_controls(), target: '[data-tutorial="hud"]' }
 	];
 }
