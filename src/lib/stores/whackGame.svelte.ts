@@ -11,6 +11,7 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 
 export type WhackStatus = 'ready' | 'playing' | 'paused' | 'over';
 
@@ -196,8 +197,10 @@ export class WhackGame {
 						durationMs: 800 * short + 150
 					});
 					this.#play('chime', 0);
+					haptic().play(0.2);
 				} else {
 					this.#play('hit', SOUND_GAP_MS);
+					haptic().play(0.08);
 				}
 				break;
 			case 'decoy-hit':
@@ -219,6 +222,7 @@ export class WhackGame {
 					durationMs: 900 * short + 150
 				});
 				this.#play('ui-error', 0);
+				haptic().play(0.25);
 				break;
 			case 'correction-hit':
 				this.hurtCount += 1;
@@ -239,6 +243,7 @@ export class WhackGame {
 					durationMs: 900 * short + 150
 				});
 				this.#play('ui-error', 0);
+				haptic().play(0.25);
 				break;
 			case 'correction-left':
 				this.effects.push({
