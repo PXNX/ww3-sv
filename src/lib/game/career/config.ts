@@ -45,7 +45,8 @@ export const CAREER_MODES = [
 	'bordershift',
 	'droneworks',
 	'falklands',
-	'warroom'
+	'warroom',
+	'meatgrinder'
 ] as const satisfies readonly ModeId[];
 
 export type CareerMode = (typeof CAREER_MODES)[number];
