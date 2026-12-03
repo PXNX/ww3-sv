@@ -18,6 +18,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 - Add base-hit red flash overlay for clearer damage feedback
 - Add kill and wave-clear sound cues
+- Grant bonus soldiers on wave clear
 
 #### whack
 
