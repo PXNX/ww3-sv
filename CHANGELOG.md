@@ -17,6 +17,10 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 - Add an atmospheric battlefield background image
 
+#### flamingo
+
+- Fix flamingo head clipping into obstacles and keep the head visible at the top of the screen
+
 ## v1.7.1 - 2026-12-03
 
 Raid Campaign moves into Raid Zone as the Outpost campaign map

@@ -51,6 +51,8 @@ export const NEXT_SEGMENT_CLEARANCE = 160;
 /** Flying this far past the last tank counts as a miss */
 export const OVERSHOOT_MARGIN = 30;
 export const READY_Y = 250;
+/** Keep the flamingo head visible below the top of the sky */
+const FLAMINGO_TOP = FLAMINGO_RADIUS + 26;
 export const STRIKE_BOUNCE_VELOCITY = -560;
 /** Striking the bridge bounces the flamingo up as hard as a flap, so the next gap stays reachable */
 export const BRIDGE_BOUNCE_VELOCITY = FLAP_VELOCITY;
@@ -163,31 +165,44 @@ export function currentSegment(state: FlamingoState): Segment {
 	return state.segments[state.segments.length - 1];
 }
 
+function birdAngle(vy: number): number {
+	return Math.min(1.25, Math.max(-0.45, (vy / 620) * 1.2));
+}
+
 /** What a flamingo at (x, y) touches in the given segment, if anything */
-export function findContact(segment: Segment, x: number, y: number): Contact | null {
+export function findContact(segment: Segment, x: number, y: number, vy = 0): Contact | null {
 	const r = FLAMINGO_RADIUS;
+	const a = birdAngle(vy);
+	// Head circle follows the drawn head/neck so the beak doesn't clip into obstacles.
+	const hx = x + Math.cos(a) * 18 + Math.sin(a) * 16;
+	const hy = y + Math.sin(a) * 18 - Math.cos(a) * 16;
+	const hr = 4;
 	for (const column of segment.columns) {
-		if (column.x - BRIDGE_OVERHANG > x + r || column.x + COLUMN_WIDTH + BRIDGE_OVERHANG < x - r) {
+		if (column.x - BRIDGE_OVERHANG > x + r + 24 || column.x + COLUMN_WIDTH + BRIDGE_OVERHANG < x - r - 24) {
 			continue;
 		}
 		if (column.kind === 'bridge') {
 			// Open sky above, and a brought-down bridge is no longer in the way
-			if (!column.struck && circleHitsRect(x, y, r, bridgeRect(column))) {
+			if (!column.struck && (circleHitsRect(x, y, r, bridgeRect(column)) || circleHitsRect(hx, hy, hr, bridgeRect(column)))) {
 				return { kind: 'bridge', column };
 			}
 			continue;
 		}
-		if (circleHitsRect(x, y, r, topRect(column))) return { kind: 'column', cause: column.top };
-		if (circleHitsRect(x, y, r, bottomRect(column))) return { kind: 'column', cause: column.kind };
+		const top = topRect(column);
+		const bottom = bottomRect(column);
+		if (circleHitsRect(x, y, r, top) || circleHitsRect(hx, hy, hr, top)) return { kind: 'column', cause: column.top };
+		if (circleHitsRect(x, y, r, bottom) || circleHitsRect(hx, hy, hr, bottom)) return { kind: 'column', cause: column.kind };
 	}
 	if (!segment.strike) {
 		const { tanks, flare } = segment.refinery;
 		for (let index = 0; index < tanks.length; index++) {
-			if (circleHitsRect(x, y, r, tankRect(tanks[index]))) return { kind: 'tank', index };
+			const tr = tankRect(tanks[index]);
+			if (circleHitsRect(x, y, r, tr) || circleHitsRect(hx, hy, hr, tr)) return { kind: 'tank', index };
 		}
-		if (circleHitsRect(x, y, r, flareRect(flare))) return { kind: 'flare' };
+		const fr = flareRect(flare);
+		if (circleHitsRect(x, y, r, fr) || circleHitsRect(hx, hy, hr, fr)) return { kind: 'flare' };
 	}
-	if (y + r >= GROUND_Y) return { kind: 'ground' };
+	if (y + r >= GROUND_Y || hy + hr >= GROUND_Y) return { kind: 'ground' };
 	if (segment.passed === segment.columns.length && !segment.strike) {
 		if (x - r > segment.refinery.endX + OVERSHOOT_MARGIN) return { kind: 'overshoot' };
 	}
@@ -206,7 +221,7 @@ export function predictDive(state: FlamingoState, maxSeconds = 3): Contact | nul
 	for (let t = 0; t < maxSeconds; t += STEP_SECONDS) {
 		x += SCROLL_SPEED * STEP_SECONDS;
 		body = integrate(body, false);
-		const contact = findContact(segment, x, Math.max(FLAMINGO_RADIUS, body.y));
+		const contact = findContact(segment, x, Math.max(FLAMINGO_TOP, body.y), body.vy);
 		if (contact) return contact;
 	}
 	return null;
@@ -276,9 +291,9 @@ function fly(state: FlamingoState, flap: boolean, dt: number): void {
 		state.lastFlapTime = state.time;
 		state.events.push({ type: 'flap' });
 	}
-	// The top of the sky is a soft ceiling
-	if (state.y < FLAMINGO_RADIUS) {
-		state.y = FLAMINGO_RADIUS;
+	// The top of the sky is a soft ceiling; keep the head on screen
+	if (state.y < FLAMINGO_TOP) {
+		state.y = FLAMINGO_TOP;
 		state.vy = Math.max(0, state.vy);
 	}
 
@@ -297,7 +312,7 @@ function fly(state: FlamingoState, flap: boolean, dt: number): void {
 		state.events.push({ type: 'approach' });
 	}
 
-	const contact = findContact(segment, state.x, state.y);
+	const contact = findContact(segment, state.x, state.y, state.vy);
 	if (!contact) return;
 	if (contact.kind === 'bridge') strikeBridge(state, contact.column);
 	else if (contact.kind === 'tank') strike(state, segment, contact.index);
