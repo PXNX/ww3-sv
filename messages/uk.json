@@ -4996,5 +4996,14 @@
 	"firewall_jensen_win": "Вийшло! GPU пройшли! Усі отримують прискорення!",
 	"firewall_possessed_1": "ТЕПЕР Я — ШКІРЯНА КУРТКА.",
 	"firewall_possessed_2": "CUDA-ЯДРА... ЗАХОПЛЮЮТЬ... ДЖЕНСЕНА...",
-	"firewall_possessed_3": "ЦЕ НЕ ПРИВИД, ЦЕ ЗАПУСК ПРОДУКТУ."
+	"firewall_possessed_3": "ЦЕ НЕ ПРИВИД, ЦЕ ЗАПУСК ПРОДУКТУ.",
+	"firewall_kind_temu": "підроблена скриня Temu",
+	"firewall_kind_tiktok": "скриня серверів TikTok",
+	"firewall_kind_winnie": "заборонена скриня з плюшевим Вінні",
+	"firewall_xi_name": "Сі Цзіньпін",
+	"firewall_xi_winnie": "Ніхто не бачив жодного ведмедя. Підозра дуже реальна.",
+	"firewall_xi_seized": "Сі конфіскував це особисто. Ведмедя стерли з пам’яті.",
+	"firewall_xi_winnie_delivered": "Заборонений плюшевий ведмедик пройшов. Не публікуйте його в TikTok.",
+	"firewall_tiktok_delivered": "Сервери TikTok пройшли. Алгоритм тепер на 3% хаотичніший.",
+	"firewall_temu_delivered": "Підробку Temu доставлено. Коштувала $2 і чомусь містить GPU."
 }

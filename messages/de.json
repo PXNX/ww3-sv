@@ -4996,5 +4996,14 @@
 	"firewall_jensen_win": "Geschafft! Die GPUs sind durch! Alle werden beschleunigt!",
 	"firewall_possessed_1": "ICH BIN JETZT DIE LEDERJACKE.",
 	"firewall_possessed_2": "CUDA-KERNE... BESITZEN... JENSEN...",
-	"firewall_possessed_3": "DAS IST KEIN SPUK, DAS IST EIN PRODUKTLAUNCH."
+	"firewall_possessed_3": "DAS IST KEIN SPUK, DAS IST EIN PRODUKTLAUNCH.",
+	"firewall_kind_temu": "Temu-Fälschungskiste",
+	"firewall_kind_tiktok": "TikTok-Serverkiste",
+	"firewall_kind_winnie": "verbotene Winnie-Plüschkiste",
+	"firewall_xi_name": "Xi Jinping",
+	"firewall_xi_winnie": "Niemand hat einen Bären gesehen. Der Verdacht ist sehr real.",
+	"firewall_xi_seized": "Xi hat sie persönlich beschlagnahmt. Der Bär wurde aus dem Gedächtnis gelöscht.",
+	"firewall_xi_winnie_delivered": "Das verbotene Plüschtier ist durch. Postet es bloß nicht auf TikTok.",
+	"firewall_tiktok_delivered": "TikTok-Server durch. Der Algorithmus ist jetzt 3% chaotischer.",
+	"firewall_temu_delivered": "Temu-Fälschung geliefert. Hat 2€ gekostet und enthält irgendwie eine GPU."
 }

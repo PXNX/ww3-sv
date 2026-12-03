@@ -4996,5 +4996,14 @@
 	"firewall_jensen_win": "We did it! The GPUs are through! Everybody gets accelerated!",
 	"firewall_possessed_1": "I AM THE LEATHER JACKET NOW.",
 	"firewall_possessed_2": "CUDA CORES... POSSESSING... JENSEN...",
-	"firewall_possessed_3": "THIS IS NOT A HAUNTING, IT IS A PRODUCT LAUNCH."
+	"firewall_possessed_3": "THIS IS NOT A HAUNTING, IT IS A PRODUCT LAUNCH.",
+	"firewall_kind_temu": "Temu knockoff crate",
+	"firewall_kind_tiktok": "TikTok server crate",
+	"firewall_kind_winnie": "banned Winnie plushie crate",
+	"firewall_xi_name": "Xi Jinping",
+	"firewall_xi_winnie": "Nobody saw any bear. The suspicion is very real.",
+	"firewall_xi_seized": "Xi confiscated it personally. The bear has been memory-holed.",
+	"firewall_xi_winnie_delivered": "The forbidden plushie made it through. Do not post it on TikTok.",
+	"firewall_tiktok_delivered": "TikTok servers through. The algorithm is now 3% more chaotic.",
+	"firewall_temu_delivered": "Temu knockoff delivered. It cost $2 and somehow includes a GPU."
 }

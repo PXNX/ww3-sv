@@ -23,6 +23,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 - Add Chinese spy Alice Huang, a floating ghost leather jacket that drifts around and possesses Jensen Huang, animated character scene, and playful spy/dialogue reactions
 - Add an atmospheric cyber background image
+- Add TikTok server, Temu knockoff, and banned Winnie-the-Pooh/Xi Jinping contraband crates with special reactions and alerts
 
 #### meatgrinder
 
