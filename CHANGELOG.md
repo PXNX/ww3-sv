@@ -11,6 +11,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 #### firewall
 
 - Make TikTok deliveries distract censors (-heat) and Temu deliveries slip in an extra proxy
+- Winnie crates attract an extra censor sweep while on the board
 
 #### meatgrinder
 
