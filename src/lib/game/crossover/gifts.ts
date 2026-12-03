@@ -13,7 +13,6 @@ import { EMAILS, NETWORK } from '#lib/game/hackers/lore.js';
 import { HACKERS_PROFILE_KEY, isProfile as isHackersProfile } from '#lib/game/hackers/profile.js';
 import { parseProfile as parseRaid } from '#lib/game/raid/profile.js';
 import { dayKey } from '#lib/game/random.js';
-import { isComplete, STORY_KEY, withCurrentCampaign } from '#lib/game/story/campaign.js';
 import type { Store } from '#lib/services/storage.js';
 
 export type GiftId =
@@ -70,7 +69,8 @@ export function readProgress(store: Store, now: Date = new Date()): CrossoverPro
 		raids: raid?.raids ?? 0,
 		hackersMail: new Set(profile?.lore ?? []).size,
 		hackersNetwork: new Set(profile?.network ?? []).size,
-		storyComplete: isComplete(withCurrentCampaign(store.read<unknown>(STORY_KEY, null), now))
+		// Story Mode was folded into Raid campaign; legacy gift is no longer earnable.
+		storyComplete: false
 	};
 }
 

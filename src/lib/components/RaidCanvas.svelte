@@ -36,6 +36,13 @@
 		SKILL_NAMES,
 		WEAPON_NAMES
 	} from './raidText';
+	import { leaderById } from '#lib/theme/leaders.js';
+
+	const campaignSpeakerPortrait = (speaker: string) => {
+		const id = speaker.toLowerCase();
+		if (id === 'zelensky' || id === 'merz' || id === 'musk') return leaderById(id).portrait;
+		return null;
+	};
 	import IconCoins from '~icons/lucide/coins';
 	import IconGem from '~icons/lucide/gem';
 	import IconHeartPulse from '~icons/lucide/heart-pulse';
@@ -641,10 +648,18 @@
 
 	{#if game.campaign?.dialog && game.status === 'playing'}
 		{@const d = game.campaign.dialog}
+		{@const portrait = campaignSpeakerPortrait(d.speaker)}
 		<div class="absolute inset-0 z-30 flex items-end justify-center bg-black/45 p-4 sm:items-center" role="dialog" aria-modal="true">
 			<div class="pop-in w-full max-w-lg rounded-[16px_10px_18px_12px] border-3 border-ink bg-paper p-4 text-ink shadow-[4px_4px_0_var(--color-ink)]">
-				<p class="font-display text-xs font-bold uppercase tracking-wide opacity-70">{d.speaker}</p>
-				<h2 class="mb-2 text-xl font-bold">{d.title}</h2>
+				<div class="mb-3 flex items-center gap-3">
+					{#if portrait}
+						<img src={portrait} alt={d.speaker} class="size-14 rounded-full border-3 border-ink object-cover" width="56" height="56" />
+					{/if}
+					<div>
+						<p class="font-display text-xs font-bold uppercase tracking-wide opacity-70">{d.speaker}</p>
+						<h2 class="text-xl font-bold">{d.title}</h2>
+					</div>
+				</div>
 				<p class="mb-4 text-sm leading-relaxed">{d.text}</p>
 				<button type="button" class="btn-chunky bg-explosion-yellow" onclick={() => game.dismissCampaignDialog()}>{m.raid_campaign_dialog_continue()}</button>
 			</div>
