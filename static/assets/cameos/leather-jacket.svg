@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" role="img" aria-label="Floating leather jacket">
+  <defs>
+    <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g stroke="#111" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)">
+    <path d="M34 160 L52 54 Q72 34 110 30 Q148 34 168 54 L186 160 L148 160 L140 96 L110 118 L80 96 L72 160 Z" fill="#1f1f1f"/>
+    <path d="M110 30 L110 118" stroke="#555" stroke-width="3"/>
+    <path d="M52 54 L28 84 L46 94 L60 74 Z" fill="#2a2a2a"/>
+    <path d="M168 54 L192 84 L174 94 L160 74 Z" fill="#2a2a2a"/>
+    <path d="M78 60 L96 76 M142 60 L124 76" stroke="#8a8a8a" stroke-width="3"/>
+    <path d="M92 136 L110 150 L128 136" fill="none" stroke="#8a8a8a" stroke-width="3"/>
+    <circle cx="110" cy="86" r="5" fill="#c9a227" stroke="none"/>
+  </g>
+</svg>
