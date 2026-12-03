@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
-import { CAT_NAMES, COATS, generateCats, PERSONALITIES } from './cats';
+import {
+	CAT_NAMES,
+	COATS,
+	generateCats,
+	makeLookalikes,
+	PERSONALITIES,
+	type CatProfile
+} from './cats';
 import { CAT_COUNT } from './config';
 import { seatPosition, starSeat } from './geometry';
 import {
 	assignSeats,
+	catMatchesClue,
 	cluePointsAt,
+	duplicatedLook,
 	generateRiddle,
 	isSolved,
 	LEARNED_KINDS,
 	TRAIT_IDS,
 	TRAIT_OF,
 	validateRiddle,
-	VISIBLE_KINDS,
 	type Clue
 } from './riddle';
 
@@ -44,27 +52,44 @@ describe('generateCats', () => {
 });
 
 describe('the riddle validator', () => {
-	it('accepts every generated riddle: each clue points at exactly the cat it is for', () => {
+	it('accepts every generated riddle, with or without lookalikes', () => {
 		for (const seed of SEEDS) {
-			const random = createRandom(seed);
-			const cats = generateCats(random);
-			const riddle = generateRiddle(cats, random);
-			expect(validateRiddle(cats, riddle), `seed ${seed}`).toEqual([]);
+			for (const withLookalike of [false, true]) {
+				const random = createRandom(seed);
+				const cats = generateCats(random);
+				if (withLookalike) makeLookalikes(cats, random);
+				const riddle = generateRiddle(cats, random);
+				expect(validateRiddle(cats, riddle), `seed ${seed}, lookalike ${withLookalike}`).toEqual([]);
+			}
 		}
 	});
 
-	it('visits every cat once, with a name, a purr and a habit and two different looks', () => {
+	it('visits every cat once, with a name, a purr, a habit and two more clues', () => {
 		for (const seed of SEEDS) {
 			const random = createRandom(seed);
 			const cats = generateCats(random);
+			makeLookalikes(cats, random);
 			const riddle = generateRiddle(cats, random);
 			expect([...riddle.target].sort()).toEqual([0, 1, 2, 3, 4]);
 			const kinds = riddle.clues.map((clue) => clue.kind);
 			for (const kind of LEARNED_KINDS) expect(kinds.filter((k) => k === kind)).toHaveLength(1);
-			const looks = kinds.filter((kind) => VISIBLE_KINDS.includes(kind));
-			expect(looks).toHaveLength(2);
-			expect(new Set(looks).size).toBe(2);
+			expect(kinds).toHaveLength(CAT_COUNT);
+			expect(riddle.lookalike).toBe(duplicatedLook(cats));
 		}
+	});
+
+	it('describes the cat whose purr lies between two named cats', () => {
+		const cats: CatProfile[] = [
+			{ id: 0, name: 'A', coat: 'black', personality: 'skittish', quirk: 'fat', possessed: false, purrRank: 0 },
+			{ id: 1, name: 'B', coat: 'ginger', personality: 'lazy', quirk: 'tophat', possessed: false, purrRank: 1 },
+			{ id: 2, name: 'C', coat: 'white', personality: 'curious', quirk: 'crazy', possessed: false, purrRank: 2 },
+			{ id: 3, name: 'D', coat: 'grey', personality: 'grumpy', quirk: 'glasses', possessed: false, purrRank: 3 },
+			{ id: 4, name: 'E', coat: 'tabby', personality: 'regal', quirk: 'crown', possessed: true, purrRank: 4 }
+		];
+		const clue: Clue = { kind: 'between', low: 'B', high: 'D' };
+		expect(cluePointsAt(clue, cats)).toEqual([2]);
+		expect(catMatchesClue(cats[2], clue, cats)).toBe(true);
+		expect(catMatchesClue(cats[1], clue, cats)).toBe(false);
 	});
 
 	it('has one trait clue for each personality that no other personality matches', () => {

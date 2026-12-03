@@ -11,16 +11,20 @@
 	import { revealDurationMs, revealLines, revealsByWord } from '#lib/game/purrpentagram/reveal.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { stepText } from '#lib/theme/purrText.js';
+	import type { PactId } from '#lib/game/purrpentagram/pacts.js';
+	import { chapterText, lookalikeText, stepText } from '#lib/theme/purrText.js';
 	import IconCheck from '~icons/lucide/check';
 
 	let {
 		riddle,
+		pact = 'none',
 		calm,
 		joined = 0,
 		closed = false
 	}: {
 		riddle: Riddle;
+		/** The pact chooses the chapter heading of the verse */
+		pact?: PactId;
 		calm: boolean;
 		/** How many cats of the star are joined so far: the lines up to there get a tick */
 		joined?: number;
@@ -63,6 +67,14 @@
 	<p dir="auto" class="text-center text-xs leading-snug opacity-80 sm:text-sm">
 		{m.purr_riddle_intro()}
 	</p>
+	<p dir="auto" class="text-center text-[11px] leading-snug font-bold opacity-70">
+		{chapterText(pact)}
+	</p>
+	{#if riddle.lookalike}
+		<p dir="auto" class="text-center text-[11px] leading-snug text-tie-red">
+			{lookalikeText(riddle.lookalike)}
+		</p>
+	{/if}
 	<ol class="mt-1 flex flex-col gap-1">
 		{#each revealed as line, index (index)}
 			{@const done = index < joined}

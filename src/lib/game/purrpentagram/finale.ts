@@ -4,6 +4,7 @@
  * only reads the numbers; nothing here knows about SVG or CSS.
  */
 import { CAT_COUNT } from './config';
+import type { RitualState } from './state';
 
 /** Time each line takes to ignite */
 export const LINE_MS = 650;
@@ -39,6 +40,15 @@ export interface FinaleStage {
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+
+/** The last line of the story, chosen by how the pact and the cats were handled */
+export type Epilogue = 'clean' | 'pact' | 'sloppy';
+
+export function epilogueFor(state: RitualState): Epilogue {
+	if (state.mistakes === 0 && state.lives === state.maxLives) return 'clean';
+	if (state.pact !== 'none') return 'pact';
+	return 'sloppy';
+}
 
 /** The finale `elapsedMs` after the last cat was joined correctly */
 export function finaleStage(elapsedMs: number, reducedMotion = false): FinaleStage {

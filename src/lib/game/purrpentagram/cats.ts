@@ -36,6 +36,9 @@ export const CAT_NAMES = [
 	'Tofu'
 ] as const;
 
+/** Which look one pair of cats shares tonight, if any */
+export type Lookalike = 'coat' | 'quirk' | null;
+
 export interface CatProfile {
 	/** Index in the roster, 0 to 4 */
 	id: number;
@@ -82,4 +85,21 @@ export function generateCats(random: Random): CatProfile[] {
 		possessed: id === possessed,
 		purrRank: ranks[id]
 	}));
+}
+
+/**
+ * Some nights two cats turn up in the same coat or the same hat. The seed decides which pair and
+ * which look, so a repeat of the same ritual brings the same lookalikes. Everything else about them
+ * still differs, which is what the longer verse has to make the player check.
+ */
+export function makeLookalikes(cats: CatProfile[], random: Random): Lookalike {
+	if (random() >= 0.4) return null;
+	const kind = random() < 0.5 ? 'coat' : 'quirk';
+	const [first, second] = shuffle(random, cats.map((cat) => cat.id));
+	const donor = cats[first];
+	const other = cats[second];
+	if (!donor || !other) return null;
+	if (kind === 'coat') cats[second] = { ...other, coat: donor.coat };
+	else cats[second] = { ...other, quirk: donor.quirk };
+	return kind;
 }
