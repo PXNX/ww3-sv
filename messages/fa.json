@@ -4996,5 +4996,14 @@
 	"firewall_jensen_win": "شد! GPUها رد شدند! همه شتاب می‌گیرند!",
 	"firewall_possessed_1": "حالا من کت چرمی هستم.",
 	"firewall_possessed_2": "هسته‌های CUDA... در حال تسخیر... جنسن...",
-	"firewall_possessed_3": "این تسخیر روح نیست، رونمایی محصول است."
+	"firewall_possessed_3": "این تسخیر روح نیست، رونمایی محصول است.",
+	"firewall_kind_temu": "جعبه تقلبی Temu",
+	"firewall_kind_tiktok": "جعبه سرور TikTok",
+	"firewall_kind_winnie": "جعبه عروسک وینی ممنوعه",
+	"firewall_xi_name": "شی جین‌پینگ",
+	"firewall_xi_winnie": "هیچ‌کس خرسی ندید. اما سوءظن خیلی واقعی است.",
+	"firewall_xi_seized": "شی شخصاً آن را توقیف کرد. خرس از حافظه پاک شد.",
+	"firewall_xi_winnie_delivered": "عروسک ممنوعه رسید. آن را در TikTok پست نکنید.",
+	"firewall_tiktok_delivered": "سرورهای TikTok رسیدند. الگوریتم حالا ۳٪ آشفته‌تر است.",
+	"firewall_temu_delivered": "تقلبی Temu رسید. ۲ دلار قیمت داشت و یه جوری GPU هم داشت."
 }

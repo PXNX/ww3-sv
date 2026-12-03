@@ -4996,5 +4996,14 @@
 	"firewall_jensen_win": "نجحنا! مرت وحدات GPU! الجميع يحصل على تسريع!",
 	"firewall_possessed_1": "أنا الآن سترة الجلد.",
 	"firewall_possessed_2": "أنوية CUDA... تستحوذ... على جينسن...",
-	"firewall_possessed_3": "هذا ليس مسًا بالأرواح، إنه إطلاق منتج."
+	"firewall_possessed_3": "هذا ليس مسًا بالأرواح، إنه إطلاق منتج.",
+	"firewall_kind_temu": "صندوق Temu المقلّد",
+	"firewall_kind_tiktok": "صندوق خوادم TikTok",
+	"firewall_kind_winnie": "صندوق دمية ويني المحظورة",
+	"firewall_xi_name": "شي جين بينغ",
+	"firewall_xi_winnie": "لم يرَ أحد أي دب. لكن الشك حقيقي جداً.",
+	"firewall_xi_seized": "صادرها شي شخصياً. تم محو الدب من الذاكرة.",
+	"firewall_xi_winnie_delivered": "وصلت الدمية المحظورة. لا تنشرها على TikTok.",
+	"firewall_tiktok_delivered": "مرت خوادم TikTok. الخوارزمية الآن أكثر فوضوية بـ 3%.",
+	"firewall_temu_delivered": "وصلت مقلّدات Temu. كلفت دولارين وبطريقة ما فيها GPU."
 }
