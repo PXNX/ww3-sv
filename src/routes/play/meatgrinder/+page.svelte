@@ -1,17 +1,16 @@
 <!--
-	Meat Grinder: walk through gates that add or remove soldiers, then fight waves of Soviet
-	soldiers. Blue gates add or multiply; red gates subtract or divide. Survivors carry over to
-	the next round. Score = total soldiers left after every completed round.
+	Meat Grinder: 3-lane defense. Soviet soldiers march down, you send your soldiers up through
+	gates that modify the batch. Defend the base, survive waves.
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
+	import { BASE_HP, BASE_Y, FIELD_HEIGHT, GATE_Y, LANES, isPositiveGate, type Gate } from '#lib/game/meatgrinder/engine.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { MeatGrinderGame } from '#lib/stores/meatgrinderGame.svelte.js';
-	import type { Gate } from '#lib/game/meatgrinder/engine.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
@@ -23,9 +22,15 @@
 	onDestroy(() => game.destroy());
 
 	let showTutorial = $state(false);
+	let canvas: HTMLCanvasElement | undefined = $state();
+	let wrap: HTMLDivElement | undefined = $state();
+	let raf: number | null = null;
+
 	onMount(() => {
 		game.loadBest();
 		showTutorial = firstPlay('meatgrinder');
+		raf = requestAnimationFrame(drawLoop);
+		return () => { if (raf !== null) cancelAnimationFrame(raf); };
 	});
 
 	const CONFIRM_MS = 3000;
@@ -46,43 +51,140 @@
 
 	const running = $derived(game.status === 'playing' || game.status === 'paused');
 
-	function openHelp() {
-		game.pause();
-		showTutorial = true;
+	function openHelp() { game.pause(); showTutorial = true; }
+
+	function gateText(g: Gate): string {
+		return g.kind === 'add' ? `+${g.amount}` : g.kind === 'subtract' ? `-${g.amount}` : g.kind === 'multiply' ? `×${g.amount}` : `÷${g.amount}`;
 	}
 
-	function gateLabel(gate: Gate): string {
-		const operation =
-			gate.kind === 'add'
-				? m.meatgrinder_gate_add({ count: gate.amount })
-				: gate.kind === 'subtract'
-					? m.meatgrinder_gate_subtract({ count: gate.amount })
-					: gate.kind === 'multiply'
-						? m.meatgrinder_gate_multiply({ count: gate.amount })
-						: m.meatgrinder_gate_divide({ count: gate.amount });
-		return m.meatgrinder_gate_label({ operation });
-	}
+	function sendLane(lane: number) { game.sendLane(lane); }
 
 	function onKeyDown(event: KeyboardEvent) {
-		if (game.status !== 'playing' || showTutorial || event.altKey || event.ctrlKey || event.metaKey)
+		if (showTutorial || event.altKey || event.ctrlKey || event.metaKey) return;
+		if (event.key === 'p' || event.key === 'Escape') {
+			if (game.status === 'playing' || game.status === 'paused') { event.preventDefault(); game.togglePause(); }
 			return;
-		const index = Number(event.key) - 1;
-		if (Number.isInteger(index) && index >= 0 && index <= 2) {
-			event.preventDefault();
-			game.chooseGate(index);
 		}
+		if (game.status !== 'playing') return;
+		const map: Record<string, number> = { '1': 0, '2': 1, '3': 2, a: 0, s: 1, d: 2, ArrowLeft: 0, ArrowDown: 1, ArrowRight: 2 };
+		const lane = map[event.key];
+		if (lane !== undefined) { event.preventDefault(); sendLane(lane); }
+	}
+
+	function drawLoop() {
+		draw();
+		raf = requestAnimationFrame(drawLoop);
+	}
+
+	function draw() {
+		const c = canvas;
+		const w = wrap;
+		if (!c || !w) return;
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
+		const cssW = w.clientWidth;
+		const cssH = w.clientHeight;
+		if (c.width !== Math.floor(cssW * dpr) || c.height !== Math.floor(cssH * dpr)) {
+			c.width = Math.floor(cssW * dpr);
+			c.height = Math.floor(cssH * dpr);
+		}
+		const ctx = c.getContext('2d');
+		if (!ctx) return;
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.clearRect(0, 0, cssW, cssH);
+
+		// background
+		ctx.fillStyle = '#1a1d14';
+		ctx.fillRect(0, 0, cssW, cssH);
+
+		const pad = 10;
+		const laneW = (cssW - pad * 2) / LANES;
+		const toY = (y: number) => (y / FIELD_HEIGHT) * cssH;
+		const laneX = (lane: number) => pad + lane * laneW;
+
+		// lanes
+		for (let i = 0; i < LANES; i++) {
+			ctx.fillStyle = i % 2 === 0 ? '#23281b' : '#1f2418';
+			ctx.fillRect(laneX(i), 0, laneW, cssH);
+			if (i > 0) {
+				ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+				ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(laneX(i), 0); ctx.lineTo(laneX(i), cssH); ctx.stroke();
+			}
+		}
+
+		// gate line
+		const gy = toY(GATE_Y);
+		ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+		ctx.lineWidth = 2;
+		ctx.setLineDash([6, 6]);
+		ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cssW, gy); ctx.stroke();
+		ctx.setLineDash([]);
+
+		// base line
+		const by = toY(BASE_Y);
+		ctx.strokeStyle = '#e8c35a';
+		ctx.lineWidth = 3;
+		ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(cssW, by); ctx.stroke();
+
+		// gates
+		for (const g of game.gates) {
+			const x = laneX(g.lane) + laneW / 2;
+			const positive = isPositiveGate(g);
+			const w2 = Math.min(laneW - 12, 90);
+			const h2 = 34;
+			ctx.fillStyle = positive ? '#2d6cdf' : '#c0392b';
+			ctx.strokeStyle = '#f5f1e6';
+			ctx.lineWidth = 2;
+			roundRect(ctx, x - w2 / 2, gy - h2 / 2, w2, h2, 8);
+			ctx.fill(); ctx.stroke();
+			ctx.fillStyle = '#f5f1e6';
+			ctx.font = 'bold 18px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(gateText(g), x, gy + 1);
+		}
+
+		// units
+		for (const u of game.units) {
+			const x = laneX(u.lane) + laneW / 2;
+			const y = toY(u.y);
+			const r = Math.max(6, Math.min(18, 5 + Math.sqrt(u.hp) * 2));
+			ctx.beginPath();
+			ctx.arc(x, y, r, 0, Math.PI * 2);
+			ctx.fillStyle = u.side === 'friendly' ? '#4fa8d8' : '#d94f4f';
+			ctx.fill();
+			ctx.strokeStyle = '#f5f1e6';
+			ctx.lineWidth = 1.5;
+			ctx.stroke();
+			ctx.fillStyle = '#f5f1e6';
+			ctx.font = 'bold 11px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(String(u.hp), x, y);
+		}
+
+		// base HP
+		ctx.fillStyle = '#e8c35a';
+		ctx.font = 'bold 12px system-ui, sans-serif';
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'bottom';
+		ctx.fillText(`BASE ${game.baseHp}/${BASE_HP}`, 8, cssH - 6);
+	}
+
+	function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+		ctx.beginPath();
+		ctx.moveTo(x + r, y);
+		ctx.arcTo(x + w, y, x + w, y + h, r);
+		ctx.arcTo(x + w, y + h, x, y + h, r);
+		ctx.arcTo(x, y + h, x, y, r);
+		ctx.arcTo(x, y, x + w, y, r);
+		ctx.closePath();
 	}
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
 
-<GameShell
-	title={modeName}
-	score={game.score}
-	best={game.best}
-	confirmLeave={running}
-	onQuit={() => game.forfeit()}
->
+<GameShell title={modeName} score={game.score} best={game.best} confirmLeave={running} onQuit={() => game.forfeit()}>
 	{#snippet actions()}
 		<button type="button" class="btn-chunky px-2 py-1 text-sm sm:px-3" aria-label={m.meatgrinder_help_button()} onclick={openHelp}>
 			<IconHelp class="size-4" aria-hidden="true" />
@@ -99,58 +201,49 @@
 		</button>
 	{/snippet}
 
-	<div class="mx-auto flex w-full max-w-md flex-col gap-3">
-		<div data-tutorial="hud" class="flex w-full items-center justify-between gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]">
-			<div class="flex min-h-8 flex-1 items-center gap-2">
-				<span class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-flag-blue px-1.5 py-0.5 font-display text-xs font-bold" title={m.meatgrinder_soldiers()}>
-					<span class="tabular-nums">{game.soldiers}</span>
-				</span>
-				<span class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-tie-red px-1.5 py-0.5 font-display text-xs font-bold text-paper" title={m.meatgrinder_enemies()}>
-					<span class="tabular-nums">{game.enemies}</span>
-				</span>
-			</div>
-			<span class="font-display text-sm font-bold">{m.meatgrinder_wave_label({ number: game.round })}</span>
+	<div class="mx-auto flex w-full max-w-md flex-col gap-2">
+		<div data-tutorial="hud" class="flex w-full items-center justify-between gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)] font-display text-sm font-bold">
+			<span dir="auto">{m.meatgrinder_wave_label({ number: game.wave })}</span>
+			<span dir="auto">{m.meatgrinder_soldiers()}: <span class="tabular-nums">{game.ready}</span></span>
+			<span dir="auto">HP <span class="tabular-nums">{game.baseHp}</span></span>
 		</div>
 
 		{#if game.status === 'ready'}
-			<div class="flex flex-col items-center justify-center gap-4 p-8 text-center">
+			<div class="flex flex-col items-center justify-center gap-4 p-8 text-center rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper">
 				<h2 class="text-xl font-bold">{m.meatgrinder_start_title()}</h2>
 				<p class="text-sm leading-relaxed opacity-80">{m.meatgrinder_start_body()}</p>
 				<button type="button" class="btn-chunky bg-explosion-yellow px-6 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" onclick={() => game.start()}>{m.meatgrinder_start_button()}</button>
 			</div>
 		{:else}
-			<div data-tutorial="gates" class="flex flex-col gap-2">
-				<p class="text-center font-display text-sm font-bold">{m.meatgrinder_choose_gate()}</p>
-				<div class="grid grid-cols-3 gap-2">
-					{#each game.gates as gate (gate.id)}
-						{@const positive = gate.kind === 'add' || gate.kind === 'multiply'}
-						<button type="button" class="btn-chunky flex min-h-20 flex-col items-center justify-center gap-1 rounded-lg border-3 border-ink px-1 py-2 shadow-[3px_3px_0_var(--color-ink)] disabled:opacity-60" class:bg-flag-blue={positive} class:text-paper={positive} class:bg-tie-red={!positive} disabled={game.status !== 'playing'} onclick={() => game.chooseGate(Number(gate.id))} aria-label={gateLabel(gate)}>
-							<span class="font-display text-2xl font-bold" aria-hidden="true">{gate.kind === 'add' ? '+' : gate.kind === 'subtract' ? '−' : gate.kind === 'multiply' ? '×' : '÷'}{gate.amount}</span>
-							<span class="text-[10px] leading-tight opacity-90">{positive ? m.meatgrinder_blue_gate() : m.meatgrinder_red_gate()}</span>
-						</button>
-					{/each}
-				</div>
+			<div class="relative overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)]" style="height: min(62vh, 520px);" bind:this={wrap} data-tutorial="field">
+				<canvas bind:this={canvas} class="absolute inset-0 h-full w-full" aria-label={m.mode_meatgrinder_name()}></canvas>
+				{#if game.status === 'paused'}
+					<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/55 text-paper">
+						<p class="font-display text-2xl font-bold">{m.game_paused()}</p>
+						<button type="button" class="btn-chunky bg-explosion-yellow px-6 py-2 font-display font-bold text-ink" onclick={() => game.resume()}>{m.game_resume()}</button>
+					</div>
+				{/if}
 			</div>
-			{#if game.lastEvent && game.status === 'playing'}
-				<div class="sticker pop-in rounded-lg border-2 border-ink bg-sand px-3 py-2 text-center text-sm font-bold">
-					{m.meatgrinder_round_report({ survivors: game.lastEvent.survivors, losses: game.lastEvent.losses, enemies: game.lastEvent.enemies })}
-				</div>
-			{/if}
-			{#if game.status === 'paused'}
-				<div class="flex flex-col items-center gap-3 p-4 text-center">
-					<p class="font-display text-lg font-bold">{m.game_paused()}</p>
-					<button type="button" class="btn-chunky bg-explosion-yellow px-6 py-2 font-display font-bold" onclick={() => game.resume()}>{m.game_resume()}</button>
-				</div>
-			{/if}
+
+			<div data-tutorial="gates" class="grid grid-cols-3 gap-2">
+				{#each { length: LANES } as _, lane (lane)}
+					{@const g = game.gates[lane]}
+					<button type="button" class="btn-chunky flex flex-col items-center justify-center gap-0.5 px-2 py-2 text-paper disabled:opacity-50 {g && isPositiveGate(g) ? 'bg-flag-blue' : 'bg-tie-red'}" disabled={game.status !== 'playing' || game.ready <= 0} onclick={() => sendLane(lane)}>
+						<span class="font-display text-xl font-bold">{g ? gateText(g) : ''}</span>
+						<span class="text-[10px] font-bold opacity-90">{m.meatgrinder_send_lane({ lane: lane + 1 })}</span>
+					</button>
+				{/each}
+			</div>
+			<p class="text-center text-xs font-bold opacity-70" dir="auto">{m.meatgrinder_controls_hint()}</p>
 		{/if}
 	</div>
 </GameShell>
 
 <GameOverModal open={game.status === 'over'} score={game.score} mode="meatgrinder" modeName={modeName} isNewBest={game.isNewBest} title={m.meatgrinder_gameover_title()} onRetry={() => game.start()}>
 	<dl class="grid grid-cols-3 gap-2 text-sm">
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.meatgrinder_stat_waves()}</dt><dd class="font-display text-2xl font-bold">{Math.max(0, game.round - 1)}</dd></div>
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.meatgrinder_stat_survivors()}</dt><dd class="font-display text-2xl font-bold">{game.lastEvent?.survivors ?? 0}</dd></div>
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.meatgrinder_stat_lost()}</dt><dd class="font-display text-2xl font-bold">{game.totalLost}</dd></div>
+		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.meatgrinder_stat_waves()}</dt><dd class="font-display text-2xl font-bold">{Math.max(0, game.wave - 1)}</dd></div>
+		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.meatgrinder_stat_kills()}</dt><dd class="font-display text-2xl font-bold">{game.kills}</dd></div>
+		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.meatgrinder_stat_lost()}</dt><dd class="font-display text-2xl font-bold">{BASE_HP - game.baseHp}</dd></div>
 	</dl>
 </GameOverModal>
 
