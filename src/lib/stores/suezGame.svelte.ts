@@ -31,6 +31,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 
 export type SuezStatus = 'ready' | 'playing' | 'paused' | 'over';
 
@@ -207,6 +208,7 @@ export class SuezGame {
 					durationMs: 1400 * short + 200
 				});
 				this.#play('ui-error', 0);
+				haptic().play(0.35);
 				break;
 			case 'freed':
 				this.effects.push({
