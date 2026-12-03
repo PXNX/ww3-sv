@@ -30,6 +30,7 @@ import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { localStore, type Store } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 
 export type VenezuelaScreen = 'select' | 'play';
 export type VenezuelaStatus = 'ready' | 'playing' | 'paused' | 'won' | 'over';
@@ -367,6 +368,7 @@ export class VenezuelaGame {
 				});
 				this.#play(event.cause === 'fall' ? 'splash' : 'hit');
 				this.#play('alarm');
+				haptic().play(0.35);
 				break;
 			case 'checkpoint':
 				this.#play('chime');
