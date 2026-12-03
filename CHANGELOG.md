@@ -6,10 +6,12 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.7.1 - 2026-12-03
+
+Raid Campaign moves into Raid Zone as the Outpost campaign map
+
 ### Fixed
-
 #### raid
-
 - Move campaign into outpost map with missions and dialogs
 
 ## v1.7.0 - 2026-12-03
