@@ -27,6 +27,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
+	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import { tutorialSteps } from './tutorial.js';
 
@@ -148,10 +149,12 @@
 		game = next;
 		if (next.last?.outcome === 'seized') {
 			pulse('shake');
+			haptic().play(0.35);
 			if (prevCrate?.kind === 'winnie') { sayAlice(m.firewall_xi_seized()); sayJensen(m.firewall_jensen_seized()); }
 			else { sayAlice(m.firewall_alice_seized()); sayJensen(m.firewall_jensen_seized()); }
 		} else if (next.last?.outcome === 'delivered') {
 			pulse('pop');
+			haptic().play(0.08);
 			floatKey += 1;
 			const k = floatKey;
 			floatText = { text: `+${next.last.points}`, key: k };
@@ -162,6 +165,7 @@
 			else { sayAlice(pick(aliceLines())); if (Math.random() < 0.4) sayJensen(pick(jensenLines())); }
 		} else if (next.last?.outcome === 'proxy') {
 			pulse('pop');
+			haptic().play(0.06);
 			floatKey += 1;
 			const k = floatKey;
 			floatText = { text: `+${next.last.points}`, key: k };
@@ -169,6 +173,7 @@
 			sayAlice(m.firewall_alice_proxy());
 		} else if (next.last?.outcome === 'expired') {
 			pulse('shake');
+			haptic().play(0.2);
 			sayAlice(m.firewall_alice_expired());
 		} else if (next.last?.outcome === 'wait') {
 			sayAlice(m.firewall_alice_wait());
