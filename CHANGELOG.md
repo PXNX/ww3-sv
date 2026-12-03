@@ -36,6 +36,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 #### balloon
 
 - Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hits
 
 #### gpsliar
 
@@ -44,10 +45,12 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 #### suez
 
 - Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on overflow damage
 
 #### venezuela
 
 - Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hurt
 
 #### flamingo
 
@@ -56,6 +59,7 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 #### runcomrade
 
 - Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hurt
 
 #### raid
 
