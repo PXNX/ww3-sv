@@ -40,6 +40,8 @@
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
 	let showTutorial = $state(false);
+	let fx = $state<'none' | 'shake' | 'pop'>('none');
+	let fxTimer: ReturnType<typeof setTimeout> | null = null;
 
 	// Ghost jacket + possession state
 	let jacket = $state({ x: 68, y: 18, rot: -8, scale: 1, possessed: false, target: 'float' as 'float' | 'jensen' });
@@ -118,6 +120,7 @@
 			if (aliceTimer) clearTimeout(aliceTimer);
 			if (jensenTimer) clearTimeout(jensenTimer);
 			if (possessEndTimer) clearTimeout(possessEndTimer);
+			if (fxTimer) clearTimeout(fxTimer);
 		};
 	});
 
@@ -131,20 +134,30 @@
 		winnie: m.firewall_kind_winnie
 	};
 
+	function pulse(nextFx: 'shake' | 'pop') {
+		fx = nextFx;
+		if (fxTimer) clearTimeout(fxTimer);
+		fxTimer = setTimeout(() => { fx = 'none'; }, 450);
+	}
+
 	function finish(next: FirewallState) {
 		const prevCrate = game.crate;
 		game = next;
 		if (next.last?.outcome === 'seized') {
+			pulse('shake');
 			if (prevCrate?.kind === 'winnie') { sayAlice(m.firewall_xi_seized()); sayJensen(m.firewall_jensen_seized()); }
 			else { sayAlice(m.firewall_alice_seized()); sayJensen(m.firewall_jensen_seized()); }
 		} else if (next.last?.outcome === 'delivered') {
+			pulse('pop');
 			if (prevCrate?.kind === 'winnie') { sayAlice(m.firewall_xi_winnie_delivered()); if (Math.random() < 0.5) sayJensen(pick(jensenLines())); }
 			else if (prevCrate?.kind === 'tiktok') { sayAlice(m.firewall_tiktok_delivered()); if (Math.random() < 0.35) sayJensen(pick(jensenLines())); }
 			else if (prevCrate?.kind === 'temu') { sayAlice(m.firewall_temu_delivered()); if (Math.random() < 0.25) sayJensen(pick(jensenLines())); }
 			else { sayAlice(pick(aliceLines())); if (Math.random() < 0.4) sayJensen(pick(jensenLines())); }
 		} else if (next.last?.outcome === 'proxy') {
+			pulse('pop');
 			sayAlice(m.firewall_alice_proxy());
 		} else if (next.last?.outcome === 'expired') {
+			pulse('shake');
 			sayAlice(m.firewall_alice_expired());
 		} else if (next.last?.outcome === 'wait') {
 			sayAlice(m.firewall_alice_wait());
@@ -181,7 +194,7 @@
 		</button>
 	{/snippet}
 
-	<section class="mx-auto flex w-full max-w-xl flex-col gap-3 rounded-[16px_10px_18px_12px] p-2 sm:p-3" style="background-image: linear-gradient(rgba(18,12,16,0.72), rgba(18,12,16,0.72)), url('/assets/backgrounds/firewall.svg'); background-size: cover; background-position: center;">
+	<section class="mx-auto flex w-full max-w-xl flex-col gap-3 rounded-[16px_10px_18px_12px] p-2 sm:p-3" class:fx-shake={fx === 'shake'} class:fx-pop={fx === 'pop'} style="background-image: linear-gradient(rgba(18,12,16,0.72), rgba(18,12,16,0.72)), url('/assets/backgrounds/firewall.svg'); background-size: cover; background-position: center;">
 		<!-- Character scene: Jensen, ghost jacket, Alice spy -->
 		<div class="relative overflow-hidden rounded-[18px_10px_20px_12px] border-3 border-ink bg-gradient-to-b from-[#1a1f2e] via-[#2a2238] to-[#1f2937] p-3 shadow-[4px_4px_0_var(--color-ink)]" style="min-height: 170px;">
 			<div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(circle at 20% 30%, #7dd3fc 0, transparent 35%), radial-gradient(circle at 80% 20%, #f0c44c 0, transparent 28%), radial-gradient(circle at 60% 80%, #ef4444 0, transparent 30%);"></div>
@@ -336,5 +349,26 @@
 	@keyframes pop-in {
 		from { opacity: 0; transform: scale(0.92); }
 		to { opacity: 1; transform: scale(1); }
+	}
+	.fx-shake {
+		animation: firewall-shake 0.42s linear;
+	}
+	.fx-pop {
+		animation: firewall-pop 0.38s ease-out;
+	}
+	@keyframes firewall-shake {
+		0%, 100% { transform: translateX(0); }
+		20% { transform: translateX(-6px) rotate(-0.5deg); }
+		40% { transform: translateX(6px) rotate(0.5deg); }
+		60% { transform: translateX(-4px); }
+		80% { transform: translateX(4px); }
+	}
+	@keyframes firewall-pop {
+		0% { transform: scale(1); }
+		35% { transform: scale(1.015); }
+		100% { transform: scale(1); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble { animation: none; }
 	}
 </style>
