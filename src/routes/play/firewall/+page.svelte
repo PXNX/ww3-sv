@@ -267,11 +267,11 @@
 					</div>
 				{:else if game.crate.kind === 'tiktok'}
 					<div class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-black px-2 py-1.5 text-xs font-bold text-white" dir="auto">
-						♪ TikTok — censors are scrolling...
+						♪ TikTok — distracts censors on delivery (-heat).
 					</div>
 				{:else if game.crate.kind === 'temu'}
 					<div class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-[#f97316]/20 px-2 py-1.5 text-xs font-bold text-ink" dir="auto">
-						🛒 Temu — suspiciously cheap, suspiciously orange.
+						🛒 Temu — cheap knockoff; delivery slips you +1 proxy.
 					</div>
 				{/if}
 			</div>
