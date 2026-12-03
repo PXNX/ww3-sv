@@ -166,9 +166,13 @@ export function send(state: FirewallState, lane: number, random: Random): Firewa
 		});
 	}
 	const tier = LANE_TIERS[lane]!;
-	const points = lanePoints(tier, crate.points);
-	const heat = laneHeat(tier, crate.heat);
-	return advance(state, {
+	let points = lanePoints(tier, crate.points);
+	let heat = laneHeat(tier, crate.heat);
+	let base = state;
+	// Special contraband: TikTok distracts censors, Temu slips in an extra proxy.
+	if (crate.kind === 'tiktok') heat = Math.max(-10, heat - 6);
+	if (crate.kind === 'temu') base = { ...state, proxies: Math.min(3, state.proxies + 1) };
+	return advance(base, {
 		heat,
 		points,
 		delivered: 1,
