@@ -107,7 +107,10 @@ export const HAIR_COLORS = [
 	'#c0392b',
 	'#2980b9',
 	'#27ae60',
-	'#f39c12'
+	'#f39c12',
+	'#7f1d1d',
+	'#34495e',
+	'#8b0000'
 ] as const;
 
 export type ShirtType = (typeof SHIRT_TYPES)[number];

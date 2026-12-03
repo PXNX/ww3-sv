@@ -28,7 +28,8 @@ describe('mode leaders', () => {
 			'veto',
 			'balloon',
 			'rareearth',
-			'modelhearing'
+			'modelhearing',
+			'firewall'
 		]);
 		expect(modesFeaturing('trump').map((mode) => mode.id)).toEqual([
 			'blocks',
@@ -40,7 +41,8 @@ describe('mode leaders', () => {
 			'balloon',
 			'leakpatrol',
 			'tycoon',
-			'maple'
+			'maple',
+			'firewall'
 		]);
 	});
 
