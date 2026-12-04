@@ -6,8 +6,21 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### Improved
+## v1.7.7 - 2026-12-04
 
+HUD pop feedback for dome raid and best scores
+
+### New
+#### dome
+- Highlight combo multiplier and pop blackout alert
+
+#### ui
+- Pop in best-score updates across games
+
+#### raid
+- Pop in wave and boss HUD updates
+
+### Improved
 #### ui
 - Pop in best-score updates across game headers
 
