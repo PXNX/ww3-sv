@@ -23,6 +23,7 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
 import { roomName } from '#lib/components/leakpatrolText.js';
 
@@ -267,6 +268,7 @@ export class LeakPatrolGame {
 				this.#showToast(m.leakpatrol_popup_flood({ room: roomName(event.room) }));
 				this.#play('splash', 1);
 				this.#play('ui-error', 0.8);
+				haptic().play(0.35);
 				break;
 			case 'spread':
 				this.#showToast(m.leakpatrol_popup_spread({ room: roomName(event.to) }));
