@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### Improved
+
+#### suez
+- Pop in queue and excavator status changes
+
+#### balloon
+- Pop in photo count on change
+
 ## v1.7.5 - 2026-12-04
 
 Meatgrinder squads and HUD juice
