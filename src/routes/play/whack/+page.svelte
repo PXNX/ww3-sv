@@ -80,7 +80,16 @@
 			>
 				{m.whack_hud_hint()}
 			</p>
-			<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
+			<div class="flex items-center gap-2">
+				{#if game.streak > 0}
+					{#key game.streak}
+						<span class="pop-in rounded-[8px_5px_9px_6px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)]">
+							x{game.multiplier}
+						</span>
+					{/key}
+				{/if}
+				<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
+			</div>
 		</div>
 
 		<WhackCanvas {game} />

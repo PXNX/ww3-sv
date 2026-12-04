@@ -8,6 +8,7 @@ import { drawScenePreview, type Effect, type SceneExtras } from '#lib/game/whack
 import { createGame, type WhackEvent, type WhackState } from '#lib/game/whack/state.js';
 import { releaseHole, stepGame, tapAt, tapHole } from '#lib/game/whack/step.js';
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
+import { comboActive, multiplierFor } from '#lib/game/whack/scoring.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
@@ -42,6 +43,8 @@ export class WhackGame {
 	corrections = $state(0);
 	wrongCorrections = $state(0);
 	bestStreak = $state(0);
+	streak = $state(0);
+	multiplier = $state(1);
 	/** Counts up whenever a heart is lost, so the field can flash */
 	hurtCount = $state(0);
 	/** Personal bests on the current board */
@@ -334,6 +337,9 @@ export class WhackGame {
 		this.corrections = this.state.corrections;
 		this.wrongCorrections = this.state.wrongCorrections;
 		this.bestStreak = this.state.bestStreak;
+		const active = comboActive(this.state.combo, this.state.timeMs);
+		this.streak = active ? this.state.combo.streak : 0;
+		this.multiplier = active ? multiplierFor(this.state.combo.streak) : 1;
 	}
 
 	#finish() {
