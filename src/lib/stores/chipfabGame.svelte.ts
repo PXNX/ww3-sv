@@ -34,6 +34,7 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
 
 export type ChipFabStatus = 'ready' | 'playing' | 'paused' | 'over';
@@ -354,6 +355,7 @@ export class ChipFabGame {
 				this.#showToast(m.chipfab_popup_shortage());
 				this.#react('sulks', SULK_MS);
 				this.#play('alarm', 0);
+				haptic().play(0.35);
 				break;
 			case 'game-over':
 				this.#finish();
