@@ -129,4 +129,32 @@ describe('great firewall', () => {
 		state.turn = 9;
 		expect(wait(state, random()).swept.length).toBe(3);
 	});
+
+	it('tiktok delivery distracts censors and reduces heat', () => {
+		const state = createFirewall(random());
+		state.swept = [0];
+		state.suspicion = 20;
+		state.crate = { kind: 'tiktok', size: 1, points: 10, heat: 8, ttl: ORDER_TTL };
+		const next = send(state, clearLane(state.swept), random());
+		expect(next.last?.outcome).toBe('delivered');
+		expect(next.last?.heat).toBeLessThan(8);
+	});
+
+	it('temu delivery grants an extra proxy', () => {
+		const state = createFirewall(random());
+		state.swept = [0];
+		state.proxies = 1;
+		state.crate = { kind: 'temu', size: 1, points: 8, heat: 5, ttl: ORDER_TTL };
+		const next = send(state, clearLane(state.swept), random());
+		expect(next.proxies).toBe(2);
+	});
+
+	it('winnie crate attracts an extra censor sweep', () => {
+		const state = createFirewall(random());
+		state.turn = 0;
+		state.crate = { kind: 'winnie', size: 1, points: 14, heat: 10, ttl: ORDER_TTL };
+		const next = wait(state, random());
+		// turn becomes 1 after wait, base sweepCount for early turns is 1, winnie adds +1 => 2
+		expect(next.swept.length).toBe(2);
+	});
 });
