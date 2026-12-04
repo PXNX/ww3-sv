@@ -174,16 +174,18 @@
 						{m.chipfab_hud_shortage({ percent: game.shortage })}
 					</p>
 				</div>
-				<p dir="auto" class="font-display text-xs font-bold tabular-nums" data-tutorial="hud-top">
-					{#if game.stage === 'stack'}
-						{m.chipfab_hud_layers({ layers: game.layers, target: game.layersTarget })}
-					{:else}
-						{m.chipfab_hud_supply({ count: game.supply })}
-					{/if}
-					<span class="font-semibold">
-						· {m.chipfab_hud_top({ size: game.topTier > 0 ? moduleLabel(game.topTier) : '-' })}
-					</span>
-				</p>
+				{#key game.topTier}
+					<p dir="auto" class="pop-in font-display text-xs font-bold tabular-nums" data-tutorial="hud-top">
+						{#if game.stage === 'stack'}
+							{m.chipfab_hud_layers({ layers: game.layers, target: game.layersTarget })}
+						{:else}
+							{m.chipfab_hud_supply({ count: game.supply })}
+						{/if}
+						<span class="font-semibold">
+							· {m.chipfab_hud_top({ size: game.topTier > 0 ? moduleLabel(game.topTier) : '-' })}
+						</span>
+					</p>
+				{/key}
 				<p dir="auto" class="font-display text-xs font-bold tabular-nums">
 					{m.chipfab_hud_prices({ ram: topPrice, gpu })}
 				</p>
