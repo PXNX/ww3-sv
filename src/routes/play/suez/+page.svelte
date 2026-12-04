@@ -102,14 +102,16 @@
 				<p dir="auto" class="font-display text-base font-bold tabular-nums sm:text-lg">
 					{m.suez_hud_canal({ level: game.level })}
 				</p>
-				<p
-					data-tutorial="hud-queue"
-					dir="auto"
-					class="font-display text-sm font-bold tabular-nums"
-					class:text-tie-red={crowded}
-				>
-					{m.suez_hud_queue({ waiting: game.waiting, max: QUEUE_CAPACITY })}
-				</p>
+				{#key game.waiting}
+					<p
+						data-tutorial="hud-queue"
+						dir="auto"
+						class="pop-in font-display text-sm font-bold tabular-nums"
+						class:text-tie-red={crowded}
+					>
+						{m.suez_hud_queue({ waiting: game.waiting, max: QUEUE_CAPACITY })}
+					</p>
+				{/key}
 				<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
 			</div>
 			<p dir="auto" class="text-xs font-bold opacity-75" data-tutorial="hud-tide">
@@ -133,11 +135,13 @@
 					{m.suez_hud_stuck({ percent: game.stuckPercent })}
 				</p>
 			</div>
-			<p dir="auto" class="font-display text-xs font-bold" aria-live="off">
-				{game.excavatorWait > 0
-					? m.suez_hud_excavator_wait({ seconds: game.excavatorWait })
-					: m.suez_hud_excavator_ready()}
-			</p>
+			{#key game.excavatorWait > 0}
+				<p dir="auto" class="pop-in font-display text-xs font-bold" aria-live="off">
+					{game.excavatorWait > 0
+						? m.suez_hud_excavator_wait({ seconds: game.excavatorWait })
+						: m.suez_hud_excavator_ready()}
+				</p>
+			{/key}
 		</div>
 
 		<SuezCanvas {game} />
