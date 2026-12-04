@@ -107,13 +107,15 @@
 					></div>
 				</div>
 			</div>
-			<p
-				data-tutorial="photos"
-				dir="auto"
-				class="font-display text-sm font-bold tabular-nums sm:text-base"
-			>
-				{m.balloon_hud_photos({ count: game.photos })}
-			</p>
+			{#key game.photos}
+				<p
+					data-tutorial="photos"
+					dir="auto"
+					class="pop-in font-display text-sm font-bold tabular-nums sm:text-base"
+				>
+					{m.balloon_hud_photos({ count: game.photos })}
+				</p>
+			{/key}
 			<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
 				{m.balloon_hud_progress({ percent: game.progressPercent })}
 			</p>
