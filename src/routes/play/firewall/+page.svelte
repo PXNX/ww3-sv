@@ -297,7 +297,7 @@
 			<div data-tutorial="tunnels" class="grid grid-cols-4 gap-2">
 				{#each LANE_TIERS as tier, lane (lane)}
 					{@const swept = game.swept.includes(lane)}
-					<button type="button" class="btn-chunky flex min-h-24 flex-col items-center justify-center gap-1 px-1 py-2 text-center {swept ? 'bg-tie-red text-paper' : 'bg-paper'}" aria-label={m.firewall_gate({ number: lane + 1, tier, heat: laneHeat(tier, game.crate.heat) })} onclick={() => choose(lane)}>
+					<button type="button" class="btn-chunky flex min-h-24 flex-col items-center justify-center gap-1 px-1 py-2 text-center {swept ? 'bg-tie-red text-paper motion-safe:animate-pulse' : 'bg-paper'}" aria-label={m.firewall_gate({ number: lane + 1, tier, heat: laneHeat(tier, game.crate.heat) })} onclick={() => choose(lane)}>
 						<span class="font-display text-lg font-bold">{lane + 1}</span>
 						<span class="text-xs">{m.firewall_tier({ tier })}</span>
 						<span class="text-xs">+{laneHeat(tier, game.crate.heat)}</span>
