@@ -380,9 +380,9 @@
 
 	<div class="mx-auto flex w-full max-w-md flex-col gap-2">
 		<div data-tutorial="hud" class="flex w-full items-center justify-between gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)] font-display text-sm font-bold">
-			<span dir="auto">{m.meatgrinder_wave_label({ number: game.wave })}</span>
+			{#key game.wave}<span dir="auto" class="pop-in">{m.meatgrinder_wave_label({ number: game.wave })}</span>{/key}
 			<span dir="auto">{m.meatgrinder_soldiers()}: <span class="tabular-nums">{game.ready}</span></span>
-			<span dir="auto">HP <span class="tabular-nums">{game.baseHp}</span></span>
+			{#key game.baseHp}<span dir="auto" class="pop-in">HP <span class="tabular-nums">{game.baseHp}</span></span>{/key}
 		</div>
 
 		{#if game.status === 'ready'}
