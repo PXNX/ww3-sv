@@ -312,4 +312,43 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(v["price"], 35);
     }
+
+    #[test]
+    fn weekly_sku_is_stable_and_in_range() {
+        for year in [2024, 2025, 2026, 2027] {
+            for week in 1..=53 {
+                let sku = weekly_sku(year, week);
+                assert!(LOOK_SKUS.contains(&sku));
+                assert_eq!(sku, weekly_sku(year, week));
+            }
+        }
+    }
+
+    #[test]
+    fn effective_price_never_below_one() {
+        let sku = weekly_sku(2026, 1);
+        assert_eq!(effective_price(sku, 0, 2026, 1), 1);
+        assert_eq!(effective_price(sku, 1, 2026, 1), 1);
+    }
+
+    #[test]
+    fn invite_code_rejects_invalid_ids() {
+        assert_eq!(invite_code(0), None);
+        assert_eq!(invite_code(-1), None);
+        assert_eq!(invite_code(MAX_ID + 1), None);
+    }
+
+    #[tokio::test]
+    async fn invite_code_endpoint_rejects_invalid_id() {
+        let res = app()
+            .oneshot(
+                Request::builder()
+                    .uri("/invite/code?user_id=0")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    }
 }
