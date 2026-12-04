@@ -3,12 +3,16 @@ Invite links: every player gets https://t.me/<bot>?start=r<id in base 36>. When 
 used the bot starts it through that link, the inviter gets a revival token, up to a cap. The check
 (new player, not yourself, under the cap, invited only once) is one INSERT … SELECT under the
 inviter's advisory lock, and must run before the new player's account row is written.
+
+Pure invite code logic can be served by the optional botutil-rs REST service (BOTUTIL_URL). When
+the service is unavailable, the local Python implementation is used as a fallback.
 """
 import re
 from typing import Final
 
 from ww3bot import db
 from ww3bot.ledger import _base36
+from ww3bot import botutil_client
 
 BOT_USERNAME: Final[str] = "game_ww3_bot"
 REFERRAL_REVIVES: Final[int] = 1
@@ -19,19 +23,33 @@ PREFIX: Final[str] = "r"
 MAX_ID: Final[int] = 2**53 - 1
 
 
-def invite_code(user_id: int) -> str:
+def _local_invite_code(user_id: int) -> str:
     return f"{PREFIX}{_base36(user_id)}"
 
 
+def invite_code(user_id: int) -> str:
+    remote = botutil_client.invite_code(user_id)
+    if remote:
+        return remote["code"]
+    return _local_invite_code(user_id)
+
+
 def invite_link(user_id: int) -> str:
-    return f"https://t.me/{BOT_USERNAME}?start={invite_code(user_id)}"
+    remote = botutil_client.invite_code(user_id)
+    if remote:
+        return remote["link"]
+    return f"https://t.me/{BOT_USERNAME}?start={_local_invite_code(user_id)}"
 
 
 def parse_invite(param) -> int | None:
     """The inviter's user id from a /start parameter, or None when it is not an invite."""
+    if isinstance(param, str):
+        remote = botutil_client.parse_invite(param)
+        if remote is not False:
+            return remote
     if not isinstance(param, str) or not re.fullmatch(r"r[0-9a-z]{1,13}", param):
         return None
-    user_id = int(param[len(PREFIX):], 36)
+    user_id = int(param[len(PREFIX) :], 36)
     return user_id if 0 < user_id <= MAX_ID else None
 
 
