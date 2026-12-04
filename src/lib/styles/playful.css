@@ -77,6 +77,10 @@
 		box-shadow: var(--shadow-hard-small);
 	}
 
+	.btn-chunky.bg-explosion-yellow:hover {
+		box-shadow: 5px 6px 0 var(--color-ink), 0 0 0 3px color-mix(in srgb, var(--color-mustard) 35%, transparent);
+	}
+
 	[data-theme='dark'] .btn-chunky:hover {
 		box-shadow: var(--shadow-raised);
 	}
@@ -126,6 +130,11 @@
 	}
 
 	/* A tiny square of hazard tape, used as a bullet in front of section titles */
+	@keyframes hazard-sway {
+		0%, 100% { rotate: -8deg; }
+		50% { rotate: -4deg; }
+	}
+
 	.hazard-dot {
 		width: 0.85rem;
 		height: 0.85rem;
@@ -138,6 +147,7 @@
 			var(--color-ink) 4px 8px
 		);
 		rotate: -8deg;
+		animation: hazard-sway 4.5s ease-in-out infinite;
 	}
 
 	/* A clean paper panel for grouped controls; calmer than the tilted sticker it sits next to */
@@ -364,7 +374,8 @@
 
 		.rise-in,
 		.ready-nudge,
-		.flame-flicker {
+		.flame-flicker,
+		.hazard-dot {
 			animation: none;
 		}
 
