@@ -5,6 +5,8 @@ what `me` returns, so a price never comes from a request.
 from datetime import datetime, timezone
 from typing import Final
 
+from ww3bot import botutil_client
+
 CURRENCY: Final[str] = "XTR"
 
 # The only period Telegram Stars subscriptions support: 30 days
@@ -15,18 +17,32 @@ LOOK_SKUS: Final[tuple[str, ...]] = (
 )
 
 
-def weekly_sku(now: datetime | None = None) -> str:
-    """One cosmetic per calendar week, chosen by the week number so everyone sees the same deal."""
+def _iso_week(now: datetime | None = None) -> tuple[int, int]:
     day = now or datetime.now(timezone.utc)
     year, week, _ = day.isocalendar()
+    return year, week
+
+
+def weekly_sku(now: datetime | None = None) -> str:
+    """One cosmetic per calendar week, chosen by the week number so everyone sees the same deal."""
+    year, week = _iso_week(now)
+    remote = botutil_client.weekly_sku(year, week)
+    if isinstance(remote, str) and remote in LOOK_SKUS:
+        return remote
     return LOOK_SKUS[(year * 53 + week) % len(LOOK_SKUS)]
 
 
 def effective_price(item: dict, now: datetime | None = None) -> int:
     """The fixed weekly discount, applied server-side so a client cannot invent a price."""
-    if item.get("sku") == weekly_sku(now):
-        return max(1, round(item["stars"] * (1 - WEEKLY_DISCOUNT)))
-    return item["stars"]
+    year, week = _iso_week(now)
+    sku = item.get("sku", "")
+    stars = int(item.get("stars", 0))
+    remote = botutil_client.effective_price(sku, stars, year, week)
+    if isinstance(remote, int):
+        return remote
+    if sku == LOOK_SKUS[(year * 53 + week) % len(LOOK_SKUS)]:
+        return max(1, round(stars * (1 - WEEKLY_DISCOUNT)))
+    return stars
 
 PRODUCTS: Final[list[dict]] = [
     {
