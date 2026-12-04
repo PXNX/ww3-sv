@@ -271,7 +271,8 @@
 		</div>
 
 		{#if game.status === 'playing' && game.crate}
-			<div class="sticker rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard)">
+			{#key game.crate}
+			<div class="sticker pop-in rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard)">
 				<p class="text-lg leading-snug font-bold" dir="auto">
 					{m.firewall_crate({ kind: kindText[game.crate.kind](), count: game.crate.size, value: game.crate.points, heat: game.crate.heat })}
 				</p>
@@ -291,6 +292,7 @@
 					</div>
 				{/if}
 			</div>
+			{/key}
 
 			<div data-tutorial="tunnels" class="grid grid-cols-4 gap-2">
 				{#each LANE_TIERS as tier, lane (lane)}
