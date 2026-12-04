@@ -6,6 +6,66 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### New
+
+#### bot
+- Extract invite and catalogue pure utilities into a Rust REST service (`services/botutil-rs`) with Python fallback client
+
+### Improved
+
+#### ui
+- Make score pop-ins brighter and bouncier, add score glow, sticker press feedback, yellow button hover glow, gentle hazard-dot sway, and balanced heading wrapping
+
+#### firewall
+- Animate crate card entrance and pulse swept tunnels for urgency
+
+#### meatgrinder
+- Add pop animation to the wave-clear banner
+
+#### whack
+- Show live combo multiplier in HUD
+
+#### slice
+- Pop and highlight the live streak multiplier
+
+#### energiewende
+- Add haptic feedback on grid damage
+
+#### centrifuge
+- Add haptic feedback on hurt
+
+#### bordershift
+- Add haptic feedback on wrong decisions
+
+#### chipfab
+- Add haptic feedback on shortage hits
+
+#### leakpatrol
+- Add haptic feedback on floods
+
+#### petrobras
+- Add haptic feedback on wrong decisions
+
+#### rareearth
+- Add haptic feedback on hurt
+
+#### redsquare
+- Add haptic feedback on misses
+
+#### vault
+- Add haptic feedback on heart loss
+
+#### veto
+- Add haptic feedback on wrong or timeout
+
+### Improved
+
+#### bot
+- Add Rust unit tests, Python fallback unit tests, and Python E2E tests for the botutil service
+
+#### web
+- Add Playwright smoke E2E config, firewall crate-effect tests, and meatgrinder wave-bonus test
+
 ## v1.7.3 - 2026-12-03
 
 Haptic feedback and hurt shake polish
