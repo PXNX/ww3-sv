@@ -6,8 +6,18 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### Improved
+## v1.7.6 - 2026-12-04
 
+Suez and Balloon HUD pop feedback
+
+### New
+#### suez
+- Pop in queue and excavator status changes
+
+#### balloon
+- Pop in photo count on change
+
+### Improved
 #### suez
 - Pop in queue and excavator status changes
 
