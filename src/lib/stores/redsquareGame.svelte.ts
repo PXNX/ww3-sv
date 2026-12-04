@@ -24,6 +24,7 @@ import {
 import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
 
 export type RedSquareStatus = 'ready' | 'playing' | 'paused' | 'over';
@@ -221,6 +222,7 @@ export class RedSquareGame {
 				this.shakeCount += 1;
 				this.#showToast(missText(event.reason));
 				this.#play('ui-error', 1);
+				haptic().play(0.3);
 				break;
 			case 'wave':
 				this.#showWaveNote(
