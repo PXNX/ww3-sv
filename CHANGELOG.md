@@ -6,6 +6,15 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### Improved
+
+#### meatgrinder
+- Render squads of soldiers with helmets instead of number bubbles
+- Add send-burst particles when dispatching soldiers
+
+#### runcomrade
+- Pop in boost and shield HUD badges on appearance
+
 ## v1.7.4 - 2026-12-04
 
 Botutil Rust service, haptics, and UI juice
