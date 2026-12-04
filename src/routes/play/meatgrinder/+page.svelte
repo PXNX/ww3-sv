@@ -70,7 +70,30 @@
 		return g.kind === 'add' ? `+${g.amount}` : g.kind === 'subtract' ? `-${g.amount}` : g.kind === 'multiply' ? `×${g.amount}` : `÷${g.amount}`;
 	}
 
-	function sendLane(lane: number) { game.sendLane(lane); }
+	function sendLane(lane: number) {
+		if (game.status !== 'playing' || game.ready <= 0) return;
+		const w = wrap;
+		if (w) {
+			const cssW = w.clientWidth;
+			const cssH = w.clientHeight;
+			const pad = 10;
+			const laneW = (cssW - pad * 2) / LANES;
+			const x = pad + lane * laneW + laneW / 2;
+			const y = (GATE_Y / FIELD_HEIGHT) * cssH;
+			for (let i = 0; i < 14; i++) {
+				particles.push({
+					x, y,
+					vx: (Math.random() - 0.5) * 90,
+					vy: -30 - Math.random() * 80,
+					life: 350 + Math.random() * 250,
+					max: 350 + Math.random() * 250,
+					color: Math.random() < 0.5 ? '#4fa8d8' : '#f5f1e6',
+					r: 1.5 + Math.random() * 2.5
+				});
+			}
+		}
+		game.sendLane(lane);
+	}
 
 	function onKeyDown(event: KeyboardEvent) {
 		if (showTutorial || event.altKey || event.ctrlKey || event.metaKey) return;
