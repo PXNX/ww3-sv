@@ -6,8 +6,18 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### Improved
+## v1.7.8 - 2026-12-04
 
+Firewall and Meatgrinder HUD pop feedback
+
+### New
+#### firewall
+- Pop in delivered and proxy counters
+
+#### meatgrinder
+- Pop in wave and base HP HUD values
+
+### Improved
 #### firewall
 - Pop in delivered and proxy counters
 
