@@ -152,6 +152,7 @@
 					data-tutorial="hud-combo"
 					class="dome-pop font-display text-sm font-bold tabular-nums sm:text-base"
 					class:opacity-40={game.combo === 0}
+					class:text-tie-red={game.multiplier > 1}
 				>
 					{m.dome_hud_combo({ combo: game.combo, multiplier: game.multiplier })}
 				</p>
@@ -159,7 +160,7 @@
 			{#if game.blackout}
 				<p
 					dir="auto"
-					class="w-full rounded-md border-2 border-ink bg-tie-red px-2 py-0.5 text-center font-display text-xs font-bold text-paper"
+					class="pop-in w-full rounded-md border-2 border-ink bg-tie-red px-2 py-0.5 text-center font-display text-xs font-bold text-paper"
 					role="status"
 				>
 					{m.dome_blackout_label()}
