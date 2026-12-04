@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
 	BASE_HP,
+	BATCH_SIZE,
+	MAX_READY,
 	applyGate,
 	createState,
 	LANES,
@@ -89,5 +91,22 @@ describe('meatgrinder engine', () => {
 
 	it('wave total grows with wave number', () => {
 		expect(waveTotal(2)).toBeGreaterThan(waveTotal(1));
+	});
+
+	it('grants bonus ready soldiers on wave clear', () => {
+		let s = createState(r());
+		s = {
+			...s,
+			wave: 1,
+			waveSpawned: s.waveTotal,
+			waveTotal: s.waveTotal,
+			ready: 0,
+			spawnCooldownMs: 99999,
+			nextSpawnMs: 99999,
+			units: [] // no soviets alive
+		};
+		const next = tick(s, 16, r());
+		expect(next.wave).toBe(2);
+		expect(next.ready).toBe(Math.min(MAX_READY, BATCH_SIZE));
 	});
 });
