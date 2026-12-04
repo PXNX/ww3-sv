@@ -227,23 +227,63 @@
 			ctx.fillText(gateText(g), x, gy + 1);
 		}
 
-		// units
+		// units - draw as a small squad of soldiers, not just a number bubble
 		for (const u of game.units) {
-			const x = laneX(u.lane) + laneW / 2;
-			const y = toY(u.y);
-			const r = Math.max(6, Math.min(18, 5 + Math.sqrt(u.hp) * 2));
-			ctx.beginPath();
-			ctx.arc(x, y, r, 0, Math.PI * 2);
-			ctx.fillStyle = u.side === 'friendly' ? '#4fa8d8' : '#d94f4f';
+			const cx = laneX(u.lane) + laneW / 2;
+			const cy = toY(u.y);
+			const friendly = u.side === 'friendly';
+			const color = friendly ? '#4fa8d8' : '#d94f4f';
+			const dark = friendly ? '#2b6f96' : '#9f2f2f';
+			const vis = Math.max(1, Math.min(u.hp, 18));
+			const cols = vis <= 3 ? vis : vis <= 6 ? 3 : vis <= 12 ? 4 : 5;
+			const rows = Math.ceil(vis / cols);
+			const spacingX = 9;
+			const spacingY = 10;
+			const bob = Math.sin(now / 180 + u.id) * 0.8;
+			const startX = cx - ((cols - 1) * spacingX) / 2;
+			const startY = cy - ((rows - 1) * spacingY) / 2 + bob;
+
+			for (let i = 0; i < vis; i++) {
+				const row = Math.floor(i / cols);
+				const col = i % cols;
+				const inRow = row === rows - 1 ? vis - row * cols : cols;
+				const rowOffset = ((cols - inRow) * spacingX) / 2;
+				const sx = startX + col * spacingX + rowOffset;
+				const sy = startY + row * spacingY;
+				// body
+				ctx.fillStyle = color;
+				roundRect(ctx, sx - 2.6, sy - 1, 5.2, 6.2, 1.5);
+				ctx.fill();
+				// head
+				ctx.beginPath();
+				ctx.arc(sx, sy - 3.2, 2.5, 0, Math.PI * 2);
+				ctx.fillStyle = '#f2d6b3';
+				ctx.fill();
+				// helmet
+				ctx.beginPath();
+				ctx.arc(sx, sy - 3.5, 2.7, Math.PI, 0);
+				ctx.fillStyle = dark;
+				ctx.fill();
+			}
+
+			// count badge
+			const label = String(u.hp);
+			ctx.font = 'bold 10px system-ui, sans-serif';
+			const tw = ctx.measureText(label).width;
+			const bw = tw + 8;
+			const bh = 14;
+			const bx = cx - bw / 2;
+			const by2 = startY - 14;
+			ctx.fillStyle = 'rgba(20,20,20,0.72)';
+			roundRect(ctx, bx, by2, bw, bh, 5);
 			ctx.fill();
-			ctx.strokeStyle = '#f5f1e6';
-			ctx.lineWidth = 1.5;
+			ctx.strokeStyle = color;
+			ctx.lineWidth = 1;
 			ctx.stroke();
 			ctx.fillStyle = '#f5f1e6';
-			ctx.font = 'bold 11px system-ui, sans-serif';
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
-			ctx.fillText(String(u.hp), x, y);
+			ctx.fillText(label, cx, by2 + bh / 2 + 0.5);
 		}
 
 		// particles
