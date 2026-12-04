@@ -39,6 +39,12 @@
 		scale: 1.015;
 	}
 
+	.sticker-interactive:active {
+		scale: 0.995;
+		translate: 0 -1px;
+		transition-duration: 80ms;
+	}
+
 	/* Chunky button: irregular corners, hard shadow, squash-and-stretch on press */
 	.btn-chunky {
 		display: inline-flex;
@@ -113,6 +119,10 @@
 	[data-theme='dark'] .score-pod {
 		border-color: var(--color-line);
 		box-shadow: none;
+	}
+
+	.score-pod .pop-in {
+		text-shadow: 0 0 14px color-mix(in srgb, var(--color-mustard) 55%, transparent);
 	}
 
 	/* A tiny square of hazard tape, used as a bullet in front of section titles */
@@ -249,21 +259,26 @@
 		0% {
 			scale: 0.4;
 			opacity: 0;
+			filter: brightness(1);
 		}
-		60% {
-			scale: 1.15;
+		50% {
+			scale: 1.18;
 			opacity: 1;
+			filter: brightness(1.25);
 		}
-		80% {
-			scale: 0.95;
+		75% {
+			scale: 0.96;
+			filter: brightness(1.05);
 		}
 		100% {
 			scale: 1;
+			filter: brightness(1);
 		}
 	}
 
 	.pop-in {
 		animation: pop-in 450ms var(--ease-spring) both;
+		transform-origin: center;
 	}
 
 	/* The juice layer: tiny physics particles, drifting numbers and a combo banner */
