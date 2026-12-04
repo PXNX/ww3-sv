@@ -6,13 +6,64 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### New
+## v1.7.4 - 2026-12-04
 
+Botutil Rust service, haptics, and UI juice
+
+### New
 #### bot
 - Extract invite and catalogue pure utilities into a Rust REST service (`services/botutil-rs`) with Python fallback client
+- Extract invite and catalogue utilities to rust REST service
+
+#### energiewende
+- Add haptic feedback on grid damage
+
+#### centrifuge
+- Add haptic feedback on hurt
+
+#### bordershift
+- Add haptic feedback on wrong decision
+
+#### chipfab
+- Add haptic feedback on shortage hit
+
+#### leakpatrol
+- Add haptic feedback on flood
+
+#### petrobras
+- Add haptic feedback on wrong decision
+
+#### rareearth
+- Add haptic feedback on hurt
+
+#### redsquare
+- Add haptic feedback on miss
+
+#### vault
+- Add haptic feedback on heart loss
+
+#### veto
+- Add haptic feedback on wrong or timeout
+
+#### ui
+- Add subtle pop-in glow and sticker press feedback
+- Add subtle button glow and hazard dot sway
+- Balance heading text wrapping
+
+#### firewall
+- Animate crate card entrance
+- Pulse swept tunnels for urgency
+
+#### meatgrinder
+- Add pop animation to wave banner
+
+#### whack
+- Show live combo multiplier in HUD
+
+#### slice
+- Pop and highlight live streak multiplier
 
 ### Improved
-
 #### ui
 - Make score pop-ins brighter and bouncier, add score glow, sticker press feedback, yellow button hover glow, gentle hazard-dot sway, and balanced heading wrapping
 
@@ -57,8 +108,6 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 #### veto
 - Add haptic feedback on wrong or timeout
-
-### Improved
 
 #### bot
 - Add Rust unit tests, Python fallback unit tests, and Python E2E tests for the botutil service
