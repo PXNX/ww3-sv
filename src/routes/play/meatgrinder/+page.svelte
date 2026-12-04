@@ -260,7 +260,11 @@
 		if (waveBannerMs > 0) {
 			const t = waveBannerMs / 1400;
 			const a = t > 0.7 ? (1 - t) / 0.3 : t < 0.15 ? t / 0.15 : 1;
+			const pop = t > 0.85 ? 1 + (t - 0.85) / 0.15 * 0.18 : 1;
+			ctx.save();
 			ctx.globalAlpha = Math.max(0, Math.min(1, a)) * 0.95;
+			ctx.translate(cssW / 2, cssH * 0.28);
+			ctx.scale(pop, pop);
 			ctx.fillStyle = '#f5c83a';
 			ctx.strokeStyle = '#1b1b1b';
 			ctx.lineWidth = 4;
@@ -268,9 +272,9 @@
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
 			const txt = `WAVE ${game.wave}`;
-			ctx.strokeText(txt, cssW / 2, cssH * 0.28);
-			ctx.fillText(txt, cssW / 2, cssH * 0.28);
-			ctx.globalAlpha = 1;
+			ctx.strokeText(txt, 0, 0);
+			ctx.fillText(txt, 0, 0);
+			ctx.restore();
 		}
 
 		// base HP
