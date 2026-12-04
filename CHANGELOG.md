@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### Improved
+
+#### ui
+- Pop in best-score updates across game headers
+
+#### dome
+- Highlight combo multiplier and pop blackout alert
+
+#### raid
+- Pop in wave and boss HUD updates
+
 ## v1.7.6 - 2026-12-04
 
 Suez and Balloon HUD pop feedback
