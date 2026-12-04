@@ -342,18 +342,20 @@
 						class="block font-display text-[0.7rem] font-bold tracking-wide text-[#7ff0e0] uppercase"
 						>{m.raid_hud_post()}</span
 					>
-					<span dir="auto" class="block text-sm leading-tight font-bold">
-						{#if defense.wave === 0}
-							{m.raid_hud_post_hold()}
-						{:else}
-							{m.raid_hud_wave({ wave: defense.wave })}
-							<span class="opacity-80"
-								>· {defense.breakSeconds > 0
-									? m.raid_hud_next_wave({ seconds: defense.breakSeconds })
-									: m.raid_hud_wave_left({ count: defense.left })}</span
-							>
-						{/if}
-					</span>
+					{#key defense.wave}
+						<span dir="auto" class="pop-in block text-sm leading-tight font-bold">
+							{#if defense.wave === 0}
+								{m.raid_hud_post_hold()}
+							{:else}
+								{m.raid_hud_wave({ wave: defense.wave })}
+								<span class="opacity-80"
+									>· {defense.breakSeconds > 0
+										? m.raid_hud_next_wave({ seconds: defense.breakSeconds })
+										: m.raid_hud_wave_left({ count: defense.left })}</span
+								>
+							{/if}
+						</span>
+					{/key}
 					<div class="mt-1 flex items-center">
 						<span
 							class="z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#22c3b0]"
@@ -419,16 +421,18 @@
 						class="block font-display text-[0.7rem] font-bold tracking-wide text-[#b9a4ff] uppercase"
 						>{game.boss ? m.raid_hud_boss_now() : m.raid_hud_boss_next()}</span
 					>
-					<span dir="auto" class="block text-sm leading-tight font-bold">
-						{#if game.boss && game.boss.variant !== 'normal'}
-							<span class={game.boss.variant === 'mega' ? 'text-[#ff6b6b]' : 'text-[#ffd23a]'}
-								>{game.boss.variant === 'mega' ? '★★' : '★'}</span
-							>
-						{/if}
-						{game.boss
-							? m.raid_hud_boss_fight({ boss: BOSS_NAMES[game.map]() })
-							: m.raid_hud_boss_soon({ boss: BOSS_NAMES[game.map]() })}
-					</span>
+					{#key game.boss ? game.boss.type : 'next'}
+						<span dir="auto" class="pop-in block text-sm leading-tight font-bold">
+							{#if game.boss && game.boss.variant !== 'normal'}
+								<span class={game.boss.variant === 'mega' ? 'text-[#ff6b6b]' : 'text-[#ffd23a]'}
+									>{game.boss.variant === 'mega' ? '★★' : '★'}</span
+								>
+							{/if}
+							{game.boss
+								? m.raid_hud_boss_fight({ boss: BOSS_NAMES[game.map]() })
+								: m.raid_hud_boss_soon({ boss: BOSS_NAMES[game.map]() })}
+						</span>
+					{/key}
 					<div class="mt-1 flex items-center">
 						<span
 							class="z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#ff6b3d]"
