@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+### Improved
+
+#### firewall
+- Pop in delivered and proxy counters
+
+#### meatgrinder
+- Pop in wave and base HP HUD values
+
 ## v1.7.7 - 2026-12-04
 
 HUD pop feedback for dome raid and best scores
