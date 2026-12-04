@@ -40,6 +40,7 @@ import {
 import { BATTERY_ENERGY, SOURCE_IDS, type SourceId } from '#lib/game/energiewende/sources.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
 
 export type EnergiewendeStatus = 'ready' | 'playing' | 'paused' | 'over';
@@ -285,11 +286,13 @@ export class EnergiewendeGame {
 				this.hurtCount += 1;
 				this.#notify({ kind: 'blackout' });
 				this.#play('alarm');
+				haptic().play(0.4);
 				break;
 			case 'overload':
 				this.hurtCount += 1;
 				this.#notify({ kind: 'overload' });
 				this.#play('alarm');
+				haptic().play(0.3);
 				break;
 			case 'tripped':
 				this.#notify({ kind: 'tripped', source: report.source });
