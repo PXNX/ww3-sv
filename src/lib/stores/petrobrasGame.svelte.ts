@@ -20,6 +20,7 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
 
 export type PetrobrasStatus = 'ready' | 'playing' | 'paused' | 'over';
@@ -198,6 +199,7 @@ export class PetrobrasGame {
 					})
 				);
 				this.#play('ui-error', 1);
+				haptic().play(0.3);
 				break;
 			case 'timeout':
 				this.hurtCount += 1;
