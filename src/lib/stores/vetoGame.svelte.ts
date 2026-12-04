@@ -21,6 +21,7 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import type { SoundId } from '#lib/sound/sounds.js';
 import { actionName } from '#lib/components/vetoText.js';
 
@@ -221,11 +222,13 @@ export class VetoGame {
 				this.hurtCount += 1;
 				this.#showToast(m.veto_popup_wrong({ action: actionName(event.expected) }));
 				this.#play('ui-error', 1);
+				haptic().play(0.3);
 				break;
 			case 'timeout':
 				this.hurtCount += 1;
 				this.#showToast(m.veto_popup_timeout({ action: actionName(event.expected) }));
 				this.#play('ui-error', 1);
+				haptic().play(0.3);
 				break;
 			case 'pace':
 				this.paceNote = { id: ++this.#toastId, text: m.veto_popup_pace({ level: event.level }) };
