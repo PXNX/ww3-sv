@@ -251,7 +251,9 @@
 							<span class="pop-in text-lg tabular-nums">{score}</span>
 						{/key}
 						{#if best}
-							<span class="text-xs opacity-90">{m.game_best()}: {best}</span>
+							{#key best}
+								<span class="pop-in text-xs opacity-90">{m.game_best()}: {best}</span>
+							{/key}
 						{/if}
 					</div>
 				{/if}
@@ -280,7 +282,9 @@
 			{#if score !== undefined}
 				<div class="score-pod flex-row items-baseline gap-2 font-display leading-none">
 					{#if best}
-						<span class="text-xs font-bold opacity-90">{m.game_best()}: {best}</span>
+						{#key best}
+							<span class="pop-in text-xs font-bold opacity-90">{m.game_best()}: {best}</span>
+						{/key}
 					{/if}
 					<span class="sr-only">{m.game_score()}</span>
 					{#key score}
@@ -303,7 +307,9 @@
 						<span class="pop-in text-3xl font-bold tabular-nums">{score}</span>
 					{/key}
 					{#if best}
-						<span class="text-xs font-bold opacity-90">{m.game_best()}: {best}</span>
+						{#key best}
+							<span class="pop-in text-xs font-bold opacity-90">{m.game_best()}: {best}</span>
+						{/key}
 					{/if}
 				</div>
 			{/if}
