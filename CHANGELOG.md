@@ -6,8 +6,19 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
-### Improved
+## v1.7.5 - 2026-12-04
 
+Meatgrinder squads and HUD juice
+
+### New
+#### runcomrade
+- Pop in boost and shield HUD badges
+
+#### meatgrinder
+- Render squads of soldiers instead of number bubbles
+- Add send burst particles at gate
+
+### Improved
 #### meatgrinder
 - Render squads of soldiers with helmets instead of number bubbles
 - Add send-burst particles when dispatching soldiers
