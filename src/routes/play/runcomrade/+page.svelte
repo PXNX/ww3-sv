@@ -88,7 +88,7 @@
 			<div class="flex min-h-8 flex-1 items-center gap-2">
 				{#if game.boostLeft > 0}
 					<span
-						class="flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 font-display text-xs font-bold"
+						class="pop-in flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 font-display text-xs font-bold"
 						title={m.runcomrade_status_boost()}
 					>
 						<RunComradeIcon kind="helmet" class="size-6" />
@@ -103,7 +103,7 @@
 				{/if}
 				{#if game.shield}
 					<span
-						class="flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-1.5 py-0.5 font-display text-xs font-bold"
+						class="pop-in flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-1.5 py-0.5 font-display text-xs font-bold"
 						title={m.runcomrade_status_shield()}
 					>
 						<RunComradeIcon kind="rice" class="size-6" />
