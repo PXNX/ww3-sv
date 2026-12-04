@@ -258,8 +258,12 @@
 		<div data-tutorial="hud" class="flex flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-3 shadow-[3px_3px_0_var(--color-ink)]">
 			<div class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums">
 				<span dir="auto">{m.firewall_round({ round: game.turn + 1, total: MAX_TURNS })}</span>
-				<span dir="auto">{m.firewall_delivered({ count: game.delivered, quota: QUOTA })}</span>
-				<span dir="auto">{m.firewall_proxies({ count: game.proxies })}</span>
+				{#key game.delivered}
+					<span dir="auto" class="pop-in">{m.firewall_delivered({ count: game.delivered, quota: QUOTA })}</span>
+				{/key}
+				{#key game.proxies}
+					<span dir="auto" class="pop-in">{m.firewall_proxies({ count: game.proxies })}</span>
+				{/key}
 			</div>
 			<div class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums">
 				<span dir="auto">{m.firewall_suspicion({ value: Math.round(game.suspicion) })}</span>
