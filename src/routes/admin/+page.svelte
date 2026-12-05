@@ -18,12 +18,16 @@
 		ads: (Events & { id: string; title: string | null; live?: boolean })[];
 		placements?: (Events & { id: number; name: string; kind: string; blocked: boolean })[];
 	};
+	type ModeStat = { mode: string; sessions: number; total_ms: number; users: number; last_at: number };
+	type PlayDay = { day: string; sessions: number; total_ms: number; users: number };
 	type Report = {
 		ww3: {
 			totals: Record<string, number>;
 			signups: Record<string, number>;
 			group_games: { game: string; chats: number; players: number }[];
 			gifts: { code: string; redeemed: number; revives: number }[];
+			mode_stats?: ModeStat[];
+			play_daily?: PlayDay[];
 		};
 		ads: { placement: AdStats | null; network: AdStats | null };
 		generated_at: number;
@@ -50,6 +54,22 @@
 	const adDays = $derived(
 		(report?.ads.network ?? report?.ads.placement)?.days.map((d) => ({ day: d.day, value: d.view })) ?? []
 	);
+	const playDays = $derived(
+		report?.ww3.play_daily?.length
+			? lastDays().map((day) => {
+					const row = report!.ww3.play_daily!.find((d) => d.day === day);
+					return { day, value: Math.round((row?.total_ms ?? 0) / 60000) };
+				})
+			: []
+	);
+
+	function formatMs(ms: number): string {
+		const totalMin = Math.floor(ms / 60000);
+		const h = Math.floor(totalMin / 60);
+		const min = totalMin % 60;
+		if (h > 0) return `${h}h ${min}m`;
+		return `${min}m`;
+	}
 
 	async function load() {
 		failed = false;
@@ -75,7 +95,9 @@
 					[m.admin_revives_spent(), report.ww3.totals.revives_spent_30d, m.admin_last_7({ value: number(report.ww3.totals.revives_spent_7d) })],
 					[m.admin_referrals(), report.ww3.totals.referrals, m.admin_last_30({ value: number(report.ww3.totals.referrals_30d) })],
 					[m.admin_streaks(), report.ww3.totals.active_streaks, null],
-					[m.admin_group_players(), report.ww3.totals.group_players_7d, m.admin_group_chats({ chats: number(report.ww3.totals.group_chats_7d), total: number(report.ww3.totals.group_chats) })]
+					[m.admin_group_players(), report.ww3.totals.group_players_7d, m.admin_group_chats({ chats: number(report.ww3.totals.group_chats_7d), total: number(report.ww3.totals.group_chats) })],
+					[m.admin_active_players(), report.ww3.totals.active_players_7d ?? 0, null],
+					[m.admin_play_sessions(), report.ww3.totals.play_sessions ?? 0, m.admin_play_time() + ': ' + formatMs(report.ww3.totals.play_time_ms ?? 0)],
 				] as [string, number, string | null][]
 			: []
 	);
@@ -186,6 +208,39 @@
 					<p class="text-sm">
 						🎁 {#each report.ww3.gifts as gift, i (gift.code)}{i ? ' · ' : ''}<code>{gift.code}</code>: {m.admin_gift({ redeemed: number(gift.redeemed), revives: number(gift.revives) })}{/each}
 					</p>
+				{/if}
+			</section>
+
+			<section class="sticker flex flex-col gap-3 bg-paper p-4" style:--tilt="0.2deg">
+				<h2 class="text-2xl font-bold">{m.admin_mode_stats()}</h2>
+				{#if playDays.length > 0}
+					{@render bars(m.admin_daily_play(), playDays)}
+				{/if}
+				{#if (report.ww3.mode_stats?.length ?? 0) > 0}
+					<div class="overflow-x-auto">
+						<table class="w-full text-sm tabular-nums">
+							<thead class="text-xs uppercase opacity-70">
+								<tr>
+									<th class="text-start">{m.admin_mode()}</th>
+									<th class="text-end">{m.admin_time()}</th>
+									<th class="text-end">{m.admin_play_sessions()}</th>
+									<th class="text-end">{m.admin_users()}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each report.ww3.mode_stats ?? [] as row (row.mode)}
+									<tr class="border-t border-ink/20">
+										<td class="py-1 font-mono text-xs">{row.mode}</td>
+										<td class="text-end">{formatMs(row.total_ms)}</td>
+										<td class="text-end">{number(row.sessions)}</td>
+										<td class="text-end">{number(row.users)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{:else}
+					<p class="text-sm opacity-70">{m.telemetry_no_play()}</p>
 				{/if}
 			</section>
 
