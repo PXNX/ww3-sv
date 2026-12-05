@@ -6,14 +6,23 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.2 - 2026-12-05
+
+Home fix and revive feedback
+
+### Fixed
+#### home
+- Restore home screen rendering after a broken featured card experiment
+
+### Improved
+#### blocks
+- Add chime and haptic feedback when reviving a run
+
 ## v1.8.1 - 2026-12-05
 
-Featured mission and game-over random pick
+Game-over random pick
 
 ### New
-#### home
-- Add a daily featured mission card on the home screen
-
 #### ui
 - Add a random game button on the game-over screen
 
