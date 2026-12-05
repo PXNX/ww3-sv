@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.1 - 2026-12-05
+
+Featured mission and game-over random pick
+
+### New
+#### home
+- Add a daily featured mission card on the home screen
+
+#### ui
+- Add a random game button on the game-over screen
+
 ## v1.8.0 - 2026-12-05
 
 GFW firewall mode, revivals, and random game
