@@ -199,7 +199,7 @@
 					{#if game.best !== null}
 						<p class="text-sm font-semibold">{m.whack_best_on_board({ score: game.best })}</p>
 					{/if}
-					<button type="button" class="btn-chunky bg-tie-red text-xl" onclick={() => game.start()}>
+					<button type="button" class="btn-chunky start-pulse bg-tie-red text-xl" onclick={() => game.start()}>
 						<IconPlay class="size-5" aria-hidden="true" />
 						{m.whack_start()}
 					</button>
@@ -244,5 +244,16 @@
 		.hurt {
 			animation-duration: 1ms;
 		}
+	}
+
+	.start-pulse {
+		animation: start-pulse 1.8s ease-in-out infinite;
+	}
+	@keyframes start-pulse {
+		0%, 100% { transform: translateY(0) scale(1); box-shadow: 4px 4px 0 var(--color-ink); }
+		50% { transform: translateY(-2px) scale(1.03); box-shadow: 6px 8px 0 var(--color-ink); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.start-pulse { animation: none; }
 	}
 </style>
