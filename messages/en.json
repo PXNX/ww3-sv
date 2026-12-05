@@ -4923,6 +4923,7 @@
 	"firewall_mode_label": "Mode",
 	"firewall_mode_gfw": "Great Firewall",
 	"firewall_mode_silicon": "Silicon Run",
+	"firewall_streak": "Streak x{count}",
 	"firewall_mode_gfw_desc": "Pass the Great Chinese Firewall: Nvidia chips, China censors, and all the contraband.",
 	"firewall_mode_silicon_desc": "Pure Nvidia chip smuggling. No meme contraband, just silicon.",
 	"firewall_goal": "Deliver {quota} GPU crates in {turns} rounds before suspicion hits 100%.",

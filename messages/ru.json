@@ -4923,6 +4923,7 @@
 	"firewall_mode_label": "Режим",
 	"firewall_mode_gfw": "Великий файрвол",
 	"firewall_mode_silicon": "Кремниевый забег",
+	"firewall_streak": "Серия x{count}",
 	"firewall_mode_gfw_desc": "Пройди Великий китайский файрвол: чипы Nvidia, цензура Китая и вся контрабанда.",
 	"firewall_mode_silicon_desc": "Чистая контрабанда чипов Nvidia. Никаких мемов, только кремний.",
 	"firewall_goal": "Доставь {quota} ящиков GPU за {turns} раундов, пока подозрение не достигнет 100%.",

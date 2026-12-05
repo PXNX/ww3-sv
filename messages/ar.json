@@ -4923,6 +4923,7 @@
 	"firewall_mode_label": "الوضع",
 	"firewall_mode_gfw": "الجدار الناري العظيم",
 	"firewall_mode_silicon": "سباق السيليكون",
+	"firewall_streak": "سلسلة x{count}",
 	"firewall_mode_gfw_desc": "اعبر جدار الصين الناري العظيم: شرائح Nvidia ورقابة الصين وكل البضائع المهربة.",
 	"firewall_mode_silicon_desc": "تهريب شرائح Nvidia فقط. بلا بضائع ميمية، فقط سيليكون.",
 	"firewall_goal": "سلّم {quota} صناديق GPU في {turns} جولات قبل أن تصل الشبهة إلى 100%.",
