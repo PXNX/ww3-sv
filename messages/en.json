@@ -17,6 +17,7 @@
 	"shop_wallet_ads": "{left}/{max} ads",
 	"home_continue": "Continue: {game}",
 	"home_random": "🎲 Random game",
+	"home_featured": "Featured mission",
 	"gpugrid_coolant": "Coolant ({count})",
 	"feedtuner_factcheck": "Fact-check ({count})",
 	"hearing_filibuster": "Filibuster ({count})",
