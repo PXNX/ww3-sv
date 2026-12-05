@@ -11,6 +11,7 @@
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import {
 		createFirewall,
+		FIREWALL_MODES,
 		LANE_TIERS,
 		laneHeat,
 		MAX_SUSPICION,
@@ -19,6 +20,7 @@
 		QUOTA,
 		send,
 		wait,
+		type FirewallMode,
 		type FirewallState
 	} from '#lib/game/firewall/state.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
@@ -31,13 +33,15 @@
 	import IconHelp from '~icons/lucide/circle-help';
 	import { tutorialSteps } from './tutorial.js';
 
-	const KEY = ['firewall', 'score'] as const;
 	const modeName = m.mode_firewall_name();
 	const jensen = leaderById('huang');
 	const alicePortrait = guestPortrait('alice-huang');
 	const jacketSrc = '/assets/cameos/leather-jacket.svg';
 
-	let game = $state(createFirewall(createRandom(randomSeed())));
+	let mode = $state<FirewallMode>('gfw');
+	const KEY = $derived(mode === 'gfw' ? (['firewall', 'score'] as const) : (['firewall', mode, 'score'] as const));
+
+	let game = $state(createFirewall(createRandom(randomSeed()), 'gfw'));
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
 	let showTutorial = $state(false);
@@ -194,10 +198,22 @@
 	function waitTurn() { if (game.status !== 'playing') return; finish(wait(game, createRandom(randomSeed()))); }
 	function useProxy() { if (game.status !== 'playing') return; finish(proxy(game, createRandom(randomSeed()))); }
 	function restart() {
-		game = createFirewall(createRandom(randomSeed()));
+		game = createFirewall(createRandom(randomSeed()), mode);
 		isNewBest = false;
 		jacket.possessed = false;
 		floatJacket();
+		sayAlice(m.firewall_alice_intro());
+		best = highscores().get(KEY);
+	}
+
+	function setMode(next: FirewallMode) {
+		if (mode === next) return;
+		mode = next;
+		game = createFirewall(createRandom(randomSeed()), mode);
+		isNewBest = false;
+		jacket.possessed = false;
+		floatJacket();
+		best = highscores().get(KEY);
 		sayAlice(m.firewall_alice_intro());
 	}
 </script>
@@ -211,6 +227,17 @@
 	{/snippet}
 
 	<section class="relative mx-auto flex w-full max-w-xl flex-col gap-3 rounded-[16px_10px_18px_12px] p-2 sm:p-3" class:fx-shake={fx === 'shake'} class:fx-pop={fx === 'pop'} style="background-image: linear-gradient(rgba(18,12,16,0.72), rgba(18,12,16,0.72)), url('/assets/backgrounds/firewall.svg'); background-size: cover; background-position: center;">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class="font-display text-xs font-bold text-paper" dir="auto">{m.firewall_mode_label()}</span>
+			<div class="flex flex-wrap gap-1">
+				{#each FIREWALL_MODES as opt (opt)}
+					<button type="button" class="btn-chunky px-2 py-1 text-xs {mode === opt ? 'bg-explosion-yellow' : 'bg-paper opacity-80'}" aria-pressed={mode === opt} onclick={() => setMode(opt)}>
+						{opt === 'gfw' ? m.firewall_mode_gfw() : m.firewall_mode_silicon()}
+					</button>
+				{/each}
+			</div>
+		</div>
+		<p class="text-xs text-paper/80" dir="auto">{mode === 'gfw' ? m.firewall_mode_gfw_desc() : m.firewall_mode_silicon_desc()}</p>
 		<!-- Character scene: Jensen, ghost jacket, Alice spy -->
 		<div class="relative overflow-hidden rounded-[18px_10px_20px_12px] border-3 border-ink bg-gradient-to-b from-[#1a1f2e] via-[#2a2238] to-[#1f2937] p-3 shadow-[4px_4px_0_var(--color-ink)]" style="min-height: 170px;">
 			<div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(circle at 20% 30%, #7dd3fc 0, transparent 35%), radial-gradient(circle at 80% 20%, #f0c44c 0, transparent 28%), radial-gradient(circle at 60% 80%, #ef4444 0, transparent 30%);"></div>
