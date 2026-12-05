@@ -20,6 +20,9 @@ export const WAIT_COOL = 16;
 export const SEIZED_SUSPICION = 26;
 export const EXPIRED_SUSPICION = 12;
 
+export const FIREWALL_MODES = ['gfw', 'silicon'] as const;
+export type FirewallMode = (typeof FIREWALL_MODES)[number];
+
 export type CrateKind = 'a100' | 'h100' | 'blackwell' | 'gaming' | 'temu' | 'tiktok' | 'winnie';
 
 export interface Crate {
@@ -35,6 +38,7 @@ export interface Crate {
 export type Outcome = 'delivered' | 'seized' | 'expired' | 'wait' | 'proxy';
 
 export interface FirewallState {
+	mode: FirewallMode;
 	turn: number;
 	delivered: number;
 	suspicion: number;
@@ -55,7 +59,7 @@ interface CrateSpec {
 }
 
 /** Blackwell is the big prize: few crates, lots of heat. Temu is cheap bait, TikTok is contraband data, Winnie is dangerously banned. */
-const CRATES: readonly { item: CrateSpec; weight: number }[] = [
+const GFW_CRATES: readonly { item: CrateSpec; weight: number }[] = [
 	{ item: { kind: 'a100', size: 1, points: 12, heat: 5 }, weight: 4 },
 	{ item: { kind: 'gaming', size: 1, points: 10, heat: 3 }, weight: 3 },
 	{ item: { kind: 'h100', size: 2, points: 22, heat: 9 }, weight: 4 },
@@ -65,10 +69,23 @@ const CRATES: readonly { item: CrateSpec; weight: number }[] = [
 	{ item: { kind: 'winnie', size: 1, points: 30, heat: 18 }, weight: 1 }
 ];
 
+/** Silicon Run: pure Nvidia chip smuggling, no China-meme contraband. */
+const SILICON_CRATES: readonly { item: CrateSpec; weight: number }[] = [
+	{ item: { kind: 'a100', size: 1, points: 12, heat: 5 }, weight: 4 },
+	{ item: { kind: 'gaming', size: 1, points: 10, heat: 3 }, weight: 3 },
+	{ item: { kind: 'h100', size: 2, points: 22, heat: 9 }, weight: 4 },
+	{ item: { kind: 'blackwell', size: 3, points: 38, heat: 14 }, weight: 2 }
+];
+
+const CRATES_BY_MODE: Record<FirewallMode, readonly { item: CrateSpec; weight: number }[]> = {
+	gfw: GFW_CRATES,
+	silicon: SILICON_CRATES
+};
+
 const clamp = (value: number) => Math.min(MAX_SUSPICION, Math.max(0, value));
 
-function nextCrate(random: Random): Crate {
-	const spec = pickWeighted(random, CRATES);
+function nextCrate(random: Random, mode: FirewallMode): Crate {
+	const spec = pickWeighted(random, CRATES_BY_MODE[mode]);
 	return { ...spec, ttl: ORDER_TTL };
 }
 
@@ -84,9 +101,10 @@ function nextSwept(turn: number, random: Random, bonus = 0): number[] {
 	return shuffle(random, LANE_TIERS.map((_, index) => index)).slice(0, count);
 }
 
-export function createFirewall(random: Random): FirewallState {
-	const crate = nextCrate(random);
+export function createFirewall(random: Random, mode: FirewallMode = 'gfw'): FirewallState {
+	const crate = nextCrate(random, mode);
 	return {
+		mode,
 		turn: 0,
 		delivered: 0,
 		suspicion: 0,
@@ -133,7 +151,7 @@ function advance(state: FirewallState, change: Advance): FirewallState {
 					: 'playing';
 	// A clean finish keeps the heat the player ended on: the quieter the run, the bigger the bonus
 	const stealth = status === 'won' ? Math.round((MAX_SUSPICION - raw) * 2) : 0;
-	const crate = status === 'playing' ? (change.crate ?? nextCrate(change.random)) : null;
+	const crate = status === 'playing' ? (change.crate ?? nextCrate(change.random, state.mode)) : null;
 	const winnieBonus = crate?.kind === 'winnie' ? 1 : 0;
 	return {
 		...state,
