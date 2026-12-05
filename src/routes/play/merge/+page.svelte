@@ -38,10 +38,39 @@
 	let showTutorial = $state(false);
 	onMount(() => {
 		showTutorial = firstPlay('merge');
+		if (import.meta.env.DEV) {
+			(window as unknown as { __ww3_merge?: MergeGame; __ww3_merge_pop?: (v:number)=>void }).__ww3_merge = game;
+			(window as unknown as { __ww3_merge_pop?: (v:number)=>void }).__ww3_merge_pop = (v:number) => showScorePop(v);
+		}
 	});
 
 	const characterName = $derived(CHARACTER_NAME[getLocale()]);
 	const drawBoard = $derived(drawMergeBoard(game.state.board));
+
+	let scorePopEl = $state<HTMLDivElement | null>(null);
+	let lastSeenScore = 0;
+	let scoreReady = false;
+	function showScorePop(value: number) {
+		const el = scorePopEl;
+		if (!el) return;
+		el.textContent = `+${value}`;
+		el.classList.remove('merge-score-pop');
+		// force reflow to restart animation
+		void el.offsetWidth;
+		el.classList.add('merge-score-pop');
+		el.style.opacity = '';
+	}
+	$effect(() => {
+		const score = game.state.score;
+		if (!scoreReady) {
+			lastSeenScore = score;
+			scoreReady = true;
+			return;
+		}
+		const delta = score - lastSeenScore;
+		if (delta > 0) showScorePop(delta);
+		lastSeenScore = score;
+	});
 
 	// "New game" asks once more before throwing away a running game
 	const CONFIRM_MS = 3000;
@@ -207,6 +236,7 @@
 
 		<div class="relative" data-tutorial="board">
 			<MergeGrid {game} />
+			<div bind:this={scorePopEl} class="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]" style:opacity="0"></div>
 
 			{#if game.celebrating}
 				<div
@@ -305,5 +335,17 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.revive-banner { animation: none; }
+	}
+	:global(.merge-score-pop) {
+		animation: merge-score-pop 900ms cubic-bezier(0.22, 1.2, 0.36, 1) forwards;
+	}
+	@keyframes merge-score-pop {
+		0% { opacity: 0; transform: translate(-50%, 12px) scale(0.7); }
+		20% { opacity: 1; transform: translate(-50%, -8px) scale(1.15); }
+		60% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
+		100% { opacity: 0; transform: translate(-50%, -34px) scale(0.96); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(.merge-score-pop) { animation: none; }
 	}
 </style>
