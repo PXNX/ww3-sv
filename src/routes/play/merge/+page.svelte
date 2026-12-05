@@ -249,6 +249,7 @@
 	title={m.merge_gameover_title()}
 	{drawBoard}
 	onRetry={() => game.restart()}
+	onRevive={() => game.revive()}
 >
 	<dl class="grid grid-cols-3 gap-2 text-sm">
 		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">

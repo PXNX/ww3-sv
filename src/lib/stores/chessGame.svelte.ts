@@ -238,6 +238,7 @@ export class ChessGame {
 	vance: CardId | null = $state(null);
 	over = $state(false);
 	isNewBest = $state(false);
+	previousMatch: MatchState | null = null;
 	best: number | null = $state(null);
 	status: GameStatus = $state.raw({ kind: 'playing', check: false });
 
@@ -410,6 +411,28 @@ export class ChessGame {
 		this.start();
 	}
 
+	/** Revive a finished match by stepping back to the last playable position. */
+	revive() {
+		if (!this.over) return;
+		if (this.previousMatch) {
+			this.match = this.previousMatch;
+			this.previousMatch = null;
+		}
+		this.over = false;
+		this.selected = null;
+		this.armedCard = null;
+		this.promotion = null;
+		this.thinking = false;
+		this.isNewBest = false;
+		this.status = matchStatus(this.match);
+		if (this.status.kind !== 'playing') {
+			// If somehow still terminal, just restart a fresh match but keep no special state.
+			this.start();
+			return;
+		}
+		this.save();
+	}
+
 	/** The back link during a run: ends it as a loss */
 	forfeit() {
 		if (this.over) return;
@@ -439,6 +462,7 @@ export class ChessGame {
 		this.vance = null;
 		this.over = false;
 		this.isNewBest = false;
+		this.previousMatch = null;
 		this.status = matchStatus(this.match);
 		this.say('greeting');
 		this.save();
@@ -455,6 +479,7 @@ export class ChessGame {
 	private applyPlayerMove(move: Move) {
 		this.selected = null;
 		this.armedCard = null;
+		this.previousMatch = this.match;
 		this.match = playMove(this.match, move);
 		const after = matchStatus(this.match);
 		if (move.captured) {
@@ -491,6 +516,7 @@ export class ChessGame {
 		const choice = choosePutinMove(this.match.position, this.random);
 		if (!choice) return;
 
+		this.previousMatch = this.match;
 		this.match = playMove(this.match, choice.move);
 		const after = matchStatus(this.match);
 		const checksPlayer = after.kind === 'playing' && after.check;
