@@ -105,16 +105,20 @@
 				class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
 			>
 				<LivesBar lives={game.hearts} max={game.maxHearts} class="shrink-0 text-xl" />
-				<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
-					{m.maple_hud_barrels({
-						delivered: game.delivered,
-						quota: game.quota,
-						total: game.totalBarrels
-					})}
-				</p>
-				<p dir="auto" class="text-sm font-semibold tabular-nums">
-					{m.maple_hud_tow({ count: game.inTow })}
-				</p>
+				{#key game.delivered}
+					<p dir="auto" class="pop-in font-display text-sm font-bold tabular-nums sm:text-base">
+						{m.maple_hud_barrels({
+							delivered: game.delivered,
+							quota: game.quota,
+							total: game.totalBarrels
+						})}
+					</p>
+				{/key}
+				{#key game.inTow}
+					<p dir="auto" class="pop-in text-sm font-semibold tabular-nums">
+						{m.maple_hud_tow({ count: game.inTow })}
+					</p>
+				{/key}
 				<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
 					{m.maple_hud_moves({ moves: game.moves, par: game.par })}
 				</p>
