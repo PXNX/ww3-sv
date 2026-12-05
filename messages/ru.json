@@ -5012,5 +5012,19 @@
 	"firewall_xi_seized": "Си конфисковал это лично. Медведя стерли из памяти.",
 	"firewall_xi_winnie_delivered": "Запрещённый плюшевый мишка прошёл. Не выкладывайте его в TikTok.",
 	"firewall_tiktok_delivered": "Серверы TikTok прошли. Алгоритм теперь на 3% хаотичнее.",
-	"firewall_temu_delivered": "Подделка Temu доставлена. Стоила $2 и почему-то включает GPU."
+	"firewall_temu_delivered": "Подделка Temu доставлена. Стоила $2 и почему-то включает GPU.",
+	"telemetry_play_stats": "Статистика игры",
+	"telemetry_play_time": "Время игры",
+	"telemetry_sessions": "Сессии",
+	"telemetry_mode": "Режим",
+	"telemetry_no_play": "Пока нет записанных игровых сессий.",
+	"telemetry_total_play": "Общее время игры",
+	"admin_play_time": "Время игры (всего)",
+	"admin_play_sessions": "Игровые сессии",
+	"admin_active_players": "Активные игроки (7д)",
+	"admin_mode_stats": "Время игры по режимам",
+	"admin_mode": "Режим",
+	"admin_time": "Время",
+	"admin_users": "Игроки",
+	"admin_daily_play": "Игра по дням (30д)"
 }

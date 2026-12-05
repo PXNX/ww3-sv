@@ -5012,5 +5012,19 @@
 	"firewall_xi_seized": "صادرها شي شخصياً. تم محو الدب من الذاكرة.",
 	"firewall_xi_winnie_delivered": "وصلت الدمية المحظورة. لا تنشرها على TikTok.",
 	"firewall_tiktok_delivered": "مرت خوادم TikTok. الخوارزمية الآن أكثر فوضوية بـ 3%.",
-	"firewall_temu_delivered": "وصلت مقلّدات Temu. كلفت دولارين وبطريقة ما فيها GPU."
+	"firewall_temu_delivered": "وصلت مقلّدات Temu. كلفت دولارين وبطريقة ما فيها GPU.",
+	"telemetry_play_stats": "إحصاءات اللعب",
+	"telemetry_play_time": "وقت اللعب",
+	"telemetry_sessions": "الجلسات",
+	"telemetry_mode": "الوضع",
+	"telemetry_no_play": "لا توجد جلسات لعب مسجلة بعد.",
+	"telemetry_total_play": "إجمالي وقت اللعب",
+	"admin_play_time": "وقت اللعب (الإجمالي)",
+	"admin_play_sessions": "جلسات اللعب",
+	"admin_active_players": "اللاعبون النشطون (7 أيام)",
+	"admin_mode_stats": "وقت اللعب حسب الوضع",
+	"admin_mode": "الوضع",
+	"admin_time": "الوقت",
+	"admin_users": "المستخدمون",
+	"admin_daily_play": "اللعب اليومي (آخر 30 يومًا)"
 }

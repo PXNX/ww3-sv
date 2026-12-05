@@ -5012,5 +5012,19 @@
 	"firewall_xi_seized": "Xi hat sie persönlich beschlagnahmt. Der Bär wurde aus dem Gedächtnis gelöscht.",
 	"firewall_xi_winnie_delivered": "Das verbotene Plüschtier ist durch. Postet es bloß nicht auf TikTok.",
 	"firewall_tiktok_delivered": "TikTok-Server durch. Der Algorithmus ist jetzt 3% chaotischer.",
-	"firewall_temu_delivered": "Temu-Fälschung geliefert. Hat 2€ gekostet und enthält irgendwie eine GPU."
+	"firewall_temu_delivered": "Temu-Fälschung geliefert. Hat 2€ gekostet und enthält irgendwie eine GPU.",
+	"telemetry_play_stats": "Spielstatistik",
+	"telemetry_play_time": "Spielzeit",
+	"telemetry_sessions": "Sitzungen",
+	"telemetry_mode": "Modus",
+	"telemetry_no_play": "Noch keine Spielsitzungen aufgezeichnet.",
+	"telemetry_total_play": "Gesamtspielzeit",
+	"admin_play_time": "Spielzeit (gesamt)",
+	"admin_play_sessions": "Spielsitzungen",
+	"admin_active_players": "Aktive Spieler (7T)",
+	"admin_mode_stats": "Spielzeit nach Modus",
+	"admin_mode": "Modus",
+	"admin_time": "Zeit",
+	"admin_users": "Nutzer",
+	"admin_daily_play": "Tägliches Spiel (letzte 30T)"
 }
