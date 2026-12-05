@@ -51,6 +51,8 @@ export class WhackGame {
 	best = $state<number | null>(null);
 	bestStreakEver = $state<number | null>(null);
 	isNewBest = $state(false);
+	/** Increments on each revive so the view can replay a banner */
+	revived = $state(0);
 
 	/** Simulation state, deliberately not reactive */
 	state: WhackState;
@@ -357,6 +359,9 @@ export class WhackGame {
 		this.state = { ...this.state, lives: 1 };
 		this.effects = [];
 		this.status = 'playing';
+		this.revived += 1;
+		soundManager().play('chime-big');
+		haptic().play(0.2);
 		this.#syncChrome();
 	}
 }

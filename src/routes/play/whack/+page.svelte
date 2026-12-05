@@ -13,6 +13,7 @@
 	import { WhackGame } from '#lib/stores/whackGame.svelte.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
+	import IconCollision from '~icons/fluent-emoji/collision';
 	import IconPlay from '~icons/lucide/play';
 	import IconHome from '~icons/lucide/house';
 	import { tutorialSteps } from './tutorial.js';
@@ -70,6 +71,14 @@
 		class="mx-auto flex w-full flex-col items-center gap-2"
 		style:max-width="max(15rem, min(100%, calc((100cqh - 6.5rem) * 0.706)))"
 	>
+		{#if game.revived > 0}
+			{#key game.revived}
+				<div class="revive-banner pointer-events-none flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+					<IconCollision class="size-6" aria-hidden="true" />
+					<span>{m.gameover_revive()}!</span>
+				</div>
+			{/key}
+		{/if}
 		<div
 			class="flex w-full items-center justify-between gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
 		>
@@ -150,3 +159,17 @@
 		</button>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	.revive-banner {
+		animation: revive-banner 1.2s ease-out forwards;
+	}
+	@keyframes revive-banner {
+		0% { opacity: 0; transform: translateY(-10px) scale(0.8); }
+		20% { opacity: 1; transform: translateY(0) scale(1.06); }
+		100% { opacity: 0; transform: translateY(-18px) scale(1); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.revive-banner { animation: none; }
+	}
+</style>

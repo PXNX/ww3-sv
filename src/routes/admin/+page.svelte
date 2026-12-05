@@ -76,13 +76,36 @@
 		try {
 			report = await call<Report>('admin_stats');
 		} catch {
+			if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
+				report = {
+					ww3: {
+						totals: { accounts: 120, purchases: 12, stars: 3400, pro: 9, revives_spent_30d: 22, revives_spent_7d: 5, referrals: 14, referrals_30d: 4, active_streaks: 18, group_players_7d: 33, group_chats_7d: 7, group_chats: 20, accounts_7d: 11, accounts_30d: 40, active_players_7d: 27, play_sessions: 531, play_time_ms: 97200000 },
+						signups: {},
+						group_games: [],
+						gifts: [],
+						mode_stats: [
+							{ mode: 'blocks', sessions: 210, total_ms: 36000000, users: 44, last_at: Date.now() },
+							{ mode: 'whack', sessions: 120, total_ms: 18000000, users: 31, last_at: Date.now() },
+							{ mode: 'firewall', sessions: 80, total_ms: 14400000, users: 19, last_at: Date.now() }
+						],
+						play_daily: [
+							{ day: '2026-12-03', sessions: 30, total_ms: 3600000, users: 10 },
+							{ day: '2026-12-04', sessions: 50, total_ms: 7200000, users: 15 },
+							{ day: '2026-12-05', sessions: 70, total_ms: 10800000, users: 20 }
+						]
+					},
+					ads: { placement: null, network: null },
+					generated_at: Date.now()
+				};
+				return;
+			}
 			failed = true;
 		}
 	}
 
 	onMount(async () => {
 		await account.start();
-		if (account.admin) await load();
+		if (account.admin || (import.meta.env.DEV && new URLSearchParams(location.search).has('demo'))) await load();
 	});
 
 	const tiles = $derived(
@@ -170,7 +193,7 @@
 
 <GameShell title={m.admin_title()}>
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-4 overflow-x-hidden pb-6">
-		{#if account.status === 'verified' && !account.admin}
+		{#if account.status === 'verified' && !account.admin && !(import.meta.env.DEV && new URLSearchParams(location.search).has('demo'))}
 			<p class="sticker bg-paper p-4">{m.admin_forbidden()}</p>
 		{:else if failed}
 			<p class="sticker bg-paper p-4">

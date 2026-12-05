@@ -33,6 +33,7 @@ import { prefersReducedMotion } from '#lib/game/loop.js';
 import { highscores } from '#lib/services/highscore.js';
 import { localStore } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
+import { haptic } from '#lib/haptic/haptic.svelte.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { CHARACTER_NAME, type MascotPose } from '#lib/theme/character.js';
@@ -304,6 +305,9 @@ export class MergeGame {
 		this.targeting = false;
 		this.celebrating = false;
 		this.over = false;
+		this.revived += 1;
+		soundManager().play('chime-big');
+		haptic().play(0.2);
 		this.save();
 	}
 
