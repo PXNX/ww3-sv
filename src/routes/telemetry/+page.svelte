@@ -7,6 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { telemetry, type TelemetryEvent } from '#lib/services/telemetry.js';
+	import { playStats, type ModePlayStat } from '#lib/services/playStats.js';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import IconClipboard from '~icons/lucide/clipboard-copy';
 	import IconEraser from '~icons/lucide/eraser';
@@ -14,6 +15,8 @@
 
 	let events = $state<TelemetryEvent[]>([]);
 	let counts = $state<{ name: string; count: number }[]>([]);
+	let modes = $state<ModePlayStat[]>([]);
+	let totalPlayMs = $state(0);
 	let session = $state('');
 	let startedAt = $state(0);
 	let notice = $state('');
@@ -21,9 +24,21 @@
 	function refresh() {
 		events = telemetry.events();
 		counts = telemetry.counts();
+		modes = playStats.modes();
+		totalPlayMs = playStats.totalMs();
 		session = telemetry.session();
 		const first = events.at(-1);
 		startedAt = first?.at ?? Date.now();
+	}
+
+	function formatDuration(ms: number): string {
+		const totalSec = Math.floor(ms / 1000);
+		const h = Math.floor(totalSec / 3600);
+		const min = Math.floor((totalSec % 3600) / 60);
+		const sec = totalSec % 60;
+		if (h > 0) return `${h}h ${min}m`;
+		if (min > 0) return `${min}m ${sec}s`;
+		return `${sec}s`;
 	}
 
 	function stamp(at: number) {
@@ -67,6 +82,7 @@
 		if (!window.confirm(m.telemetry_clear_confirm())) return;
 		telemetry.track('telemetry_clear');
 		telemetry.clear();
+		playStats.clear();
 		refresh();
 	}
 </script>
@@ -99,6 +115,41 @@
 				</p>
 			</dl>
 			<p class="mt-3 text-xs leading-snug opacity-60">{m.telemetry_note()}</p>
+		</section>
+
+		<section class="sticker bg-paper p-4" style:--tilt="0.35deg">
+			<div class="flex items-center justify-between gap-3">
+				<h3 class="font-display text-xl font-bold">{m.telemetry_play_stats()}</h3>
+				<span class="rounded-full border-2 border-ink bg-sand/70 px-3 py-1 text-sm font-bold tabular-nums">
+					{m.telemetry_total_play()}: {formatDuration(totalPlayMs)}
+				</span>
+			</div>
+			{#if modes.length === 0}
+				<p class="mt-3 text-sm opacity-70">{m.telemetry_no_play()}</p>
+			{:else}
+				<div class="mt-3 overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="border-b-2 border-ink/30 text-left">
+								<th class="py-2 pr-2 font-bold">{m.telemetry_mode()}</th>
+								<th class="py-2 pr-2 font-bold">{m.telemetry_play_time()}</th>
+								<th class="py-2 pr-2 font-bold">{m.telemetry_sessions()}</th>
+								<th class="py-2 font-bold">{m.telemetry_last()}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each modes as mode (mode.mode)}
+								<tr class="border-b border-ink/15">
+									<td class="py-2 pr-2 font-mono text-xs">{mode.mode}</td>
+									<td class="py-2 pr-2 font-bold tabular-nums">{formatDuration(mode.totalMs)}</td>
+									<td class="py-2 pr-2 tabular-nums">{mode.sessions}</td>
+									<td class="py-2 text-xs opacity-70 tabular-nums">{stamp(mode.lastAt)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
 		</section>
 
 		{#if counts.length > 0}

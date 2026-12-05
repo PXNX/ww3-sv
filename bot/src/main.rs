@@ -343,6 +343,23 @@ CREATE TABLE IF NOT EXISTS hacker_hacks (
     created_at bigint NOT NULL,
     settled_at bigint
 );
+CREATE TABLE IF NOT EXISTS mode_telemetry (
+    user_id bigint NOT NULL,
+    mode text NOT NULL,
+    sessions bigint NOT NULL DEFAULT 0,
+    total_ms bigint NOT NULL DEFAULT 0,
+    last_at bigint NOT NULL DEFAULT 0,
+    updated_at bigint NOT NULL,
+    PRIMARY KEY (user_id, mode)
+);
+CREATE TABLE IF NOT EXISTS mode_telemetry_daily (
+    day date NOT NULL,
+    mode text NOT NULL,
+    sessions bigint NOT NULL DEFAULT 0,
+    total_ms bigint NOT NULL DEFAULT 0,
+    users bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, mode)
+);
 "#;
 
 async fn init_db(pool: &PgPool) -> Result<()> {
@@ -546,6 +563,7 @@ async fn endpoint_handler(State(state): State<AppState>, Path(name): Path<String
         "friends" => ep_friends(&state, init_data.as_ref().unwrap()).await,
         "presence" => ep_presence(&state, &data, init_data.as_ref().unwrap()).await,
         "admin_stats" => ep_admin_stats(&state, init_data.as_ref().unwrap()).await,
+        "telemetry_report" => ep_telemetry_report(&state, &data, init_data.as_ref().unwrap()).await,
         "beachhead_publish" | "beachhead_rivals" | "beachhead_attack" | "beachhead_result" | "beachhead_log"
         | "hackers_publish" | "hackers_targets" | "hackers_lookup" | "hackers_hack" | "hackers_result" | "hackers_firewall" => {
             ep_rival(&state, &name, &data, init_data.as_ref().unwrap()).await
@@ -822,21 +840,126 @@ async fn ep_presence(_state:&AppState, _data:&Value, _init_data:&Value) -> Resul
     Ok(json!({}))
 }
 
+fn valid_mode_name(s:&str) -> bool {
+    let b = s.as_bytes();
+    !b.is_empty() && b.len() <= 40 && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_' || *c == b'-')
+}
+
+async fn ep_telemetry_report(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    upsert_account(&state.db, user_of(init_data)).await?;
+    let Some(modes) = data.get("modes").and_then(Value::as_array) else { return Err(api_err("INVALID_INPUT","Invalid input")); };
+    let day = chrono_like_utc_day(now());
+    let mut upserted = 0i64;
+    for m in modes.iter().take(100) {
+        let Some(mode) = m.get("mode").and_then(Value::as_str) else { continue; };
+        if !valid_mode_name(mode) { continue; }
+        let sessions = m.get("sessions").and_then(Value::as_i64).unwrap_or(0).clamp(0, 1_000_000);
+        let total_ms = m.get("total_ms").and_then(Value::as_i64).unwrap_or(0).clamp(0, 31_536_000_000i64); // <= 365 days
+        let last_at = m.get("last_at").and_then(Value::as_i64).unwrap_or(0).clamp(0, now() + 86_400);
+        if sessions == 0 && total_ms == 0 { continue; }
+
+        // read old totals to compute delta for daily rollup
+        let old = sqlx::query("SELECT sessions, total_ms FROM mode_telemetry WHERE user_id=$1 AND mode=$2")
+            .bind(uid).bind(mode).fetch_optional(&state.db).await?;
+        let (old_sessions, old_total_ms) = if let Some(r)=old {
+            (r.try_get::<i64,_>("sessions").unwrap_or(0), r.try_get::<i64,_>("total_ms").unwrap_or(0))
+        } else { (0,0) };
+
+        let new_sessions = sessions.max(old_sessions);
+        let new_total_ms = total_ms.max(old_total_ms);
+        let delta_sessions = (new_sessions - old_sessions).max(0);
+        let delta_ms = (new_total_ms - old_total_ms).max(0);
+
+        sqlx::query("INSERT INTO mode_telemetry (user_id, mode, sessions, total_ms, last_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+            ON CONFLICT (user_id, mode) DO UPDATE SET sessions=GREATEST(mode_telemetry.sessions, EXCLUDED.sessions), total_ms=GREATEST(mode_telemetry.total_ms, EXCLUDED.total_ms), last_at=GREATEST(mode_telemetry.last_at, EXCLUDED.last_at), updated_at=EXCLUDED.updated_at")
+            .bind(uid).bind(mode).bind(new_sessions).bind(new_total_ms).bind(last_at).bind(now()).execute(&state.db).await?;
+
+        if delta_sessions > 0 || delta_ms > 0 {
+            let is_new_user_today = old_sessions == 0 && old_total_ms == 0;
+            // For simplicity count user in daily row if they reported any delta and had no prior row; approximate.
+            let user_inc = if is_new_user_today { 1i64 } else { 0i64 };
+            sqlx::query("INSERT INTO mode_telemetry_daily (day, mode, sessions, total_ms, users) VALUES ($1::date,$2,$3,$4,$5)
+                ON CONFLICT (day, mode) DO UPDATE SET sessions=mode_telemetry_daily.sessions+EXCLUDED.sessions, total_ms=mode_telemetry_daily.total_ms+EXCLUDED.total_ms, users=mode_telemetry_daily.users+EXCLUDED.users")
+                .bind(&day).bind(mode).bind(delta_sessions).bind(delta_ms).bind(user_inc).execute(&state.db).await?;
+        }
+        upserted += 1;
+    }
+    Ok(json!({"ok": true, "upserted": upserted}))
+}
+
+fn chrono_like_utc_day(ts: i64) -> String {
+    // format YYYY-MM-DD from unix seconds (UTC)
+    let days = ts.div_euclid(86_400);
+    // civil_from_days (algorithm from Howard Hinnant)
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = (z - era * 146097) as u32;
+    let yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365*yoe + yoe/4 - yoe/100);
+    let mp = (5*doy + 2)/153;
+    let d = (doy - (153*mp+2)/5 + 1) as i64;
+    let m = if mp < 10 { mp as i64 + 3 } else { mp as i64 - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    format!("{:04}-{:02}-{:02}", year, m, d)
+}
+
 async fn ep_admin_stats(state:&AppState, init_data:&Value) -> Result<Value> {
     let uid = user_id(init_data);
     if !state.cfg.admin_ids.contains(&uid) { return Err(api_err("FORBIDDEN","Admins only")); }
     let totals = sqlx::query("SELECT (SELECT COUNT(*) FROM accounts) AS accounts, (SELECT COUNT(*) FROM purchases) AS purchases, (SELECT COALESCE(SUM(stars),0) FROM purchases) AS stars, (SELECT COUNT(*) FROM accounts WHERE pro_until > $1) AS pro")
         .bind(now()).fetch_one(&state.db).await?;
+
+    let mode_rows = sqlx::query("SELECT mode, COALESCE(SUM(sessions),0)::bigint AS sessions, COALESCE(SUM(total_ms),0)::bigint AS total_ms, COUNT(DISTINCT user_id)::bigint AS users, COALESCE(MAX(last_at),0)::bigint AS last_at FROM mode_telemetry GROUP BY mode ORDER BY SUM(total_ms) DESC LIMIT 100")
+        .fetch_all(&state.db).await.unwrap_or_default();
+    let mut mode_stats: Vec<Value> = Vec::new();
+    let mut total_play_ms: i64 = 0;
+    let mut total_sessions: i64 = 0;
+    for r in &mode_rows {
+        let ms = r.try_get::<i64,_>("total_ms").unwrap_or(0);
+        let sess = r.try_get::<i64,_>("sessions").unwrap_or(0);
+        total_play_ms += ms;
+        total_sessions += sess;
+        mode_stats.push(json!({
+            "mode": r.try_get::<String,_>("mode").unwrap_or_default(),
+            "sessions": sess,
+            "total_ms": ms,
+            "users": r.try_get::<i64,_>("users").unwrap_or(0),
+            "last_at": r.try_get::<i64,_>("last_at").unwrap_or(0),
+        }));
+    }
+
+    let day_rows = sqlx::query("SELECT to_char(day, 'YYYY-MM-DD') AS day, COALESCE(SUM(sessions),0)::bigint AS sessions, COALESCE(SUM(total_ms),0)::bigint AS total_ms, COALESCE(SUM(users),0)::bigint AS users FROM mode_telemetry_daily WHERE day >= (CURRENT_DATE - INTERVAL '29 days')::date GROUP BY day ORDER BY day ASC")
+        .fetch_all(&state.db).await.unwrap_or_default();
+    let mut daily: Vec<Value> = Vec::new();
+    for r in &day_rows {
+        daily.push(json!({
+            "day": r.try_get::<String,_>("day").unwrap_or_default(),
+            "sessions": r.try_get::<i64,_>("sessions").unwrap_or(0),
+            "total_ms": r.try_get::<i64,_>("total_ms").unwrap_or(0),
+            "users": r.try_get::<i64,_>("users").unwrap_or(0),
+        }));
+    }
+
+    let active_players_7d = sqlx::query("SELECT COUNT(DISTINCT user_id)::bigint AS n FROM mode_telemetry WHERE last_at >= $1")
+        .bind(now() - 7*86_400).fetch_one(&state.db).await.ok().and_then(|r| r.try_get::<i64,_>("n").ok()).unwrap_or(0);
+
     let ww3 = json!({
         "totals": {
             "accounts": totals.try_get::<i64,_>("accounts")?,
             "purchases": totals.try_get::<i64,_>("purchases")?,
             "stars": totals.try_get::<i64,_>("stars")?,
             "pro": totals.try_get::<i64,_>("pro")?,
+            "active_players_7d": active_players_7d,
+            "play_sessions": total_sessions,
+            "play_time_ms": total_play_ms,
         },
         "signups": {},
         "group_games": [],
-        "gifts": []
+        "gifts": [],
+        "mode_stats": mode_stats,
+        "play_daily": daily,
     });
     let ads = if state.cfg.litfass_feed_url.is_empty() { json!({"configured": false}) } else {
         let base = state.cfg.litfass_feed_url.trim_end_matches('/');

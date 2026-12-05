@@ -5012,5 +5012,19 @@
 	"firewall_xi_seized": "Сі конфіскував це особисто. Ведмедя стерли з пам’яті.",
 	"firewall_xi_winnie_delivered": "Заборонений плюшевий ведмедик пройшов. Не публікуйте його в TikTok.",
 	"firewall_tiktok_delivered": "Сервери TikTok пройшли. Алгоритм тепер на 3% хаотичніший.",
-	"firewall_temu_delivered": "Підробку Temu доставлено. Коштувала $2 і чомусь містить GPU."
+	"firewall_temu_delivered": "Підробку Temu доставлено. Коштувала $2 і чомусь містить GPU.",
+	"telemetry_play_stats": "Статистика гри",
+	"telemetry_play_time": "Час гри",
+	"telemetry_sessions": "Сесії",
+	"telemetry_mode": "Режим",
+	"telemetry_no_play": "Ще немає записаних ігрових сесій.",
+	"telemetry_total_play": "Загальний час гри",
+	"admin_play_time": "Час гри (всього)",
+	"admin_play_sessions": "Ігрові сесії",
+	"admin_active_players": "Активні гравці (7д)",
+	"admin_mode_stats": "Час гри за режимами",
+	"admin_mode": "Режим",
+	"admin_time": "Час",
+	"admin_users": "Гравці",
+	"admin_daily_play": "Гра по днях (30д)"
 }

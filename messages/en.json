@@ -5012,5 +5012,19 @@
 	"firewall_xi_seized": "Xi confiscated it personally. The bear has been memory-holed.",
 	"firewall_xi_winnie_delivered": "The forbidden plushie made it through. Do not post it on TikTok.",
 	"firewall_tiktok_delivered": "TikTok servers through. The algorithm is now 3% more chaotic.",
-	"firewall_temu_delivered": "Temu knockoff delivered. It cost $2 and somehow includes a GPU."
+	"firewall_temu_delivered": "Temu knockoff delivered. It cost $2 and somehow includes a GPU.",
+	"telemetry_play_stats": "Play statistics",
+	"telemetry_play_time": "Play time",
+	"telemetry_sessions": "Sessions",
+	"telemetry_mode": "Mode",
+	"telemetry_no_play": "No play sessions recorded yet.",
+	"telemetry_total_play": "Total play time",
+	"admin_play_time": "Play time (total)",
+	"admin_play_sessions": "Play sessions",
+	"admin_active_players": "Active players (7d)",
+	"admin_mode_stats": "Play time by mode",
+	"admin_mode": "Mode",
+	"admin_time": "Time",
+	"admin_users": "Users",
+	"admin_daily_play": "Daily play (last 30d)"
 }
