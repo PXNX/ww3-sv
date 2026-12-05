@@ -19,6 +19,7 @@
 	import UpdatePwaHint from '#lib/components/UpdatePwaHint.svelte';
 	import IconChevronRight from '~icons/lucide/chevron-right';
 	import IconSettings from '~icons/lucide/settings';
+	import IconGameDie from '~icons/fluent-emoji/game-die';
 
 	let leader: LeaderId | null = $state(null);
 
@@ -93,7 +94,7 @@
 		class="btn-chunky sticker-interactive mx-auto flex items-center justify-center gap-2 bg-paper px-4 py-2 text-sm font-bold"
 		onclick={playRandom}
 	>
-		<span class="dice-wiggle inline-block" aria-hidden="true">🎲</span>
+		<span class="dice-wiggle inline-block" aria-hidden="true"><IconGameDie class="size-5" /></span>
 		<span>{m.home_random().replace('🎲 ','')} · {playableCount}</span>
 	</button>
 

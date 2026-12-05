@@ -19,6 +19,7 @@
 	import PieceTray from '#lib/components/PieceTray.svelte';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
+	import IconCollision from '~icons/fluent-emoji/collision';
 
 	// Opened from a chat's game message: no bonus objectives, so every run in that chat counts alike,
 	// and no back link, since Telegram's game browser has no start screen to go back to
@@ -351,6 +352,14 @@
 		</section>
 	{/if}
 
+	{#if game.revived > 0}
+		{#key game.revived}
+			<div class="revive-banner pointer-events-none mx-auto mb-2 flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+				<IconCollision class="size-6" aria-hidden="true" />
+				<span>{m.gameover_revive()}!</span>
+			</div>
+		{/key}
+	{/if}
 	<Grid
 		bind:this={gridRef}
 		board={game.board}
@@ -469,6 +478,14 @@
 </GameOverModal>
 
 <style>
+	.revive-banner {
+		animation: revive-banner 1.2s ease-out forwards;
+	}
+	@keyframes revive-banner {
+		0% { opacity: 0; transform: translateY(-10px) scale(0.8); }
+		20% { opacity: 1; transform: translateY(0) scale(1.06); }
+		100% { opacity: 0; transform: translateY(-18px) scale(1); }
+	}
 	/* The piece grows from the tray to board size when it is picked up */
 	@keyframes blocks-drag-pickup {
 		from {
