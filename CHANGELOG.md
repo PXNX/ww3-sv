@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.9 - 2026-12-05
+
+Whack combo burst
+
+### Improved
+#### whack
+- Add a celebratory combo burst animation and sparkles icon for high streak multipliers
+
 ## v1.8.8 - 2026-12-05
 
 Blocks clear shake
