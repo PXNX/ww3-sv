@@ -32,6 +32,7 @@
 	const playerRank = $derived(
 		m.career_title({ rank: rankLabel(careerState.rank), level: careerState.level })
 	);
+	const playableCount = $derived(MODES.filter((mode) => mode.status === 'playable').length);
 
 	function playRandom() {
 		const playable = MODES.filter((mode) => mode.status === 'playable');
@@ -92,7 +93,7 @@
 		class="btn-chunky sticker-interactive mx-auto flex items-center justify-center gap-2 bg-paper px-4 py-2 text-sm font-bold"
 		onclick={playRandom}
 	>
-		<span>{m.home_random()}</span>
+		<span>{m.home_random()} · {playableCount}</span>
 	</button>
 
 	<CloudSaveHint />
