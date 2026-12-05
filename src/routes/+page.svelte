@@ -33,12 +33,6 @@
 		m.career_title({ rank: rankLabel(careerState.rank), level: careerState.level })
 	);
 
-	const featured = $derived.by(() => {
-		const playable = MODES.filter((mode) => mode.status === 'playable');
-		const day = Math.floor(Date.now() / 86400000);
-		return playable[day % playable.length] ?? null;
-	});
-
 	function playRandom() {
 		const playable = MODES.filter((mode) => mode.status === 'playable');
 		const pick = playable[Math.floor(Math.random() * playable.length)];
@@ -100,24 +94,6 @@
 	>
 		<span>{m.home_random()}</span>
 	</button>
-
-	{#if featured && featured.status === 'playable'}
-		{@const FIcon = featured.icon}
-		<a
-			href={featured.href}
-			class="sticker sticker-interactive pop-in flex w-full items-center gap-3 bg-sand p-3"
-			style:--tilt="0.6deg"
-		>
-			<span class="grid size-10 shrink-0 place-items-center rounded-[10px_6px_8px_6px] border-2 border-ink bg-explosion-yellow/40">
-				<FIcon class="size-5" aria-hidden="true" />
-			</span>
-			<span class="min-w-0 text-start">
-				<span class="block text-xs font-bold uppercase opacity-70">{m.home_featured()}</span>
-				<span class="block truncate font-display text-lg font-bold">{featured.name()}</span>
-			</span>
-			<IconChevronRight class="ms-auto size-5 shrink-0 opacity-70 rtl:rotate-180" aria-hidden="true" />
-		</a>
-	{/if}
 
 	<CloudSaveHint />
 
