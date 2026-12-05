@@ -316,6 +316,8 @@ export class BlocksGame {
 		this.placement = null;
 		this.over = false;
 		this.cascade = 0;
+		soundManager().play('chime-big');
+		haptic().play(0.2);
 	}
 
 	#end() {
