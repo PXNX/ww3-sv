@@ -276,6 +276,11 @@
 								{m.blocks_combo({ streak: game.feedback.streak })}
 							</span>
 						{/if}
+						{#if game.feedback.cascade > 1}
+							<span class="pop-in -rotate-1 rounded-md border-2 border-ink bg-tie-red px-1.5 text-paper">
+								{m.blocks_cascade_label()} x{game.feedback.cascade}
+							</span>
+						{/if}
 						{#if game.feedback.objectives.length > 0}
 							<span class="rotate-1 rounded-md border-2 border-ink bg-explosion-yellow px-1.5">
 								{m.blocks_objective_complete()}
@@ -351,6 +356,8 @@
 		board={game.board}
 		{preview}
 		feedback={game.feedback}
+		placement={game.placement}
+		danger={game.fits.filter(Boolean).length === 1 && !game.over}
 		{reducedMotion}
 		onaim={(cell) => (aim = cell)}
 		onplace={place}
