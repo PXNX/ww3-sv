@@ -360,17 +360,21 @@
 			</div>
 		{/key}
 	{/if}
-	<Grid
-		bind:this={gridRef}
-		board={game.board}
-		{preview}
-		feedback={game.feedback}
-		placement={game.placement}
-		danger={game.fits.filter(Boolean).length === 1 && !game.over}
-		{reducedMotion}
-		onaim={(cell) => (aim = cell)}
-		onplace={place}
-	/>
+	{#key game.placement ? `${game.placement.order}-${game.lastLines}-${game.cascade}` : 'idle'}
+		<div class={game.placement && game.lastLines > 0 ? 'board-shake' : ''}>
+			<Grid
+				bind:this={gridRef}
+				board={game.board}
+				{preview}
+				feedback={game.feedback}
+				placement={game.placement}
+				danger={game.fits.filter(Boolean).length === 1 && !game.over}
+				{reducedMotion}
+				onaim={(cell) => (aim = cell)}
+				onplace={place}
+			/>
+		</div>
+	{/key}
 
 	<PieceTray
 		tray={game.tray}
@@ -504,5 +508,18 @@
 		.blocks-drag-piece {
 			animation: none;
 		}
+	}
+	:global(.board-shake) {
+		animation: board-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+	}
+	@keyframes board-shake {
+		0%, 100% { transform: translate(0, 0) rotate(0deg); }
+		20% { transform: translate(-4px, 1px) rotate(-0.6deg); }
+		40% { transform: translate(4px, -1px) rotate(0.6deg); }
+		60% { transform: translate(-3px, 1px) rotate(-0.35deg); }
+		80% { transform: translate(2px, 0) rotate(0.2deg); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(.board-shake) { animation: none; }
 	}
 </style>
