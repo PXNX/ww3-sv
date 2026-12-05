@@ -6,6 +6,27 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.5 - 2026-12-05
+
+Play statistics and admin telemetry
+
+### New
+#### stats
+- Track per-mode play sessions and total time locally
+- Show personal play statistics on the telemetry page
+
+#### admin
+- Add admin telemetry for mode play time, sessions, and active players
+- Add daily play-time chart and per-mode totals across users
+
+### Fixed
+#### ui
+- Replace emoji glyphs with fluent-emoji icons
+
+### Improved
+#### blocks
+- Show a revive banner animation when a run is revived
+
 ## v1.8.4 - 2026-12-05
 
 Animated random game button
