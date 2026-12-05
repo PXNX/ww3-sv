@@ -16,6 +16,7 @@
 	"shop_wallet_label": "المحفظة",
 	"shop_wallet_ads": "{left}/{max} إعلان",
 	"home_continue": "متابعة: {game}",
+	"home_random": "🎲 لعبة عشوائية",
 	"gpugrid_coolant": "مائع التبريد ({count})",
 	"feedtuner_factcheck": "تدقيق الحقائق ({count})",
 	"hearing_filibuster": "مماطلة ({count})",

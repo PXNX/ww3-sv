@@ -351,4 +351,12 @@ export class WhackGame {
 		this.bestStreakEver = streakResult.best;
 		this.status = 'over';
 	}
+
+	revive() {
+		if (this.status !== 'over') return;
+		this.state = { ...this.state, lives: 1 };
+		this.effects = [];
+		this.status = 'playing';
+		this.#syncChrome();
+	}
 }

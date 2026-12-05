@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { APP_NAME } from '#lib/config.js';
 	import { career } from '#lib/game/career/store.svelte.js';
 	import { continueMode } from '#lib/game/career/profile.js';
-	import { modeById } from '#lib/modes/registry.js';
+	import { MODES, modeById } from '#lib/modes/registry.js';
 	import { rankLabel } from '#lib/game/career/rankText.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import type { LeaderId } from '#lib/theme/leaders.js';
@@ -31,6 +32,12 @@
 	const playerRank = $derived(
 		m.career_title({ rank: rankLabel(careerState.rank), level: careerState.level })
 	);
+
+	function playRandom() {
+		const playable = MODES.filter((mode) => mode.status === 'playable');
+		const pick = playable[Math.floor(Math.random() * playable.length)];
+		if (pick) void goto(pick.href);
+	}
 </script>
 
 <main
@@ -79,6 +86,14 @@
 			<IconChevronRight class="size-5 rtl:rotate-180" aria-hidden="true" />
 		</a>
 	{/if}
+
+	<button
+		type="button"
+		class="btn-chunky sticker-interactive mx-auto flex items-center justify-center gap-2 bg-paper px-4 py-2 text-sm font-bold"
+		onclick={playRandom}
+	>
+		<span>{m.home_random()}</span>
+	</button>
 
 	<CloudSaveHint />
 
