@@ -17,6 +17,7 @@
 	import { spriteSrc } from '#lib/theme/sprites.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconRotate from '~icons/lucide/rotate-ccw';
+	import IconCollision from '~icons/fluent-emoji/collision';
 	import { tutorialSteps } from './tutorial.js';
 
 	const objectiveName = (name: string) =>
@@ -114,6 +115,14 @@
 	{/snippet}
 
 	<div class="mx-auto flex w-full max-w-md flex-col gap-3">
+		{#if game.revived > 0}
+			{#key game.revived}
+				<div class="revive-banner pointer-events-none mx-auto flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+					<IconCollision class="size-6" aria-hidden="true" />
+					<span>{m.gameover_revive()}!</span>
+				</div>
+			{/key}
+		{/if}
 		<!-- Optional goals drawn for this run, with a check as each one is paid out -->
 		<div
 			class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 border-ink bg-paper px-2 py-1 font-display text-xs font-bold"
@@ -285,5 +294,16 @@
 		.urgent {
 			animation: none;
 		}
+	}
+	.revive-banner {
+		animation: revive-banner 1.2s ease-out forwards;
+	}
+	@keyframes revive-banner {
+		0% { opacity: 0; transform: translateY(-10px) scale(0.8); }
+		20% { opacity: 1; transform: translateY(0) scale(1.06); }
+		100% { opacity: 0; transform: translateY(-18px) scale(1); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.revive-banner { animation: none; }
 	}
 </style>
