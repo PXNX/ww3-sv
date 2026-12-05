@@ -29,6 +29,6 @@ jobs:
           context: ./bot
           file: ./bot/Dockerfile
           push: true
-          tags: ghcr.io/${{ github.repository }}/ww3-bot:latest
+          tags: ghcr.io/pxnx/ww3-sv/ww3-bot:latest
           cache-from: type=gha,scope=ww3-bot
           cache-to: type=gha,mode=max,scope=ww3-bot
