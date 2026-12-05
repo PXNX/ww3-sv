@@ -1,0 +1,1236 @@
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{anyhow, Context, Result};
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, Method, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{options, post};
+use axum::{Json, Router};
+use hmac::{Hmac, Mac};
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use sqlx::postgres::PgPoolOptions;
+use sqlx::{PgPool, Row};
+use tokio::net::TcpListener;
+
+type HmacSha256 = Hmac<Sha256>;
+
+const MAX_AGE: i64 = 24 * 3600;
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
+}
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+fn env_or(name: &str, default: &str) -> String { env(name).unwrap_or_else(|| default.to_string()) }
+
+#[derive(Clone)]
+struct Config {
+    token: String,
+    database_url: String,
+    api_port: u16,
+    api_origins: Vec<String>,
+    app_url: String,
+    admin_ids: Vec<i64>,
+    litfass_feed_url: String,
+    litfass_stats_token: String,
+    bot_username: String,
+}
+
+impl Config {
+    fn load() -> Result<Self> {
+        // load .env from cwd and bot dir style
+        let _ = dotenvy::dotenv();
+        let token = env("TELEGRAM").ok_or_else(|| anyhow!("TELEGRAM is required"))?;
+        let database_url = env("DATABASE_URL").ok_or_else(|| anyhow!("DATABASE_URL is required"))?;
+        let api_port: u16 = env_or("API_PORT", "3790").parse().context("API_PORT")?;
+        let api_origins = env_or("API_ORIGINS", "https://ww3-sv.vercel.app")
+            .split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+        let (app_url, admin_ids, bot_username) = load_local_config();
+        Ok(Self {
+            token, database_url, api_port, api_origins, app_url, admin_ids,
+            litfass_feed_url: env("LITFASS_FEED_URL").unwrap_or_default(),
+            litfass_stats_token: env("LITFASS_STATS_TOKEN").unwrap_or_default(),
+            bot_username,
+        })
+    }
+}
+
+fn load_local_config() -> (String, Vec<i64>, String) {
+    let path = env("CONFIG_PATH").unwrap_or_else(|| "config.local.json".to_string());
+    let raw = std::fs::read_to_string(&path)
+        .or_else(|_| std::fs::read_to_string("config.example.json"))
+        .unwrap_or_else(|_| "{}".to_string());
+    let v: Value = serde_json::from_str(&raw).unwrap_or(json!({}));
+    let app_url = v.get("appUrl").and_then(Value::as_str).unwrap_or("").trim_end_matches('/').to_string();
+    let admin_ids = v.get("adminIds").and_then(Value::as_array).map(|a| {
+        a.iter().filter_map(|x| x.as_i64().or_else(|| x.as_str().and_then(|s| s.parse().ok()))).collect()
+    }).unwrap_or_default();
+    let bot_username = v.get("botUsername").and_then(Value::as_str).unwrap_or("game_ww3_bot").to_string();
+    (app_url, admin_ids, bot_username)
+}
+
+#[derive(Clone)]
+struct AppState {
+    cfg: Config,
+    db: PgPool,
+    http: reqwest::Client,
+    drafts: Arc<Mutex<HashMap<i64, String>>>, // reserved
+}
+
+impl AppState {
+    fn api(&self, method: &str) -> String { format!("https://api.telegram.org/bot{}/{}", self.cfg.token, method) }
+}
+
+async fn tg_call(state: &AppState, method: &str, body: &Value) -> Result<Value> {
+    let resp = state.http.post(state.api(method)).json(body).send().await?.error_for_status()?;
+    let v: Value = resp.json().await?;
+    if !v.get("ok").and_then(Value::as_bool).unwrap_or(false) {
+        tracing::warn!(method, response=%v, "telegram call failed");
+    }
+    Ok(v)
+}
+
+async fn tg_send_message(state: &AppState, chat_id: i64, text: &str, markup: Option<Value>) -> Result<()> {
+    let mut body = json!({"chat_id": chat_id, "text": text});
+    if let Some(m) = markup { body["reply_markup"] = m; }
+    tg_call(state, "sendMessage", &body).await?;
+    Ok(())
+}
+
+fn webapp_button(text: &str, url: &str) -> Value {
+    json!({"inline_keyboard": [[{"text": text, "web_app": {"url": url}}]]})
+}
+fn link_button(text: &str, url: &str) -> Value {
+    json!({"inline_keyboard": [[{"text": text, "url": url}]]})
+}
+
+fn verify_init_data(raw: Option<&str>, token: &str) -> Option<Value> {
+    let raw = raw?;
+    let mut fields: HashMap<String, String> = HashMap::new();
+    for (k, v) in urlencoded_pairs(raw) { fields.insert(k, v); }
+    let received = fields.remove("hash")?;
+    if received.len() != 64 || !received.chars().all(|c| c.is_ascii_hexdigit()) { return None; }
+    let mut keys: Vec<_> = fields.keys().cloned().collect();
+    keys.sort();
+    let check = keys.iter().map(|k| format!("{}={}", k, fields.get(k).unwrap())).collect::<Vec<_>>().join("\n");
+    let mut secret_mac = HmacSha256::new_from_slice(b"WebAppData").ok()?;
+    secret_mac.update(token.as_bytes());
+    let secret = secret_mac.finalize().into_bytes();
+    let mut mac = HmacSha256::new_from_slice(&secret).ok()?;
+    mac.update(check.as_bytes());
+    let expected = hex::encode(mac.finalize().into_bytes());
+    if !constant_time_eq(expected.as_bytes(), received.to_lowercase().as_bytes()) { return None; }
+    let auth_date: i64 = fields.get("auth_date")?.parse().ok()?;
+    if now() - auth_date > MAX_AGE { return None; }
+    let user: Value = serde_json::from_str(fields.get("user").map(|s| s.as_str()).unwrap_or("null")).ok()?;
+    let id = user.get("id")?.as_i64()?;
+    if id <= 0 { return None; }
+    let mut out = serde_json::Map::new();
+    for (k, v) in fields { out.insert(k, Value::String(v)); }
+    out.insert("user".to_string(), user);
+    Some(Value::Object(out))
+}
+
+fn urlencoded_pairs(s: &str) -> Vec<(String, String)> {
+    // parse_qsl keep_blank_values
+    fn decode(x: &str) -> String {
+        let bytes = x.as_bytes();
+        let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'+' => { out.push(b' '); i += 1; }
+                b'%' if i + 2 < bytes.len() => {
+                    if let (Ok(h), Ok(l)) = (u8::from_str_radix(std::str::from_utf8(&bytes[i+1..i+2]).unwrap_or(""), 16), u8::from_str_radix(std::str::from_utf8(&bytes[i+2..i+3]).unwrap_or(""), 16)) {
+                        out.push((h << 4) | l); i += 3; continue;
+                    }
+                    out.push(bytes[i]); i += 1;
+                }
+                b => { out.push(b); i += 1; }
+            }
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+    s.split('&').filter(|p| !p.is_empty()).map(|p| {
+        let mut it = p.splitn(2, '=');
+        let k = decode(it.next().unwrap_or(""));
+        let v = decode(it.next().unwrap_or(""));
+        (k, v)
+    }).collect()
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() { return false; }
+    let mut diff = 0u8;
+    for i in 0..a.len() { diff |= a[i] ^ b[i]; }
+    diff == 0
+}
+
+mod hex {
+    pub fn encode(bytes: impl AsRef<[u8]>) -> String {
+        const LUT: &[u8; 16] = b"0123456789abcdef";
+        let bytes = bytes.as_ref();
+        let mut out = String::with_capacity(bytes.len() * 2);
+        for &b in bytes { out.push(LUT[(b >> 4) as usize] as char); out.push(LUT[(b & 0x0f) as usize] as char); }
+        out
+    }
+}
+
+const SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS accounts (
+    user_id bigint PRIMARY KEY,
+    username text,
+    first_name text,
+    language text,
+    first_seen bigint DEFAULT extract(epoch FROM now())::bigint,
+    pro_until bigint
+);
+CREATE TABLE IF NOT EXISTS consents (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id bigint NOT NULL,
+    version text NOT NULL,
+    source text NOT NULL,
+    created_at bigint DEFAULT extract(epoch FROM now())::bigint,
+    UNIQUE (user_id, version)
+);
+CREATE TABLE IF NOT EXISTS invoices (
+    id text PRIMARY KEY,
+    user_id bigint NOT NULL,
+    sku text NOT NULL,
+    stars integer NOT NULL,
+    created_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_invoices_user_created ON invoices (user_id, created_at);
+CREATE TABLE IF NOT EXISTS purchases (
+    charge_id text PRIMARY KEY,
+    provider_charge_id text,
+    user_id bigint NOT NULL,
+    sku text NOT NULL,
+    stars integer NOT NULL,
+    invoice_id text NOT NULL,
+    revives integer NOT NULL DEFAULT 0,
+    recurring boolean NOT NULL DEFAULT false,
+    created_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_purchases_user ON purchases (user_id);
+CREATE TABLE IF NOT EXISTS spends (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id bigint NOT NULL,
+    revives integer NOT NULL,
+    reason text NOT NULL,
+    created_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_spends_user ON spends (user_id);
+CREATE TABLE IF NOT EXISTS streaks (
+    user_id bigint PRIMARY KEY,
+    streak integer NOT NULL,
+    expires_at bigint,
+    reminded_for bigint NOT NULL DEFAULT 0,
+    language text NOT NULL DEFAULT 'en',
+    muted boolean NOT NULL DEFAULT false,
+    blocked boolean NOT NULL DEFAULT false,
+    updated_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_streaks_expires ON streaks (expires_at);
+CREATE TABLE IF NOT EXISTS pro_gifts (
+    code text PRIMARY KEY,
+    from_user bigint NOT NULL,
+    days integer NOT NULL,
+    created_at bigint NOT NULL,
+    claimed_at bigint,
+    claimed_by bigint
+);
+CREATE TABLE IF NOT EXISTS look_gifts (
+    code text PRIMARY KEY,
+    from_user bigint NOT NULL,
+    to_user bigint,
+    part text NOT NULL,
+    value text NOT NULL,
+    created_at bigint NOT NULL,
+    claimed_at bigint,
+    claimed_by bigint
+);
+CREATE TABLE IF NOT EXISTS gifts (
+    user_id bigint NOT NULL,
+    code text NOT NULL,
+    revives integer NOT NULL,
+    created_at bigint NOT NULL,
+    PRIMARY KEY (user_id, code)
+);
+CREATE TABLE IF NOT EXISTS referrals (
+    invitee_id bigint PRIMARY KEY,
+    referrer_id bigint NOT NULL,
+    revives integer NOT NULL,
+    created_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals (referrer_id);
+CREATE TABLE IF NOT EXISTS friendships (
+    user_id bigint NOT NULL,
+    friend_id bigint NOT NULL,
+    created_at bigint NOT NULL,
+    PRIMARY KEY (user_id, friend_id)
+);
+CREATE TABLE IF NOT EXISTS game_sessions (
+    id text PRIMARY KEY,
+    user_id bigint NOT NULL,
+    first_name text,
+    language text,
+    game text NOT NULL,
+    chat_id bigint NOT NULL,
+    message_id bigint NOT NULL,
+    created_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_game_sessions_created ON game_sessions (created_at);
+CREATE TABLE IF NOT EXISTS group_scores (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    chat_id bigint NOT NULL,
+    game text NOT NULL,
+    user_id bigint NOT NULL,
+    first_name text NOT NULL,
+    score bigint NOT NULL,
+    updated_at bigint NOT NULL,
+    UNIQUE (chat_id, game, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_group_scores_chat_game_score ON group_scores (chat_id, game, score);
+CREATE TABLE IF NOT EXISTS beachhead_bases (
+    user_id bigint PRIMARY KEY,
+    base jsonb NOT NULL,
+    level integer NOT NULL DEFAULT 1,
+    wood bigint NOT NULL DEFAULT 0,
+    stone bigint NOT NULL DEFAULT 0,
+    iron bigint NOT NULL DEFAULT 0,
+    gold bigint NOT NULL DEFAULT 0,
+    shielded_until bigint NOT NULL DEFAULT 0,
+    updated_at bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS beachhead_attacks (
+    id text PRIMARY KEY,
+    attacker_id bigint NOT NULL,
+    target_id bigint NOT NULL,
+    base jsonb NOT NULL,
+    loot jsonb NOT NULL,
+    revenge boolean NOT NULL DEFAULT false,
+    outcome text,
+    created_at bigint NOT NULL,
+    settled_at bigint
+);
+CREATE TABLE IF NOT EXISTS hacker_rigs (
+    user_id bigint PRIMARY KEY,
+    ip text NOT NULL UNIQUE,
+    bank bigint NOT NULL DEFAULT 0,
+    firewall integer NOT NULL DEFAULT 1,
+    hacks integer NOT NULL DEFAULT 0,
+    look jsonb,
+    shielded_until bigint NOT NULL DEFAULT 0,
+    updated_at bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hacker_hacks (
+    id text PRIMARY KEY,
+    attacker_id bigint NOT NULL,
+    target_id bigint NOT NULL,
+    attacker_ip text NOT NULL,
+    revenge boolean NOT NULL DEFAULT false,
+    stolen bigint NOT NULL DEFAULT 0,
+    outcome text,
+    created_at bigint NOT NULL,
+    settled_at bigint
+);
+"#;
+
+async fn init_db(pool: &PgPool) -> Result<()> {
+    // execute statements one by one
+    for stmt in SCHEMA.split(';') {
+        let s = stmt.trim();
+        if s.is_empty() { continue; }
+        sqlx::query(s).execute(pool).await.with_context(|| format!("schema: {}", &s[..s.len().min(60)]))?;
+    }
+    Ok(())
+}
+
+fn iso_week() -> (i64, i64) {
+    // simple ISO week calculation
+    let days = now() / 86400;
+    // days since 1970-01-01 (Thursday). ISO week: 1970-01-01 is in week 1 of 1970.
+    // Compute using chrono-like algorithm without chrono dependency
+    let z = days + 719468; // days since 0000-03-01
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = (z - era * 146097) as u32;
+    let yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365*yoe + yoe/4 - yoe/100);
+    let mp = (5*doy + 2)/153;
+    let d = (doy - (153*mp+2)/5 + 1) as i64;
+    let m = if mp < 10 { mp as i64 + 3 } else { mp as i64 - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    // ISO week
+    let jan1_days = days_from_civil(year, 1, 1);
+    let jan1_wd = ((jan1_days + 3) % 7 + 7) % 7; // 0=Mon
+    let ordinal = (days_from_civil(year, m, d) - jan1_days) as i64 + 1;
+    let week = (ordinal + jan1_wd - 1) / 7 + 1;
+    // adjust week 0 / 53
+    let (mut wy, mut ww) = (year, week);
+    if ww == 0 {
+        // last week of previous year
+        let prev_jan1 = days_from_civil(year-1,1,1);
+        let prev_jan1_wd = ((prev_jan1 + 3) % 7 + 7) % 7;
+        let prev_days = if is_leap(year-1) { 366 } else { 365 };
+        wy = year-1; ww = (prev_days + prev_jan1_wd - 1) / 7 + 1;
+    } else {
+        let days_in_year: i64 = if is_leap(year) { 366 } else { 365 };
+        let jan1_wd2 = ((days_from_civil(year,1,1) + 3) % 7 + 7) % 7;
+        let weeks_in_year = (days_in_year + jan1_wd2 - 1) / 7 + 1;
+        if ww > weeks_in_year { wy = year+1; ww = 1; }
+    }
+    (wy, ww)
+}
+fn is_leap(y:i64)->bool{ (y%4==0 && y%100!=0) || y%400==0 }
+fn days_from_civil(y:i64,m:i64,d:i64)->i64{
+    let y = y - if m <= 2 {1} else {0};
+    let era = if y >= 0 { y } else { y-399 } / 400;
+    let yoe = (y - era*400) as u32;
+    let doy = (153*(if m > 2 { m-3 } else { m+9 }) as u32 + 2)/5 + d as u32 - 1;
+    let doe = yoe*365 + yoe/4 - yoe/100 + doy;
+    era*146097 + doe as i64 - 719468
+}
+
+const LOOK_SKUS: [&str; 7] = ["look_tinfoil","look_laser","look_gold","look_neon","look_cowboy","look_beard","look_clown"];
+fn weekly_sku() -> &'static str {
+    let (year, week) = iso_week();
+    LOOK_SKUS[(((year * 53 + week) % (LOOK_SKUS.len() as i64)) + LOOK_SKUS.len() as i64) as usize % LOOK_SKUS.len()]
+}
+
+#[derive(Clone)]
+struct Product { sku:&'static str, title:&'static str, description:&'static str, de_title:&'static str, de_description:&'static str, stars:i64, revives:i64, subscription:bool, pro_days:i64, one_time:bool, gift:bool, look: Option<(&'static str,&'static str)> }
+
+fn products() -> Vec<Product> { vec![
+    Product{sku:"revive_1",title:"Revival token",description:"Continue one crashed run in World War 3.",de_title:"Revival-Token",de_description:"Setze einen gescheiterten Lauf in World War 3 fort.",stars:25,revives:1,subscription:false,pro_days:0,one_time:false,gift:false,look:None},
+    Product{sku:"revive_5",title:"Revival token pack",description:"Five revival tokens for World War 3 at a bundle price.",de_title:"Revival-Token-Paket",de_description:"Fünf Revival-Token für World War 3 zum Paketpreis.",stars:100,revives:5,subscription:false,pro_days:0,one_time:false,gift:false,look:None},
+    Product{sku:"pro_30d",title:"World War 3 Pro",description:"10 revival tokens every 30 days, and no adverts once the game shows them. Renews monthly until cancelled in Telegram.",de_title:"World War 3 Pro",de_description:"10 Revival-Token alle 30 Tage und keine Werbung, sobald das Spiel welche zeigt. Verlängert sich monatlich, bis du es in Telegram kündigst.",stars:250,revives:10,subscription:true,pro_days:0,one_time:false,gift:false,look:None},
+    Product{sku:"look_tinfoil",title:"Tinfoil hat",description:"A hat for your agent that keeps the mind-control rays out. Yours for good.",de_title:"Aluhut",de_description:"Ein Hut für deinen Agenten, der die Gedankenkontroll-Strahlen abhält. Gehört dir dauerhaft.",stars:50,revives:0,subscription:false,pro_days:0,one_time:false,gift:false,look:Some(("hat","tinfoil"))},
+    Product{sku:"look_laser",title:"Laser eyes",description:"Glowing red laser eyes for your agent. Yours for good.",de_title:"Laseraugen",de_description:"Rot glühende Laseraugen für deinen Agenten. Gehören dir dauerhaft.",stars:50,revives:0,subscription:false,pro_days:0,one_time:false,gift:false,look:Some(("eyes","laser"))},
+    Product{sku:"look_gold",title:"Gold shirt",description:"A solid gold colour for your agent's shirt. Yours for good.",de_title:"Goldenes Shirt",de_description:"Pures Gold als Farbe für das Shirt deines Agenten. Gehört dir dauerhaft.",stars:30,revives:0,subscription:false,pro_days:0,one_time:false,gift:false,look:Some(("shirtColor","#d4a017"))},
+    Product{sku:"look_neon",title:"Neon pink hair",description:"Neon pink hair colour for your agent. Yours for good.",de_title:"Neonpinke Haare",de_description:"Neonpinke Haarfarbe für deinen Agenten. Gehört dir dauerhaft.",stars:30,revives:0,subscription:false,pro_days:0,one_time:false,gift:false,look:Some(("hairColor","#ff4fa3"))},
+    Product{sku:"look_cowboy",title:"Cowboy hat",description:"A wide-brimmed cowboy hat for your agent. Yours for good.",de_title:"Cowboyhut",de_description:"Ein Cowboyhut mit breiter Krempe für deinen Agenten. Gehört dir dauerhaft.",stars:60,revives:0,subscription:false,pro_days:0,one_time:false,gift:false,look:Some(("hat","cowboy"))},
+    Product{sku:"look_beard",title:"Full beard",description:"A magnificent full beard for your agent. Yours for good.",de_title:"Vollbart",de_description:"Ein prächtiger Vollbart für deinen Agenten. Gehört dir dauerhaft.",stars:40,revives:0,subscription:false,pro_days:0,one_time:false,gift:false,look:Some(("facial","beard"))},
+    Product{sku:"look_clown",title:"Clown nose",description:"A bright red clown nose for your agent. Yours for good.",de_title:"Clown-Nase",de_description:"Eine knallrote Clown-Nase für deinen Agenten. Gehört dir dauerhaft.",stars:30,revives:0,subscription:false,pro_days:0,one_time:false,gift:false,look:Some(("nose","clown"))},
+    Product{sku:"starter_pack",title:"Starter Pack",description:"Five revival tokens, seven days of Pro and no ads for a week. One time only.",de_title:"Starter-Paket",de_description:"Fünf Revival-Token, sieben Tage Pro und eine Woche ohne Werbung. Nur einmalig.",stars:60,revives:5,subscription:false,pro_days:7,one_time:true,gift:false,look:None},
+    Product{sku:"pro_gift",title:"Gift a month of Pro",description:"Send 30 days of Pro to a friend. You get a gift link to share after paying.",de_title:"Ein Monat Pro verschenken",de_description:"Schicke einem Freund 30 Tage Pro. Nach der Zahlung erhältst du einen Geschenklink.",stars:250,revives:0,subscription:false,pro_days:30,one_time:false,gift:true,look:None},
+]}
+
+fn effective_price(sku:&str, stars:i64)->i64{
+    if sku == weekly_sku() { ( (stars as f64) * 0.7 ).round().max(1.0) as i64 } else { stars }
+}
+fn product(sku:&str)->Option<Product>{ products().into_iter().find(|p| p.sku==sku) }
+fn is_cosmetic(p:&Product)->bool{ p.look.is_some() }
+
+fn lang_of(user: &Value) -> String {
+    let code = user.get("language_code").and_then(Value::as_str).unwrap_or("");
+    if code.to_lowercase().starts_with("de") { "de".into() } else { "en".into() }
+}
+
+async fn upsert_account(db:&PgPool, user:&Value) -> Result<()> {
+    let id = user.get("id").and_then(Value::as_i64).unwrap_or(0);
+    let username = user.get("username").and_then(Value::as_str);
+    let first = user.get("first_name").and_then(Value::as_str).unwrap_or("");
+    let lang = lang_of(user);
+    sqlx::query("INSERT INTO accounts (user_id, username, first_name, language, first_seen) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id) DO UPDATE SET username=EXCLUDED.username, first_name=EXCLUDED.first_name, language=EXCLUDED.language")
+        .bind(id).bind(username).bind(first).bind(lang).bind(now()).execute(db).await?;
+    Ok(())
+}
+
+async fn has_consent(db:&PgPool, user_id:i64) -> Result<bool> {
+    let row = sqlx::query("SELECT 1 FROM consents WHERE user_id=$1 AND version=$2 LIMIT 1").bind(user_id).bind("v1").fetch_optional(db).await?;
+    Ok(row.is_some())
+}
+async fn record_consent(db:&PgPool, user_id:i64, source:&str) -> Result<()> {
+    sqlx::query("INSERT INTO consents (user_id, version, source, created_at) VALUES ($1,'v1',$2,$3) ON CONFLICT DO NOTHING")
+        .bind(user_id).bind(source).bind(now()).execute(db).await?;
+    Ok(())
+}
+
+async fn wallet(db:&PgPool, user_id:i64) -> Result<(i64,bool,Option<i64>)> {
+    let bought: i64 = sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM purchases WHERE user_id=$1").bind(user_id).fetch_one(db).await?.try_get("s")?;
+    let referred: i64 = sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM referrals WHERE referrer_id=$1").bind(user_id).fetch_one(db).await?.try_get("s")?;
+    let gifted: i64 = sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM gifts WHERE user_id=$1").bind(user_id).fetch_one(db).await?.try_get("s")?;
+    let spent: i64 = sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM spends WHERE user_id=$1").bind(user_id).fetch_one(db).await?.try_get("s")?;
+    let pro_until: Option<i64> = sqlx::query("SELECT pro_until FROM accounts WHERE user_id=$1").bind(user_id).fetch_optional(db).await?.and_then(|r| r.try_get("pro_until").ok());
+    let pro = pro_until.map(|t| t > now()).unwrap_or(false);
+    let revives = (bought + referred + gifted - spent).max(0);
+    Ok((revives, pro, pro_until))
+}
+
+async fn owned_looks(db:&PgPool, user_id:i64) -> Result<Vec<Value>> {
+    let rows = sqlx::query("SELECT sku FROM purchases WHERE user_id=$1").bind(user_id).fetch_all(db).await?;
+    let mut out = Vec::new();
+    for r in rows {
+        let sku: String = r.try_get("sku")?;
+        if let Some(p) = product(&sku) { if let Some((part, value)) = p.look { out.push(json!({"part":part,"value":value})); } }
+    }
+    // also claimed look gifts
+    let rows = sqlx::query("SELECT part,value FROM look_gifts WHERE claimed_by=$1 AND claimed_at IS NOT NULL").bind(user_id).fetch_all(db).await?;
+    for r in rows { let part:String=r.try_get("part")?; let value:String=r.try_get("value")?; out.push(json!({"part":part,"value":value})); }
+    Ok(out)
+}
+
+async fn spend_revive(db:&PgPool, user_id:i64, reason:&str) -> Result<Option<(i64,bool)>> {
+    let (revives, pro, _) = wallet(db, user_id).await?;
+    if revives <= 0 { return Ok(None); }
+    sqlx::query("INSERT INTO spends (user_id, revives, reason, created_at) VALUES ($1,1,$2,$3)").bind(user_id).bind(reason).bind(now()).execute(db).await?;
+    Ok(Some((revives-1, pro)))
+}
+
+async fn invite_stats(db:&PgPool, user_id:i64, bot_username:&str) -> Result<Value> {
+    let friends: i64 = sqlx::query("SELECT COUNT(*)::bigint AS c FROM referrals WHERE referrer_id=$1").bind(user_id).fetch_one(db).await?.try_get("c")?;
+    Ok(json!({"link": format!("https://t.me/{}?start=ref_{}", bot_username, user_id), "friends": friends, "cap": 10, "revives_per_friend": 1}))
+}
+
+fn api_error(status: StatusCode, typ:&str, desc:&str, code:Option<&str>) -> Response {
+    let mut body = json!({"ok":false, "type":typ, "description":desc});
+    if let Some(c)=code { body["parameters"] = json!({"code":c}); }
+    (status, Json(body)).into_response()
+}
+fn api_ok(result: Value) -> Response { (StatusCode::OK, Json(json!({"ok":true,"result":result}))).into_response() }
+
+fn cors_headers(headers:&HeaderMap, origins:&[String]) -> HeaderMap {
+    let mut out = HeaderMap::new();
+    if let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) {
+        if origins.iter().any(|o| o==origin) {
+            out.insert("access-control-allow-origin", origin.parse().unwrap());
+            out.insert("access-control-allow-headers", "content-type, x-telegram-init-data".parse().unwrap());
+            out.insert("access-control-allow-methods", "POST".parse().unwrap());
+            out.insert("access-control-max-age", "86400".parse().unwrap());
+            out.insert("vary", "origin".parse().unwrap());
+        }
+    }
+    out
+}
+fn with_cors(mut resp: Response, cors: HeaderMap) -> Response { resp.headers_mut().extend(cors); resp }
+
+async fn preflight(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let cors = cors_headers(&headers, &state.cfg.api_origins);
+    let mut resp = StatusCode::NO_CONTENT.into_response();
+    resp.headers_mut().extend(cors);
+    resp
+}
+
+async fn endpoint_handler(State(state): State<AppState>, Path(name): Path<String>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    let cors = cors_headers(&headers, &state.cfg.api_origins);
+    let data: Value = serde_json::from_slice(&body).unwrap_or(json!({}));
+    let data = if data.is_object() { data } else { json!({}) };
+    let open = matches!(name.as_str(), "gamescore" | "ads" | "adevent");
+    let init_data = if open { None } else {
+        let raw = headers.get("x-telegram-init-data").and_then(|v| v.to_str().ok());
+        let verified = verify_init_data(raw, &state.cfg.token);
+        if verified.is_none() {
+            return with_cors(api_error(StatusCode::UNAUTHORIZED, "UNAUTHORIZED", "Invalid init data", None), cors);
+        }
+        verified
+    };
+    let result = match name.as_str() {
+        "me" => ep_me(&state, &data, init_data.as_ref().unwrap()).await,
+        "spend" => ep_spend(&state, &data, init_data.as_ref().unwrap()).await,
+        "redeem" => ep_redeem(&state, &data, init_data.as_ref().unwrap()).await,
+        "streak" => ep_streak(&state, &data, init_data.as_ref().unwrap()).await,
+        "invoice" => ep_invoice(&state, &data, init_data.as_ref().unwrap()).await,
+        "gamescore" => ep_gamescore(&state, &data).await,
+        "ads" => ep_ads(&state).await,
+        "adevent" => ep_adevent(&state, &data).await,
+        "friends" => ep_friends(&state, init_data.as_ref().unwrap()).await,
+        "presence" => ep_presence(&state, &data, init_data.as_ref().unwrap()).await,
+        "admin_stats" => ep_admin_stats(&state, init_data.as_ref().unwrap()).await,
+        "beachhead_publish" | "beachhead_rivals" | "beachhead_attack" | "beachhead_result" | "beachhead_log"
+        | "hackers_publish" | "hackers_targets" | "hackers_lookup" | "hackers_hack" | "hackers_result" | "hackers_firewall" => {
+            ep_rival(&state, &name, &data, init_data.as_ref().unwrap()).await
+        }
+        "gift_look" | "claim_gift" => ep_gift_look(&state, &data, init_data.as_ref().unwrap()).await,
+        _ => return with_cors(api_error(StatusCode::NOT_FOUND, "NOT_FOUND", "Not found", None), cors),
+    };
+    match result {
+        Ok(v) => with_cors(api_ok(v), cors),
+        Err(e) => {
+            if let Some(api) = e.downcast_ref::<ApiErr>() {
+                return with_cors(api_error(StatusCode::BAD_REQUEST, "ENDPOINT_ERROR", &api.message, Some(&api.code)), cors);
+            }
+            tracing::error!(endpoint=%name, error=%format!("{e:#}"), "endpoint failed");
+            with_cors(api_error(StatusCode::INTERNAL_SERVER_ERROR, "UNKNOWN", "Internal error", None), cors)
+        }
+    }
+}
+
+#[derive(Debug)]
+struct ApiErr { code: String, message: String }
+impl std::fmt::Display for ApiErr { fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { write!(f,"{}",self.message) } }
+impl std::error::Error for ApiErr {}
+fn api_err(code:&str, message:&str) -> anyhow::Error { ApiErr{code:code.to_string(), message:message.to_string()}.into() }
+
+fn user_of(init_data:&Value) -> &Value { init_data.get("user").unwrap() }
+fn user_id(init_data:&Value) -> i64 { user_of(init_data).get("id").and_then(Value::as_i64).unwrap_or(0) }
+
+async fn ep_me(state:&AppState, _data:&Value, init_data:&Value) -> Result<Value> {
+    let user = user_of(init_data);
+    let uid = user_id(init_data);
+    upsert_account(&state.db, user).await?;
+    let (revives, pro, pro_until) = wallet(&state.db, uid).await?;
+    let invite = invite_stats(&state.db, uid, &state.cfg.bot_username).await?;
+    let pro_until_str = pro_until.map(|t| {
+        // ISO-ish string like python does
+        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp(t, 0).unwrap_or_default();
+        dt.format("%Y-%m-%dT%H:%M:%S.000Z").to_string()
+    });
+    let owned = owned_looks(&state.db, uid).await?;
+    let starter_bought = sqlx::query("SELECT 1 FROM purchases WHERE user_id=$1 AND sku='starter_pack' LIMIT 1").bind(uid).fetch_optional(&state.db).await?.is_some();
+    let consented = has_consent(&state.db, uid).await?;
+    let weekly = weekly_sku();
+    let catalogue: Vec<Value> = products().iter().map(|p| {
+        let mut o = json!({
+            "sku": p.sku,
+            "title": if lang_of(user)=="de" { p.de_title } else { p.title },
+            "description": if lang_of(user)=="de" { p.de_description } else { p.description },
+            "stars": effective_price(p.sku, p.stars),
+            "revives": p.revives,
+            "subscription": p.subscription,
+            "weekly": p.sku == weekly,
+        });
+        if let Some(days)= (p.pro_days>0).then_some(p.pro_days) { o["pro_days"]=json!(days); }
+        if p.one_time { o["one_time"]=json!(true); }
+        if p.gift { o["gift"]=json!(true); }
+        if let Some((part,value)) = p.look { o["look"]=json!({"part":part,"value":value}); }
+        o
+    }).collect();
+    let consent_text = legal_text("datenschutz");
+    let terms = page_url(&state.cfg.app_url, "agb");
+    let withdrawal = page_url(&state.cfg.app_url, "widerruf");
+    let pending_gifts = pending_look_gifts(&state.db, uid).await.unwrap_or_default();
+    Ok(json!({
+        "user": {"id": uid, "username": user.get("username").and_then(Value::as_str), "first_name": user.get("first_name").and_then(Value::as_str).unwrap_or("")},
+        "wallet": {"revives": revives},
+        "pro": pro,
+        "pro_until": pro_until_str,
+        "consented": consented,
+        "admin": state.cfg.admin_ids.contains(&uid),
+        "invite": invite,
+        "consent": {"version":"v1", "text": consent_text, "terms": terms, "withdrawal": withdrawal},
+        "giftedLooks": pending_gifts,
+        "catalogue": catalogue,
+        "owned": owned,
+        "starterBought": starter_bought
+    }))
+}
+
+fn page_url(app_url:&str, page:&str) -> String {
+    if app_url.is_empty() { String::new() } else { format!("{}/legal/{}", app_url, match page { "agb"=>"terms","widerruf"=>"withdrawal","datenschutz"=>"privacy","impressum"=>"imprint", other=>other }) }
+}
+fn legal_text(name:&str) -> String {
+    std::fs::read_to_string(format!("legal/{}.txt", name)).unwrap_or_default()
+}
+
+async fn pending_look_gifts(db:&PgPool, user_id:i64) -> Result<Vec<Value>> {
+    let rows = sqlx::query("SELECT code, part, value, from_user FROM look_gifts WHERE (to_user=$1 OR to_user IS NULL) AND claimed_at IS NULL ORDER BY created_at DESC LIMIT 20").bind(user_id).fetch_all(db).await?;
+    let mut out=Vec::new();
+    for r in rows { out.push(json!({"code": r.try_get::<String,_>("code")?, "part": r.try_get::<String,_>("part")?, "value": r.try_get::<String,_>("value")?, "from": r.try_get::<i64,_>("from_user")?})); }
+    Ok(out)
+}
+
+async fn ep_spend(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let mode = data.get("mode").and_then(Value::as_str).unwrap_or("unknown");
+    let safe: String = mode.chars().filter(|c| c.is_ascii_alphanumeric() || *c=='_' || *c=='-').take(32).collect();
+    let reason = format!("revive:{}", if safe.is_empty(){"unknown"} else {&safe});
+    upsert_account(&state.db, user_of(init_data)).await?;
+    match spend_revive(&state.db, uid, &reason).await? {
+        Some((revives, pro)) => Ok(json!({"wallet":{"revives":revives},"pro":pro})),
+        None => Err(api_err("NO_REVIVES", "No revival tokens left")),
+    }
+}
+
+async fn ep_redeem(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let code = data.get("code").and_then(Value::as_str).unwrap_or("").trim();
+    upsert_account(&state.db, user_of(init_data)).await?;
+    if code.is_empty() { return Err(api_err("UNKNOWN_GIFT","Unknown gift code")); }
+    // known gift codes
+    let (revives, pro_until_grant, status) = if code.eq_ignore_ascii_case("MN5") {
+        (5i64, None, "ok")
+    } else if code.eq_ignore_ascii_case("PRO6M") {
+        (5i64, Some(180i64*86400), "ok")
+    } else {
+        return Err(api_err("UNKNOWN_GIFT","Unknown gift code"));
+    };
+    let inserted = sqlx::query("INSERT INTO gifts (user_id, code, revives, created_at) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING")
+        .bind(uid).bind(code.to_uppercase()).bind(revives).bind(now()).execute(&state.db).await?;
+    let status = if inserted.rows_affected() == 0 { "used" } else { status };
+    if status == "ok" {
+        if let Some(days_secs) = pro_until_grant {
+            let new_until = now() + days_secs;
+            sqlx::query("UPDATE accounts SET pro_until = GREATEST(COALESCE(pro_until,0), $2) WHERE user_id=$1").bind(uid).bind(new_until).execute(&state.db).await?;
+        }
+    }
+    let (rev, pro, pro_until) = wallet(&state.db, uid).await?;
+    Ok(json!({"status":status, "revives": if status=="ok"{revives}else{0}, "pro_until": pro_until, "wallet":{"revives":rev, "pro":pro, "pro_until":pro_until}}))
+}
+
+async fn ep_streak(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let user = user_of(init_data);
+    upsert_account(&state.db, user).await?;
+    let streak = data.get("streak").and_then(Value::as_i64).ok_or_else(|| api_err("INVALID_INPUT","Invalid input"))?;
+    let expires_at = data.get("expires_at").and_then(Value::as_i64);
+    if streak < 0 || streak > 100000 { return Err(api_err("INVALID_INPUT","Invalid input")); }
+    let lang = lang_of(user);
+    let muted = false;
+    sqlx::query("INSERT INTO streaks (user_id, streak, expires_at, language, muted, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+        ON CONFLICT (user_id) DO UPDATE SET streak=EXCLUDED.streak, expires_at=EXCLUDED.expires_at, language=EXCLUDED.language, updated_at=EXCLUDED.updated_at")
+        .bind(uid).bind(streak as i32).bind(expires_at).bind(lang).bind(muted).bind(now()).execute(&state.db).await?;
+    let reminder = expires_at.map(|e| e - 2*3600).filter(|t| *t > now());
+    Ok(json!({"reminder": reminder}))
+}
+
+async fn ep_invoice(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let user = user_of(init_data);
+    let sku = data.get("sku").and_then(Value::as_str).unwrap_or("");
+    let Some(p) = product(sku) else { return Err(api_err("UNKNOWN_SKU","Unknown item")); };
+    upsert_account(&state.db, user).await?;
+    if !has_consent(&state.db, uid).await? {
+        if data.get("consent").and_then(Value::as_bool) != Some(true) {
+            return Err(api_err("CONSENT_REQUIRED","Consent to immediate delivery is required"));
+        }
+        record_consent(&state.db, uid, "mini_app").await?;
+    }
+    // one-time purchase guard
+    if p.one_time {
+        let exists = sqlx::query("SELECT 1 FROM purchases WHERE user_id=$1 AND sku=$2 LIMIT 1").bind(uid).bind(p.sku).fetch_optional(&state.db).await?.is_some();
+        if exists { return Err(api_err("ALREADY_OWNED","Already owned")); }
+    }
+    if is_cosmetic(&p) {
+        let exists = sqlx::query("SELECT 1 FROM purchases WHERE user_id=$1 AND sku=$2 LIMIT 1").bind(uid).bind(p.sku).fetch_optional(&state.db).await?.is_some();
+        if exists { return Err(api_err("ALREADY_OWNED","Already owned")); }
+    }
+    let title = if lang_of(user)=="de" { p.de_title } else { p.title };
+    let description = if lang_of(user)=="de" { p.de_description } else { p.description };
+    let stars = effective_price(p.sku, p.stars);
+    let payload = format!("ww3:{}:{}:{}", p.sku, uid, now());
+    let mut body = json!({
+        "title": title,
+        "description": description,
+        "payload": payload,
+        "currency": "XTR",
+        "prices": [{"label": title, "amount": stars}]
+    });
+    // subscription
+    if p.subscription { body["subscription_period"] = json!(2592000); }
+    let resp = tg_call(state, "createInvoiceLink", &body).await?;
+    let url = resp.get("result").and_then(Value::as_str).unwrap_or("").to_string();
+    if url.is_empty() { return Err(anyhow!("failed to create invoice")); }
+    sqlx::query("INSERT INTO invoices (id, user_id, sku, stars, created_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING")
+        .bind(&payload).bind(uid).bind(p.sku).bind(stars as i32).bind(now()).execute(&state.db).await?;
+    Ok(json!({"url": url}))
+}
+
+async fn ep_gamescore(state:&AppState, data:&Value) -> Result<Value> {
+    let session = data.get("session").and_then(Value::as_str).unwrap_or("");
+    let score = data.get("score").and_then(Value::as_i64).ok_or_else(|| api_err("INVALID_INPUT","Invalid input"))?;
+    if session.is_empty() { return Err(api_err("SESSION_UNKNOWN","Unknown session")); }
+    let row = sqlx::query("SELECT user_id, first_name, language, game, chat_id, message_id, created_at FROM game_sessions WHERE id=$1")
+        .bind(session).fetch_optional(&state.db).await?;
+    let Some(row) = row else { return Err(api_err("SESSION_UNKNOWN","Unknown session")); };
+    let created_at: i64 = row.try_get("created_at")?;
+    if now() - created_at > 86400 { return Err(api_err("SESSION_EXPIRED","Session expired")); }
+    let user_id: i64 = row.try_get("user_id")?;
+    let first_name: String = row.try_get::<Option<String>,_>("first_name")?.unwrap_or_else(|| "Player".into());
+    let game: String = row.try_get("game")?;
+    let chat_id: i64 = row.try_get("chat_id")?;
+    let message_id: i64 = row.try_get("message_id")?;
+    // best per user/game/chat
+    let prev = sqlx::query("SELECT score FROM group_scores WHERE chat_id=$1 AND game=$2 AND user_id=$3")
+        .bind(chat_id).bind(&game).bind(user_id).fetch_optional(&state.db).await?;
+    let prev_score: i64 = prev.as_ref().and_then(|r| r.try_get("score").ok()).unwrap_or(0);
+    let new_best = score > prev_score;
+    let best = if new_best { score } else { prev_score.max(score) };
+    if new_best || prev.is_none() {
+        sqlx::query("INSERT INTO group_scores (chat_id, game, user_id, first_name, score, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+            ON CONFLICT (chat_id, game, user_id) DO UPDATE SET first_name=EXCLUDED.first_name, score=GREATEST(group_scores.score, EXCLUDED.score), updated_at=EXCLUDED.updated_at")
+            .bind(chat_id).bind(&game).bind(user_id).bind(&first_name).bind(score).bind(now()).execute(&state.db).await?;
+    }
+    // rank
+    let rank_row = sqlx::query("SELECT COUNT(*)::bigint + 1 AS rank FROM group_scores WHERE chat_id=$1 AND game=$2 AND score > $3")
+        .bind(chat_id).bind(&game).bind(best).fetch_one(&state.db).await?;
+    let rank: i64 = rank_row.try_get("rank")?;
+    // overtaken: the player just below before? simple: none
+    let leaderboard = leaderboard(&state.db, chat_id, &game, user_id).await.unwrap_or_default();
+    // try to set Telegram game score (best-effort)
+    let _ = tg_call(state, "setGameScore", &json!({"user_id":user_id, "score":best, "chat_id":chat_id, "message_id":message_id, "force":false})).await;
+    Ok(json!({"new_best":new_best, "best":best, "rank":rank, "overtaken": Value::Null, "leaderboard": leaderboard, "overtook": null}))
+}
+
+async fn leaderboard(db:&PgPool, chat_id:i64, game:&str, user_id:i64) -> Result<Vec<Value>> {
+    let rows = sqlx::query("SELECT user_id, first_name, score FROM group_scores WHERE chat_id=$1 AND game=$2 ORDER BY score DESC, updated_at ASC LIMIT 10")
+        .bind(chat_id).bind(game).fetch_all(db).await?;
+    let mut out = Vec::new();
+    for (i,r) in rows.iter().enumerate() {
+        out.push(json!({"rank": i+1, "user_id": r.try_get::<i64,_>("user_id")?, "first_name": r.try_get::<String,_>("first_name")?, "score": r.try_get::<i64,_>("score")?, "self": r.try_get::<i64,_>("user_id")? == user_id}));
+    }
+    Ok(out)
+}
+
+async fn ep_ads(state:&AppState) -> Result<Value> {
+    if state.cfg.litfass_feed_url.is_empty() { return Ok(json!({"version":1,"ads":[]})); }
+    let url = state.cfg.litfass_feed_url.trim_end_matches('/');
+    let resp = state.http.get(format!("{}/feed", url)).send().await;
+    match resp {
+        Ok(r) => { let v: Value = r.json().await.unwrap_or(json!({"version":1,"ads":[]})); Ok(v) }
+        Err(_) => Ok(json!({"version":1,"ads":[]}))
+    }
+}
+
+async fn ep_adevent(state:&AppState, data:&Value) -> Result<Value> {
+    let events = data.get("events").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut counted = 0i64;
+    if !state.cfg.litfass_feed_url.is_empty() {
+        let base = state.cfg.litfass_feed_url.trim_end_matches('/');
+        for ev in events.iter().take(20) {
+            let ad = ev.get("ad").and_then(Value::as_str).unwrap_or("");
+            let event = ev.get("event").and_then(Value::as_str).unwrap_or("");
+            if ad.is_empty() || event.is_empty() { continue; }
+            let _ = state.http.post(format!("{}/event", base)).json(&json!({"ad":ad,"event":event})).send().await;
+            counted += 1;
+        }
+    }
+    Ok(json!({"counted": counted}))
+}
+
+async fn ep_friends(state:&AppState, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let rows = sqlx::query("SELECT f.friend_id, a.first_name, a.username FROM friendships f LEFT JOIN accounts a ON a.user_id=f.friend_id WHERE f.user_id=$1 ORDER BY f.created_at DESC LIMIT 50")
+        .bind(uid).fetch_all(&state.db).await?;
+    let mut out=Vec::new();
+    for r in rows {
+        out.push(json!({"id": r.try_get::<i64,_>("friend_id")?, "first_name": r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username": r.try_get::<Option<String>,_>("username")?, "online": false, "in_raid": false}));
+    }
+    Ok(json!({"friends": out}))
+}
+
+async fn ep_presence(_state:&AppState, _data:&Value, _init_data:&Value) -> Result<Value> {
+    Ok(json!({}))
+}
+
+async fn ep_admin_stats(state:&AppState, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    if !state.cfg.admin_ids.contains(&uid) { return Err(api_err("FORBIDDEN","Admins only")); }
+    let totals = sqlx::query("SELECT (SELECT COUNT(*) FROM accounts) AS accounts, (SELECT COUNT(*) FROM purchases) AS purchases, (SELECT COALESCE(SUM(stars),0) FROM purchases) AS stars, (SELECT COUNT(*) FROM accounts WHERE pro_until > $1) AS pro")
+        .bind(now()).fetch_one(&state.db).await?;
+    let ww3 = json!({
+        "totals": {
+            "accounts": totals.try_get::<i64,_>("accounts")?,
+            "purchases": totals.try_get::<i64,_>("purchases")?,
+            "stars": totals.try_get::<i64,_>("stars")?,
+            "pro": totals.try_get::<i64,_>("pro")?,
+        },
+        "signups": {},
+        "group_games": [],
+        "gifts": []
+    });
+    let ads = if state.cfg.litfass_feed_url.is_empty() { json!({"configured": false}) } else {
+        let base = state.cfg.litfass_feed_url.trim_end_matches('/');
+        let stats_url = format!("{}/stats?token={}", base, state.cfg.litfass_stats_token);
+        match state.http.get(&stats_url).send().await { Ok(r)=> r.json().await.unwrap_or(json!({"configured":true})), Err(_)=> json!({"configured":true,"error":"unavailable"}) }
+    };
+    Ok(json!({"ww3": ww3, "ads": ads, "generated_at": now()}))
+}
+
+async fn ep_rival(state:&AppState, name:&str, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    upsert_account(&state.db, user_of(init_data)).await?;
+    match name {
+        "beachhead_publish" => {
+            let base = data.get("base").cloned().unwrap_or(json!([]));
+            let level = data.get("level").and_then(Value::as_i64).unwrap_or(1).clamp(1, 999);
+            let exposed = data.get("exposed").and_then(Value::as_object);
+            let (wood,stone,iron,gold) = if let Some(e)=exposed { (
+                e.get("wood").and_then(Value::as_i64).unwrap_or(0).max(0),
+                e.get("stone").and_then(Value::as_i64).unwrap_or(0).max(0),
+                e.get("iron").and_then(Value::as_i64).unwrap_or(0).max(0),
+                e.get("gold").and_then(Value::as_i64).unwrap_or(0).max(0),
+            ) } else { (0,0,0,0) };
+            sqlx::query("INSERT INTO beachhead_bases (user_id, base, level, wood, stone, iron, gold, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+                ON CONFLICT (user_id) DO UPDATE SET base=EXCLUDED.base, level=EXCLUDED.level, wood=EXCLUDED.wood, stone=EXCLUDED.stone, iron=EXCLUDED.iron, gold=EXCLUDED.gold, updated_at=EXCLUDED.updated_at")
+                .bind(uid).bind(base).bind(level as i32).bind(wood).bind(stone).bind(iron).bind(gold).bind(now()).execute(&state.db).await?;
+            Ok(json!({}))
+        }
+        "beachhead_rivals" => {
+            let rows = sqlx::query("SELECT b.user_id, b.level, b.wood,b.stone,b.iron,b.gold, a.first_name, a.username FROM beachhead_bases b LEFT JOIN accounts a ON a.user_id=b.user_id WHERE b.user_id<>$1 ORDER BY b.updated_at DESC LIMIT 6")
+                .bind(uid).fetch_all(&state.db).await?;
+            let mut out=Vec::new();
+            for r in rows { out.push(json!({"id": r.try_get::<i64,_>("user_id")?, "first_name": r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username": r.try_get::<Option<String>,_>("username")?, "level": r.try_get::<i32,_>("level")?, "loot":{"wood":r.try_get::<i64,_>("wood")?,"stone":r.try_get::<i64,_>("stone")?,"iron":r.try_get::<i64,_>("iron")?,"gold":r.try_get::<i64,_>("gold")?}})); }
+            Ok(json!({"rivals": out}))
+        }
+        "beachhead_attack" => {
+            let rival_id = data.get("rival_id").and_then(Value::as_i64).unwrap_or(0);
+            let row = sqlx::query("SELECT user_id, base, wood,stone,iron,gold FROM beachhead_bases WHERE user_id=$1").bind(rival_id).fetch_optional(&state.db).await?;
+            let Some(r) = row else { return Err(api_err("NOT_FOUND","Rival not found")); };
+            let attack_id = format!("bh:{}:{}:{}", uid, rival_id, now());
+            let loot = json!({"wood":r.try_get::<i64,_>("wood")?,"stone":r.try_get::<i64,_>("stone")?,"iron":r.try_get::<i64,_>("iron")?,"gold":r.try_get::<i64,_>("gold")?});
+            let base: Value = r.try_get("base")?;
+            sqlx::query("INSERT INTO beachhead_attacks (id, attacker_id, target_id, base, loot, revenge, created_at) VALUES ($1,$2,$3,$4,$5,false,$6)")
+                .bind(&attack_id).bind(uid).bind(rival_id).bind(&base).bind(&loot).bind(now()).execute(&state.db).await?;
+            let name = sqlx::query("SELECT first_name, username FROM accounts WHERE user_id=$1").bind(rival_id).fetch_optional(&state.db).await?;
+            let (first_name, username) = name.map(|n| (n.try_get::<Option<String>,_>("first_name").ok().flatten().unwrap_or_default(), n.try_get::<Option<String>,_>("username").ok().flatten())).unwrap_or_default();
+            Ok(json!({"attack_id":attack_id, "rival": {"id":rival_id, "first_name":first_name, "username":username, "base":base, "loot":loot}}))
+        }
+        "beachhead_result" => {
+            let attack_id = data.get("attack_id").and_then(Value::as_str).unwrap_or("");
+            let won = data.get("won").and_then(Value::as_bool).unwrap_or(false);
+            let row = sqlx::query("SELECT attacker_id,target_id,loot,outcome FROM beachhead_attacks WHERE id=$1").bind(attack_id).fetch_optional(&state.db).await?;
+            let Some(r)=row else { return Err(api_err("NOT_FOUND","Attack not found")); };
+            if r.try_get::<i64,_>("attacker_id")? != uid { return Err(api_err("FORBIDDEN","Not your attack")); }
+            let existing: Option<String> = r.try_get("outcome")?;
+            let loot: Value = r.try_get("loot")?;
+            if existing.is_some() { return Ok(json!({"loot": if won {loot} else {json!({"wood":0,"stone":0,"iron":0,"gold":0})}})); }
+            let outcome = if won {"won"} else {"lost"};
+            sqlx::query("UPDATE beachhead_attacks SET outcome=$2, settled_at=$3 WHERE id=$1").bind(attack_id).bind(outcome).bind(now()).execute(&state.db).await?;
+            if won {
+                let target_id: i64 = r.try_get("target_id")?;
+                // zero out exposed resources
+                sqlx::query("UPDATE beachhead_bases SET wood=0,stone=0,iron=0,gold=0, updated_at=$2 WHERE user_id=$1").bind(target_id).bind(now()).execute(&state.db).await?;
+            }
+            Ok(json!({"loot": if won {loot} else {json!({"wood":0,"stone":0,"iron":0,"gold":0})}}))
+        }
+        "beachhead_log" => {
+            let rows = sqlx::query("SELECT a.id,a.attacker_id,a.target_id,a.loot,a.revenge,a.outcome,a.created_at,ac.first_name,ac.username FROM beachhead_attacks a LEFT JOIN accounts ac ON ac.user_id=a.attacker_id WHERE a.target_id=$1 AND a.outcome IS NOT NULL ORDER BY a.settled_at DESC NULLS LAST LIMIT 30")
+                .bind(uid).fetch_all(&state.db).await?;
+            let mut out=Vec::new();
+            for r in rows { out.push(json!({"id":r.try_get::<String,_>("id")?, "attacker_id":r.try_get::<i64,_>("attacker_id")?, "first_name":r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username":r.try_get::<Option<String>,_>("username")?, "loot":r.try_get::<Value,_>("loot")?, "outcome":r.try_get::<Option<String>,_>("outcome")?, "created_at":r.try_get::<i64,_>("created_at")?})); }
+            Ok(json!({"events": out}))
+        }
+        "hackers_publish" => {
+            let ip = data.get("ip").and_then(Value::as_str).unwrap_or("");
+            let bank = data.get("bank").and_then(Value::as_i64).unwrap_or(0).max(0);
+            let firewall = data.get("firewall").and_then(Value::as_i64).unwrap_or(1).clamp(1,10) as i32;
+            let hacks = data.get("hacks").and_then(Value::as_i64).unwrap_or(0).max(0) as i32;
+            let look = data.get("look").cloned();
+            if ip.is_empty() { return Err(api_err("INVALID_INPUT","Invalid input")); }
+            sqlx::query("INSERT INTO hacker_rigs (user_id, ip, bank, firewall, hacks, look, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
+                ON CONFLICT (user_id) DO UPDATE SET ip=EXCLUDED.ip, bank=EXCLUDED.bank, firewall=EXCLUDED.firewall, hacks=EXCLUDED.hacks, look=EXCLUDED.look, updated_at=EXCLUDED.updated_at")
+                .bind(uid).bind(ip).bind(bank).bind(firewall).bind(hacks).bind(look).bind(now()).execute(&state.db).await?;
+            Ok(json!({}))
+        }
+        "hackers_targets" => {
+            let rows = sqlx::query("SELECT r.user_id,r.ip,r.bank,r.firewall,r.hacks,r.look,a.first_name,a.username FROM hacker_rigs r LEFT JOIN accounts a ON a.user_id=r.user_id WHERE r.user_id<>$1 ORDER BY r.updated_at DESC LIMIT 8")
+                .bind(uid).fetch_all(&state.db).await?;
+            let mut out=Vec::new();
+            for r in rows { out.push(json!({"id":r.try_get::<i64,_>("user_id")?, "ip":r.try_get::<String,_>("ip")?, "bank":r.try_get::<i64,_>("bank")?, "firewall":r.try_get::<i32,_>("firewall")?, "hacks":r.try_get::<i32,_>("hacks")?, "look":r.try_get::<Option<Value>,_>("look")?, "first_name":r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username":r.try_get::<Option<String>,_>("username")?})); }
+            Ok(json!({"targets": out}))
+        }
+        "hackers_lookup" => {
+            let ip = data.get("ip").and_then(Value::as_str).unwrap_or("");
+            let row = sqlx::query("SELECT r.user_id,r.ip,r.bank,r.firewall,r.hacks,r.look,a.first_name,a.username FROM hacker_rigs r LEFT JOIN accounts a ON a.user_id=r.user_id WHERE r.ip=$1")
+                .bind(ip).fetch_optional(&state.db).await?;
+            let Some(r)=row else { return Err(api_err("NOT_FOUND","Not found")); };
+            Ok(json!({"target":{"id":r.try_get::<i64,_>("user_id")?, "ip":r.try_get::<String,_>("ip")?, "bank":r.try_get::<i64,_>("bank")?, "firewall":r.try_get::<i32,_>("firewall")?, "hacks":r.try_get::<i32,_>("hacks")?, "look":r.try_get::<Option<Value>,_>("look")?, "first_name":r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username":r.try_get::<Option<String>,_>("username")?}}))
+        }
+        "hackers_hack" => {
+            let target_id = data.get("target_id").and_then(Value::as_i64).unwrap_or(0);
+            let row = sqlx::query("SELECT r.user_id,r.ip,r.bank,r.firewall,r.hacks,r.look,a.first_name,a.username FROM hacker_rigs r LEFT JOIN accounts a ON a.user_id=r.user_id WHERE r.user_id=$1")
+                .bind(target_id).fetch_optional(&state.db).await?;
+            let Some(r)=row else { return Err(api_err("NOT_FOUND","Not found")); };
+            let my_ip: String = sqlx::query("SELECT ip FROM hacker_rigs WHERE user_id=$1").bind(uid).fetch_optional(&state.db).await?.and_then(|x| x.try_get("ip").ok()).unwrap_or_else(|| "0.0.0.0".into());
+            let hack_id = format!("hk:{}:{}:{}", uid, target_id, now());
+            sqlx::query("INSERT INTO hacker_hacks (id, attacker_id, target_id, attacker_ip, created_at) VALUES ($1,$2,$3,$4,$5)")
+                .bind(&hack_id).bind(uid).bind(target_id).bind(&my_ip).bind(now()).execute(&state.db).await?;
+            Ok(json!({"hack_id":hack_id, "target":{"id":r.try_get::<i64,_>("user_id")?, "ip":r.try_get::<String,_>("ip")?, "bank":r.try_get::<i64,_>("bank")?, "firewall":r.try_get::<i32,_>("firewall")?, "hacks":r.try_get::<i32,_>("hacks")?, "look":r.try_get::<Option<Value>,_>("look")?, "first_name":r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username":r.try_get::<Option<String>,_>("username")?}}))
+        }
+        "hackers_result" => {
+            let hack_id = data.get("hack_id").and_then(Value::as_str).unwrap_or("");
+            let won = data.get("won").and_then(Value::as_bool).unwrap_or(false);
+            let row = sqlx::query("SELECT attacker_id,target_id,outcome FROM hacker_hacks WHERE id=$1").bind(hack_id).fetch_optional(&state.db).await?;
+            let Some(r)=row else { return Err(api_err("NOT_FOUND","Not found")); };
+            if r.try_get::<i64,_>("attacker_id")? != uid { return Err(api_err("FORBIDDEN","Not your hack")); }
+            let existing: Option<String> = r.try_get("outcome")?;
+            if existing.is_some() { return Ok(json!({"stolen":0})); }
+            let outcome = if won {"won"} else {"lost"};
+            let mut stolen = 0i64;
+            if won {
+                let target_id: i64 = r.try_get("target_id")?;
+                let bank: i64 = sqlx::query("SELECT bank FROM hacker_rigs WHERE user_id=$1").bind(target_id).fetch_optional(&state.db).await?.and_then(|x| x.try_get("bank").ok()).unwrap_or(0);
+                stolen = (bank/10).max(0);
+                sqlx::query("UPDATE hacker_rigs SET bank = GREATEST(bank - $2, 0), updated_at=$3 WHERE user_id=$1").bind(target_id).bind(stolen).bind(now()).execute(&state.db).await?;
+            }
+            sqlx::query("UPDATE hacker_hacks SET outcome=$2, stolen=$3, settled_at=$4 WHERE id=$1").bind(hack_id).bind(outcome).bind(stolen).bind(now()).execute(&state.db).await?;
+            Ok(json!({"stolen": stolen}))
+        }
+        "hackers_firewall" => {
+            let rows = sqlx::query("SELECT h.attacker_ip,h.outcome,h.stolen,h.created_at,a.first_name,a.username FROM hacker_hacks h LEFT JOIN accounts a ON a.user_id=h.attacker_id WHERE h.target_id=$1 AND h.outcome IS NOT NULL ORDER BY h.settled_at DESC NULLS LAST LIMIT 30")
+                .bind(uid).fetch_all(&state.db).await?;
+            let mut out=Vec::new();
+            for r in rows { out.push(json!({"ip":r.try_get::<String,_>("attacker_ip")?, "outcome":r.try_get::<Option<String>,_>("outcome")?, "stolen":r.try_get::<i64,_>("stolen")?, "created_at":r.try_get::<i64,_>("created_at")?, "first_name":r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username":r.try_get::<Option<String>,_>("username")?})); }
+            Ok(json!({"entries": out}))
+        }
+        _ => Err(api_err("NOT_FOUND","Not found"))
+    }
+}
+
+async fn ep_gift_look(state:&AppState, _data:&Value, _init_data:&Value) -> Result<Value> {
+    // minimal: not fully ported
+    Err(api_err("NOT_IMPLEMENTED","Not implemented in rust bot yet"))
+}
+
+fn legal_message(name:&str, state:&AppState) -> String {
+    let text = legal_text(name);
+    if text.trim().is_empty() { return format!("See {}/legal/{}", state.cfg.app_url, name); }
+    text
+}
+
+async fn handle_update(state:&AppState, update:&Value) {
+    if let Some(q) = update.get("pre_checkout_query") {
+        let id = q.get("id").cloned().unwrap_or(Value::Null);
+        let _ = tg_call(state, "answerPreCheckoutQuery", &json!({"pre_checkout_query_id": id, "ok": true})).await;
+        return;
+    }
+    if let Some(q) = update.get("inline_query") {
+        handle_inline(state, q).await;
+        return;
+    }
+    if let Some(cq) = update.get("callback_query") {
+        handle_callback(state, cq).await;
+        return;
+    }
+    let Some(msg) = update.get("message") else { return; };
+    let chat_id = msg.get("chat").and_then(|c| c.get("id")).and_then(Value::as_i64).unwrap_or(0);
+    if chat_id == 0 { return; }
+    let from = msg.get("from").cloned().unwrap_or(json!({}));
+    let uid = from.get("id").and_then(Value::as_i64).unwrap_or(chat_id);
+
+    if let Some(payment) = msg.get("successful_payment") {
+        handle_successful_payment(state, uid, &from, payment, msg).await;
+        return;
+    }
+
+    let text = msg.get("text").and_then(Value::as_str).unwrap_or("");
+    let (cmd, _args) = text.split_once(' ').unwrap_or((text, ""));
+    let cmd = cmd.split('@').next().unwrap_or(cmd);
+
+    match cmd {
+        "/start" => {
+            let arg = text.split_whitespace().nth(1).unwrap_or("");
+            if arg.starts_with("gift_") {
+                let code = arg.strip_prefix("gift_").unwrap_or("");
+                let _ = tg_send_message(state, chat_id, "Open the gift in the game:", Some(webapp_button("🎁 Open gift", &format!("{}?startapp=gift_{}", state.cfg.app_url, code)))).await;
+                return;
+            }
+            if arg.starts_with("ref_") {
+                // record referral/friendship
+                let referrer: i64 = arg.strip_prefix("ref_").and_then(|s| s.parse().ok()).unwrap_or(0);
+                if referrer > 0 && referrer != uid {
+                    let _ = record_referral(state, referrer, uid).await;
+                }
+            }
+            let _ = upsert_account(&state.db, &from).await;
+            let welcome = "World War 3\n\nOpen the game to play. Use /login to sign in on the web.";
+            let _ = tg_send_message(state, chat_id, welcome, Some(webapp_button("Play World War 3", &state.cfg.app_url))).await;
+        }
+        "/login" | "/webapp" => {
+            let url = format!("{}/auth/telegram/callback", state.cfg.app_url);
+            let _ = tg_send_message(state, chat_id, "Open World War 3:", Some(webapp_button("Open World War 3", &state.cfg.app_url))).await;
+            let _ = url; // web login goes through the site; bot just opens webapp
+        }
+        "/impressum" | "/imprint" => { let _ = tg_send_message(state, chat_id, &legal_message("impressum", state), None).await; }
+        "/datenschutz" | "/privacy" => { let _ = tg_send_message(state, chat_id, &legal_message("datenschutz", state), None).await; }
+        "/agb" | "/terms" => { let _ = tg_send_message(state, chat_id, &legal_message("agb", state), None).await; }
+        "/widerruf" | "/withdrawal" => { let _ = tg_send_message(state, chat_id, &legal_message("widerruf", state), None).await; }
+        "/paysupport" => {
+            let mut msg = "Support: see the legal pages on the website.".to_string();
+            if !state.cfg.app_url.is_empty() { msg = format!("Support: {}/legal/imprint", state.cfg.app_url); }
+            let _ = tg_send_message(state, chat_id, &msg, None).await;
+        }
+        "/invite" => {
+            let link = format!("https://t.me/{}?start=ref_{}", state.cfg.bot_username, uid);
+            let _ = tg_send_message(state, chat_id, &format!("Invite friends and earn revival tokens:\n{}", link), None).await;
+        }
+        "/reminders" => {
+            let row = sqlx::query("SELECT muted FROM streaks WHERE user_id=$1").bind(uid).fetch_optional(&state.db).await.ok().flatten();
+            let muted = row.and_then(|r| r.try_get::<bool,_>("muted").ok()).unwrap_or(false);
+            let new_muted = !muted;
+            let _ = sqlx::query("UPDATE streaks SET muted=$2, updated_at=$3 WHERE user_id=$1").bind(uid).bind(new_muted).bind(now()).execute(&state.db).await;
+            let text = if new_muted { "Streak reminders muted." } else { "Streak reminders enabled." };
+            let _ = tg_send_message(state, chat_id, text, None).await;
+        }
+        "/set_cmd" => {
+            if state.cfg.admin_ids.contains(&uid) {
+                apply_profile(state, Some(chat_id)).await;
+                let _ = tg_send_message(state, chat_id, "Bot profile updated.", None).await;
+            }
+        }
+        "/games" => {
+            let _ = tg_send_message(state, chat_id, "Open a game from the menu in the app.", Some(webapp_button("Open World War 3", &state.cfg.app_url))).await;
+        }
+        "/top" => {
+            let _ = tg_send_message(state, chat_id, "Group leaderboards are available in group chats.", None).await;
+        }
+        "/stats" => {
+            if state.cfg.admin_ids.contains(&uid) {
+                let (revives, pro, _) = wallet(&state.db, uid).await.unwrap_or((0,false,None));
+                let _ = tg_send_message(state, chat_id, &format!("Admin: wallet revives={} pro={}", revives, pro), None).await;
+            }
+        }
+        _ => {}
+    }
+}
+
+async fn record_referral(state:&AppState, referrer:i64, invitee:i64) -> Result<()> {
+    // friendship both ways
+    sqlx::query("INSERT INTO friendships (user_id, friend_id, created_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING").bind(referrer).bind(invitee).bind(now()).execute(&state.db).await?;
+    sqlx::query("INSERT INTO friendships (user_id, friend_id, created_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING").bind(invitee).bind(referrer).bind(now()).execute(&state.db).await?;
+    // referral reward only once per invitee
+    let inserted = sqlx::query("INSERT INTO referrals (invitee_id, referrer_id, revives, created_at) VALUES ($1,$2,1,$3) ON CONFLICT DO NOTHING")
+        .bind(invitee).bind(referrer).bind(now()).execute(&state.db).await?;
+    if inserted.rows_affected() > 0 {
+        // cap at 10
+        let count: i64 = sqlx::query("SELECT COUNT(*)::bigint AS c FROM referrals WHERE referrer_id=$1").bind(referrer).fetch_one(&state.db).await?.try_get("c")?;
+        if count > 10 {
+            sqlx::query("DELETE FROM referrals WHERE invitee_id=$1 AND referrer_id=$2").bind(invitee).bind(referrer).execute(&state.db).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn handle_successful_payment(state:&AppState, uid:i64, from:&Value, payment:&Value, msg:&Value) {
+    let _ = upsert_account(&state.db, from).await;
+    let charge_id = payment.get("telegram_payment_charge_id").and_then(Value::as_str).unwrap_or("");
+    if charge_id.is_empty() { return; }
+    let payload = payment.get("invoice_payload").and_then(Value::as_str).unwrap_or("");
+    let total = payment.get("total_amount").and_then(Value::as_i64).unwrap_or(0);
+    let provider = payment.get("provider_payment_charge_id").and_then(Value::as_str);
+    let is_recurring = payment.get("is_recurring").and_then(Value::as_bool).unwrap_or(false);
+    // find invoice
+    let inv = sqlx::query("SELECT sku, user_id FROM invoices WHERE id=$1").bind(payload).fetch_optional(&state.db).await.ok().flatten();
+    let sku = inv.as_ref().and_then(|r| r.try_get::<String,_>("sku").ok()).unwrap_or_else(|| {
+        // fallback: parse payload ww3:sku:uid:ts
+        payload.split(':').nth(1).unwrap_or("").to_string()
+    });
+    let Some(p) = product(&sku) else { tracing::warn!(payload, "unknown sku in payment"); return; };
+    let booked = sqlx::query("INSERT INTO purchases (charge_id, provider_charge_id, user_id, sku, stars, invoice_id, revives, recurring, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (charge_id) DO NOTHING")
+        .bind(charge_id).bind(provider).bind(uid).bind(p.sku).bind(total as i32).bind(payload).bind(p.revives as i32).bind(is_recurring).bind(now()).execute(&state.db).await;
+    let Ok(res) = booked else { return; };
+    if res.rows_affected() == 0 { return; }
+    // grant pro
+    if p.subscription {
+        let exp = payment.get("subscription_expiration_date").and_then(Value::as_i64).unwrap_or(now() + 30*86400);
+        let _ = sqlx::query("UPDATE accounts SET pro_until = GREATEST(COALESCE(pro_until,0), $2) WHERE user_id=$1").bind(uid).bind(exp).execute(&state.db).await;
+    } else if p.pro_days > 0 {
+        let until = now() + p.pro_days * 86400;
+        let _ = sqlx::query("UPDATE accounts SET pro_until = GREATEST(COALESCE(pro_until,0), $2) WHERE user_id=$1").bind(uid).bind(until).execute(&state.db).await;
+    }
+    let _ = msg;
+    let _ = tg_send_message(state, uid, &format!("Payment received: {}. Thank you!", if lang_of(from)=="de" { p.de_title } else { p.title }), None).await;
+}
+
+async fn handle_inline(state:&AppState, q:&Value) {
+    let id = q.get("id").and_then(Value::as_str).unwrap_or("");
+    let query = q.get("query").and_then(Value::as_str).unwrap_or("").to_lowercase();
+    // minimal: offer webapp link
+    let name = "World War 3";
+    let results = json!([{
+        "type":"article",
+        "id":"play-ww3",
+        "title": name,
+        "description":"Open World War 3",
+        "input_message_content": {"message_text": format!("Play World War 3: {}", state.cfg.app_url)},
+        "reply_markup": {"inline_keyboard":[[{"text":"Play","url": state.cfg.app_url}]]}
+    }]);
+    let _ = query;
+    let _ = tg_call(state, "answerInlineQuery", &json!({"inline_query_id": id, "results": results, "cache_time": 5})).await;
+}
+
+async fn handle_callback(state:&AppState, cq:&Value) {
+    let id = cq.get("id").and_then(Value::as_str).unwrap_or("");
+    // For group games, callback contains game_short_name
+    if let Some(game) = cq.get("game_short_name").and_then(Value::as_str) {
+        let from = cq.get("from").cloned().unwrap_or(json!({}));
+        let uid = from.get("id").and_then(Value::as_i64).unwrap_or(0);
+        let msg = cq.get("message").cloned().unwrap_or(json!({}));
+        let chat_id = msg.get("chat").and_then(|c| c.get("id")).and_then(Value::as_i64).unwrap_or(0);
+        let message_id = msg.get("message_id").and_then(Value::as_i64).unwrap_or(0);
+        // create session
+        let mut bytes = [0u8; 16]; rand::rng().fill_bytes(&mut bytes);
+        let session = hex::encode(bytes);
+        let first_name = from.get("first_name").and_then(Value::as_str).unwrap_or("Player");
+        let lang = lang_of(&from);
+        let _ = sqlx::query("INSERT INTO game_sessions (id,user_id,first_name,language,game,chat_id,message_id,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)")
+            .bind(&session).bind(uid).bind(first_name).bind(&lang).bind(game).bind(chat_id).bind(message_id).bind(now()).execute(&state.db).await;
+        let url = format!("{}/play/{}?game_session={}", state.cfg.app_url, game, session);
+        let _ = tg_call(state, "answerCallbackQuery", &json!({"callback_query_id": id, "url": url})).await;
+        return;
+    }
+    let _ = tg_call(state, "answerCallbackQuery", &json!({"callback_query_id": id})).await;
+}
+
+async fn apply_profile(state:&AppState, chat: Option<i64>) {
+    let public = vec![
+        json!({"command":"start","description":"Open World War 3"}),
+        json!({"command":"login","description":"Open World War 3"}),
+        json!({"command":"invite","description":"Invite friends"}),
+        json!({"command":"reminders","description":"Toggle streak reminders"}),
+        json!({"command":"paysupport","description":"Support and legal"}),
+    ];
+    let _ = tg_call(state, "setMyCommands", &json!({"commands": public})).await;
+    let _ = chat;
+}
+
+async fn poll_loop(state: AppState) {
+    let mut offset: i64 = 0;
+    let mut backoff = 1u64;
+    tracing::info!("polling");
+    loop {
+        let url = format!("https://api.telegram.org/bot{}/getUpdates?offset={offset}&timeout=25&allowed_updates=%5B%22message%22%2C%22pre_checkout_query%22%2C%22callback_query%22%2C%22inline_query%22%5D", state.cfg.token);
+        match state.http.get(&url).send().await {
+            Ok(resp) => match resp.json::<Value>().await {
+                Ok(body) => {
+                    backoff = 1;
+                    if let Some(items) = body.get("result").and_then(Value::as_array) {
+                        for upd in items {
+                            if let Some(id) = upd.get("update_id").and_then(Value::as_i64) { offset = offset.max(id + 1); }
+                            handle_update(&state, upd).await;
+                        }
+                    }
+                }
+                Err(e) => { tracing::warn!(error=%e, "getUpdates json"); tokio::time::sleep(std::time::Duration::from_secs(backoff)).await; backoff=(backoff*2).min(60); }
+            },
+            Err(e) => { tracing::warn!(error=%e, "getUpdates"); tokio::time::sleep(std::time::Duration::from_secs(backoff)).await; backoff=(backoff*2).min(60); }
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env().add_directive("ww3_bot=info".parse().unwrap())).init();
+    let cfg = Config::load()?;
+    let db = PgPoolOptions::new().max_connections(5).connect(&cfg.database_url).await.context("db connect")?;
+    init_db(&db).await.context("init db")?;
+    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(40)).connect_timeout(std::time::Duration::from_secs(10)).build()?;
+    let state = AppState { cfg: cfg.clone(), db, http, drafts: Arc::new(Mutex::new(HashMap::new())) };
+    apply_profile(&state, None).await;
+
+    let app = Router::new()
+        .route("/api/{name}", options(preflight).post(endpoint_handler))
+        .with_state(state.clone());
+
+    let addr: SocketAddr = format!("0.0.0.0:{}", cfg.api_port).parse()?;
+    let listener = TcpListener::bind(addr).await?;
+    tracing::info!(%addr, "http listening");
+
+    let server = axum::serve(listener, app);
+    tokio::select! {
+        _ = server => { tracing::warn!("http server exited"); }
+        _ = poll_loop(state) => { }
+        _ = tokio::signal::ctrl_c() => { tracing::info!("shutdown"); }
+    }
+    Ok(())
+}
