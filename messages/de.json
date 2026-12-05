@@ -16,6 +16,7 @@
 	"shop_wallet_label": "Geldbörse",
 	"shop_wallet_ads": "{left}/{max} Ads",
 	"home_continue": "Weiter: {game}",
+	"home_random": "🎲 Zufälliges Spiel",
 	"gpugrid_coolant": "Kühlmittel ({count})",
 	"feedtuner_factcheck": "Faktencheck ({count})",
 	"hearing_filibuster": "Filibuster ({count})",
