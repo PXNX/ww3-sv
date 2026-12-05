@@ -6,6 +6,20 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.6 - 2026-12-05
+
+Revive celebration across games
+
+### Improved
+#### whack
+- Add revive celebration banner with chime and haptic feedback
+
+#### merge
+- Add revive celebration banner with chime and haptic feedback
+
+#### admin
+- Add dev demo mode for previewing admin telemetry layout
+
 ## v1.8.5 - 2026-12-05
 
 Play statistics and admin telemetry
