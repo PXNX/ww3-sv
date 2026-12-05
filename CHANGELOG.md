@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.10 - 2026-12-05
+
+Firewall catch streak
+
+### Improved
+#### firewall
+- Show a bouncy streak badge for consecutive successful deliveries/proxy runs
+
 ## v1.8.9 - 2026-12-05
 
 Whack combo burst
