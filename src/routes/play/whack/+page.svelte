@@ -14,6 +14,7 @@
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
 	import IconCollision from '~icons/fluent-emoji/collision';
+	import IconSparkles from '~icons/fluent-emoji/sparkles';
 	import IconPlay from '~icons/lucide/play';
 	import IconHome from '~icons/lucide/house';
 	import { tutorialSteps } from './tutorial.js';
@@ -26,6 +27,7 @@
 	onMount(() => {
 		game.loadBest();
 		showTutorial = firstPlay('whack');
+		if (import.meta.env.DEV) (window as unknown as { __ww3_whack?: WhackGame }).__ww3_whack = game;
 	});
 </script>
 
@@ -92,8 +94,11 @@
 			<div class="flex items-center gap-2">
 				{#if game.streak > 0}
 					{#key game.streak}
-						<span class="pop-in rounded-[8px_5px_9px_6px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)]">
-							x{game.multiplier}
+						<span class="combo-burst inline-flex items-center gap-1 rounded-[8px_5px_9px_6px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)]">
+							{#if game.multiplier >= 3}
+								<IconSparkles class="size-4" aria-hidden="true" />
+							{/if}
+							<span>x{game.multiplier}</span>
 						</span>
 					{/key}
 				{/if}
@@ -171,5 +176,17 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.revive-banner { animation: none; }
+	}
+	.combo-burst {
+		animation: combo-burst 420ms cubic-bezier(0.2, 1.4, 0.4, 1);
+	}
+	@keyframes combo-burst {
+		0% { transform: scale(0.6) rotate(-8deg); filter: brightness(1.1); }
+		40% { transform: scale(1.25) rotate(3deg); filter: brightness(1.25); }
+		70% { transform: scale(0.96) rotate(-2deg); filter: brightness(1); }
+		100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.combo-burst { animation: none; }
 	}
 </style>
