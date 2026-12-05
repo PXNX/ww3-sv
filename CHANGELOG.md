@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.3 - 2026-12-05
+
+Random button game count
+
+### Improved
+#### home
+- Show the number of playable games on the random game button
+
 ## v1.8.2 - 2026-12-05
 
 Home fix and revive feedback
