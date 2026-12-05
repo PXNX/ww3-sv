@@ -16,6 +16,7 @@
 	"shop_wallet_label": "Кошелёк",
 	"shop_wallet_ads": "{left}/{max} рекламы",
 	"home_continue": "Продолжить: {game}",
+	"home_random": "🎲 Случайная игра",
 	"gpugrid_coolant": "Охлаждение ({count})",
 	"feedtuner_factcheck": "Проверка фактов ({count})",
 	"hearing_filibuster": "Филибастер ({count})",

@@ -16,6 +16,7 @@
 	"shop_wallet_label": "Гаманець",
 	"shop_wallet_ads": "{left}/{max} реклами",
 	"home_continue": "Продовжити: {game}",
+	"home_random": "🎲 Випадкова гра",
 	"gpugrid_coolant": "Охолодження ({count})",
 	"feedtuner_factcheck": "Перевірка фактів ({count})",
 	"hearing_filibuster": "Філібастер ({count})",
