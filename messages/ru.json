@@ -17,6 +17,7 @@
 	"shop_wallet_ads": "{left}/{max} рекламы",
 	"home_continue": "Продолжить: {game}",
 	"home_random": "🎲 Случайная игра",
+	"home_featured": "Избранная миссия",
 	"gpugrid_coolant": "Охлаждение ({count})",
 	"feedtuner_factcheck": "Проверка фактов ({count})",
 	"hearing_filibuster": "Филибастер ({count})",
