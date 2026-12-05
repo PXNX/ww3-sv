@@ -109,6 +109,8 @@ export class BlocksGame {
 	cascade = $state(0);
 	/** Points earned from objectives, for the result sheet */
 	objectivePoints = $state(0);
+	/** Increments on each revive so the view can replay a banner */
+	revived = $state(0);
 
 	// Plain getters rather than $derived: they are cheap, stay reactive in templates, and behave
 	// the same in unit tests, where the store is compiled for the server
@@ -316,6 +318,7 @@ export class BlocksGame {
 		this.placement = null;
 		this.over = false;
 		this.cascade = 0;
+		this.revived += 1;
 		soundManager().play('chime-big');
 		haptic().play(0.2);
 	}

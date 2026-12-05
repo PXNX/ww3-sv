@@ -5012,5 +5012,19 @@
 	"firewall_xi_seized": "شی شخصاً آن را توقیف کرد. خرس از حافظه پاک شد.",
 	"firewall_xi_winnie_delivered": "عروسک ممنوعه رسید. آن را در TikTok پست نکنید.",
 	"firewall_tiktok_delivered": "سرورهای TikTok رسیدند. الگوریتم حالا ۳٪ آشفته‌تر است.",
-	"firewall_temu_delivered": "تقلبی Temu رسید. ۲ دلار قیمت داشت و یه جوری GPU هم داشت."
+	"firewall_temu_delivered": "تقلبی Temu رسید. ۲ دلار قیمت داشت و یه جوری GPU هم داشت.",
+	"telemetry_play_stats": "آمار بازی",
+	"telemetry_play_time": "زمان بازی",
+	"telemetry_sessions": "جلسه‌ها",
+	"telemetry_mode": "حالت",
+	"telemetry_no_play": "هنوز جلسه بازی ثبت نشده است.",
+	"telemetry_total_play": "کل زمان بازی",
+	"admin_play_time": "زمان بازی (کل)",
+	"admin_play_sessions": "جلسه‌های بازی",
+	"admin_active_players": "بازیکنان فعال (۷ روز)",
+	"admin_mode_stats": "زمان بازی بر اساس حالت",
+	"admin_mode": "حالت",
+	"admin_time": "زمان",
+	"admin_users": "کاربران",
+	"admin_daily_play": "بازی روزانه (۳۰ روز)"
 }
