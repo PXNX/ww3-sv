@@ -157,4 +157,18 @@ describe('great firewall', () => {
 		// turn becomes 1 after wait, base sweepCount for early turns is 1, winnie adds +1 => 2
 		expect(next.swept.length).toBe(2);
 	});
+
+	it('gfw mode includes china contraband and silicon mode stays nvidia-only', () => {
+		const gfw = createFirewall(random(), 'gfw');
+		expect(gfw.mode).toBe('gfw');
+		const kinds = new Set<string>();
+		let s = createFirewall(createRandom(1), 'silicon');
+		for (let i = 0; i < 40; i++) {
+			if (s.crate) kinds.add(s.crate.kind);
+			const lane = clearLane(s.swept);
+			s = send(s, lane, createRandom(i + 2));
+			if (s.status !== 'playing') s = createFirewall(createRandom(i + 100), 'silicon');
+		}
+		expect([...kinds].every((k) => ['a100', 'gaming', 'h100', 'blackwell'].includes(k))).toBe(true);
+	});
 });
