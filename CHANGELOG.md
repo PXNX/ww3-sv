@@ -6,6 +6,33 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.0 - 2026-12-05
+
+GFW firewall mode, revivals, and random game
+
+### New
+#### firewall
+- Add selectable Great Firewall mode (Nvidia/China contraband mix) with a pure Silicon Run variant
+
+#### blocks
+- Add revive option to continue after a blocked board
+
+#### chess
+- Add revive option to step back to the last playable position
+
+#### merge
+- Add revive option to clear space and keep a run going
+
+#### whack
+- Add revive option to continue after game over
+
+#### home
+- Add a random game button for quick pick-up play
+
+### Improved
+#### bot
+- Rewrite the Telegram bot service in Rust (tokio/axum/sqlx) with the same Mini App API contract
+
 ## v1.7.8 - 2026-12-04
 
 Firewall and Meatgrinder HUD pop feedback
