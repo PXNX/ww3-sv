@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.8 - 2026-12-05
+
+Blocks clear shake
+
+### Improved
+#### blocks
+- Shake the board when a placement clears lines for more satisfying feedback
+
 ## v1.8.7 - 2026-12-05
 
 Whack start pulse
