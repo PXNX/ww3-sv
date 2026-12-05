@@ -93,7 +93,8 @@
 		class="btn-chunky sticker-interactive mx-auto flex items-center justify-center gap-2 bg-paper px-4 py-2 text-sm font-bold"
 		onclick={playRandom}
 	>
-		<span>{m.home_random()} · {playableCount}</span>
+		<span class="dice-wiggle inline-block" aria-hidden="true">🎲</span>
+		<span>{m.home_random().replace('🎲 ','')} · {playableCount}</span>
 	</button>
 
 	<CloudSaveHint />
@@ -143,3 +144,22 @@
 		{/if}
 	</div>
 </main>
+
+<style>
+	.dice-wiggle {
+		display: inline-block;
+		transform-origin: 50% 60%;
+		animation: dice-wiggle 2.2s ease-in-out infinite;
+	}
+	@keyframes dice-wiggle {
+		0%, 100% { transform: rotate(0deg) scale(1); }
+		10% { transform: rotate(-18deg) scale(1.08); }
+		20% { transform: rotate(16deg) scale(1.08); }
+		30% { transform: rotate(-10deg) scale(1.04); }
+		40% { transform: rotate(8deg) scale(1.04); }
+		50% { transform: rotate(0deg) scale(1); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.dice-wiggle { animation: none; }
+	}
+</style>
