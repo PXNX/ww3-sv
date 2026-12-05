@@ -15,9 +15,10 @@
 
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
-	import { modeById, type ModeId } from '#lib/modes/registry.js';
+	import { MODES, modeById, type ModeId } from '#lib/modes/registry.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { AD_COINS, isCareerMode, isNearBest } from '#lib/game/career/config.js';
 	import { career } from '#lib/game/career/store.svelte.js';
@@ -282,6 +283,12 @@
 		onRetry();
 	}
 
+	function playRandomOther() {
+		const playable = MODES.filter((entry) => entry.status === 'playable' && entry.id !== mode);
+		const pick = playable[Math.floor(Math.random() * playable.length)];
+		if (pick) void goto(pick.href);
+	}
+
 	function claimAd() {
 		if (adReward === 'continue') {
 			adOpen = false;
@@ -532,6 +539,7 @@
 				<!-- Telegram's game browser has no start screen to go on to -->
 				{#if !groupGame}
 					<a href={resolve('/')} class="btn-chunky">{m.gameover_next()}</a>
+					<button type="button" class="btn-chunky" onclick={playRandomOther}>{m.home_random()}</button>
 				{/if}
 			</div>
 
