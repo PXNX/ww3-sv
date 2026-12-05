@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.7 - 2026-12-05
+
+Whack start pulse
+
+### Improved
+#### whack
+- Add a playful pulsing animation to the start button
+
 ## v1.8.6 - 2026-12-05
 
 Revive celebration across games
