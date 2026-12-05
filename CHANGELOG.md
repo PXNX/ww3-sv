@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.4 - 2026-12-05
+
+Animated random game button
+
+### Improved
+#### home
+- Add a playful dice wiggle animation to the random game button
+
 ## v1.8.3 - 2026-12-05
 
 Random button game count
