@@ -68,6 +68,13 @@ export interface ClearFeedback {
 	objectives: ObjectiveState[];
 }
 
+export interface PlacementFeedback {
+	id: number;
+	cells: number[];
+	kind: PieceKind;
+	points: number;
+}
+
 export type PlaceOutcome = 'placed' | 'no-selection' | 'blocked';
 
 export interface BlocksGameOptions {
@@ -139,6 +146,7 @@ export class BlocksGame {
 	#scores: Highscores;
 	#random: Random = Math.random;
 	#feedbackId = 0;
+	#placementId = 0;
 	#withObjectives: boolean;
 
 	constructor({ scores = highscores(), seed, board, objectives = true }: BlocksGameOptions = {}) {
@@ -161,6 +169,7 @@ export class BlocksGame {
 		this.combo = NO_COMBO;
 		this.lastLines = 0;
 		this.feedback = null;
+		this.placement = null;
 		this.over = false;
 		this.isNewBest = false;
 		this.linesCleared = 0;
@@ -255,6 +264,12 @@ export class BlocksGame {
 						objectives: update.completed
 					}
 				: null;
+		this.placement = {
+			id: ++this.#placementId,
+			cells: result.placed,
+			kind: piece.kind,
+			points: move.placementPoints
+		};
 		if (lines > 0) {
 			// Bigger clears and longer streaks ring out with more notes
 			soundManager().play('blocks-clear', (lines - 1 + (move.combo.streak - 1) * 0.5) / 4);

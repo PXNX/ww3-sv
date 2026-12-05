@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Board } from '#lib/game/blocks/board.js';
-	import type { ClearFeedback, Preview } from '#lib/stores/blocksGame.svelte.js';
+	import type { ClearFeedback, PlacementFeedback, Preview } from '#lib/stores/blocksGame.svelte.js';
 	import { cellAt as cellAtPoint } from '#lib/game/pointerDrag.js';
 	import BlocksCell, { KIND_HEX } from './BlocksCell.svelte';
 
@@ -29,6 +29,8 @@
 		board,
 		preview,
 		feedback,
+		placement = null,
+		danger = false,
 		reducedMotion = false,
 		onaim,
 		onplace
@@ -36,6 +38,8 @@
 		board: Board;
 		preview: Preview | null;
 		feedback: ClearFeedback | null;
+		placement?: PlacementFeedback | null;
+		danger?: boolean;
 		reducedMotion?: boolean;
 		/** The cell the player is pointing at, or null when they stopped pointing */
 		onaim: (cell: { row: number; col: number } | null) => void;
@@ -53,6 +57,7 @@
 		new Set(preview?.cells.map(([row, col]) => row * board.size + col) ?? [])
 	);
 	const clearCells = $derived(new Set(preview?.clears ?? []));
+	const placedSet = $derived(!feedback && placement ? new Set(placement.cells) : new Set());
 	const clearing = $derived(
 		reducedMotion || !feedback
 			? []
@@ -78,7 +83,23 @@
 			values.reduce((sum, value) => sum + value, 0) / values.length;
 		return {
 			row: mean(clearing.map((entry) => entry.row)),
-			col: mean(clearing.map((entry) => entry.col))
+			col: mean(clearing.map((entry) => entry.col)),
+			text: m.blocks_points({ points: feedback.points + feedback.cascadeBonus }),
+			big: true
+		};
+	});
+	const placePopup = $derived.by(() => {
+		if (feedback || !placement || reducedMotion || placement.cells.length === 0) return null;
+		const mean = (values: number[]) =>
+			values.reduce((sum, value) => sum + value, 0) / values.length;
+		const rows = placement.cells.map((i) => Math.floor(i / board.size));
+		const cols = placement.cells.map((i) => i % board.size);
+		return {
+			row: mean(rows),
+			col: mean(cols),
+			text: `+${placement.points}`,
+			big: false,
+			id: placement.id
 		};
 	});
 
@@ -182,7 +203,7 @@
 <div
 	bind:this={frame}
 	data-playfield
-	class="mx-auto w-full rounded-[16px_10px_18px_12px] border-3 border-ink bg-khaki p-2 shadow-[4px_4px_0_var(--color-ink)]"
+	class="mx-auto w-full rounded-[16px_10px_18px_12px] border-3 border-ink bg-khaki p-2 shadow-[4px_4px_0_var(--color-ink)] transition-shadow duration-300 {danger ? 'shadow-[4px_4px_0_var(--color-ink),0_0_0_3px_var(--color-tie-red)]' : ''}"
 	style:max-width="max(15rem, min(34rem, calc((100cqh - 6rem) * 0.73)))"
 >
 	<!-- The cells are the accessible controls; the container only maps pointer positions to cells
@@ -234,6 +255,11 @@
 						<span
 							class="pointer-events-none absolute inset-0 rounded-[5px_3px_6px_4px] outline-3 -outline-offset-3 outline-explosion-yellow"
 						></span>
+					{/if}
+					{#if placedSet.has(index) && !reducedMotion}
+						{#key placement?.id}
+							<span class="blocks-place-pop pointer-events-none absolute inset-0 z-10 rounded-[5px_3px_6px_4px]"></span>
+						{/key}
 					{/if}
 					{#if clearingByCell.get(index)}
 						{@const entry = clearingByCell.get(index)!}
@@ -322,7 +348,19 @@
 					style:top="{((popup.row + 0.5) / board.size) * 100}%"
 					dir="ltr"
 				>
-					{m.blocks_points({ points: feedback.points })}
+					{popup.text}
+				</span>
+			{/key}
+		{/if}
+		{#if placePopup}
+			{#key placePopup.id}
+				<span
+					class="blocks-popup blocks-popup-small pointer-events-none absolute z-20 font-display text-xl font-bold text-paper"
+					style:left="{((placePopup.col + 0.5) / board.size) * 100}%"
+					style:top="{((placePopup.row + 0.5) / board.size) * 100}%"
+					dir="ltr"
+				>
+					{placePopup.text}
 				</span>
 			{/key}
 		{/if}
@@ -583,12 +621,29 @@
 		paint-order: stroke fill;
 		animation: blocks-popup 1000ms ease-out 120ms both;
 	}
+	.blocks-popup-small {
+		-webkit-text-stroke: 1.5px var(--color-ink);
+		animation-duration: 700ms;
+		animation-delay: 0ms;
+	}
+
+	@keyframes blocks-place-pop {
+		0% { transform: scale(0.72); opacity: 0.7; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.9); }
+		45% { transform: scale(1.08); opacity: 1; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.65); }
+		100% { transform: scale(1); opacity: 0; box-shadow: inset 0 0 0 2px rgba(255,255,255,0); }
+	}
+
+	.blocks-place-pop {
+		background: radial-gradient(circle, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 70%);
+		animation: blocks-place-pop 260ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.blocks-clear,
 		.blocks-blast,
 		.blocks-lane,
-		.blocks-popup {
+		.blocks-popup,
+		.blocks-place-pop {
 			display: none;
 		}
 	}
