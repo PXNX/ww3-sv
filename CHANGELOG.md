@@ -6,6 +6,14 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.8.11 - 2026-12-05
+
+Merge score pop
+
+### Improved
+#### merge
+- Show a floating score pop animation when merges increase score
+
 ## v1.8.10 - 2026-12-05
 
 Firewall catch streak
