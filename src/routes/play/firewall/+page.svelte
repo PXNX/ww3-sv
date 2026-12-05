@@ -49,6 +49,7 @@
 	let fxTimer: ReturnType<typeof setTimeout> | null = null;
 	let floatText = $state<{ text: string; key: number } | null>(null);
 	let floatKey = 0;
+	let catchStreak = $state(0);
 
 	// Ghost jacket + possession state
 	let jacket = $state({ x: 68, y: 18, rot: -8, scale: 1, possessed: false, target: 'float' as 'float' | 'jensen' });
@@ -117,6 +118,13 @@
 		best = highscores().get(KEY);
 		showTutorial = firstPlay('firewall');
 		sayAlice(m.firewall_alice_intro());
+		if (import.meta.env.DEV) {
+			(window as unknown as { __ww3_firewall?: unknown }).__ww3_firewall = {
+				get game() { return game; },
+				get catchStreak() { return catchStreak; },
+				set catchStreak(v: number) { catchStreak = v; }
+			};
+		}
 		floatTimer = setInterval(() => { if (!jacket.possessed) floatJacket(); }, 1800);
 		possessTimer = setInterval(() => {
 			const chance = 0.18 + (game.suspicion / 100) * 0.35;
@@ -152,6 +160,7 @@
 		const prevCrate = game.crate;
 		game = next;
 		if (next.last?.outcome === 'seized') {
+			catchStreak = 0;
 			pulse('shake');
 			haptic().play(0.35);
 			if (prevCrate?.kind === 'winnie') { sayAlice(m.firewall_xi_seized()); sayJensen(m.firewall_jensen_seized()); }
@@ -159,6 +168,7 @@
 		} else if (next.last?.outcome === 'delivered') {
 			pulse('pop');
 			haptic().play(0.08);
+			catchStreak += 1;
 			floatKey += 1;
 			const k = floatKey;
 			floatText = { text: `+${next.last.points}`, key: k };
@@ -170,6 +180,7 @@
 		} else if (next.last?.outcome === 'proxy') {
 			pulse('pop');
 			haptic().play(0.06);
+			catchStreak += 1;
 			floatKey += 1;
 			const k = floatKey;
 			floatText = { text: `+${next.last.points}`, key: k };
@@ -178,8 +189,10 @@
 		} else if (next.last?.outcome === 'expired') {
 			pulse('shake');
 			haptic().play(0.2);
+			catchStreak = 0;
 			sayAlice(m.firewall_alice_expired());
 		} else if (next.last?.outcome === 'wait') {
+			catchStreak = 0;
 			sayAlice(m.firewall_alice_wait());
 		}
 		if (next.status !== 'playing') {
@@ -200,6 +213,7 @@
 	function restart() {
 		game = createFirewall(createRandom(randomSeed()), mode);
 		isNewBest = false;
+		catchStreak = 0;
 		jacket.possessed = false;
 		floatJacket();
 		sayAlice(m.firewall_alice_intro());
@@ -211,6 +225,7 @@
 		mode = next;
 		game = createFirewall(createRandom(randomSeed()), mode);
 		isNewBest = false;
+		catchStreak = 0;
 		jacket.possessed = false;
 		floatJacket();
 		best = highscores().get(KEY);
@@ -362,6 +377,13 @@
 					<div class="float-score pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 font-display text-4xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]">{floatText.text}</div>
 				{/key}
 			{/if}
+			{#if catchStreak >= 2 && game.status === 'playing'}
+				{#key catchStreak}
+					<div class="streak-pop pointer-events-none absolute left-1/2 top-[38%] z-30 -translate-x-1/2 rounded-full border-2 border-ink bg-explosion-yellow px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)]" dir="auto">
+						{m.firewall_streak({ count: catchStreak })}
+					</div>
+				{/key}
+			{/if}
 		{:else}
 			<div class="sticker flex flex-col gap-3 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-5 shadow-(--shadow-hard)">
 				<h2 class="font-display text-2xl font-bold" dir="auto">{game.status === 'won' ? m.firewall_result_win({ quota: QUOTA }) : m.firewall_result_lose()}</h2>
@@ -431,6 +453,15 @@
 		100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score { animation: none; }
+		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop { animation: none; }
+	}
+	.streak-pop {
+		animation: streak-pop 700ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+	}
+	@keyframes streak-pop {
+		0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+		25% { opacity: 1; transform: translate(-50%, -6px) scale(1.12); }
+		55% { transform: translate(-50%, 2px) scale(0.96); }
+		100% { opacity: 0.95; transform: translate(-50%, 0) scale(1); }
 	}
 </style>

@@ -4923,6 +4923,7 @@
 	"firewall_mode_label": "Modus",
 	"firewall_mode_gfw": "Great Firewall",
 	"firewall_mode_silicon": "Silicon Run",
+	"firewall_streak": "Serie x{count}",
 	"firewall_mode_gfw_desc": "Durch die Große Chinesische Firewall: Nvidia-Chips, China-Zensoren und der ganze Schmuggel.",
 	"firewall_mode_silicon_desc": "Reiner Nvidia-Chip-Schmuggel. Keine Meme-Kontrabande, nur Silizium.",
 	"firewall_goal": "Liefere {quota} GPU-Kisten in {turns} Runden, bevor der Verdacht 100% erreicht.",
