@@ -281,6 +281,32 @@ export class MergeGame {
 		}
 	}
 
+	revive() {
+		if (!this.over) return;
+		const grid = this.state.board.map((row) => row.slice());
+		const occupied: { row: number; col: number }[] = [];
+		for (let r = 0; r < grid.length; r++) {
+			for (let c = 0; c < grid[r]!.length; c++) {
+				const cell = grid[r]![c];
+				if (cell && cell.kind === 'ship') occupied.push({ row: r, col: c });
+			}
+		}
+		// Remove a few ships to make room.
+		for (let n = 0; n < 6 && occupied.length > 0; n++) {
+			const pick = Math.floor(this.random() * occupied.length);
+			const pos = occupied[pick]!;
+			occupied[pick] = occupied[occupied.length - 1]!;
+			occupied.pop();
+			grid[pos.row]![pos.col] = null;
+		}
+		this.state = { ...this.state, board: grid };
+		this.leaving = [];
+		this.targeting = false;
+		this.celebrating = false;
+		this.over = false;
+		this.save();
+	}
+
 	private finish() {
 		this.over = true;
 		this.targeting = false;

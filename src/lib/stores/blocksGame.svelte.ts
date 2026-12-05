@@ -98,6 +98,7 @@ export class BlocksGame {
 	combo = $state.raw(NO_COMBO);
 	lastLines = $state(0);
 	feedback = $state.raw<ClearFeedback | null>(null);
+	placement = $state.raw<PlacementFeedback | null>(null);
 	over = $state(false);
 	isNewBest = $state(false);
 	linesCleared = $state(0);
@@ -289,6 +290,32 @@ export class BlocksGame {
 
 		if (isGameOver(this.board, this.tray)) this.#end();
 		return 'placed';
+	}
+
+	/** Revive a finished run: clear space and deal fresh pieces, keeping the score. */
+	revive() {
+		if (!this.over) return;
+		const cells = this.board.cells.slice();
+		const occupied: number[] = [];
+		for (let i = 0; i < cells.length; i++) if (cells[i] !== null) occupied.push(i);
+		// Clear about a third of the board (at least 20 cells) so the player has room.
+		const toClear = Math.max(20, Math.floor(occupied.length / 3));
+		for (let n = 0; n < toClear && occupied.length > 0; n++) {
+			const pick = Math.floor(this.#random() * occupied.length);
+			const idx = occupied[pick]!;
+			occupied[pick] = occupied[occupied.length - 1]!;
+			occupied.pop();
+			cells[idx] = null;
+		}
+		this.board = { ...this.board, cells };
+		this.tray = generateTray(this.board, this.#random);
+		this.selected = null;
+		this.combo = NO_COMBO;
+		this.lastLines = 0;
+		this.feedback = null;
+		this.placement = null;
+		this.over = false;
+		this.cascade = 0;
 	}
 
 	#end() {

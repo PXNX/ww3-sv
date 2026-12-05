@@ -408,6 +408,7 @@
 	isNewBest={game.isNewBest}
 	{drawBoard}
 	onRetry={retry}
+	onRevive={() => game.revive()}
 >
 	<div class="flex w-full flex-col gap-2">
 		{#if game.objectives.length > 0}
