@@ -6,6 +6,25 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.1 - 2026-12-06
+
+Profile stats and combat feel
+
+### New
+#### profile
+- Add a play statistics summary card with total time, sessions, and top modes
+
+### Improved
+#### blocks
+- Add a sparkly combo burst badge for multi-line clears and cascades
+
+#### whack
+- Make hurt shake stronger with quadratic decay for more physical hit feedback
+
+### Fixed
+#### home
+- Remove redundant random game button (Surprise me already covers random play)
+
 ## v1.9.0 - 2026-12-06
 
 Gameplay polish, play statistics, and admin telemetry
