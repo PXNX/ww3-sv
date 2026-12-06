@@ -381,7 +381,7 @@
 		{/key}
 	{/if}
 	{#key game.placement ? `${game.placement.order}-${game.lastLines}-${game.cascade}` : 'idle'}
-		<div class={game.placement && game.lastLines > 0 ? 'board-shake' : ''}>
+		<div class={game.placement && game.lastLines > 0 ? 'board-shake' : game.placement ? 'board-settle' : ''}>
 			<Grid
 				bind:this={gridRef}
 				board={game.board}
@@ -565,5 +565,17 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.perfect-burst { animation: none; }
+	}
+	:global(.board-settle) {
+		animation: board-settle 220ms cubic-bezier(0.2, 0.9, 0.35, 1.2);
+	}
+	@keyframes board-settle {
+		0% { transform: translateY(0) scale(1); }
+		35% { transform: translateY(2px) scale(0.995, 0.985); }
+		65% { transform: translateY(-2px) scale(1.003, 1.01); }
+		100% { transform: translateY(0) scale(1); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(.board-settle) { animation: none; }
 	}
 </style>
