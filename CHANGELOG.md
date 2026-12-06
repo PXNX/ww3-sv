@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.6 - 2026-12-06
+
+Hot streaks and mega celebration
+
+### Improved
+#### whack
+- Intensify high-streak combo badge with hot red glow at multiplier 3+
+
+#### merge
+- Animate mega-tanker celebration ship with a joyful floating bob
+
 ## v1.9.5 - 2026-12-06
 
 Clearer feedback across runs
