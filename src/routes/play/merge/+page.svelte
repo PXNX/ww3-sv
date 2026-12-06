@@ -240,6 +240,11 @@
 		<div class="relative rounded-[16px_10px_18px_12px]" data-tutorial="board" class:mine-danger={game.movesUntilMine <= 1 && !game.over}>
 			<MergeGrid {game} />
 			<div bind:this={scorePopEl} class="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]" style:opacity="0"></div>
+			{#if !game.over && game.best > 0 && game.state.score > game.best}
+				<div class="new-best-pill pointer-events-none absolute left-1/2 top-12 z-20 -translate-x-1/2 rounded-full border-2 border-ink bg-explosion-yellow px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)]">
+					{m.parking_new_best()}
+				</div>
+			{/if}
 
 			{#if game.celebrating}
 				<div
@@ -412,5 +417,16 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.mine-danger { animation: none; }
+	}
+	.new-best-pill {
+		animation: new-best-pill 900ms cubic-bezier(0.2, 1.3, 0.4, 1);
+	}
+	@keyframes new-best-pill {
+		0% { transform: translate(-50%, -8px) scale(0.7); opacity: 0; }
+		40% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
+		100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.new-best-pill { animation: none; }
 	}
 </style>
