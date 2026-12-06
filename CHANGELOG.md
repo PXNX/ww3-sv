@@ -6,6 +6,15 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.9 - 2026-12-06
+
+Firewall streak and quota feedback
+
+### Improved
+#### firewall
+- Make high catch streaks glow hot for stronger streak feedback
+- Highlight delivered counter green when quota is reached
+
 ## v1.9.8 - 2026-12-06
 
 Streak clarity and mine danger cues
