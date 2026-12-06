@@ -86,7 +86,6 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	gpugrid: 'management',
 	feedtuner: 'management',
 	modelhearing: 'riddle',
-	story: 'riddle',
 	meatgrinder: 'tactics',
 	firewall: 'tactics'
 };

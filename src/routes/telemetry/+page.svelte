@@ -120,7 +120,9 @@
 		<section class="sticker bg-paper p-4" style:--tilt="0.35deg">
 			<div class="flex items-center justify-between gap-3">
 				<h3 class="font-display text-xl font-bold">{m.telemetry_play_stats()}</h3>
-				<span class="rounded-full border-2 border-ink bg-sand/70 px-3 py-1 text-sm font-bold tabular-nums">
+				<span
+					class="rounded-full border-2 border-ink bg-sand/70 px-3 py-1 text-sm font-bold tabular-nums"
+				>
 					{m.telemetry_total_play()}: {formatDuration(totalPlayMs)}
 				</span>
 			</div>
@@ -134,7 +136,7 @@
 								<th class="py-2 pr-2 font-bold">{m.telemetry_mode()}</th>
 								<th class="py-2 pr-2 font-bold">{m.telemetry_play_time()}</th>
 								<th class="py-2 pr-2 font-bold">{m.telemetry_sessions()}</th>
-								<th class="py-2 font-bold">{m.telemetry_last()}</th>
+								<th class="py-2 font-bold">{m.telemetry_last_played()}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -143,7 +145,7 @@
 									<td class="py-2 pr-2 font-mono text-xs">{mode.mode}</td>
 									<td class="py-2 pr-2 font-bold tabular-nums">{formatDuration(mode.totalMs)}</td>
 									<td class="py-2 pr-2 tabular-nums">{mode.sessions}</td>
-									<td class="py-2 text-xs opacity-70 tabular-nums">{stamp(mode.lastAt)}</td>
+									<td class="py-2 text-xs tabular-nums opacity-70">{stamp(mode.lastAt)}</td>
 								</tr>
 							{/each}
 						</tbody>
