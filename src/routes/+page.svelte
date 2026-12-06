@@ -1,11 +1,10 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { APP_NAME } from '#lib/config.js';
 	import { career } from '#lib/game/career/store.svelte.js';
 	import { continueMode } from '#lib/game/career/profile.js';
-	import { MODES, modeById } from '#lib/modes/registry.js';
+	import { modeById } from '#lib/modes/registry.js';
 	import { rankLabel } from '#lib/game/career/rankText.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import type { LeaderId } from '#lib/theme/leaders.js';
@@ -19,7 +18,6 @@
 	import UpdatePwaHint from '#lib/components/UpdatePwaHint.svelte';
 	import IconChevronRight from '~icons/lucide/chevron-right';
 	import IconSettings from '~icons/lucide/settings';
-	import IconGameDie from '~icons/fluent-emoji/game-die';
 
 	let leader: LeaderId | null = $state(null);
 
@@ -33,13 +31,7 @@
 	const playerRank = $derived(
 		m.career_title({ rank: rankLabel(careerState.rank), level: careerState.level })
 	);
-	const playableCount = $derived(MODES.filter((mode) => mode.status === 'playable').length);
 
-	function playRandom() {
-		const playable = MODES.filter((mode) => mode.status === 'playable');
-		const pick = playable[Math.floor(Math.random() * playable.length)];
-		if (pick) void goto(pick.href);
-	}
 </script>
 
 <main
@@ -89,14 +81,6 @@
 		</a>
 	{/if}
 
-	<button
-		type="button"
-		class="btn-chunky sticker-interactive mx-auto flex items-center justify-center gap-2 bg-paper px-4 py-2 text-sm font-bold"
-		onclick={playRandom}
-	>
-		<span class="dice-wiggle inline-block" aria-hidden="true"><IconGameDie class="size-5" /></span>
-		<span>{m.home_random().replace('🎲 ','')} · {playableCount}</span>
-	</button>
 
 	<CloudSaveHint />
 
@@ -145,22 +129,3 @@
 		{/if}
 	</div>
 </main>
-
-<style>
-	.dice-wiggle {
-		display: inline-block;
-		transform-origin: 50% 60%;
-		animation: dice-wiggle 2.2s ease-in-out infinite;
-	}
-	@keyframes dice-wiggle {
-		0%, 100% { transform: rotate(0deg) scale(1); }
-		10% { transform: rotate(-18deg) scale(1.08); }
-		20% { transform: rotate(16deg) scale(1.08); }
-		30% { transform: rotate(-10deg) scale(1.04); }
-		40% { transform: rotate(8deg) scale(1.04); }
-		50% { transform: rotate(0deg) scale(1); }
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.dice-wiggle { animation: none; }
-	}
-</style>
