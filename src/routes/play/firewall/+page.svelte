@@ -385,7 +385,7 @@
 			{/if}
 			{#if catchStreak >= 2 && game.status === 'playing'}
 				{#key catchStreak}
-					<div class="streak-pop pointer-events-none absolute left-1/2 top-[38%] z-30 -translate-x-1/2 rounded-full border-2 border-ink bg-explosion-yellow px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)]" dir="auto">
+					<div class="streak-pop pointer-events-none absolute left-1/2 top-[38%] z-30 -translate-x-1/2 rounded-full border-2 border-ink px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)] {catchStreak >= 5 ? 'bg-tie-red text-paper streak-hot' : 'bg-explosion-yellow'}" dir="auto">
 						{m.firewall_streak({ count: catchStreak })}
 					</div>
 				{/key}
@@ -461,6 +461,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop, .danger-glow, .deliver-flash, .bust-flash, .wait-pulse { animation: none; }
+		.streak-hot { box-shadow: 2px 2px 0 var(--color-ink); }
 	}
 	.streak-pop {
 		animation: streak-pop 700ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
