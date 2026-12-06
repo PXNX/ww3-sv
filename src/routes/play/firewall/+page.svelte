@@ -363,7 +363,7 @@
 
 			<div class="grid grid-cols-2 gap-2">
 				<button type="button" data-tutorial="wait" class="btn-chunky bg-khaki px-2 py-2 text-xs" class:wait-pulse={game.suspicion >= 70} onclick={waitTurn}>{m.firewall_wait()}</button>
-				<button type="button" data-tutorial="proxy" class="btn-chunky bg-sky px-2 py-2 text-xs" disabled={game.proxies <= 0} onclick={useProxy}>{m.firewall_proxy({ count: game.proxies })}</button>
+				<button type="button" data-tutorial="proxy" class="btn-chunky bg-sky px-2 py-2 text-xs" class:proxy-ready={game.proxies > 0 && game.suspicion >= 70} disabled={game.proxies <= 0} onclick={useProxy}>{m.firewall_proxy({ count: game.proxies })}</button>
 			</div>
 
 			{#if game.last}
@@ -506,6 +506,13 @@
 		20% { opacity: 1; }
 		100% { opacity: 0; }
 	}
+	.proxy-ready {
+		animation: proxy-ready 1s ease-in-out infinite;
+	}
+	@keyframes proxy-ready {
+		0%, 100% { transform: scale(1); box-shadow: 4px 4px 0 var(--color-ink); }
+		50% { transform: scale(1.04); box-shadow: 4px 4px 0 var(--color-ink), 0 0 0 3px rgba(112, 184, 255, 0.45); }
+	}
 	.wait-pulse {
 		animation: wait-pulse 1s ease-in-out infinite;
 	}
@@ -515,6 +522,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.wait-pulse { animation: none; }
+		.proxy-ready { animation: none; }
 	}
 	.proxies-pop {
 		animation: delivered-pop 500ms cubic-bezier(0.2, 1.3, 0.4, 1);
