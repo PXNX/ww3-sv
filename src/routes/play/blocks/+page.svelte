@@ -49,6 +49,9 @@
 	/** A short hint after a tap that did nothing; the id replays the pop-in */
 	let notice = $state<{ text: string; id: number } | null>(null);
 	let noticeId = 0;
+	let scorePop = $state<{ points: number; id: number } | null>(null);
+	let scorePopId = 0;
+	let prevScore = game.score;
 
 	const preview = $derived(aim && game.selectedPiece ? game.preview(aim.row, aim.col) : null);
 
@@ -177,6 +180,14 @@
 		danger: 'sweating',
 		neutral: 'idle'
 	};
+
+	$effect(() => {
+		const s = game.score;
+		if (s > prevScore) {
+			scorePop = { points: s - prevScore, id: ++scorePopId };
+		}
+		prevScore = s;
+	});
 
 	function place(row: number, col: number) {
 		const outcome = game.place(row, col);
@@ -382,7 +393,12 @@
 		{/key}
 	{/if}
 	{#key game.placement ? `${game.placement.order}-${game.lastLines}-${game.cascade}` : 'idle'}
-		<div class={game.placement && game.lastLines > 0 ? 'board-shake' : game.placement ? 'board-settle' : ''}>
+		<div class="relative {game.placement && game.lastLines > 0 ? 'board-shake' : game.placement ? 'board-settle' : ''}">
+			{#if scorePop}
+				{#key scorePop.id}
+					<div class="blocks-score-pop pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 font-display text-2xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]">+{scorePop.points}</div>
+				{/key}
+			{/if}
 			<Grid
 				bind:this={gridRef}
 				board={game.board}
@@ -597,5 +613,16 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.cascade-lit, .cascade-bonus { animation: none; }
+	}
+	.blocks-score-pop {
+		animation: blocks-score-pop 850ms cubic-bezier(0.2, 1.2, 0.4, 1) forwards;
+	}
+	@keyframes blocks-score-pop {
+		0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+		20% { opacity: 1; transform: translate(-50%, -8px) scale(1.12); }
+		100% { opacity: 0; transform: translate(-50%, -42px) scale(1); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.blocks-score-pop { animation: none; }
 	}
 </style>
