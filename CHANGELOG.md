@@ -6,6 +6,18 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.2 - 2026-12-06
+
+More gameplay feedback polish
+
+### Improved
+#### firewall
+- Intensify suspicion meter danger glow at critical levels
+- Add springy physics to delivery score pop
+
+#### merge
+- Pulse submarine button when a mine can be cleared
+
 ## v1.9.1 - 2026-12-06
 
 Profile stats and combat feel
