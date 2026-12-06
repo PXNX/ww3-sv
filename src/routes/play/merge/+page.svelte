@@ -179,9 +179,10 @@
 			<div class="flex-1" role="status" aria-live="polite">
 				{#key game.noticeKey}
 					{#if game.notices.length > 0}
-						{@const hot = game.notices.some((n) => n.kind === 'combo' || n.kind === 'mines-cleared' || n.kind === 'submarine-earned')}
+						{@const hot = game.notices.some((n) => n.kind === 'combo' || n.kind === 'mines-cleared' || n.kind === 'submarine-earned' || n.kind === 'submarine')}
+						{@const danger = game.notices.some((n) => n.kind === 'mine-dropped')}
 						<p
-							class="sticker pop-in px-3 py-1.5 text-sm leading-snug font-bold {hot ? 'notice-hot' : ''}"
+							class="sticker pop-in px-3 py-1.5 text-sm leading-snug font-bold {hot ? 'notice-hot' : ''} {danger ? 'notice-danger' : ''}"
 							style:--tilt="1deg"
 						>
 							{game.notices.map(noticeText).join(' ')}
@@ -371,6 +372,11 @@
 	@media (prefers-reduced-motion: reduce) {
 		.mine-warning { animation: none; }
 	}
+	.notice-danger {
+		background: #ffd6d6;
+		border-color: var(--color-tie-red);
+		animation: notice-hot 500ms cubic-bezier(0.2, 1.2, 0.4, 1);
+	}
 	.notice-hot {
 		background: var(--color-explosion-yellow);
 		animation: notice-hot 500ms cubic-bezier(0.2, 1.2, 0.4, 1);
@@ -381,7 +387,7 @@
 		100% { transform: scale(1) rotate(0deg); }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.notice-hot { animation: none; }
+		.notice-hot, .notice-danger { animation: none; }
 	}
 	.mega-ship {
 		animation: mega-ship 1.2s ease-in-out infinite;
