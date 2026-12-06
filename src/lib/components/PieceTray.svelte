@@ -78,7 +78,7 @@
 						</span>
 					{:else if !fitsBoard}
 						<span
-							class="absolute -bottom-2 inline-flex items-center gap-1 rounded-md border-2 border-ink bg-paper px-1.5 text-xs font-bold"
+							class="no-room-badge absolute -bottom-2 inline-flex items-center gap-1 rounded-md border-2 border-ink bg-paper px-1.5 text-xs font-bold"
 							aria-hidden="true"
 						>
 							<IconBan class="size-3.5" />
@@ -104,7 +104,16 @@
 		0%, 100% { transform: translateY(-0.375rem) rotate(0deg); }
 		50% { transform: translateY(-0.6rem) rotate(-1deg); }
 	}
+	.no-room-badge {
+		animation: no-room 1.8s ease-in-out infinite;
+	}
+	@keyframes no-room {
+		0%, 100% { transform: rotate(0deg); }
+		25% { transform: rotate(-2deg); }
+		75% { transform: rotate(2deg); }
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.selected-bob { animation: none; }
+		.no-room-badge { animation: none; }
 	}
 </style>
