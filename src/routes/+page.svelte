@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { APP_NAME } from '#lib/config.js';
@@ -6,6 +7,7 @@
 	import { continueMode } from '#lib/game/career/profile.js';
 	import { modeById } from '#lib/modes/registry.js';
 	import { rankLabel } from '#lib/game/career/rankText.js';
+	import { playStats } from '#lib/services/playStats.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import type { LeaderId } from '#lib/theme/leaders.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -17,6 +19,7 @@
 	import ModeSelect from '#lib/components/ModeSelect.svelte';
 	import UpdatePwaHint from '#lib/components/UpdatePwaHint.svelte';
 	import IconChevronRight from '~icons/lucide/chevron-right';
+	import IconClock from '~icons/lucide/clock-3';
 	import IconSettings from '~icons/lucide/settings';
 
 	let leader: LeaderId | null = $state(null);
@@ -31,6 +34,15 @@
 	const playerRank = $derived(
 		m.career_title({ rank: rankLabel(careerState.rank), level: careerState.level })
 	);
+	let totalPlayMs = $state(0);
+	onMount(() => { totalPlayMs = playStats.totalMs(); });
+	const totalPlayLabel = $derived.by(() => {
+		const min = Math.floor(totalPlayMs / 60000);
+		if (min < 1) return null;
+		if (min < 60) return `${min}m`;
+		const h = Math.floor(min / 60);
+		return `${h}h ${min % 60}m`;
+	});
 
 </script>
 
@@ -78,6 +90,13 @@
 			<Icon class="size-5 shrink-0" aria-hidden="true" />
 			<span>{m.home_continue({ game: lastGame.name() })}</span>
 			<IconChevronRight class="size-5 rtl:rotate-180" aria-hidden="true" />
+		</a>
+	{/if}
+
+	{#if totalPlayLabel}
+		<a href={resolve('/telemetry')} class="mx-auto inline-flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-3 py-1 text-sm font-bold shadow-[2px_2px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5">
+			<IconClock class="size-4 opacity-70" aria-hidden="true" />
+			<span>{totalPlayLabel}</span>
 		</a>
 	{/if}
 
