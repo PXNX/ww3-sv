@@ -359,7 +359,7 @@
 			</div>
 
 			<div class="grid grid-cols-2 gap-2">
-				<button type="button" data-tutorial="wait" class="btn-chunky bg-khaki px-2 py-2 text-xs" onclick={waitTurn}>{m.firewall_wait()}</button>
+				<button type="button" data-tutorial="wait" class="btn-chunky bg-khaki px-2 py-2 text-xs" class:wait-pulse={game.suspicion >= 70} onclick={waitTurn}>{m.firewall_wait()}</button>
 				<button type="button" data-tutorial="proxy" class="btn-chunky bg-sky px-2 py-2 text-xs" disabled={game.proxies <= 0} onclick={useProxy}>{m.firewall_proxy({ count: game.proxies })}</button>
 			</div>
 
@@ -460,7 +460,7 @@
 		100% { opacity: 0; transform: translate(-50%, -76px) scale(0.96) rotate(0deg); }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop, .danger-glow, .deliver-flash, .bust-flash { animation: none; }
+		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop, .danger-glow, .deliver-flash, .bust-flash, .wait-pulse { animation: none; }
 	}
 	.streak-pop {
 		animation: streak-pop 700ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
@@ -494,5 +494,15 @@
 		0% { opacity: 0; }
 		20% { opacity: 1; }
 		100% { opacity: 0; }
+	}
+	.wait-pulse {
+		animation: wait-pulse 1s ease-in-out infinite;
+	}
+	@keyframes wait-pulse {
+		0%, 100% { transform: scale(1); }
+		50% { transform: scale(1.04); box-shadow: 4px 4px 0 var(--color-ink), 0 0 0 3px rgba(245,200,58,0.35); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.wait-pulse { animation: none; }
 	}
 </style>
