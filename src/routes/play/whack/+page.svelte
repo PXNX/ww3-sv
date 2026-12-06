@@ -94,7 +94,7 @@
 			<div class="flex items-center gap-2">
 				{#if game.streak > 0}
 					{#key game.streak}
-						<span class="combo-burst inline-flex items-center gap-1 rounded-[8px_5px_9px_6px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)]">
+						<span class="combo-burst inline-flex items-center gap-1 rounded-[8px_5px_9px_6px] border-2 border-ink px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)] {game.multiplier >= 3 ? 'bg-tie-red text-paper hot-combo' : 'bg-explosion-yellow'}">
 							{#if game.multiplier >= 3}
 								<IconSparkles class="size-4" aria-hidden="true" />
 							{/if}
@@ -188,5 +188,20 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.combo-burst { animation: none; }
+	}
+	.hot-combo {
+		animation: hot-combo 520ms cubic-bezier(0.2, 1.5, 0.4, 1), hot-glow 900ms ease-in-out infinite alternate;
+	}
+	@keyframes hot-combo {
+		0% { transform: scale(0.7) rotate(-8deg); }
+		40% { transform: scale(1.25) rotate(4deg); }
+		100% { transform: scale(1) rotate(0deg); }
+	}
+	@keyframes hot-glow {
+		from { box-shadow: 2px 2px 0 var(--color-ink), 0 0 0 rgba(229,72,77,0.0); }
+		to { box-shadow: 2px 2px 0 var(--color-ink), 0 0 14px rgba(229,72,77,0.65); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.hot-combo { animation: none; }
 	}
 </style>
