@@ -367,7 +367,7 @@
 			</div>
 
 			{#if game.last}
-				<p class="text-center text-sm font-bold" dir="auto" aria-live="polite">
+				<p class="rounded-[10px_6px_12px_8px] border-2 border-ink px-3 py-2 text-center text-sm font-bold {game.last.outcome === 'seized' || game.last.outcome === 'expired' ? 'bg-tie-red/15 text-tie-red' : game.last.outcome === 'delivered' ? 'bg-[#86efac]/40 text-ink' : game.last.outcome === 'proxy' ? 'bg-sky/60 text-ink' : 'bg-sand text-ink'}" dir="auto" aria-live="polite">
 					{#if game.last.outcome === 'delivered'}
 						{m.firewall_last_delivered({ lane: game.last.lane + 1, points: game.last.points, heat: game.last.heat })}
 					{:else if game.last.outcome === 'seized'}
