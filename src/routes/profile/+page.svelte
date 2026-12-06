@@ -5,12 +5,15 @@
 	buying happens elsewhere.
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { APP_NAME } from '#lib/config.js';
 	import { career } from '#lib/game/career/store.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
+	import { playStats, type ModePlayStat } from '#lib/services/playStats.js';
+	import { modeById } from '#lib/modes/registry.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
 	import CareerBar from '#lib/components/CareerBar.svelte';
@@ -38,6 +41,26 @@
 		const until = session.proUntil ? new Date(session.proUntil) : null;
 		return until && Number.isFinite(until.getTime()) ? until.toLocaleDateString() : null;
 	});
+
+	let modes = $state<ModePlayStat[]>([]);
+	let totalPlayMs = $state(0);
+	onMount(() => {
+		modes = playStats.modes();
+		totalPlayMs = playStats.totalMs();
+	});
+
+	function formatDuration(ms: number): string {
+		const totalSec = Math.floor(ms / 1000);
+		const h = Math.floor(totalSec / 3600);
+		const min = Math.floor((totalSec % 3600) / 60);
+		if (h > 0) return `${h}h ${min}m`;
+		if (min > 0) return `${min}m`;
+		return `${totalSec}s`;
+	}
+
+	function modeName(id: string): string {
+		return modeById(id)?.name() ?? id;
+	}
 </script>
 
 <svelte:head>
@@ -84,6 +107,39 @@
 	</section>
 
 	<CareerBar />
+
+	<section class="sticker flex flex-col gap-3 p-4" style:--tilt="0.35deg">
+		<div class="flex items-center justify-between gap-3">
+			<h2 class="font-display text-xl font-bold">{m.telemetry_play_stats()}</h2>
+			<a href={resolve('/telemetry')} class="text-sm font-bold underline decoration-2 underline-offset-2">{m.telemetry_title()}</a>
+		</div>
+		{#if modes.length === 0}
+			<p class="text-sm opacity-70">{m.telemetry_no_play()}</p>
+		{:else}
+			<div class="grid grid-cols-3 gap-2 text-sm">
+				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_total_play()}</div>
+					<div class="font-display text-xl font-bold tabular-nums">{formatDuration(totalPlayMs)}</div>
+				</div>
+				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_sessions()}</div>
+					<div class="font-display text-xl font-bold tabular-nums">{modes.reduce((s, x) => s + x.sessions, 0)}</div>
+				</div>
+				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_mode()}</div>
+					<div class="font-display text-xl font-bold tabular-nums">{modes.length}</div>
+				</div>
+			</div>
+			<ul class="flex flex-col gap-1">
+				{#each modes.slice(0, 5) as mode (mode.mode)}
+					<li class="flex items-center justify-between gap-3 rounded-lg border-2 border-ink/20 bg-paper/70 px-3 py-2 text-sm">
+						<span class="min-w-0 truncate font-bold">{modeName(mode.mode)}</span>
+						<span class="shrink-0 tabular-nums opacity-80">{formatDuration(mode.totalMs)} · {mode.sessions}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
 
 	{#if session.inTelegram}
 		<FriendsPanel />
