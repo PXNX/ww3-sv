@@ -45,7 +45,7 @@
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
 	let showTutorial = $state(false);
-	let fx = $state<'none' | 'shake' | 'pop'>('none');
+	let fx = $state<'none' | 'shake' | 'pop' | 'proxy'>('none');
 	let fxTimer: ReturnType<typeof setTimeout> | null = null;
 	let floatText = $state<{ text: string; key: number } | null>(null);
 	let floatKey = 0;
@@ -150,7 +150,7 @@
 		winnie: m.firewall_kind_winnie
 	};
 
-	function pulse(nextFx: 'shake' | 'pop') {
+	function pulse(nextFx: 'shake' | 'pop' | 'proxy') {
 		fx = nextFx;
 		if (fxTimer) clearTimeout(fxTimer);
 		fxTimer = setTimeout(() => { fx = 'none'; }, 450);
@@ -178,7 +178,7 @@
 			else if (prevCrate?.kind === 'temu') { sayAlice(m.firewall_temu_delivered()); if (Math.random() < 0.25) sayJensen(pick(jensenLines())); }
 			else { sayAlice(pick(aliceLines())); if (Math.random() < 0.4) sayJensen(pick(jensenLines())); }
 		} else if (next.last?.outcome === 'proxy') {
-			pulse('pop');
+			pulse('proxy');
 			haptic().play(0.06);
 			catchStreak += 1;
 			floatKey += 1;
@@ -241,9 +241,12 @@
 		</button>
 	{/snippet}
 
-	<section class="relative mx-auto flex w-full max-w-xl flex-col gap-3 rounded-[16px_10px_18px_12px] p-2 sm:p-3" class:fx-shake={fx === 'shake'} class:fx-pop={fx === 'pop'} style="background-image: linear-gradient(rgba(18,12,16,0.72), rgba(18,12,16,0.72)), url('/assets/backgrounds/firewall.svg'); background-size: cover; background-position: center;">
+	<section class="relative mx-auto flex w-full max-w-xl flex-col gap-3 rounded-[16px_10px_18px_12px] p-2 sm:p-3" class:fx-shake={fx === 'shake'} class:fx-pop={fx === 'pop' || fx === 'proxy'} style="background-image: linear-gradient(rgba(18,12,16,0.72), rgba(18,12,16,0.72)), url('/assets/backgrounds/firewall.svg'); background-size: cover; background-position: center;">
 		{#if fx === 'pop'}
 			<div class="deliver-flash pointer-events-none absolute inset-0 rounded-[16px_10px_18px_12px] bg-[#39d98a]/20" aria-hidden="true"></div>
+		{/if}
+		{#if fx === 'proxy'}
+			<div class="proxy-flash pointer-events-none absolute inset-0 rounded-[16px_10px_18px_12px] bg-sky/25" aria-hidden="true"></div>
 		{/if}
 		{#if fx === 'shake'}
 			<div class="bust-flash pointer-events-none absolute inset-0 rounded-[16px_10px_18px_12px] bg-tie-red/20" aria-hidden="true"></div>
@@ -484,7 +487,10 @@
 		0%, 100% { filter: brightness(1); transform: scaleY(1); }
 		50% { filter: brightness(1.35); transform: scaleY(1.2); }
 	}
-	.deliver-flash {
+		.proxy-flash {
+		animation: deliver-flash 420ms ease-out forwards;
+	}
+.deliver-flash {
 		animation: deliver-flash 420ms ease-out forwards;
 	}
 	.bust-flash {
