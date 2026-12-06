@@ -6,7 +6,7 @@
 import {
 	applyMove,
 	canMove,
-	canUseSubmarine,
+	clearSection,
 	createGame,
 	DEFAULT_SIZE,
 	emptyCells,
@@ -14,7 +14,7 @@ import {
 	isMergeState,
 	MAX_TIER,
 	MINE_INTERVAL,
-	useSubmarine,
+	spawnShip,
 	type Direction,
 	type MergeState,
 	type Position,
@@ -64,7 +64,7 @@ export function shipName(tier: number): string {
 	return TIER_NAMES[Math.max(tier, 1) - 1]();
 }
 
-export type LeavingEffect = 'absorbed' | 'cleared' | 'submarine';
+export type LeavingEffect = 'absorbed' | 'cleared';
 
 export interface LeavingTile extends Position {
 	tile: Tile;
@@ -75,8 +75,7 @@ export type MergeNotice =
 	| { kind: 'mine-dropped' }
 	| { kind: 'mines-cleared'; count: number }
 	| { kind: 'combo'; count: number }
-	| { kind: 'submarine' }
-	| { kind: 'submarine-earned' }
+	| { kind: 'revived'; count: number }
 	| { kind: 'objective'; name: ObjectiveId; points: number };
 
 export class MergeGame {
@@ -91,6 +90,7 @@ export class MergeGame {
 	isNewBest = $state(false);
 	best: number | null = $state(null);
 	bestTier: number | null = $state(null);
+	revived = $state(0);
 	private mineJustDropped = $state(false);
 	/** The three goals drawn for this run, and the ones already paid out */
 	objectives = $state.raw<ObjectiveDef[]>([]);
@@ -102,11 +102,7 @@ export class MergeGame {
 		return MINE_INTERVAL - (this.state.moves % MINE_INTERVAL);
 	}
 
-	get submarineReady(): boolean {
-		return canUseSubmarine(this.state);
-	}
-
-	/** No slide is possible; only the submarine can help now */
+	/** No slide is possible; a revival is the only way out */
 	get stuck(): boolean {
 		return !canMove(this.state.board);
 	}
@@ -133,11 +129,10 @@ export class MergeGame {
 	}
 
 	move(direction: Direction): boolean {
-		if (this.over) return false;
+		if (this.over || this.targeting) return false;
 		const outcome = applyMove(this.state, direction, this.random);
 		if (!outcome.changed) return false;
 
-		this.targeting = false;
 		this.celebrating = outcome.createdMegaTanker;
 		this.mineJustDropped = outcome.droppedMine !== null;
 		this.showLeaving([
@@ -157,11 +152,10 @@ export class MergeGame {
 
 		const notices: MergeNotice[] = [];
 		if (outcome.merges.length > 1) notices.push({ kind: 'combo', count: outcome.merges.length });
-		if (outcome.earnedSubmarine) this.triples += 1;
+		if (outcome.merges.length >= 3) this.triples += 1;
 		if (outcome.destroyedMines.length > 0) {
 			notices.push({ kind: 'mines-cleared', count: outcome.destroyedMines.length });
 		}
-		if (outcome.earnedSubmarine) notices.push({ kind: 'submarine-earned' });
 		if (outcome.droppedMine) notices.push({ kind: 'mine-dropped' });
 		this.showNotices(notices);
 
@@ -169,7 +163,6 @@ export class MergeGame {
 		else if (outcome.merges.length > 1) soundManager().play('chime');
 		else if (outcome.merges.length === 1) soundManager().play('pop');
 		if (outcome.destroyedMines.length > 0) soundManager().play('sparkle');
-		if (outcome.earnedSubmarine) soundManager().play('pickup');
 		if (outcome.droppedMine) soundManager().play('alarm');
 
 		this.state = outcome.state;
@@ -177,29 +170,6 @@ export class MergeGame {
 		this.checkObjectives();
 		this.afterChange();
 		return true;
-	}
-
-	toggleSubmarine() {
-		if (this.over) return;
-		this.targeting = !this.targeting && this.submarineReady;
-	}
-
-	cancelSubmarine() {
-		this.targeting = false;
-	}
-
-	removeMine(position: Position) {
-		if (!this.targeting) return;
-		const tile = this.state.board[position.row]?.[position.col];
-		const next = useSubmarine(this.state, position);
-		if (!next || !tile) return;
-		this.targeting = false;
-		this.mineJustDropped = false;
-		this.showLeaving([{ tile, ...position, effect: 'submarine' }]);
-		this.showNotices([{ kind: 'submarine' }]);
-		soundManager().play('zap');
-		this.state = next;
-		this.afterChange();
 	}
 
 	dismissCelebration() {
@@ -216,6 +186,7 @@ export class MergeGame {
 		this.over = false;
 		this.isNewBest = false;
 		this.mineJustDropped = false;
+		this.revived = 0;
 		this.triples = 0;
 		this.awarded = [];
 		this.objectives = drawObjectives(this.random);
@@ -282,33 +253,42 @@ export class MergeGame {
 		}
 	}
 
+	/** Starts a revival: the game over sheet closes and the player picks a 3×3 section to clear */
 	revive() {
 		if (!this.over) return;
-		const grid = this.state.board.map((row) => row.slice());
-		const occupied: { row: number; col: number }[] = [];
-		for (let r = 0; r < grid.length; r++) {
-			for (let c = 0; c < grid[r]!.length; c++) {
-				const cell = grid[r]![c];
-				if (cell && cell.kind === 'ship') occupied.push({ row: r, col: c });
-			}
-		}
-		// Remove a few ships to make room.
-		for (let n = 0; n < 6 && occupied.length > 0; n++) {
-			const pick = Math.floor(this.random() * occupied.length);
-			const pos = occupied[pick]!;
-			occupied[pick] = occupied[occupied.length - 1]!;
-			occupied.pop();
-			grid[pos.row]![pos.col] = null;
-		}
-		this.state = { ...this.state, board: grid };
-		this.leaving = [];
-		this.targeting = false;
-		this.celebrating = false;
 		this.over = false;
+		this.targeting = true;
+		this.celebrating = false;
+		this.leaving = [];
+		this.notices = [];
+		this.mineJustDropped = false;
+		soundManager().play('ui-toggle');
+	}
+
+	/** Clears the 3×3 section around the chosen cell and gets the run going again */
+	reviveAt(center: Position) {
+		if (!this.targeting) return;
+		const result = clearSection(this.state, center);
+		if (!result) return;
+		this.targeting = false;
+		this.showLeaving(
+			result.cleared.map(({ tile, row, col }) => ({ tile, row, col, effect: 'cleared' as const }))
+		);
+		let next = result.state;
+		// A cleared corner can leave a board that still cannot move; a fresh ship guarantees a way on
+		if (isGameOver(next)) {
+			const spawned = spawnShip(next.board, this.random, next.nextId);
+			if (spawned) next = { ...next, board: spawned.board, nextId: next.nextId + 1 };
+		}
+		this.state = next;
 		this.revived += 1;
+		this.mineJustDropped = false;
+		this.showNotices([{ kind: 'revived', count: result.cleared.length }]);
 		soundManager().play('chime-big');
 		haptic().play(0.2);
-		this.save();
+		this.recordTier();
+		this.checkObjectives();
+		this.afterChange();
 	}
 
 	private finish() {
@@ -357,10 +337,8 @@ export function noticeText(notice: MergeNotice): string {
 			return m.merge_event_mines_cleared({ count: notice.count });
 		case 'combo':
 			return m.merge_event_combo({ count: notice.count });
-		case 'submarine':
-			return m.merge_event_submarine();
-		case 'submarine-earned':
-			return m.merge_event_submarine_earned();
+		case 'revived':
+			return m.merge_event_revived({ count: notice.count });
 		case 'objective': {
 			const names: Record<ObjectiveId, () => string> = {
 				ferry: m.merge_objective_ferry,

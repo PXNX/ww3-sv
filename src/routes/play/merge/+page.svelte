@@ -7,14 +7,13 @@
 	import MergeGrid from '#lib/components/MergeGrid.svelte';
 	import MergeShip from '#lib/components/MergeShip.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
-	import { MAX_SUBMARINES, MAX_TIER, type Direction } from '#lib/game/merge/mergeBoard.js';
+	import { MAX_TIER, type Direction } from '#lib/game/merge/mergeBoard.js';
 	import { drawMergeBoard } from '#lib/game/merge/tierStyle.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { MergeGame, noticeText, shipName } from '#lib/stores/mergeGame.svelte.js';
 	import { CHARACTER_NAME } from '#lib/theme/character.js';
-	import { spriteSrc } from '#lib/theme/sprites.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconRotate from '~icons/lucide/rotate-ccw';
 	import IconCollision from '~icons/fluent-emoji/collision';
@@ -41,17 +40,25 @@
 	$effect(() => {
 		if (game.notices.some((n) => n.kind === 'combo')) {
 			boardBump = false;
-			requestAnimationFrame(() => { boardBump = true; });
+			requestAnimationFrame(() => {
+				boardBump = true;
+			});
 			if (boardBumpTimer) clearTimeout(boardBumpTimer);
-			boardBumpTimer = setTimeout(() => { boardBump = false; }, 260);
+			boardBumpTimer = setTimeout(() => {
+				boardBump = false;
+			}, 260);
 		}
 	});
 
 	onMount(() => {
 		showTutorial = firstPlay('merge');
 		if (import.meta.env.DEV) {
-			(window as unknown as { __ww3_merge?: MergeGame; __ww3_merge_pop?: (v:number)=>void }).__ww3_merge = game;
-			(window as unknown as { __ww3_merge_pop?: (v:number)=>void }).__ww3_merge_pop = (v:number) => showScorePop(v);
+			(
+				window as unknown as { __ww3_merge?: MergeGame; __ww3_merge_pop?: (v: number) => void }
+			).__ww3_merge = game;
+			(window as unknown as { __ww3_merge_pop?: (v: number) => void }).__ww3_merge_pop = (
+				v: number
+			) => showScorePop(v);
 		}
 	});
 
@@ -110,7 +117,7 @@
 	function onKeyDown(event: KeyboardEvent) {
 		if (game.over || showTutorial || event.altKey || event.ctrlKey || event.metaKey) return;
 		if (event.key === 'Escape') {
-			game.cancelSubmarine();
+			// A revival pick cannot be cancelled once the token is spent
 			return;
 		}
 		const direction = KEY_DIRECTIONS[event.key];
@@ -157,7 +164,10 @@
 	<div class="mx-auto flex w-full max-w-md flex-col gap-3">
 		{#if game.revived > 0}
 			{#key game.revived}
-				<div class="revive-banner pointer-events-none mx-auto flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+				<div
+					class="revive-banner pointer-events-none mx-auto flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					dir="auto"
+				>
 					<IconCollision class="size-6" aria-hidden="true" />
 					<span>{m.gameover_revive()}!</span>
 				</div>
@@ -190,10 +200,14 @@
 			<div class="flex-1" role="status" aria-live="polite">
 				{#key game.noticeKey}
 					{#if game.notices.length > 0}
-						{@const hot = game.notices.some((n) => n.kind === 'combo' || n.kind === 'mines-cleared' || n.kind === 'submarine-earned' || n.kind === 'submarine')}
+						{@const hot = game.notices.some(
+							(n) => n.kind === 'combo' || n.kind === 'mines-cleared' || n.kind === 'revived'
+						)}
 						{@const danger = game.notices.some((n) => n.kind === 'mine-dropped')}
 						<p
-							class="sticker pop-in px-3 py-1.5 text-sm leading-snug font-bold {hot ? 'notice-hot' : ''} {danger ? 'notice-danger' : ''}"
+							class="sticker pop-in px-3 py-1.5 text-sm leading-snug font-bold {hot
+								? 'notice-hot'
+								: ''} {danger ? 'notice-danger' : ''}"
 							style:--tilt="1deg"
 						>
 							{game.notices.map(noticeText).join(' ')}
@@ -207,52 +221,32 @@
 			<span class="font-display text-sm font-bold" class:mine-warning={game.movesUntilMine <= 1}>
 				{m.merge_next_mine({ count: game.movesUntilMine })}
 			</span>
-			{#if game.state.submarines === 0}
+			{#if game.targeting}
 				<span
-					class="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-sand px-2 py-1 text-sm font-bold opacity-80"
+					class="revive-hint inline-flex items-center gap-2 rounded-md border-2 border-ink bg-explosion-yellow px-2 py-1 text-sm font-bold"
 				>
-					<img src={spriteSrc('submarine')} alt="" class="h-5 grayscale" />
-					{m.merge_submarine_used()}
+					<IconCollision class="size-5" aria-hidden="true" />
+					{m.merge_revive_hint()}
 				</span>
-			{:else if game.targeting}
-				<button
-					type="button"
-					class="btn-chunky bg-explosion-yellow px-3 py-1 text-sm"
-					aria-pressed="true"
-					onclick={() => game.cancelSubmarine()}
-				>
-					<img src={spriteSrc('submarine')} alt="" class="h-5" />
-					{m.merge_submarine_cancel()}
-				</button>
-			{:else}
-				<button
-					type="button"
-					class="btn-chunky px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-					class:bg-explosion-yellow={game.stuck && game.submarineReady}
-					class:urgent={game.stuck && game.submarineReady}
-					class:sub-ready={game.submarineReady && !game.stuck}
-					aria-pressed="false"
-					disabled={!game.submarineReady}
-					onclick={() => game.toggleSubmarine()}
-				>
-					<img src={spriteSrc('submarine')} alt="" class="h-5" />
-					{m.merge_submarine_button()} × {game.state.submarines}
-				</button>
 			{/if}
 		</div>
-		<p class="-mt-2 min-h-5 text-end text-xs">
-			{#if game.targeting}
-				{m.merge_submarine_hint()}
-			{:else if game.state.submarines > 0 && !game.submarineReady}
-				{m.merge_submarine_no_mines()}
-			{/if}
-		</p>
 
-		<div class="relative rounded-[16px_10px_18px_12px]" data-tutorial="board" class:mine-danger={game.movesUntilMine <= 1 && !game.over} class:board-bump={boardBump}>
+		<div
+			class="relative rounded-[16px_10px_18px_12px]"
+			data-tutorial="board"
+			class:mine-danger={game.movesUntilMine <= 1 && !game.over}
+			class:board-bump={boardBump}
+		>
 			<MergeGrid {game} />
-			<div bind:this={scorePopEl} class="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]" style:opacity="0"></div>
-			{#if !game.over && game.best > 0 && game.state.score > game.best}
-				<div class="new-best-pill pointer-events-none absolute left-1/2 top-12 z-20 -translate-x-1/2 rounded-full border-2 border-ink bg-explosion-yellow px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)]">
+			<div
+				bind:this={scorePopEl}
+				class="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]"
+				style:opacity="0"
+			></div>
+			{#if !game.over && game.best !== null && game.best > 0 && game.state.score > game.best}
+				<div
+					class="new-best-pill pointer-events-none absolute top-12 left-1/2 z-20 -translate-x-1/2 rounded-full border-2 border-ink bg-explosion-yellow px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)]"
+				>
 					{m.parking_new_best()}
 				</div>
 			{/if}
@@ -329,64 +323,86 @@
 </GameOverModal>
 
 <style>
-	.urgent {
-		animation: nudge 800ms ease-in-out infinite;
-	}
-
-	@keyframes nudge {
-		50% {
-			rotate: -4deg;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.urgent {
-			animation: none;
-		}
-	}
 	.revive-banner {
 		animation: revive-banner 1.2s ease-out forwards;
 	}
 	@keyframes revive-banner {
-		0% { opacity: 0; transform: translateY(-10px) scale(0.8); }
-		20% { opacity: 1; transform: translateY(0) scale(1.06); }
-		100% { opacity: 0; transform: translateY(-18px) scale(1); }
+		0% {
+			opacity: 0;
+			transform: translateY(-10px) scale(0.8);
+		}
+		20% {
+			opacity: 1;
+			transform: translateY(0) scale(1.06);
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-18px) scale(1);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.revive-banner { animation: none; }
+		.revive-banner {
+			animation: none;
+		}
 	}
 	:global(.merge-score-pop) {
 		animation: merge-score-pop 900ms cubic-bezier(0.22, 1.2, 0.36, 1) forwards;
 	}
 	@keyframes merge-score-pop {
-		0% { opacity: 0; transform: translate(-50%, 12px) scale(0.7); }
-		20% { opacity: 1; transform: translate(-50%, -8px) scale(1.15); }
-		60% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
-		100% { opacity: 0; transform: translate(-50%, -34px) scale(0.96); }
+		0% {
+			opacity: 0;
+			transform: translate(-50%, 12px) scale(0.7);
+		}
+		20% {
+			opacity: 1;
+			transform: translate(-50%, -8px) scale(1.15);
+		}
+		60% {
+			opacity: 1;
+			transform: translate(-50%, -18px) scale(1);
+		}
+		100% {
+			opacity: 0;
+			transform: translate(-50%, -34px) scale(0.96);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		:global(.merge-score-pop) { animation: none; }
+		:global(.merge-score-pop) {
+			animation: none;
+		}
 	}
-	.sub-ready {
-		animation: sub-ready 1.6s ease-in-out infinite;
+	.revive-hint {
+		animation: revive-hint 1.2s ease-in-out infinite;
 	}
-	@keyframes sub-ready {
-		0%, 100% { transform: translateY(0); box-shadow: 4px 4px 0 var(--color-ink); }
-		50% { transform: translateY(-2px); box-shadow: 5px 7px 0 var(--color-ink); }
+	@keyframes revive-hint {
+		50% {
+			transform: scale(1.04) rotate(-0.5deg);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.sub-ready { animation: none; }
+		.revive-hint {
+			animation: none;
+		}
 	}
 	.mine-warning {
 		color: var(--color-tie-red);
 		animation: mine-warning 700ms ease-in-out infinite;
 	}
 	@keyframes mine-warning {
-		0%, 100% { transform: scale(1); opacity: 1; }
-		50% { transform: scale(1.06); opacity: 0.75; }
+		0%,
+		100% {
+			transform: scale(1);
+			opacity: 1;
+		}
+		50% {
+			transform: scale(1.06);
+			opacity: 0.75;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.mine-warning { animation: none; }
+		.mine-warning {
+			animation: none;
+		}
 	}
 	.notice-danger {
 		background: #ffd6d6;
@@ -398,58 +414,106 @@
 		animation: notice-hot 500ms cubic-bezier(0.2, 1.2, 0.4, 1);
 	}
 	@keyframes notice-hot {
-		0% { transform: scale(0.92) rotate(-1deg); }
-		60% { transform: scale(1.04) rotate(0.5deg); }
-		100% { transform: scale(1) rotate(0deg); }
+		0% {
+			transform: scale(0.92) rotate(-1deg);
+		}
+		60% {
+			transform: scale(1.04) rotate(0.5deg);
+		}
+		100% {
+			transform: scale(1) rotate(0deg);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.notice-hot, .notice-danger { animation: none; }
+		.notice-hot,
+		.notice-danger {
+			animation: none;
+		}
 	}
 	.mega-ship {
 		animation: mega-ship 1.2s ease-in-out infinite;
-		filter: drop-shadow(0 8px 10px rgba(0,0,0,0.25));
+		filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.25));
 	}
 	@keyframes mega-ship {
-		0%, 100% { transform: translateY(0) rotate(-2deg) scale(1); }
-		25% { transform: translateY(-8px) rotate(2deg) scale(1.04); }
-		50% { transform: translateY(-2px) rotate(-1deg) scale(1.01); }
-		75% { transform: translateY(-10px) rotate(1.5deg) scale(1.05); }
+		0%,
+		100% {
+			transform: translateY(0) rotate(-2deg) scale(1);
+		}
+		25% {
+			transform: translateY(-8px) rotate(2deg) scale(1.04);
+		}
+		50% {
+			transform: translateY(-2px) rotate(-1deg) scale(1.01);
+		}
+		75% {
+			transform: translateY(-10px) rotate(1.5deg) scale(1.05);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.mega-ship { animation: none; }
+		.mega-ship {
+			animation: none;
+		}
 	}
 	.mine-danger {
 		box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.35);
 		animation: mine-danger 900ms ease-in-out infinite;
 	}
 	@keyframes mine-danger {
-		0%, 100% { box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.2); }
-		50% { box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.45); }
+		0%,
+		100% {
+			box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.2);
+		}
+		50% {
+			box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.45);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.mine-danger { animation: none; }
+		.mine-danger {
+			animation: none;
+		}
 	}
 	.new-best-pill {
 		animation: new-best-pill 900ms cubic-bezier(0.2, 1.3, 0.4, 1);
 	}
 	@keyframes new-best-pill {
-		0% { transform: translate(-50%, -8px) scale(0.7); opacity: 0; }
-		40% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
-		100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+		0% {
+			transform: translate(-50%, -8px) scale(0.7);
+			opacity: 0;
+		}
+		40% {
+			transform: translate(-50%, 0) scale(1.08);
+			opacity: 1;
+		}
+		100% {
+			transform: translate(-50%, 0) scale(1);
+			opacity: 1;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.new-best-pill { animation: none; }
+		.new-best-pill {
+			animation: none;
+		}
 	}
 	.board-bump {
 		animation: board-bump 240ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 	}
 	@keyframes board-bump {
-		0% { transform: scale(1); }
-		35% { transform: scale(0.985) translateY(2px); }
-		70% { transform: scale(1.01) translateY(-2px); }
-		100% { transform: scale(1) translateY(0); }
+		0% {
+			transform: scale(1);
+		}
+		35% {
+			transform: scale(0.985) translateY(2px);
+		}
+		70% {
+			transform: scale(1.01) translateY(-2px);
+		}
+		100% {
+			transform: scale(1) translateY(0);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.board-bump { animation: none; }
+		.board-bump {
+			animation: none;
+		}
 	}
 </style>
