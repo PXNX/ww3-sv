@@ -6,6 +6,50 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.0 - 2026-12-06
+
+Gameplay polish, play statistics, and admin telemetry
+
+### New
+#### stats
+- Track per-mode play sessions and total play time locally
+- Show personal play statistics on the telemetry page
+
+#### admin
+- Add admin telemetry for per-mode play time, sessions, and active players
+- Add daily play-time chart and per-mode totals across users
+
+#### firewall
+- Show a bouncy streak badge for consecutive successful deliveries/proxy runs
+
+#### merge
+- Show a floating score pop animation when merges increase score
+
+#### whack
+- Add a celebratory combo burst animation and sparkles icon for high streak multipliers
+
+### Improved
+#### home
+- Show playable game count on the random game button
+- Add a playful dice wiggle animation to the random game button
+
+#### blocks
+- Shake the board when a placement clears lines for more satisfying feedback
+
+#### whack
+- Add a playful pulsing animation to the start button
+- Add revive celebration banner with chime and haptic feedback
+
+#### merge
+- Add revive celebration banner with chime and haptic feedback
+
+#### ui
+- Replace emoji glyphs with fluent-emoji icons
+
+### Fixed
+#### ci
+- Use Rust 1.88 for the bot Docker build
+
 ## v1.8.2 - 2026-12-05
 
 Home fix and revive feedback
