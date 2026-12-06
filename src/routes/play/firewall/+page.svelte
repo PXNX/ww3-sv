@@ -242,6 +242,12 @@
 	{/snippet}
 
 	<section class="relative mx-auto flex w-full max-w-xl flex-col gap-3 rounded-[16px_10px_18px_12px] p-2 sm:p-3" class:fx-shake={fx === 'shake'} class:fx-pop={fx === 'pop'} style="background-image: linear-gradient(rgba(18,12,16,0.72), rgba(18,12,16,0.72)), url('/assets/backgrounds/firewall.svg'); background-size: cover; background-position: center;">
+		{#if fx === 'pop'}
+			<div class="deliver-flash pointer-events-none absolute inset-0 rounded-[16px_10px_18px_12px] bg-[#39d98a]/20" aria-hidden="true"></div>
+		{/if}
+		{#if fx === 'shake'}
+			<div class="bust-flash pointer-events-none absolute inset-0 rounded-[16px_10px_18px_12px] bg-tie-red/20" aria-hidden="true"></div>
+		{/if}
 		<div class="flex flex-wrap items-center gap-2">
 			<span class="font-display text-xs font-bold text-paper" dir="auto">{m.firewall_mode_label()}</span>
 			<div class="flex flex-wrap gap-1">
@@ -454,7 +460,7 @@
 		100% { opacity: 0; transform: translate(-50%, -76px) scale(0.96) rotate(0deg); }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop, .danger-glow { animation: none; }
+		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop, .danger-glow, .deliver-flash, .bust-flash { animation: none; }
 	}
 	.streak-pop {
 		animation: streak-pop 700ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
@@ -472,5 +478,21 @@
 	@keyframes danger-glow {
 		0%, 100% { filter: brightness(1); transform: scaleY(1); }
 		50% { filter: brightness(1.35); transform: scaleY(1.2); }
+	}
+	.deliver-flash {
+		animation: deliver-flash 420ms ease-out forwards;
+	}
+	.bust-flash {
+		animation: bust-flash 420ms ease-out forwards;
+	}
+	@keyframes deliver-flash {
+		0% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(57,217,138,0.0); }
+		20% { opacity: 1; box-shadow: inset 0 0 0 4px rgba(57,217,138,0.7); }
+		100% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(57,217,138,0.0); }
+	}
+	@keyframes bust-flash {
+		0% { opacity: 0; }
+		20% { opacity: 1; }
+		100% { opacity: 0; }
 	}
 </style>
