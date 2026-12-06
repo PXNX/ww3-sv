@@ -366,52 +366,57 @@
 		</section>
 	{/if}
 
-	{#if game.revived > 0}
-		{#key game.revived}
-			<div class="revive-banner pointer-events-none mx-auto mb-2 flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
-				<IconCollision class="size-6" aria-hidden="true" />
-				<span>{m.gameover_revive()}!</span>
-			</div>
-		{/key}
-	{/if}
-
-	{#if game.placement && (game.lastLines >= 2 || game.cascade >= 2)}
-		{#key `${game.placement.order}-${game.cascade}-${game.lastLines}`}
-			<div class="combo-burst pointer-events-none mx-auto mb-2 flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-explosion-yellow px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]">
-				<IconSparkles class="size-6" aria-hidden="true" />
-				<span>{game.cascade >= 2 ? `x${game.cascade}` : `+${game.lastLines}`}</span>
-			</div>
-		{/key}
-	{/if}
-
-	{#if game.perfectClear > 0}
-		{#key game.perfectClear}
-			<div class="perfect-burst pointer-events-none mx-auto mb-2 flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
-				<IconSparkles class="size-6" aria-hidden="true" />
-				<span>{m.blocks_perfect_clear()} +250</span>
-			</div>
-		{/key}
-	{/if}
-	{#key game.placement ? `${game.placement.order}-${game.lastLines}-${game.cascade}` : 'idle'}
-		<div class="relative {game.placement && game.lastLines > 0 ? 'board-shake' : game.placement ? 'board-settle' : ''}">
-			{#if scorePop}
-				{#key scorePop.id}
-					<div class="blocks-score-pop pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 font-display text-2xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]">+{scorePop.points}</div>
+	<div class="relative">
+		<!-- Feedback overlays are absolutely positioned so they never shift the board layout -->
+		<div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1">
+			{#if game.revived > 0}
+				{#key game.revived}
+					<div class="revive-banner flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+						<IconCollision class="size-6" aria-hidden="true" />
+						<span>{m.gameover_revive()}!</span>
+					</div>
 				{/key}
 			{/if}
-			<Grid
-				bind:this={gridRef}
-				board={game.board}
-				{preview}
-				feedback={game.feedback}
-				placement={game.placement}
-				danger={game.fits.filter(Boolean).length === 1 && !game.over}
-				{reducedMotion}
-				onaim={(cell) => (aim = cell)}
-				onplace={place}
-			/>
+
+			{#if game.placement && (game.lastLines >= 2 || game.cascade >= 2)}
+				{#key `${game.placement.order}-${game.cascade}-${game.lastLines}`}
+					<div class="combo-burst flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-explosion-yellow px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]">
+						<IconSparkles class="size-6" aria-hidden="true" />
+						<span>{game.cascade >= 2 ? `x${game.cascade}` : `+${game.lastLines}`}</span>
+					</div>
+				{/key}
+			{/if}
+
+			{#if game.perfectClear > 0}
+				{#key game.perfectClear}
+					<div class="perfect-burst flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+						<IconSparkles class="size-6" aria-hidden="true" />
+						<span>{m.blocks_perfect_clear()} +250</span>
+					</div>
+				{/key}
+			{/if}
 		</div>
-	{/key}
+		{#key game.placement ? `${game.placement.order}-${game.lastLines}-${game.cascade}` : 'idle'}
+			<div class="relative {game.placement && game.lastLines > 0 ? 'board-shake' : game.placement ? 'board-settle' : ''}">
+				{#if scorePop}
+					{#key scorePop.id}
+						<div class="blocks-score-pop pointer-events-none absolute bottom-1 left-1/2 z-20 -translate-x-1/2 font-display text-2xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]">+{scorePop.points}</div>
+					{/key}
+				{/if}
+				<Grid
+					bind:this={gridRef}
+					board={game.board}
+					{preview}
+					feedback={game.feedback}
+					placement={game.placement}
+					danger={game.fits.filter(Boolean).length === 1 && !game.over}
+					{reducedMotion}
+					onaim={(cell) => (aim = cell)}
+					onplace={place}
+				/>
+			</div>
+		{/key}
+	</div>
 
 	<PieceTray
 		tray={game.tray}

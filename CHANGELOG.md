@@ -6,6 +6,18 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.17 - 2026-12-06
+
+Combo physics
+
+### Improved
+#### merge
+- Bump the board when a move merges multiple ships
+
+### Fixed
+#### blocks
+- Keep revive/combo/perfect-clear feedback as overlays so the board never shifts layout
+
 ## v1.9.16 - 2026-12-06
 
 More scoring and safety feedback
