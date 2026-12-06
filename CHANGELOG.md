@@ -6,6 +6,15 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.14 - 2026-12-06
+
+Firewall risk and reward cues
+
+### Improved
+#### firewall
+- Pop the proxies counter when proxy count increases
+- Pulse high-heat crate cards with a red danger border
+
 ## v1.9.13 - 2026-12-06
 
 Firewall delivery feedback
