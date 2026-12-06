@@ -6,6 +6,15 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.13 - 2026-12-06
+
+Firewall delivery feedback
+
+### Improved
+#### firewall
+- Pop the delivered counter when a delivery succeeds
+- Color-code the last action chip (delivered/seized/proxy/wait)
+
 ## v1.9.12 - 2026-12-06
 
 More tactile feedback
