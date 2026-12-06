@@ -217,6 +217,7 @@
 					class="btn-chunky px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-60"
 					class:bg-explosion-yellow={game.stuck && game.submarineReady}
 					class:urgent={game.stuck && game.submarineReady}
+					class:sub-ready={game.submarineReady && !game.stuck}
 					aria-pressed="false"
 					disabled={!game.submarineReady}
 					onclick={() => game.toggleSubmarine()}
@@ -347,5 +348,15 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		:global(.merge-score-pop) { animation: none; }
+	}
+	.sub-ready {
+		animation: sub-ready 1.6s ease-in-out infinite;
+	}
+	@keyframes sub-ready {
+		0%, 100% { transform: translateY(0); box-shadow: 4px 4px 0 var(--color-ink); }
+		50% { transform: translateY(-2px); box-shadow: 5px 7px 0 var(--color-ink); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.sub-ready { animation: none; }
 	}
 </style>
