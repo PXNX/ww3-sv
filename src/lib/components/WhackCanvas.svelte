@@ -42,14 +42,15 @@
 		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
 		lastFrame = now;
 		if (game.hurtCount > prevHurt) {
-			shakeMs = 260;
+			shakeMs = 320;
 			prevHurt = game.hurtCount;
 		} else if (game.hurtCount < prevHurt) {
 			prevHurt = game.hurtCount;
 		}
 		if (shakeMs > 0) {
 			shakeMs -= dt;
-			const m = (shakeMs / 260) * 3;
+			const t = Math.max(0, shakeMs / 320);
+			const m = t * t * 5;
 			shakeX = (Math.random() - 0.5) * m;
 			shakeY = (Math.random() - 0.5) * m;
 		} else { shakeX = 0; shakeY = 0; }
