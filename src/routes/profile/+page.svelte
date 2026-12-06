@@ -13,7 +13,7 @@
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import { playStats, type ModePlayStat } from '#lib/services/playStats.js';
-	import { modeById } from '#lib/modes/registry.js';
+	import { MODES } from '#lib/modes/registry.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
 	import CareerBar from '#lib/components/CareerBar.svelte';
@@ -59,7 +59,7 @@
 	}
 
 	function modeName(id: string): string {
-		return modeById(id)?.name() ?? id;
+		return MODES.find((mode) => mode.id === id)?.name() ?? id;
 	}
 </script>
 
@@ -111,7 +111,10 @@
 	<section class="sticker flex flex-col gap-3 p-4" style:--tilt="0.35deg">
 		<div class="flex items-center justify-between gap-3">
 			<h2 class="font-display text-xl font-bold">{m.telemetry_play_stats()}</h2>
-			<a href={resolve('/telemetry')} class="text-sm font-bold underline decoration-2 underline-offset-2">{m.telemetry_title()}</a>
+			<a
+				href={resolve('/telemetry')}
+				class="text-sm font-bold underline decoration-2 underline-offset-2">{m.telemetry_title()}</a
+			>
 		</div>
 		{#if modes.length === 0}
 			<p class="text-sm opacity-70">{m.telemetry_no_play()}</p>
@@ -119,11 +122,15 @@
 			<div class="grid grid-cols-3 gap-2 text-sm">
 				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
 					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_total_play()}</div>
-					<div class="font-display text-xl font-bold tabular-nums">{formatDuration(totalPlayMs)}</div>
+					<div class="font-display text-xl font-bold tabular-nums">
+						{formatDuration(totalPlayMs)}
+					</div>
 				</div>
 				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
 					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_sessions()}</div>
-					<div class="font-display text-xl font-bold tabular-nums">{modes.reduce((s, x) => s + x.sessions, 0)}</div>
+					<div class="font-display text-xl font-bold tabular-nums">
+						{modes.reduce((s, x) => s + x.sessions, 0)}
+					</div>
 				</div>
 				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
 					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_mode()}</div>
@@ -132,9 +139,13 @@
 			</div>
 			<ul class="flex flex-col gap-1">
 				{#each modes.slice(0, 5) as mode (mode.mode)}
-					<li class="flex items-center justify-between gap-3 rounded-lg border-2 border-ink/20 bg-paper/70 px-3 py-2 text-sm">
+					<li
+						class="flex items-center justify-between gap-3 rounded-lg border-2 border-ink/20 bg-paper/70 px-3 py-2 text-sm"
+					>
 						<span class="min-w-0 truncate font-bold">{modeName(mode.mode)}</span>
-						<span class="shrink-0 tabular-nums opacity-80">{formatDuration(mode.totalMs)} · {mode.sessions}</span>
+						<span class="shrink-0 tabular-nums opacity-80"
+							>{formatDuration(mode.totalMs)} · {mode.sessions}</span
+						>
 					</li>
 				{/each}
 			</ul>
