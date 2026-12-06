@@ -42,7 +42,7 @@
 				<button
 					type="button"
 					class="sticker sticker-interactive relative flex aspect-square w-full touch-none items-center justify-center p-1.5 select-none [-webkit-touch-callout:none] sm:p-2 {isSelected
-						? '-translate-y-1.5 bg-explosion-yellow outline-3 outline-offset-3 outline-tie-red outline-dashed'
+						? '-translate-y-1.5 bg-explosion-yellow outline-3 outline-offset-3 outline-tie-red outline-dashed selected-bob'
 						: ''} {fitsBoard ? '' : 'opacity-60'}"
 					style:--tilt="{isSelected ? 0 : TILTS[index % TILTS.length]}deg"
 					aria-pressed={isSelected}
@@ -95,3 +95,16 @@
 		</li>
 	{/each}
 </ul>
+
+<style>
+	.selected-bob {
+		animation: selected-bob 900ms ease-in-out infinite;
+	}
+	@keyframes selected-bob {
+		0%, 100% { transform: translateY(-0.375rem) rotate(0deg); }
+		50% { transform: translateY(-0.6rem) rotate(-1deg); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.selected-bob { animation: none; }
+	}
+</style>
