@@ -36,6 +36,17 @@
 
 	// The how-to-play screen opens on the first visit and whenever the help button is tapped
 	let showTutorial = $state(false);
+	let boardBump = $state(false);
+	let boardBumpTimer: ReturnType<typeof setTimeout> | null = null;
+	$effect(() => {
+		if (game.notices.some((n) => n.kind === 'combo')) {
+			boardBump = false;
+			requestAnimationFrame(() => { boardBump = true; });
+			if (boardBumpTimer) clearTimeout(boardBumpTimer);
+			boardBumpTimer = setTimeout(() => { boardBump = false; }, 260);
+		}
+	});
+
 	onMount(() => {
 		showTutorial = firstPlay('merge');
 		if (import.meta.env.DEV) {
@@ -237,7 +248,7 @@
 			{/if}
 		</p>
 
-		<div class="relative rounded-[16px_10px_18px_12px]" data-tutorial="board" class:mine-danger={game.movesUntilMine <= 1 && !game.over}>
+		<div class="relative rounded-[16px_10px_18px_12px]" data-tutorial="board" class:mine-danger={game.movesUntilMine <= 1 && !game.over} class:board-bump={boardBump}>
 			<MergeGrid {game} />
 			<div bind:this={scorePopEl} class="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]" style:opacity="0"></div>
 			{#if !game.over && game.best > 0 && game.state.score > game.best}
@@ -428,5 +439,17 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.new-best-pill { animation: none; }
+	}
+	.board-bump {
+		animation: board-bump 240ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+	}
+	@keyframes board-bump {
+		0% { transform: scale(1); }
+		35% { transform: scale(0.985) translateY(2px); }
+		70% { transform: scale(1.01) translateY(-2px); }
+		100% { transform: scale(1) translateY(0); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.board-bump { animation: none; }
 	}
 </style>
