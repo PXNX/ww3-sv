@@ -25,6 +25,19 @@
 
 	const size = $derived(game.state.size);
 
+	/** The cell the revive section is previewing around, from hover or keyboard focus */
+	let hover = $state<{ row: number; col: number } | null>(null);
+
+	/** The clamped 3×3 section around the hovered cell, ready to position as one overlay */
+	const reviveArea = $derived.by(() => {
+		if (!game.targeting || !hover) return null;
+		const top = Math.max(0, hover.row - 1);
+		const left = Math.max(0, hover.col - 1);
+		const bottom = Math.min(size - 1, hover.row + 1);
+		const right = Math.min(size - 1, hover.col + 1);
+		return { top, left, rows: bottom - top + 1, cols: right - left + 1 };
+	});
+
 	// One keyed list sorted by id: a merged-away ship keeps its element and slides onto its partner
 	const placed = $derived.by(() => {
 		const tiles: Placed[] = [...game.leaving];
@@ -39,7 +52,7 @@
 	let start: { x: number; y: number; id: number } | null = null;
 
 	function onPointerDown(event: PointerEvent) {
-		if (!event.isPrimary) return;
+		if (!event.isPrimary || game.targeting) return;
 		start = { x: event.clientX, y: event.clientY, id: event.pointerId };
 	}
 
@@ -61,6 +74,7 @@
 	data-playfield
 	style:max-width="max(14rem, calc(100cqh - 9rem))"
 	class="board relative mx-auto aspect-square w-full touch-none rounded-[16px_10px_18px_8px] border-3 border-ink bg-khaki p-[2%] shadow-[4px_4px_0_var(--color-ink)] select-none"
+	class:reviving={game.targeting}
 	role="group"
 	aria-label={m.merge_board_label({ size })}
 	onpointerdown={onPointerDown}
@@ -96,6 +110,7 @@
 							class="relative flex size-full items-center justify-center rounded-[12px_7px_10px_8px] border-3 border-ink shadow-[2px_2px_0_var(--color-ink)]"
 							class:pop-in={item.effect === undefined}
 							class:absorbed={item.effect === 'absorbed'}
+							class:cleared={item.effect === 'cleared'}
 							style:background={tokenColor(tierStyle(tier).tile)}
 							role="img"
 							aria-label={m.merge_ship_label({ ship: shipName(tier), level: tier })}
@@ -109,15 +124,6 @@
 							</span>
 						</div>
 					{/key}
-				{:else if game.targeting && item.effect === undefined}
-					<button
-						type="button"
-						class="target flex size-full items-center justify-center rounded-full border-3 border-dashed border-tie-red bg-paper"
-						aria-label={m.merge_mine_remove({ row: item.row + 1, column: item.col + 1 })}
-						onclick={() => game.removeMine({ row: item.row, col: item.col })}
-					>
-						<img src={spriteSrc('mine')} alt="" class="size-4/5" draggable="false" />
-					</button>
 				{:else}
 					<div
 						class="relative flex size-full items-center justify-center"
@@ -125,25 +131,43 @@
 						role="img"
 						aria-label={m.merge_mine_label()}
 					>
-						<img
-							src={spriteSrc('mine')}
-							alt=""
-							class="size-4/5"
-							class:fade={item.effect === 'submarine'}
-							draggable="false"
-						/>
-						{#if item.effect === 'submarine'}
-							<img
-								src={spriteSrc('submarine')}
-								alt=""
-								class="submarine absolute inset-x-0 bottom-0 w-full"
-								draggable="false"
-							/>
-						{/if}
+						<img src={spriteSrc('mine')} alt="" class="size-4/5" draggable="false" />
 					</div>
 				{/if}
 			</div>
 		{/each}
+
+		{#if game.targeting}
+			<!-- One transparent button per cell: tapping picks where the 3×3 revive clears -->
+			<div class="absolute inset-0 z-30">
+				{#each { length: size * size }, index (index)}
+					{@const row = Math.floor(index / size)}
+					{@const col = index % size}
+					<button
+						type="button"
+						class="absolute p-[2%] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+						style:width="{100 / size}%"
+						style:height="{100 / size}%"
+						style:left="{col * (100 / size)}%"
+						style:top="{row * (100 / size)}%"
+						aria-label={m.merge_revive_target({ row: row + 1, column: col + 1 })}
+						onpointerenter={() => (hover = { row, col })}
+						onfocus={() => (hover = { row, col })}
+						onclick={() => game.reviveAt({ row, col })}
+					></button>
+				{/each}
+			</div>
+			{#if reviveArea}
+				<div
+					class="revive-area pointer-events-none absolute z-20 rounded-[10px] border-3 border-dashed border-explosion-yellow bg-explosion-yellow/25"
+					style:width="{reviveArea.cols * (100 / size)}%"
+					style:height="{reviveArea.rows * (100 / size)}%"
+					style:left="{reviveArea.left * (100 / size)}%"
+					style:top="{reviveArea.top * (100 / size)}%"
+					aria-hidden="true"
+				></div>
+			{/if}
+		{/if}
 	</div>
 </div>
 
@@ -167,21 +191,12 @@
 		animation: burst 360ms var(--ease-spring) both;
 	}
 
-	.fade {
-		animation: shrink 260ms ease-in both;
+	.reviving {
+		animation: reviving 1.2s ease-in-out infinite;
 	}
 
-	.submarine {
-		animation: surface 260ms var(--ease-spring) both;
-	}
-
-	.target {
-		animation: wobble 900ms ease-in-out infinite;
-	}
-
-	.target:focus-visible {
-		outline: 3px dashed var(--color-ink);
-		outline-offset: 2px;
+	.revive-area {
+		animation: revive-area 1s ease-in-out infinite;
 	}
 
 	@keyframes shrink {
@@ -217,16 +232,23 @@
 		}
 	}
 
-	@keyframes surface {
-		from {
-			translate: 0 40%;
-			opacity: 0;
+	@keyframes reviving {
+		0%,
+		100% {
+			box-shadow:
+				4px 4px 0 var(--color-ink),
+				0 0 0 0 rgb(255 196 0 / 0.5);
+		}
+		50% {
+			box-shadow:
+				4px 4px 0 var(--color-ink),
+				0 0 0 8px rgb(255 196 0 / 0);
 		}
 	}
 
-	@keyframes wobble {
+	@keyframes revive-area {
 		50% {
-			rotate: 8deg;
+			background-color: rgb(255 196 0 / 0.38);
 		}
 	}
 
@@ -237,9 +259,8 @@
 
 		.absorbed,
 		.cleared,
-		.fade,
-		.submarine,
-		.target {
+		.reviving,
+		.revive-area {
 			animation: none;
 		}
 	}
