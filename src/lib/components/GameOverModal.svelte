@@ -467,7 +467,7 @@
 				{#if !isCareerMode(mode) || revivesLeft > 0}
 					<button
 						type="button"
-						class="btn-chunky text-lg {nearBest ? 'bg-explosion-yellow' : 'bg-khaki'}"
+						class="btn-chunky text-lg revive-pulse {nearBest ? 'bg-explosion-yellow' : 'bg-khaki'}"
 						disabled={reviving}
 						onclick={revive}
 					>
@@ -568,5 +568,15 @@
 			transform: scale(1);
 			opacity: 1;
 		}
+	}
+	.revive-pulse {
+		animation: revive-pulse 1.4s ease-in-out infinite;
+	}
+	@keyframes revive-pulse {
+		0%, 100% { transform: translateY(0) scale(1); box-shadow: 4px 4px 0 var(--color-ink); }
+		50% { transform: translateY(-2px) scale(1.03); box-shadow: 6px 6px 0 var(--color-ink); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.revive-pulse { animation: none; }
 	}
 </style>
