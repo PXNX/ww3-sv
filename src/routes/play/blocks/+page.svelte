@@ -371,6 +371,15 @@
 			</div>
 		{/key}
 	{/if}
+
+	{#if game.perfectClear > 0}
+		{#key game.perfectClear}
+			<div class="perfect-burst pointer-events-none mx-auto mb-2 flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+				<IconSparkles class="size-6" aria-hidden="true" />
+				<span>{m.blocks_perfect_clear()} +250</span>
+			</div>
+		{/key}
+	{/if}
 	{#key game.placement ? `${game.placement.order}-${game.lastLines}-${game.cascade}` : 'idle'}
 		<div class={game.placement && game.lastLines > 0 ? 'board-shake' : ''}>
 			<Grid
@@ -544,5 +553,17 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.combo-burst { animation: none; }
+	}
+	.perfect-burst {
+		animation: perfect-burst 950ms cubic-bezier(0.2, 1.2, 0.35, 1) forwards;
+	}
+	@keyframes perfect-burst {
+		0% { opacity: 0; transform: translateY(10px) scale(0.6) rotate(-6deg); }
+		20% { opacity: 1; transform: translateY(-6px) scale(1.2) rotate(3deg); }
+		45% { opacity: 1; transform: translateY(0) scale(1) rotate(-1deg); }
+		100% { opacity: 0; transform: translateY(-14px) scale(0.98); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.perfect-burst { animation: none; }
 	}
 </style>

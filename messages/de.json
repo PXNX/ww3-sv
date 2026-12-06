@@ -5027,5 +5027,6 @@
 	"admin_mode": "Modus",
 	"admin_time": "Zeit",
 	"admin_users": "Nutzer",
-	"admin_daily_play": "Tägliches Spiel (letzte 30T)"
+	"admin_daily_play": "Tägliches Spiel (letzte 30T)",
+	"blocks_perfect_clear": "Perfekt abgeräumt!"
 }

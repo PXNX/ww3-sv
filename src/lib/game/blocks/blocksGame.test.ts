@@ -176,8 +176,9 @@ describe('Block Puzzle game', () => {
 		expect(game.place(0, 6)).toBe('placed');
 		expect(game.objectivesDone).toBe(1);
 		expect(game.objectivePoints).toBe(120);
-		// Two placed cells, one line, and the objective bonus
-		expect(game.score).toBe(2 + 10 + 120);
+		// Two placed cells, one line, objective bonus, and perfect-clear bonus (board emptied)
+		expect(game.perfectClear).toBe(1);
+		expect(game.score).toBe(2 + 10 + 120 + 250);
 		expect(game.feedback?.objectives.map((objective) => objective.id)).toEqual(['lines']);
 	});
 
@@ -194,7 +195,9 @@ describe('Block Puzzle game', () => {
 		game.tray = [pieceById('line-2-h')!, null, null];
 		game.select(0);
 		expect(game.place(0, 6)).toBe('placed');
-		expect(game.score).toBe(2 + 10);
+		// Line clear + perfect-clear bonus (board emptied)
+		expect(game.perfectClear).toBe(1);
+		expect(game.score).toBe(2 + 10 + 250);
 		expect(game.objectivePoints).toBe(0);
 		game.newGame(12);
 		expect(game.objectives).toEqual([]);
