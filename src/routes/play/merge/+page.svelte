@@ -179,8 +179,9 @@
 			<div class="flex-1" role="status" aria-live="polite">
 				{#key game.noticeKey}
 					{#if game.notices.length > 0}
+						{@const hot = game.notices.some((n) => n.kind === 'combo' || n.kind === 'mines-cleared' || n.kind === 'submarine-earned')}
 						<p
-							class="sticker pop-in px-3 py-1.5 text-sm leading-snug font-bold"
+							class="sticker pop-in px-3 py-1.5 text-sm leading-snug font-bold {hot ? 'notice-hot' : ''}"
 							style:--tilt="1deg"
 						>
 							{game.notices.map(noticeText).join(' ')}
@@ -369,5 +370,17 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.mine-warning { animation: none; }
+	}
+	.notice-hot {
+		background: var(--color-explosion-yellow);
+		animation: notice-hot 500ms cubic-bezier(0.2, 1.2, 0.4, 1);
+	}
+	@keyframes notice-hot {
+		0% { transform: scale(0.92) rotate(-1deg); }
+		60% { transform: scale(1.04) rotate(0.5deg); }
+		100% { transform: scale(1) rotate(0deg); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.notice-hot { animation: none; }
 	}
 </style>
