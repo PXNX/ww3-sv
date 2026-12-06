@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.8 - 2026-12-06
+
+Streak clarity and mine danger cues
+
+### Improved
+#### blocks
+- Animate cascade meter segments and pulse next-clear bonus when a streak is active
+
+#### merge
+- Pulse board border when a mine is imminent
+
 ## v1.9.7 - 2026-12-06
 
 More physical and helpful feedback
