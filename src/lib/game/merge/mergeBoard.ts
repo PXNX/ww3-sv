@@ -17,11 +17,8 @@ export const DEFAULT_SIZE = 5;
 export const MIN_SIZE = 3;
 export const MAX_SIZE = 8;
 export const START_SHIPS = 2;
-export const SUBMARINE_CHARGES = 1;
-/** Merging this many ships in a single move earns another submarine */
-export const SUBMARINE_MERGES = 3;
-/** The most submarines that can be held at once */
-export const MAX_SUBMARINES = 3;
+/** How far around the chosen cell a revival clears; 1 is a 3×3 section */
+export const REVIVE_RADIUS = 1;
 /** A mine is dropped after every MINE_INTERVAL-th board-changing move */
 export const MINE_INTERVAL = 5;
 /** Chance weights for the ship that appears after a move */
@@ -62,7 +59,6 @@ export interface MergeState {
 	/** Number of moves that changed the board */
 	moves: number;
 	highestTier: number;
-	submarines: number;
 	minesDestroyed: number;
 	/** Next tile id; ids stay stable while a tile slides, so the view can animate it */
 	nextId: number;
@@ -106,8 +102,6 @@ export interface MoveOutcome {
 	droppedMine: Position | null;
 	/** Whether this move created at least one Mega-Tanker */
 	createdMegaTanker: boolean;
-	/** Whether this move was a triple merge that earned a submarine */
-	earnedSubmarine: boolean;
 }
 
 /** Points for creating a ship of the given tier: 4 for a Fishing Boat, doubling per tier */
@@ -304,7 +298,6 @@ export function createGame(random: Random, size = DEFAULT_SIZE): MergeState {
 		score: 0,
 		moves: 0,
 		highestTier: highestShipTier(board),
-		submarines: SUBMARINE_CHARGES,
 		minesDestroyed: 0,
 		nextId
 	};
@@ -312,8 +305,7 @@ export function createGame(random: Random, size = DEFAULT_SIZE): MergeState {
 
 /**
  * Plays one move: slide and merge, destroy mines next to merges, score, then (only if the board
- * changed) spawn a new ship and, on every fifth move, drop a mine. Merging three or more ships in
- * one move earns a submarine, up to MAX_SUBMARINES.
+ * changed) spawn a new ship and, on every fifth move, drop a mine.
  */
 export function applyMove(state: MergeState, direction: Direction, random: Random): MoveOutcome {
 	const slid = slide(state.board, direction);
@@ -326,16 +318,13 @@ export function applyMove(state: MergeState, direction: Direction, random: Rando
 			score: scoreMove([], 0),
 			spawned: null,
 			droppedMine: null,
-			createdMegaTanker: false,
-			earnedSubmarine: false
+			createdMegaTanker: false
 		};
 	}
 
 	const cleared = destroyMinesNear(slid.board, slid.merges);
 	const score = scoreMove(slid.merges, cleared.destroyed.length);
 	const moves = state.moves + 1;
-	const earnedSubmarine =
-		slid.merges.length >= SUBMARINE_MERGES && state.submarines < MAX_SUBMARINES;
 	let board = cleared.board;
 	let nextId = state.nextId;
 
@@ -358,7 +347,6 @@ export function applyMove(state: MergeState, direction: Direction, random: Rando
 			score: state.score + score.total,
 			moves,
 			highestTier: Math.max(state.highestTier, highestShipTier(board)),
-			submarines: state.submarines + (earnedSubmarine ? 1 : 0),
 			minesDestroyed: state.minesDestroyed + cleared.destroyed.length,
 			nextId
 		},
@@ -368,8 +356,7 @@ export function applyMove(state: MergeState, direction: Direction, random: Rando
 		score,
 		spawned: spawned && { ...spawned.position, tier: spawned.tier },
 		droppedMine,
-		createdMegaTanker: slid.merges.some((merge) => merge.tier === MAX_TIER),
-		earnedSubmarine
+		createdMegaTanker: slid.merges.some((merge) => merge.tier === MAX_TIER)
 	};
 }
 
@@ -378,25 +365,41 @@ export function canMove(board: Board): boolean {
 	return DIRECTIONS.some((direction) => slide(board, direction).changed);
 }
 
-export function canUseSubmarine(state: MergeState): boolean {
-	return state.submarines > 0 && hasMine(state.board);
+/** The game is over when no slide or merge is possible */
+export function isGameOver(state: MergeState): boolean {
+	return !canMove(state.board);
+}
+
+export interface ClearedSection {
+	state: MergeState;
+	/** The tiles that were removed and where they were, for the burst animation */
+	cleared: (Position & { tile: Tile })[];
 }
 
 /**
- * The game is over when no slide or merge is possible. An unused submarine that could still
- * clear a mine keeps the game alive, since removing the mine opens a cell.
+ * Clears the square section around a chosen cell, used by a revival. The section is clamped to the
+ * board, so picking an edge clears a smaller area; mines in it count as destroyed. Returns null when
+ * the section is empty, so a pointless pick does not spend the revival.
  */
-export function isGameOver(state: MergeState): boolean {
-	return !canMove(state.board) && !canUseSubmarine(state);
-}
-
-/** Uses the submarine charge on the mine at the position; returns null if that is not allowed */
-export function useSubmarine(state: MergeState, position: Position): MergeState | null {
-	if (state.submarines <= 0) return null;
-	if (state.board[position.row]?.[position.col]?.kind !== 'mine') return null;
+export function clearSection(state: MergeState, center: Position): ClearedSection | null {
 	const board = cloneBoard(state.board);
-	board[position.row][position.col] = null;
-	return { ...state, board, submarines: state.submarines - 1 };
+	const cleared: ClearedSection['cleared'] = [];
+	let mines = 0;
+	const top = Math.max(0, center.row - REVIVE_RADIUS);
+	const bottom = Math.min(state.size - 1, center.row + REVIVE_RADIUS);
+	const left = Math.max(0, center.col - REVIVE_RADIUS);
+	const right = Math.min(state.size - 1, center.col + REVIVE_RADIUS);
+	for (let row = top; row <= bottom; row++) {
+		for (let col = left; col <= right; col++) {
+			const tile = board[row]![col];
+			if (!tile) continue;
+			board[row]![col] = null;
+			cleared.push({ tile, row, col });
+			if (tile.kind === 'mine') mines++;
+		}
+	}
+	if (cleared.length === 0) return null;
+	return { state: { ...state, board, minesDestroyed: state.minesDestroyed + mines }, cleared };
 }
 
 function isTile(value: unknown): value is Tile {
@@ -440,8 +443,6 @@ export function isMergeState(value: unknown): value is MergeState {
 		isCount(state.moves) &&
 		isCount(state.highestTier) &&
 		(state.highestTier as number) <= MAX_TIER &&
-		isCount(state.submarines) &&
-		(state.submarines as number) <= MAX_SUBMARINES &&
 		isCount(state.minesDestroyed) &&
 		isCount(state.nextId) &&
 		[...ids].every((id) => id < (state.nextId as number))

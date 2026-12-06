@@ -3,6 +3,7 @@ import { createRandom } from '../random';
 import {
 	applyMove,
 	canMove,
+	clearSection,
 	COMBO_BONUS,
 	createGame,
 	DEFAULT_SIZE,
@@ -11,7 +12,6 @@ import {
 	emptyCells,
 	isGameOver,
 	isMergeState,
-	MAX_SUBMARINES,
 	MAX_TIER,
 	MINE_BONUS,
 	MINE_INTERVAL,
@@ -19,7 +19,6 @@ import {
 	shipValue,
 	slide,
 	spawnShip,
-	useSubmarine,
 	type Board,
 	type Direction,
 	type MergeState
@@ -55,7 +54,6 @@ function stateFrom(rows: string[], overrides: Partial<MergeState> = {}): MergeSt
 		score: 0,
 		moves: 0,
 		highestTier: Math.max(0, ...tiles.map((tile) => (tile.kind === 'ship' ? tile.tier : 0))),
-		submarines: 1,
 		minesDestroyed: 0,
 		nextId: tiles.length + 1,
 		...overrides
@@ -304,45 +302,30 @@ describe('scoring', () => {
 	});
 });
 
-describe('submarine', () => {
-	it('removes the chosen mine and uses up the charge', () => {
-		const state = stateFrom(['M 1 .', '. M .', '. . .']);
-		const next = useSubmarine(state, { row: 1, col: 1 });
-		expect(next).not.toBeNull();
-		expect(show(next!.board)).toEqual(['M 1 .', '. . .', '. . .']);
-		expect(next!.submarines).toBe(0);
-		expect(state.board[1][1]?.kind).toBe('mine');
-		expect(useSubmarine(next!, { row: 0, col: 0 })).toBeNull();
+describe('revival', () => {
+	it('clears the 3×3 section around the chosen cell', () => {
+		const state = stateFrom(['1 2 3 4', '2 3 4 1', '3 4 1 2', '4 1 2 3']);
+		const result = clearSection(state, { row: 1, col: 1 })!;
+		expect(result.cleared).toHaveLength(9);
+		expect(show(result.state.board)).toEqual(['. . . 4', '. . . 1', '. . . 2', '4 1 2 3']);
+		// The original board is untouched
+		expect(state.board[1][1]?.kind).toBe('ship');
 	});
 
-	it('only targets mines', () => {
-		const state = stateFrom(['M 1 .', '. . .', '. . .']);
-		expect(useSubmarine(state, { row: 0, col: 1 })).toBeNull();
-		expect(useSubmarine(state, { row: 0, col: 2 })).toBeNull();
-		expect(useSubmarine(state, { row: 5, col: 5 })).toBeNull();
+	it('clamps to the board at an edge', () => {
+		const state = stateFrom(['1 2 3', '2 3 4', '3 4 1']);
+		const result = clearSection(state, { row: 0, col: 0 })!;
+		expect(result.cleared).toHaveLength(4);
+		expect(show(result.state.board)).toEqual(['. . 3', '. . 4', '3 4 1']);
 	});
 
-	it('is earned by merging three ships in one move', () => {
-		const state = stateFrom(['1 1 .', '2 2 .', '3 3 .'], { submarines: 0 });
-		const outcome = applyMove(state, 'left', createRandom(20));
-		expect(outcome.merges).toHaveLength(3);
-		expect(outcome.earnedSubmarine).toBe(true);
-		expect(outcome.state.submarines).toBe(1);
-	});
-
-	it('is not earned by fewer than three merges', () => {
-		const state = stateFrom(['1 1 .', '2 2 .', '. . .'], { submarines: 0 });
-		const outcome = applyMove(state, 'left', createRandom(21));
-		expect(outcome.merges).toHaveLength(2);
-		expect(outcome.earnedSubmarine).toBe(false);
-		expect(outcome.state.submarines).toBe(0);
-	});
-
-	it('is not earned beyond the most that can be held', () => {
-		const state = stateFrom(['1 1 .', '2 2 .', '3 3 .'], { submarines: MAX_SUBMARINES });
-		const outcome = applyMove(state, 'left', createRandom(22));
-		expect(outcome.earnedSubmarine).toBe(false);
-		expect(outcome.state.submarines).toBe(MAX_SUBMARINES);
+	it('counts cleared mines as destroyed and keeps empty picks free', () => {
+		const state = stateFrom(['M . 1', '. . .', '1 . M']);
+		const result = clearSection(state, { row: 1, col: 1 })!;
+		expect(result.cleared).toHaveLength(4);
+		expect(result.state.minesDestroyed).toBe(2);
+		expect(show(result.state.board)).toEqual(['. . .', '. . .', '. . .']);
+		expect(clearSection(stateFrom(['1 . .', '. . .', '. . .']), { row: 2, col: 2 })).toBeNull();
 	});
 });
 
@@ -363,14 +346,7 @@ describe('game over', () => {
 	it('is reached when mines wall off the only empty cells', () => {
 		const walled = ['1 M .', '2 3 M', '4 5 6'];
 		expect(emptyCells(parse(walled))).toHaveLength(1);
-		expect(isGameOver(stateFrom(walled, { submarines: 0 }))).toBe(true);
-	});
-
-	it('waits while the submarine could still clear a mine', () => {
-		const full = ['1 2 3', '2 M 1', '3 1 2'];
-		expect(canMove(parse(full))).toBe(false);
-		expect(isGameOver(stateFrom(full, { submarines: 1 }))).toBe(false);
-		expect(isGameOver(stateFrom(full, { submarines: 0 }))).toBe(true);
+		expect(isGameOver(stateFrom(walled))).toBe(true);
 	});
 
 	it('does not count two Mega-Tankers side by side as a possible merge', () => {
@@ -380,13 +356,13 @@ describe('game over', () => {
 });
 
 describe('new games', () => {
-	it('start with two ships on a five by five board and one submarine', () => {
+	it('start with two ships on a five by five board', () => {
 		const state = createGame(createRandom(12));
 		expect(state.size).toBe(DEFAULT_SIZE);
 		expect(state.board).toHaveLength(DEFAULT_SIZE);
 		expect(state.board.every((row) => row.length === DEFAULT_SIZE)).toBe(true);
 		expect(tileCount(state.board)).toBe(2);
-		expect(state).toMatchObject({ score: 0, moves: 0, submarines: 1, minesDestroyed: 0 });
+		expect(state).toMatchObject({ score: 0, moves: 0, minesDestroyed: 0 });
 		expect(isGameOver(state)).toBe(false);
 	});
 
@@ -413,7 +389,6 @@ describe('saved games', () => {
 			{ ...valid, size: 2 },
 			{ ...valid, board: valid.board.slice(1) },
 			{ ...valid, score: -1 },
-			{ ...valid, submarines: MAX_SUBMARINES + 1 },
 			{ ...valid, nextId: 2 },
 			{ ...valid, board: parse(['1 9 .', '. . .', '. . .']) },
 			{
