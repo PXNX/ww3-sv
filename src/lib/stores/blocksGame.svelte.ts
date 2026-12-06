@@ -281,7 +281,7 @@ export class BlocksGame {
 			id: ++this.#placementId,
 			cells: result.placed,
 			kind: piece.kind,
-			points: move.placementPoints
+			points: move.linePoints > 0 ? move.points - move.linePoints : move.points
 		};
 		if (lines > 0) {
 			// Bigger clears and longer streaks ring out with more notes
