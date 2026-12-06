@@ -6,6 +6,18 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.4 - 2026-12-06
+
+More tactile gameplay feedback
+
+### Improved
+#### merge
+- Make mine-clear burst animation more explosive and satisfying
+- Pulse the next-mine countdown in red when a mine is imminent
+
+#### blocks
+- Animate selected tray piece with a gentle bob for clearer selection feedback
+
 ## v1.9.3 - 2026-12-06
 
 Perfect clears, sharing, and play-time shortcut
