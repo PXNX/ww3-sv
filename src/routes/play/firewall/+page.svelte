@@ -321,7 +321,7 @@
 				<span>{MAX_SUSPICION}%</span>
 			</div>
 			<div class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15" role="meter" aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })} aria-valuemin={0} aria-valuemax={MAX_SUSPICION} aria-valuenow={Math.round(game.suspicion)}>
-				<div class="h-full bg-tie-red transition-[width]" class:animate-pulse={game.suspicion > 70 && game.suspicion < 85} class:danger-glow={game.suspicion >= 85} style:width="{game.suspicion}%"></div>
+				<div class="h-full transition-[width] {game.suspicion >= 70 ? 'bg-tie-red' : 'bg-[#39d98a]'}" class:animate-pulse={game.suspicion > 70 && game.suspicion < 85} class:danger-glow={game.suspicion >= 85} style:width="{game.suspicion}%"></div>
 			</div>
 		</div>
 
