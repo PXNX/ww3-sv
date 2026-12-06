@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.12 - 2026-12-06
+
+More tactile feedback
+
+### Improved
+#### whack
+- Show a floating -1 pop when a life is lost
+
+#### blocks
+- Animate newly dealt tray pieces with a springy drop-in
+
 ## v1.9.11 - 2026-12-06
 
 Live best-run and proxy feedback
