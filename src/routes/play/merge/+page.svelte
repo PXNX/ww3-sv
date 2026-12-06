@@ -250,7 +250,7 @@
 						class="sticker pop-in flex flex-col items-center gap-2 p-4 text-center"
 						style:--tilt="-2deg"
 					>
-						<MergeShip tier={MAX_TIER} class="w-28" />
+						<div class="mega-ship"><MergeShip tier={MAX_TIER} class="w-28" /></div>
 						<h2 class="text-2xl font-bold">{m.merge_mega_title()}</h2>
 						<p class="leading-snug">{m.merge_mega_message({ characterName })}</p>
 						<button
@@ -382,5 +382,18 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.notice-hot { animation: none; }
+	}
+	.mega-ship {
+		animation: mega-ship 1.2s ease-in-out infinite;
+		filter: drop-shadow(0 8px 10px rgba(0,0,0,0.25));
+	}
+	@keyframes mega-ship {
+		0%, 100% { transform: translateY(0) rotate(-2deg) scale(1); }
+		25% { transform: translateY(-8px) rotate(2deg) scale(1.04); }
+		50% { transform: translateY(-2px) rotate(-1deg) scale(1.01); }
+		75% { transform: translateY(-10px) rotate(1.5deg) scale(1.05); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mega-ship { animation: none; }
 	}
 </style>
