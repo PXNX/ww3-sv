@@ -34,14 +34,14 @@
 	style:max-width="max(15rem, min(34rem, calc((100cqh - 6rem) * 0.73)))"
 	aria-label={m.blocks_tray_label()}
 >
-	{#each tray as piece, index (index)}
+	{#each tray as piece, index (piece ? `${index}-${piece.id}-${piece.rotation}` : `empty-${index}`)}
 		<li class="flex">
 			{#if piece}
 				{@const isSelected = selected === index}
 				{@const fitsBoard = fits[index]}
 				<button
 					type="button"
-					class="sticker sticker-interactive relative flex aspect-square w-full touch-none items-center justify-center p-1.5 select-none [-webkit-touch-callout:none] sm:p-2 {isSelected
+					class="sticker sticker-interactive tray-drop relative flex aspect-square w-full touch-none items-center justify-center p-1.5 select-none [-webkit-touch-callout:none] sm:p-2 {isSelected
 						? '-translate-y-1.5 bg-explosion-yellow outline-3 outline-offset-3 outline-tie-red outline-dashed selected-bob'
 						: ''} {fitsBoard ? '' : 'opacity-60'}"
 					style:--tilt="{isSelected ? 0 : TILTS[index % TILTS.length]}deg"
@@ -97,7 +97,7 @@
 </ul>
 
 <style>
-	.selected-bob {
+	.tray-drop.selected-bob {
 		animation: selected-bob 900ms ease-in-out infinite;
 	}
 	@keyframes selected-bob {
@@ -115,5 +115,14 @@
 	@media (prefers-reduced-motion: reduce) {
 		.selected-bob { animation: none; }
 		.no-room-badge { animation: none; }
+		.tray-drop { animation: none; }
+	}
+	.tray-drop {
+		animation: tray-drop 360ms cubic-bezier(0.2, 1.25, 0.45, 1) both;
+	}
+	@keyframes tray-drop {
+		0% { opacity: 0; transform: translateY(10px) scale(0.88) rotate(-3deg); }
+		60% { opacity: 1; transform: translateY(-3px) scale(1.03) rotate(1deg); }
+		100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
 	}
 </style>
