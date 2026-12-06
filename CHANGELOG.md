@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.7 - 2026-12-06
+
+More physical and helpful feedback
+
+### Improved
+#### blocks
+- Add a small landing settle bounce on non-clearing piece placements
+
+#### firewall
+- Pulse the wait action when suspicion is high to suggest the safe move
+
 ## v1.9.6 - 2026-12-06
 
 Hot streaks and mega celebration
