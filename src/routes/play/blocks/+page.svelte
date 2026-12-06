@@ -304,14 +304,15 @@
 				<span class="flex gap-0.5" aria-hidden="true">
 					{#each [1, 2, 3] as tier (tier)}
 						<span
-							class="h-1.5 w-4 rounded-[2px] border border-ink"
+							class="h-1.5 w-4 rounded-[2px] border border-ink transition-all"
 							class:bg-explosion-yellow={game.cascade >= tier}
 							class:bg-khaki={game.cascade < tier}
+							class:cascade-lit={game.cascade >= tier}
 						></span>
 					{/each}
 				</span>
 				{#if game.nextCascadePoints > 0}
-					<span class="ms-auto text-tie-red">
+					<span class="ms-auto text-tie-red cascade-bonus">
 						{m.blocks_cascade_bonus({ points: game.nextCascadePoints })}
 					</span>
 				{/if}
@@ -577,5 +578,24 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		:global(.board-settle) { animation: none; }
+	}
+	.cascade-lit {
+		box-shadow: 0 0 6px rgba(245, 200, 58, 0.8);
+		animation: cascade-lit 700ms cubic-bezier(0.2, 1.2, 0.4, 1);
+	}
+	@keyframes cascade-lit {
+		0% { transform: scaleY(0.5) scaleX(0.8); }
+		50% { transform: scaleY(1.4) scaleX(1.05); }
+		100% { transform: scaleY(1) scaleX(1); }
+	}
+	.cascade-bonus {
+		animation: cascade-bonus 900ms ease-in-out infinite alternate;
+	}
+	@keyframes cascade-bonus {
+		from { opacity: 0.75; transform: translateX(0); }
+		to { opacity: 1; transform: translateX(-2px); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.cascade-lit, .cascade-bonus { animation: none; }
 	}
 </style>
