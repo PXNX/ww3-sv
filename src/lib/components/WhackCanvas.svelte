@@ -166,6 +166,9 @@
 				<div
 					class="hurt pointer-events-none absolute inset-0 rounded-[14px_8px_16px_10px] border-8 border-tie-red"
 				></div>
+				<div class="hurt-pop pointer-events-none absolute left-1/2 top-[18%] z-20 -translate-x-1/2 rounded-full border-2 border-ink bg-tie-red px-3 py-1 font-display text-xl font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]">
+					-1
+				</div>
 			{/if}
 		{/key}
 
@@ -245,8 +248,17 @@
 		.hurt {
 			animation-duration: 1ms;
 		}
+		.hurt-pop { animation: none; }
 	}
 
+	.hurt-pop {
+		animation: hurt-pop 700ms cubic-bezier(0.2, 1.2, 0.4, 1) forwards;
+	}
+	@keyframes hurt-pop {
+		0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+		20% { opacity: 1; transform: translate(-50%, -8px) scale(1.15); }
+		100% { opacity: 0; transform: translate(-50%, -42px) scale(0.95); }
+	}
 	.start-pulse {
 		animation: start-pulse 1.8s ease-in-out infinite;
 	}
