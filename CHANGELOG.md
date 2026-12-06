@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.11 - 2026-12-06
+
+Live best-run and proxy feedback
+
+### Improved
+#### merge
+- Show a New best badge during a run when score passes the previous best
+
+#### firewall
+- Add a distinct blue flash when a proxy is spent for a successful delivery
+
 ## v1.9.10 - 2026-12-06
 
 Clearer danger and blocked-piece feedback
