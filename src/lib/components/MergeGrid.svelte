@@ -164,7 +164,7 @@
 	}
 
 	.cleared {
-		animation: burst 260ms var(--ease-spring) both;
+		animation: burst 360ms var(--ease-spring) both;
 	}
 
 	.fade {
@@ -195,12 +195,25 @@
 	}
 
 	@keyframes burst {
-		40% {
-			scale: 1.35;
+		0% {
+			scale: 1;
+			opacity: 1;
+			rotate: 0deg;
+		}
+		30% {
+			scale: 1.5;
+			opacity: 1;
+			rotate: -8deg;
+		}
+		60% {
+			scale: 1.15;
+			opacity: 0.7;
+			rotate: 10deg;
 		}
 		to {
-			scale: 0.2;
+			scale: 0.1;
 			opacity: 0;
+			rotate: 18deg;
 		}
 	}
 
