@@ -312,7 +312,7 @@
 				<span>{MAX_SUSPICION}%</span>
 			</div>
 			<div class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15" role="meter" aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })} aria-valuemin={0} aria-valuemax={MAX_SUSPICION} aria-valuenow={Math.round(game.suspicion)}>
-				<div class="h-full bg-tie-red transition-[width]" class:animate-pulse={game.suspicion > 70} style:width="{game.suspicion}%"></div>
+				<div class="h-full bg-tie-red transition-[width]" class:animate-pulse={game.suspicion > 70 && game.suspicion < 85} class:danger-glow={game.suspicion >= 85} style:width="{game.suspicion}%"></div>
 			</div>
 		</div>
 
@@ -453,7 +453,7 @@
 		100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop { animation: none; }
+		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop, .danger-glow { animation: none; }
 	}
 	.streak-pop {
 		animation: streak-pop 700ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
@@ -463,5 +463,13 @@
 		25% { opacity: 1; transform: translate(-50%, -6px) scale(1.12); }
 		55% { transform: translate(-50%, 2px) scale(0.96); }
 		100% { opacity: 0.95; transform: translate(-50%, 0) scale(1); }
+	}
+	.danger-glow {
+		animation: danger-glow 600ms ease-in-out infinite;
+		box-shadow: 0 0 10px rgba(196, 58, 49, 0.9);
+	}
+	@keyframes danger-glow {
+		0%, 100% { filter: brightness(1); transform: scaleY(1); }
+		50% { filter: brightness(1.35); transform: scaleY(1.2); }
 	}
 </style>
