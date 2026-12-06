@@ -313,7 +313,7 @@
 					<span dir="auto" class="pop-in delivered-pop {game.delivered >= QUOTA ? 'quota-met' : ''}" style:color={game.delivered >= QUOTA ? '#1f9d55' : undefined}>{m.firewall_delivered({ count: game.delivered, quota: QUOTA })}</span>
 				{/key}
 				{#key game.proxies}
-					<span dir="auto" class="pop-in">{m.firewall_proxies({ count: game.proxies })}</span>
+					<span dir="auto" class="pop-in proxies-pop">{m.firewall_proxies({ count: game.proxies })}</span>
 				{/key}
 			</div>
 			<div class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums">
@@ -516,6 +516,9 @@
 	@media (prefers-reduced-motion: reduce) {
 		.wait-pulse { animation: none; }
 	}
+	.proxies-pop {
+		animation: delivered-pop 500ms cubic-bezier(0.2, 1.3, 0.4, 1);
+	}
 	.delivered-pop {
 		animation: delivered-pop 500ms cubic-bezier(0.2, 1.3, 0.4, 1);
 	}
@@ -525,6 +528,6 @@
 		100% { transform: scale(1); filter: brightness(1); }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.delivered-pop { animation: none; }
+		.delivered-pop, .proxies-pop { animation: none; }
 	}
 </style>
