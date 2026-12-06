@@ -41,7 +41,8 @@
 	let showTutorial = $state(false);
 	onMount(() => {
 		showTutorial = firstPlay('blocks');
-		if (import.meta.env.DEV) (window as unknown as { __ww3_blocks?: BlocksGame }).__ww3_blocks = game;
+		if (import.meta.env.DEV)
+			(window as unknown as { __ww3_blocks?: BlocksGame }).__ww3_blocks = game;
 	});
 
 	let gridRef: Grid | undefined = $state();
@@ -49,9 +50,6 @@
 	/** A short hint after a tap that did nothing; the id replays the pop-in */
 	let notice = $state<{ text: string; id: number } | null>(null);
 	let noticeId = 0;
-	let scorePop = $state<{ points: number; id: number } | null>(null);
-	let scorePopId = 0;
-	let prevScore = game.score;
 
 	const preview = $derived(aim && game.selectedPiece ? game.preview(aim.row, aim.col) : null);
 
@@ -76,6 +74,8 @@
 		/** Where on the piece it was grabbed, as a share of its width and height */
 		grabX: number;
 		grabY: number;
+		/** Width of the tray art in pixels, so the drag can grow out of it without a jump */
+		trayWidth: number;
 		/** Which piece was selected before the press, to go back to on a cancel */
 		selectedBefore: number | null;
 	} | null = null;
@@ -88,10 +88,12 @@
 		gap: number;
 		grabX: number;
 		grabY: number;
+		/** Scale the ghost starts at, so it matches the tray piece it was picked up from */
+		pickup: number;
 	} | null>(null);
 	let dragEndedAt = 0;
 
-	/** The board cell the dragged piece's top-left corner is closest to, or null when it is off the board */
+	/** The board cell the dragged piece's top-left corner snaps to, or null when it is off the board */
 	function aimFor(current: NonNullable<typeof drag>) {
 		const board = gridRef?.metrics();
 		if (!board) return null;
@@ -107,9 +109,11 @@
 			current.y + height > board.top + margin &&
 			current.y < board.top + board.height - margin;
 		if (!overlaps) return null;
+		const size = game.board.size;
+		// Clamp to the board so a piece near an edge stays fully on it instead of falling off
 		return {
-			col: Math.round((current.x - board.left) / pitch),
-			row: Math.round((current.y - board.top) / pitch)
+			col: clamp(Math.round((current.x - board.left) / pitch), 0, size - piece.width),
+			row: clamp(Math.round((current.y - board.top) / pitch), 0, size - piece.height)
 		};
 	}
 
@@ -121,7 +125,18 @@
 			// Select without toggling: dragging a piece that was already tapped must keep it selected
 			if (game.selected !== index) game.select(index);
 			notice = null;
-			drag = { piece, x: session.position.x, y: session.position.y, cell, gap, grabX, grabY };
+			const width = piece.width * (cell + gap) - gap;
+			const art = pending.trayWidth;
+			drag = {
+				piece,
+				x: session.position.x,
+				y: session.position.y,
+				cell,
+				gap,
+				grabX,
+				grabY,
+				pickup: clamp(art / Math.max(width, 1), 0.2, 1)
+			};
 			aim = aimFor(drag);
 		},
 		onMove: (session) => {
@@ -133,8 +148,8 @@
 			if (!drag) return;
 			const target = aimFor({ ...drag, x: session.position.x, y: session.position.y });
 			stopDrag();
+			// Dropping off the board leaves the piece selected, so it can simply be tried again
 			if (target) place(target.row, target.col);
-			else game.select(null);
 		},
 		onCancel: () => {
 			const selectedBefore = pending?.selectedBefore ?? null;
@@ -160,7 +175,16 @@
 		const gap = board?.gap ?? 3;
 		const grabX = art ? clamp((event.clientX - art.left) / Math.max(art.width, 1), 0, 1) : 0.5;
 		const grabY = art ? clamp((event.clientY - art.top) / Math.max(art.height, 1), 0, 1) : 0.5;
-		const pickup = { index, piece, cell, gap, grabX, grabY, selectedBefore: game.selected };
+		const pickup = {
+			index,
+			piece,
+			cell,
+			gap,
+			grabX,
+			grabY,
+			trayWidth: art?.width ?? 0,
+			selectedBefore: game.selected
+		};
 		// The board-sized piece sits with the same point under the pointer as the tray piece had
 		const width = piece.width * (cell + gap) - gap;
 		const height = piece.height * (cell + gap) - gap;
@@ -180,14 +204,6 @@
 		danger: 'sweating',
 		neutral: 'idle'
 	};
-
-	$effect(() => {
-		const s = game.score;
-		if (s > prevScore) {
-			scorePop = { points: s - prevScore, id: ++scorePopId };
-		}
-		prevScore = s;
-	});
 
 	function place(row: number, col: number) {
 		const outcome = game.place(row, col);
@@ -291,7 +307,9 @@
 							</span>
 						{/if}
 						{#if game.feedback.cascade > 1}
-							<span class="pop-in -rotate-1 rounded-md border-2 border-ink bg-tie-red px-1.5 text-paper">
+							<span
+								class="pop-in -rotate-1 rounded-md border-2 border-ink bg-tie-red px-1.5 text-paper"
+							>
 								{m.blocks_cascade_label()} x{game.feedback.cascade}
 							</span>
 						{/if}
@@ -323,7 +341,7 @@
 					{/each}
 				</span>
 				{#if game.nextCascadePoints > 0}
-					<span class="ms-auto text-tie-red cascade-bonus">
+					<span class="cascade-bonus ms-auto text-tie-red">
 						{m.blocks_cascade_bonus({ points: game.nextCascadePoints })}
 					</span>
 				{/if}
@@ -371,7 +389,10 @@
 		<div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1">
 			{#if game.revived > 0}
 				{#key game.revived}
-					<div class="revive-banner flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+					<div
+						class="revive-banner flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
+						dir="auto"
+					>
 						<IconCollision class="size-6" aria-hidden="true" />
 						<span>{m.gameover_revive()}!</span>
 					</div>
@@ -379,8 +400,10 @@
 			{/if}
 
 			{#if game.placement && (game.lastLines >= 2 || game.cascade >= 2)}
-				{#key `${game.placement.order}-${game.cascade}-${game.lastLines}`}
-					<div class="combo-burst flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-explosion-yellow px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]">
+				{#key `${game.placement.id}-${game.cascade}-${game.lastLines}`}
+					<div
+						class="combo-burst flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-explosion-yellow px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					>
 						<IconSparkles class="size-6" aria-hidden="true" />
 						<span>{game.cascade >= 2 ? `x${game.cascade}` : `+${game.lastLines}`}</span>
 					</div>
@@ -389,20 +412,24 @@
 
 			{#if game.perfectClear > 0}
 				{#key game.perfectClear}
-					<div class="perfect-burst flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+					<div
+						class="perfect-burst flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]"
+						dir="auto"
+					>
 						<IconSparkles class="size-6" aria-hidden="true" />
 						<span>{m.blocks_perfect_clear()} +250</span>
 					</div>
 				{/key}
 			{/if}
 		</div>
-		{#key game.placement ? `${game.placement.order}-${game.lastLines}-${game.cascade}` : 'idle'}
-			<div class="relative {game.placement && game.lastLines > 0 ? 'board-shake' : game.placement ? 'board-settle' : ''}">
-				{#if scorePop}
-					{#key scorePop.id}
-						<div class="blocks-score-pop pointer-events-none absolute bottom-1 left-1/2 z-20 -translate-x-1/2 font-display text-2xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]">+{scorePop.points}</div>
-					{/key}
-				{/if}
+		{#key game.placement ? `${game.placement.id}-${game.lastLines}-${game.cascade}` : 'idle'}
+			<div
+				class="relative {game.placement && game.lastLines > 0
+					? 'board-shake'
+					: game.placement
+						? 'board-settle'
+						: ''}"
+			>
 				<Grid
 					bind:this={gridRef}
 					board={game.board}
@@ -442,6 +469,7 @@
 			data-playfield
 			class="blocks-drag-piece grid opacity-80 drop-shadow-[3px_5px_0_rgb(0_0_0_/_0.35)]"
 			style:transform-origin="{drag.grabX * 100}% {drag.grabY * 100}%"
+			style:--pickup={drag.pickup}
 			style:gap="{drag.gap}px"
 			style:grid-template-columns="repeat({drag.piece.width}, {drag.cell}px)"
 			style:grid-template-rows="repeat({drag.piece.height}, {drag.cell}px)"
@@ -528,14 +556,23 @@
 		animation: revive-banner 1.2s ease-out forwards;
 	}
 	@keyframes revive-banner {
-		0% { opacity: 0; transform: translateY(-10px) scale(0.8); }
-		20% { opacity: 1; transform: translateY(0) scale(1.06); }
-		100% { opacity: 0; transform: translateY(-18px) scale(1); }
+		0% {
+			opacity: 0;
+			transform: translateY(-10px) scale(0.8);
+		}
+		20% {
+			opacity: 1;
+			transform: translateY(0) scale(1.06);
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-18px) scale(1);
+		}
 	}
 	/* The piece grows from the tray to board size when it is picked up */
 	@keyframes blocks-drag-pickup {
 		from {
-			scale: 0.55;
+			scale: var(--pickup, 0.55);
 		}
 		to {
 			scale: 1;
@@ -555,79 +592,134 @@
 		animation: board-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
 	}
 	@keyframes board-shake {
-		0%, 100% { transform: translate(0, 0) rotate(0deg); }
-		20% { transform: translate(-4px, 1px) rotate(-0.6deg); }
-		40% { transform: translate(4px, -1px) rotate(0.6deg); }
-		60% { transform: translate(-3px, 1px) rotate(-0.35deg); }
-		80% { transform: translate(2px, 0) rotate(0.2deg); }
+		0%,
+		100% {
+			transform: translate(0, 0) rotate(0deg);
+		}
+		20% {
+			transform: translate(-4px, 1px) rotate(-0.6deg);
+		}
+		40% {
+			transform: translate(4px, -1px) rotate(0.6deg);
+		}
+		60% {
+			transform: translate(-3px, 1px) rotate(-0.35deg);
+		}
+		80% {
+			transform: translate(2px, 0) rotate(0.2deg);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		:global(.board-shake) { animation: none; }
+		:global(.board-shake) {
+			animation: none;
+		}
 	}
 	.combo-burst {
 		animation: combo-burst 700ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
 	}
 	@keyframes combo-burst {
-		0% { opacity: 0; transform: translateY(8px) scale(0.7) rotate(-4deg); }
-		25% { opacity: 1; transform: translateY(-4px) scale(1.15) rotate(2deg); }
-		60% { opacity: 1; transform: translateY(0) scale(1); }
-		100% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+		0% {
+			opacity: 0;
+			transform: translateY(8px) scale(0.7) rotate(-4deg);
+		}
+		25% {
+			opacity: 1;
+			transform: translateY(-4px) scale(1.15) rotate(2deg);
+		}
+		60% {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-10px) scale(0.96);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.combo-burst { animation: none; }
+		.combo-burst {
+			animation: none;
+		}
 	}
 	.perfect-burst {
 		animation: perfect-burst 950ms cubic-bezier(0.2, 1.2, 0.35, 1) forwards;
 	}
 	@keyframes perfect-burst {
-		0% { opacity: 0; transform: translateY(10px) scale(0.6) rotate(-6deg); }
-		20% { opacity: 1; transform: translateY(-6px) scale(1.2) rotate(3deg); }
-		45% { opacity: 1; transform: translateY(0) scale(1) rotate(-1deg); }
-		100% { opacity: 0; transform: translateY(-14px) scale(0.98); }
+		0% {
+			opacity: 0;
+			transform: translateY(10px) scale(0.6) rotate(-6deg);
+		}
+		20% {
+			opacity: 1;
+			transform: translateY(-6px) scale(1.2) rotate(3deg);
+		}
+		45% {
+			opacity: 1;
+			transform: translateY(0) scale(1) rotate(-1deg);
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-14px) scale(0.98);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.perfect-burst { animation: none; }
+		.perfect-burst {
+			animation: none;
+		}
 	}
 	:global(.board-settle) {
 		animation: board-settle 220ms cubic-bezier(0.2, 0.9, 0.35, 1.2);
 	}
 	@keyframes board-settle {
-		0% { transform: translateY(0) scale(1); }
-		35% { transform: translateY(2px) scale(0.995, 0.985); }
-		65% { transform: translateY(-2px) scale(1.003, 1.01); }
-		100% { transform: translateY(0) scale(1); }
+		0% {
+			transform: translateY(0) scale(1);
+		}
+		35% {
+			transform: translateY(2px) scale(0.995, 0.985);
+		}
+		65% {
+			transform: translateY(-2px) scale(1.003, 1.01);
+		}
+		100% {
+			transform: translateY(0) scale(1);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		:global(.board-settle) { animation: none; }
+		:global(.board-settle) {
+			animation: none;
+		}
 	}
 	.cascade-lit {
 		box-shadow: 0 0 6px rgba(245, 200, 58, 0.8);
 		animation: cascade-lit 700ms cubic-bezier(0.2, 1.2, 0.4, 1);
 	}
 	@keyframes cascade-lit {
-		0% { transform: scaleY(0.5) scaleX(0.8); }
-		50% { transform: scaleY(1.4) scaleX(1.05); }
-		100% { transform: scaleY(1) scaleX(1); }
+		0% {
+			transform: scaleY(0.5) scaleX(0.8);
+		}
+		50% {
+			transform: scaleY(1.4) scaleX(1.05);
+		}
+		100% {
+			transform: scaleY(1) scaleX(1);
+		}
 	}
 	.cascade-bonus {
 		animation: cascade-bonus 900ms ease-in-out infinite alternate;
 	}
 	@keyframes cascade-bonus {
-		from { opacity: 0.75; transform: translateX(0); }
-		to { opacity: 1; transform: translateX(-2px); }
+		from {
+			opacity: 0.75;
+			transform: translateX(0);
+		}
+		to {
+			opacity: 1;
+			transform: translateX(-2px);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.cascade-lit, .cascade-bonus { animation: none; }
-	}
-	.blocks-score-pop {
-		animation: blocks-score-pop 850ms cubic-bezier(0.2, 1.2, 0.4, 1) forwards;
-	}
-	@keyframes blocks-score-pop {
-		0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
-		20% { opacity: 1; transform: translate(-50%, -8px) scale(1.12); }
-		100% { opacity: 0; transform: translate(-50%, -42px) scale(1); }
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.blocks-score-pop { animation: none; }
+		.cascade-lit,
+		.cascade-bonus {
+			animation: none;
+		}
 	}
 </style>
