@@ -327,7 +327,7 @@
 
 		{#if game.status === 'playing' && game.crate}
 			{#key game.crate}
-			<div class="sticker pop-in rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard)">
+			<div class="sticker pop-in rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard) {game.crate.heat >= 12 ? 'crate-hot' : ''}">
 				<p class="text-lg leading-snug font-bold" dir="auto">
 					{m.firewall_crate({ kind: kindText[game.crate.kind](), count: game.crate.size, value: game.crate.points, heat: game.crate.heat })}
 				</p>
@@ -529,5 +529,16 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.delivered-pop, .proxies-pop { animation: none; }
+	}
+	.crate-hot {
+		border-color: var(--color-tie-red);
+		animation: crate-hot 1.1s ease-in-out infinite;
+	}
+	@keyframes crate-hot {
+		0%, 100% { box-shadow: var(--shadow-hard); }
+		50% { box-shadow: 4px 4px 0 var(--color-ink), 0 0 0 3px rgba(229,72,77,0.2); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.crate-hot { animation: none; }
 	}
 </style>
