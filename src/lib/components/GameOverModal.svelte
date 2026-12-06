@@ -536,7 +536,7 @@
 			</div>
 
 			<!-- A run from a chat's game message is already on that chat's leaderboard -->
-			{#if isNewBest && !groupGame && !terminal}
+			{#if !groupGame && !terminal && score > 0}
 				<ShareButton {modeName} {score} {drawBoard} />
 			{/if}
 		</div>
