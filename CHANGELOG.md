@@ -6,6 +6,20 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.5 - 2026-12-06
+
+Clearer feedback across runs
+
+### Improved
+#### firewall
+- Flash green on successful delivery (and red on bust) for clearer run feedback
+
+#### merge
+- Highlight combo/clear/submarine notices with a warm burst animation
+
+#### ui
+- Pulse revive button on game over to make recovery action more visible
+
 ## v1.9.4 - 2026-12-06
 
 More tactile gameplay feedback
