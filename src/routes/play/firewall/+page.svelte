@@ -445,12 +445,13 @@
 		100% { transform: scale(1); }
 	}
 	.float-score {
-		animation: float-score 900ms ease-out forwards;
+		animation: float-score 950ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
 	}
 	@keyframes float-score {
-		0% { opacity: 0; transform: translate(-50%, 0) scale(0.7); }
-		20% { opacity: 1; transform: translate(-50%, -10px) scale(1.05); }
-		100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
+		0% { opacity: 0; transform: translate(-50%, 14px) scale(0.7) rotate(-6deg); }
+		18% { opacity: 1; transform: translate(-50%, -22px) scale(1.18) rotate(3deg); }
+		40% { opacity: 1; transform: translate(-50%, -34px) scale(1) rotate(-2deg); }
+		100% { opacity: 0; transform: translate(-50%, -76px) scale(0.96) rotate(0deg); }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.fx-shake, .fx-pop, .jacket-float, .possessed-jensen, .speech-bubble, .float-score, .streak-pop, .danger-glow { animation: none; }
