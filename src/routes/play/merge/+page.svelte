@@ -191,7 +191,7 @@
 		</div>
 
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<span class="font-display text-sm font-bold">
+			<span class="font-display text-sm font-bold" class:mine-warning={game.movesUntilMine <= 1}>
 				{m.merge_next_mine({ count: game.movesUntilMine })}
 			</span>
 			{#if game.state.submarines === 0}
@@ -358,5 +358,16 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.sub-ready { animation: none; }
+	}
+	.mine-warning {
+		color: var(--color-tie-red);
+		animation: mine-warning 700ms ease-in-out infinite;
+	}
+	@keyframes mine-warning {
+		0%, 100% { transform: scale(1); opacity: 1; }
+		50% { transform: scale(1.06); opacity: 0.75; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mine-warning { animation: none; }
 	}
 </style>
