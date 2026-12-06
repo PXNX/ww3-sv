@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.15 - 2026-12-06
+
+More guidance cues
+
+### Improved
+#### firewall
+- Pulse proxy action when suspicion is high and a proxy is available
+
+#### home
+- Nudge the continue button icon to draw attention
+
 ## v1.9.14 - 2026-12-06
 
 Firewall risk and reward cues
