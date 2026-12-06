@@ -6,6 +6,21 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.3 - 2026-12-06
+
+Perfect clears, sharing, and play-time shortcut
+
+### New
+#### blocks
+- Celebrate perfect clears with a sparkly banner and +250 bonus
+
+### Improved
+#### home
+- Show a total play-time chip linking to diagnostics
+
+#### ui
+- Allow sharing score cards from any completed run (not only new bests)
+
 ## v1.9.2 - 2026-12-06
 
 More gameplay feedback polish
