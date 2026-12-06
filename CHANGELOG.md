@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.10 - 2026-12-06
+
+Clearer danger and blocked-piece feedback
+
+### Improved
+#### merge
+- Style mine-drop notices as danger and submarine defuse as positive feedback
+
+#### blocks
+- Animate the no-room tray badge so blocked pieces are easier to notice
+
 ## v1.9.9 - 2026-12-06
 
 Firewall streak and quota feedback
