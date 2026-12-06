@@ -6,6 +6,17 @@ Commits since the last tag. The in-app version history and public `/changelog` p
 
 ## Unreleased
 
+## v1.9.16 - 2026-12-06
+
+More scoring and safety feedback
+
+### Improved
+#### blocks
+- Show a floating score pop when placements increase score
+
+#### firewall
+- Color the suspicion bar green when safe and red when danger rises
+
 ## v1.9.15 - 2026-12-06
 
 More guidance cues
