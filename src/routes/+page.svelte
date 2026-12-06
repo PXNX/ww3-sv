@@ -87,7 +87,7 @@
 			href={lastGame.href}
 			class="btn-chunky sticker-interactive flex w-full items-center justify-center gap-2 bg-explosion-yellow px-4 py-3 text-base font-bold"
 		>
-			<Icon class="size-5 shrink-0" aria-hidden="true" />
+			<Icon class="size-5 shrink-0 continue-nudge" aria-hidden="true" />
 			<span>{m.home_continue({ game: lastGame.name() })}</span>
 			<IconChevronRight class="size-5 rtl:rotate-180" aria-hidden="true" />
 		</a>
@@ -148,3 +148,16 @@
 		{/if}
 	</div>
 </main>
+
+<style>
+	:global(.continue-nudge) {
+		animation: continue-nudge 1.8s ease-in-out infinite;
+	}
+	@keyframes continue-nudge {
+		0%, 100% { transform: translateX(0); }
+		50% { transform: translateX(3px) scale(1.08); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(.continue-nudge) { animation: none; }
+	}
+</style>
