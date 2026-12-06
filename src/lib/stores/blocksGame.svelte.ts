@@ -111,6 +111,8 @@ export class BlocksGame {
 	objectivePoints = $state(0);
 	/** Increments on each revive so the view can replay a banner */
 	revived = $state(0);
+	/** Increments when a clear empties the whole board */
+	perfectClear = $state(0);
 
 	// Plain getters rather than $derived: they are cheap, stay reactive in templates, and behave
 	// the same in unit tests, where the store is compiled for the server
@@ -180,6 +182,8 @@ export class BlocksGame {
 		this.longestStreak = 0;
 		this.cascade = 0;
 		this.objectivePoints = 0;
+		this.perfectClear = 0;
+		this.revived = 0;
 		if (isGameOver(this.board, this.tray)) this.#end();
 	}
 
@@ -245,6 +249,12 @@ export class BlocksGame {
 		this.combo = move.combo;
 		this.lastLines = lines;
 		this.cascade = cascade;
+		if (lines > 0 && this.board.cells.every((c) => c === null)) {
+			this.perfectClear += 1;
+			this.score += 250;
+			soundManager().play('chime-big');
+			haptic().play(0.25);
+		}
 		this.objectives = update.objectives;
 		this.objectivePoints += update.bonus;
 		this.piecesPlaced += 1;

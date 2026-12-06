@@ -5027,5 +5027,6 @@
 	"admin_mode": "Mode",
 	"admin_time": "Time",
 	"admin_users": "Users",
-	"admin_daily_play": "Daily play (last 30d)"
+	"admin_daily_play": "Daily play (last 30d)",
+	"blocks_perfect_clear": "Perfect clear!"
 }

@@ -5027,5 +5027,6 @@
 	"admin_mode": "الوضع",
 	"admin_time": "الوقت",
 	"admin_users": "المستخدمون",
-	"admin_daily_play": "اللعب اليومي (آخر 30 يومًا)"
+	"admin_daily_play": "اللعب اليومي (آخر 30 يومًا)",
+	"blocks_perfect_clear": "مسح مثالي!"
 }
