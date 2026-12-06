@@ -236,7 +236,7 @@
 			{/if}
 		</p>
 
-		<div class="relative" data-tutorial="board">
+		<div class="relative rounded-[16px_10px_18px_12px]" data-tutorial="board" class:mine-danger={game.movesUntilMine <= 1 && !game.over}>
 			<MergeGrid {game} />
 			<div bind:this={scorePopEl} class="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]" style:opacity="0"></div>
 
@@ -395,5 +395,16 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.mega-ship { animation: none; }
+	}
+	.mine-danger {
+		box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.35);
+		animation: mine-danger 900ms ease-in-out infinite;
+	}
+	@keyframes mine-danger {
+		0%, 100% { box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.2); }
+		50% { box-shadow: 0 0 0 5px rgba(229, 72, 77, 0.45); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mine-danger { animation: none; }
 	}
 </style>
