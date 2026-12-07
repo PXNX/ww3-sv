@@ -6,6 +6,7 @@ import {
 	createStacker,
 	dropPoints,
 	dropSlab,
+	previewDrop,
 	stackedLayers,
 	topLayer,
 	trimLayer,
@@ -188,6 +189,58 @@ describe('dropSlab', () => {
 		const a = createStacker(createRandom(99), 3);
 		const b = createStacker(createRandom(99), 3);
 		expect(a).toEqual(b);
+	});
+});
+
+describe('previewDrop', () => {
+	const random = createRandom(5);
+	const baseLeft = (FIELD_WIDTH - START_WIDTH) / 2;
+
+	it('predicts exactly what dropSlab does, at every slab position', () => {
+		for (const x of [0, 12, baseLeft, baseLeft + 5, baseLeft + 20, 60, 80]) {
+			const state = stackerWith(x);
+			const preview = previewDrop(state);
+			const result = dropSlab(state, random);
+			expect(preview.kind).toBe(result.kind);
+			expect(preview.layer).toEqual(result.kind === 'miss' ? null : topLayer(result.state));
+			expect(preview.cut).toEqual(result.cut);
+			// The next sliding layer is as wide as the layer that just settled
+			expect(preview.nextWidth).toBe(result.kind === 'miss' ? 0 : result.state.slab.width);
+		}
+	});
+
+	it('reports a miss with no next layer', () => {
+		const preview = previewDrop(
+			stackerWith(0, { layers: [{ left: 70, width: 20 }], slab: { x: 0, width: 20, dir: 1 } })
+		);
+		expect(preview.kind).toBe('miss');
+		expect(preview.layer).toBeNull();
+		expect(preview.cut).toEqual({ left: 0, width: 20 });
+		expect(preview.nextWidth).toBe(0);
+	});
+
+	it('includes the perfect-streak regrow', () => {
+		const narrow = { left: 30, width: 30 };
+		const state = stackerWith(30, {
+			layers: [narrow],
+			slab: { x: 30, width: 30, dir: 1 },
+			streak: 1
+		});
+		const preview = previewDrop(state);
+		expect(preview.kind).toBe('perfect');
+		expect(preview.nextWidth).toBeGreaterThan(30);
+		expect(preview.nextWidth).toBe(topLayer(dropSlab(state, random).state).width);
+	});
+
+	it('has no next layer when the wafer would be complete', () => {
+		const preview = previewDrop(stackerWith(baseLeft, { target: 1 }));
+		expect(preview.kind).toBe('perfect');
+		expect(preview.nextWidth).toBe(0);
+	});
+
+	it('is neutral when the wafer is already over', () => {
+		const preview = previewDrop(stackerWith(baseLeft, { status: 'failed' }));
+		expect(preview).toEqual({ kind: 'miss', layer: null, cut: null, nextWidth: 0 });
 	});
 });
 

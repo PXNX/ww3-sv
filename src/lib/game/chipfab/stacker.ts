@@ -90,6 +90,43 @@ export function trimLayer(top: Layer, dropped: Layer, tolerance: number): TrimRe
 	return { kind: 'trim', layer: { left, width: overlap }, cut };
 }
 
+/** The layer that settles on the tower: a long perfect streak lets narrow layers grow back */
+function settledLayer(layer: Layer, perfect: boolean, streak: number): Layer {
+	if (!perfect || streak < REGROW_AFTER || layer.width >= START_WIDTH) return layer;
+	const width = Math.min(START_WIDTH, layer.width + REGROW_BY);
+	const left = Math.min(Math.max(0, layer.left - (width - layer.width) / 2), FIELD_WIDTH - width);
+	return { left, width };
+}
+
+export interface DropPreview {
+	kind: DropKind;
+	/** The layer that would settle on the tower; null on a miss */
+	layer: Layer | null;
+	/** The overhang that would fall off; null on a perfect drop */
+	cut: Layer | null;
+	/** Width of the next sliding layer; 0 when the wafer would end */
+	nextWidth: number;
+}
+
+/**
+ * What a drop right now would do, exactly as dropSlab would resolve it. Pure and cheap enough to
+ * call every frame, so the field can show the live column and the next layer's width.
+ */
+export function previewDrop(state: StackerState): DropPreview {
+	if (state.status !== 'running') return { kind: 'miss', layer: null, cut: null, nextWidth: 0 };
+	const result = trimLayer(
+		topLayer(state),
+		{ left: state.slab.x, width: state.slab.width },
+		state.tolerance
+	);
+	if (result.layer === null)
+		return { kind: result.kind, layer: null, cut: result.cut, nextWidth: 0 };
+	const perfect = result.kind === 'perfect';
+	const layer = settledLayer(result.layer, perfect, perfect ? state.streak + 1 : 0);
+	const complete = state.layers.length >= state.target;
+	return { kind: result.kind, layer, cut: result.cut, nextWidth: complete ? 0 : layer.width };
+}
+
 /** Moves a sliding layer along its track, bouncing off both ends of the field */
 export function advanceSlab(slab: Slab, dtMs: number, speed: number): Slab {
 	const range = FIELD_WIDTH - slab.width;
@@ -199,13 +236,7 @@ export function dropSlab(state: StackerState, random: Random): DropResult {
 
 	const perfect = result.kind === 'perfect';
 	const streak = perfect ? state.streak + 1 : 0;
-	let layer = result.layer;
-	if (perfect && streak >= REGROW_AFTER && layer.width < START_WIDTH) {
-		// A long streak of perfect drops lets the layers grow back toward the starting width
-		const width = Math.min(START_WIDTH, layer.width + REGROW_BY);
-		const left = Math.min(Math.max(0, layer.left - (width - layer.width) / 2), FIELD_WIDTH - width);
-		layer = { left, width };
-	}
+	const layer = settledLayer(result.layer, perfect, streak);
 
 	const layers = [...state.layers, layer];
 	const complete = layers.length - 1 >= state.target;
