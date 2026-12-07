@@ -55,6 +55,21 @@ describe('FuryMatch', () => {
 		expect(match.stars).toBe(2);
 	});
 
+	it('slows time for a moment when a dome goes down', () => {
+		const match = new FuryMatch(target, createRandom(1));
+		playUntil(match, (m) => m.stepsInPhase >= 30);
+		expect(match.slow).toBe(false);
+		match.launch(hit);
+		playUntil(match, (m) => m.slow);
+		expect(match.slow).toBe(true);
+		const steps = match.world.steps;
+		for (let i = 0; i < 10; i++) match.step();
+		const advanced = match.world.steps - steps;
+		// Half speed: ten calls advance the world about five steps
+		expect(advanced).toBeGreaterThanOrEqual(4);
+		expect(advanced).toBeLessThanOrEqual(6);
+	});
+
 	it('loads the next bird after a miss, once everything has settled', () => {
 		const match = new FuryMatch(target, createRandom(1));
 		match.launch(miss);

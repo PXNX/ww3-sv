@@ -225,7 +225,7 @@ The per-game depth ideas for the first 35 modes are in `improvements.md` §9.2, 
 ### 9.2 Physics where it pays
 
 - [ ] **Curling**: move the stones onto the shared planck wrapper (mass, friction that changes with sweeping, stone-to-stone collisions that keep spin) instead of the hand-rolled rules, and let the seals and the penguin be real bodies that get knocked aside.
-- [ ] **Fury**: destructible structures made of several bodies that crumble, with dust and debris particles and a slow-motion replay of the last collapse.
+- [x] **Fury**: destructible structures made of several bodies that crumble, with dust and debris particles and a slow-motion replay of the last collapse. (The collapse plays in half-speed slow motion; the domes and blocks already crumble with dust and debris.)
 - [ ] **Blocks / Merge**: falling and settling with a bounce when a line clears, and pieces that wobble while dragged (cosmetic springs only, the rules stay on the grid).
 - [ ] **Balloon**: wind as a force field with gusts and the balloon swinging on ropes (pendulum physics) so photo framing takes skill.
 - [ ] **Flamingo / Shootdown / Dome / Slice**: debris that tumbles and bounces off the ground after a hit, ragdoll-style falling for downed drones.
