@@ -60,6 +60,18 @@ export type Stage = 'stack' | 'merge';
 /** Hearts a subsidy card can raise the bar to */
 export const MAX_LIVES = 5;
 
+/** A daily run twist (see runModifiers.ts), applied on top of the level's card modifiers */
+export interface ChipFabTwist {
+	/** Multiplies the sliding speed of a wafer layer */
+	speed: number;
+	/** Multiplies the perfect window */
+	tolerance: number;
+	/** Multiplies the points the two stages pay */
+	reward: number;
+}
+
+export const NO_TWIST: ChipFabTwist = { speed: 1, tolerance: 1, reward: 1 };
+
 export interface ChipFabState {
 	level: number;
 	stage: Stage;
@@ -94,6 +106,8 @@ export interface ChipFabState {
 	bestCombo: number;
 	/** Points multiplier for Stage B, earned by perfect layers in Stage A */
 	mergeBonus: number;
+	/** The day's shared twist, on top of the level's card modifiers */
+	twist: ChipFabTwist;
 	/** Milliseconds until the next small event */
 	microMs: number;
 	/** Random source for the small events inside a level */
@@ -144,25 +158,34 @@ function nextMicroMs(random: Random): number {
 	return MICRO_MIN_MS + random() * (MICRO_MAX_MS - MICRO_MIN_MS);
 }
 
-function stackerFor(random: Random, level: number, mods: Modifiers): StackerState {
+function stackerFor(
+	random: Random,
+	level: number,
+	mods: Modifiers,
+	twist: ChipFabTwist = NO_TWIST
+): StackerState {
 	return createStacker(random, level, {
 		goldChance: mods.goldChance,
-		toleranceScale: mods.tolerance,
-		speedScale: mods.slabSpeed,
+		toleranceScale: mods.tolerance * twist.tolerance,
+		speedScale: mods.slabSpeed * twist.speed,
 		widthBonus: mods.waferWidth
 	});
 }
 
-export function createGame(random: Random): ChipFabState {
+export function createGame(
+	random: Random,
+	options: { twist?: ChipFabTwist; lives?: number } = {}
+): ChipFabState {
+	const twist = options.twist ?? NO_TWIST;
 	return {
 		level: 1,
 		stage: 'stack',
-		lives: STARTING_LIVES,
+		lives: options.lives ?? STARTING_LIVES,
 		score: 0,
 		shortage: 0,
 		levelMs: 0,
 		lockMs: 0,
-		stacker: stackerFor(random, 1, BASE_MODIFIERS),
+		stacker: stackerFor(random, 1, BASE_MODIFIERS, twist),
 		ram: createRam(random, 0, 0),
 		levelsCleared: 0,
 		highestTier: 0,
@@ -176,7 +199,8 @@ export function createGame(random: Random): ChipFabState {
 		bestCombo: 0,
 		mergeBonus: 1,
 		microMs: nextMicroMs(random),
-		microRandom: random
+		microRandom: random,
+		twist
 	};
 }
 
@@ -287,7 +311,7 @@ function finishLevel(state: ChipFabState, random: Random, events: ChipFabEvent[]
 	if (card.mods.shortage) state.shortage = clampShortage(state.shortage + card.mods.shortage);
 	state.mods = { ...state.mods, lives: 0, score: 0, shortage: 0 };
 
-	state.stacker = stackerFor(random, state.level, state.mods);
+	state.stacker = stackerFor(random, state.level, state.mods, state.twist);
 	state.stage = 'stack';
 	state.cardMs = CARD_MS;
 	state.lockMs = CARD_MS;
@@ -310,7 +334,7 @@ export function dropLayer(state: ChipFabState, random: Random): ChipFabEvent[] {
 
 	const result = dropSlab(state.stacker, random);
 	state.stacker = result.state;
-	state.score += Math.round(result.points * state.mods.points);
+	state.score += Math.round(result.points * state.mods.points * state.twist.reward);
 	if (result.kind === 'perfect') {
 		relieve(state, PERFECT_RELIEF + (result.gold ? GOLD_RELIEF : 0));
 	}
@@ -327,7 +351,7 @@ export function dropLayer(state: ChipFabState, random: Random): ChipFabEvent[] {
 	if (result.complete || state.stacker.status === 'failed') {
 		const finished = result.complete;
 		if (finished) {
-			state.score += WAFER_BONUS;
+			state.score += Math.round(WAFER_BONUS * state.twist.reward);
 			relieve(state, WAFER_RELIEF);
 		}
 		const output = waferOutput(state.stacker);
@@ -357,7 +381,7 @@ export function moveModules(
 	if (!outcome.changed) return events;
 	state.ram = outcome.state;
 	const points = Math.round(outcome.points * state.mods.points * state.mergeBonus);
-	state.score += points;
+	state.score += Math.round(points * state.twist.reward);
 	state.highestTier = Math.max(state.highestTier, state.ram.highestTier);
 	state.bestTier = Math.max(state.bestTier, state.ram.highestTier);
 	state.bestCombo = Math.max(state.bestCombo, outcome.merges.length);

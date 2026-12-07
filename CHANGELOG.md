@@ -71,6 +71,7 @@ Massed armies and a calmer start page
 #### chipfab
 
 - A cleaner HUD with stage pills, stat chips and a stage banner
+- The day's twist now reaches Chip Fab too, shown next to the stage pill
 - Tint the field by stage and label it in the corner
 - Give the merged modules a little depth
 - A scanline texture on the wafer stage
