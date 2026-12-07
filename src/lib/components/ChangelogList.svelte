@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { changeSections, type ChangelogDay, type ChangeType } from '#lib/changelog.js';
+	import { changeSections, dayAnchor, type ChangelogDay, type ChangeType } from '#lib/changelog.js';
 
 	let {
 		days,
