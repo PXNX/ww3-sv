@@ -44,3 +44,15 @@ export function windAt(
 export function runFraction(trackX: number): number {
 	return Math.min(1, Math.max(0, trackX / TRACK_LENGTH));
 }
+
+/** Strength of the gust riding on the layer wind, in track units per second */
+export const GUST_WIND = 24;
+
+/**
+ * A gust on top of the layer wind: two slow waves beating against each other, so the wind swells
+ * and eases instead of changing in one step. Deterministic for a seed and a time.
+ */
+export function gustAt(seed: number, time: number): number {
+	const phase = (seed % 1000) / 1000;
+	return GUST_WIND * Math.sin(time * 1.7 + phase * 6.28) * Math.sin(time * 0.53 + phase * 3.1);
+}
