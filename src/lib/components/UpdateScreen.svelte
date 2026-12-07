@@ -1,8 +1,9 @@
 <!--
-	The update screen on the start page: when a new deployment is detected, it fetches the new
-	app shell right away (the HTML plus the scripts and styles it names), showing real byte
-	progress and download speed, then offers a restart. The mascot above the bar is a button:
-	tapping it makes it react while the download runs.
+	The update sheet: when a new deployment is detected it opens by itself as a bottom sheet,
+	fetches the new app shell right away (the HTML plus the scripts and styles it names) and shows
+	real byte progress and download speed, then offers a restart. It cannot be dismissed: the app
+	on screen is already out of date. The mascot above the bar is a button, so tapping it makes it
+	react while the download runs.
 -->
 <script lang="ts">
 	import { updated } from '$app/state';
@@ -10,14 +11,21 @@
 	import CharacterMascot from './CharacterMascot.svelte';
 	import type { MascotPose } from '#lib/theme/character.js';
 	import IconRefresh from '~icons/lucide/refresh-cw';
-	import IconX from '~icons/lucide/x';
 
 	type Phase = 'fetching' | 'ready' | 'error';
 
-	// In dev there is no deployment to detect, so `?update` shows the screen for a look
+	// In dev there is no deployment to detect, so `?update` shows the sheet for a look
 	const devFlag = import.meta.env.DEV && new URLSearchParams(location.search).has('update');
-	let dismissed = $state(false);
-	const visible = $derived((Boolean(updated.current) || devFlag) && !dismissed);
+	const visible = $derived(Boolean(updated.current) || devFlag);
+
+	let dialog: HTMLDialogElement | undefined = $state();
+
+	// A native bottom sheet: it opens by itself and stays in the top layer until the app restarts
+	$effect(() => {
+		if (!dialog) return;
+		if (visible && !dialog.open) dialog.showModal();
+		else if (!visible && dialog.open) dialog.close();
+	});
 
 	let phase = $state<Phase>('fetching');
 	let loaded = $state(0);
@@ -156,10 +164,14 @@
 	}
 </script>
 
-{#if visible}
-	<section
-		class="update-screen relative mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-[16px_10px_18px_12px] border-3 border-ink bg-paper px-4 py-3 text-center shadow-[4px_4px_0_var(--color-ink)]"
-		aria-labelledby="update-screen-title"
+<dialog
+	bind:this={dialog}
+	class="modal modal-bottom"
+	aria-labelledby="update-screen-title"
+	oncancel={(event) => event.preventDefault()}
+>
+	<div
+		class="update-screen modal-box mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-t-[18px_10px_16px_8px] border-3 border-ink bg-paper px-4 pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center shadow-(--shadow-hard)"
 	>
 		<button
 			type="button"
@@ -232,17 +244,8 @@
 				{m.update_fetch_retry()}
 			</button>
 		{/if}
-
-		<button
-			type="button"
-			class="btn-chunky absolute top-2 right-2 flex size-8 items-center justify-center rounded-full p-0"
-			aria-label={m.update_app_dismiss()}
-			onclick={() => (dismissed = true)}
-		>
-			<IconX class="size-4" aria-hidden="true" />
-		</button>
-	</section>
-{/if}
+	</div>
+</dialog>
 
 <style>
 	.update-fill {
