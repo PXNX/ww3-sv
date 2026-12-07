@@ -36,7 +36,7 @@ export function sortieParams(sortie: number): SortieParams {
 	const late = n - 2;
 	return {
 		contacts,
-		timeS: Math.max(42, 65 - 3 * (n - 1)),
+		timeS: Math.max(55, 65 - 3 * (n - 1)),
 		hostiles: Math.ceil(contacts / 2),
 		aaCount: n < 3 ? 0 : n < 6 ? 1 : 2,
 		coverChance: n < 2 ? 0 : Math.min(0.75, 0.25 + 0.1 * late),

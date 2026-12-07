@@ -5,6 +5,7 @@ import {
 	ESCALATION,
 	ESCALATION_LIMIT,
 	LOCK_S,
+	MAP_W,
 	MAX_INTEGRITY,
 	MAX_SORTIES,
 	POINTS,
@@ -99,7 +100,9 @@ describe('lock-on', () => {
 		const id = idsWhere(run, 'hostile')[0];
 		lookAt(run, id);
 		tapContact(run, id);
-		panTo(run, START.x, 0);
+		const { x } = track(run, id)!.contact;
+		// Pan far away, but stay on the map so the scope really moves
+		panTo(run, x > MAP_W / 2 ? 0 : MAP_W, run.cam.y);
 		stepRun(run, 0.1);
 		expect(run.lock).toBeNull();
 	});
