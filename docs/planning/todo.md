@@ -2,6 +2,17 @@
 
 State as of the PauseOverlay migration commit (`06bbcbd`). Source of truth for specs: the ww3-sv roadmap (sections 1 to 5).
 
+## Chip Fab Rush redo (in flight)
+
+Delivered and pushed: the HUD (stage pill, animated shortage gauge, stat chips, stage banner), the
+field stage tint and corner label, merge-grid module depth, and the wafer-stage scanline texture.
+
+- [ ] **Stacker micro-visuals** in `src/lib/components/ChipFabStacker.svelte` (canvas-drawn, read it
+  in full first): layer-landing feedback (dust/squash when a layer lands), an active-column
+  highlight under the falling wafer, and a next-layer preview at the top edge.
+- [ ] Verify in the browser preview on `http://localhost:3021/play/chipfab`, run `bun --smol run
+  check` and the chipfab suites, then commit and push.
+
 ## 0. In flight: five modes still need implementation
 
 The commits `feat(slice)`, `feat(curling)`, `feat(fleethunt)`, `feat(gpsliar)` and `feat(maple)` land a first cut of a polish pass on five existing modes, plus the missing sound effects. The code compiles and the new rules come with tests, but this is **work in progress that still requires additional implementation** before it counts as finished:
