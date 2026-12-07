@@ -10,6 +10,7 @@
 	import ChipFabJacket from '#lib/components/ChipFabJacket.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
+	import RunModifierBadge from '#lib/components/RunModifierBadge.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { STARTING_LIVES } from '#lib/game/chipfab/config.js';
@@ -25,6 +26,7 @@
 	import type { Direction } from '#lib/game/merge/mergeBoard.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
+	import { dailyModifier } from '#lib/game/runModifiers.js';
 	import { ChipFabGame } from '#lib/stores/chipfabGame.svelte.js';
 	import { cameoAsset } from '#lib/theme/cameos.js';
 	import IconDown from '~icons/lucide/arrow-down';
@@ -36,7 +38,10 @@
 	import IconUp from '~icons/lucide/arrow-up';
 	import { tutorialSteps } from './tutorial.js';
 
-	const game = new ChipFabGame({ reducedMotion: prefersReducedMotion() });
+	const game = new ChipFabGame({
+		reducedMotion: prefersReducedMotion(),
+		modifier: dailyModifier('chipfab')
+	});
 	const modeName = m.mode_chipfab_name();
 
 	// The how-to-play screen opens on the first visit and whenever the help button is tapped
@@ -164,14 +169,19 @@
 						</p>
 						<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
 					</div>
-					<span
-						class="w-fit rounded-full border-2 border-ink px-2 py-0.5 font-display text-[0.65rem] font-black tracking-wide uppercase {game.stage ===
-						'stack'
-							? 'bg-flag-blue text-paper'
-							: 'bg-explosion-yellow'}"
-					>
-						{game.stage === 'stack' ? m.chipfab_hud_stage_stack() : m.chipfab_hud_stage_merge()}
-					</span>
+					<div class="flex flex-wrap items-center gap-1">
+						<span
+							class="w-fit rounded-full border-2 border-ink px-2 py-0.5 font-display text-[0.65rem] font-black tracking-wide uppercase {game.stage ===
+							'stack'
+								? 'bg-flag-blue text-paper'
+								: 'bg-explosion-yellow'}"
+						>
+							{game.stage === 'stack' ? m.chipfab_hud_stage_stack() : m.chipfab_hud_stage_merge()}
+						</span>
+						{#if game.modifier}
+							<RunModifierBadge modifier={game.modifier} />
+						{/if}
+					</div>
 					<p dir="auto" class="truncate font-display text-xs font-semibold italic opacity-75">
 						{captions[game.pose]()}
 					</p>

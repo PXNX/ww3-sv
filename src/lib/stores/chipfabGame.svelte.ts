@@ -30,6 +30,7 @@ import {
 	type Stage
 } from '#lib/game/chipfab/state.js';
 import type { Direction } from '#lib/game/merge/mergeBoard.js';
+import { twistOf, type RunModifier, type RunTwist } from '#lib/game/runModifiers.js';
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { m } from '#lib/paraglide/messages.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
@@ -66,6 +67,8 @@ export interface Toast {
 }
 
 export interface ChipFabOptions {
+	/** The day's shared twist; the page passes it, tests leave it out for a plain run */
+	modifier?: RunModifier | null;
 	reducedMotion?: boolean;
 	/** Injected for tests; defaults to the browser's local high scores */
 	scores?: () => Highscores;
@@ -121,6 +124,10 @@ export class ChipFabGame {
 	lastWafer: StackerState | null = null;
 
 	readonly reducedMotion: boolean;
+	/** The day's shared twist, if the page handed one in; shown in the HUD */
+	readonly modifier: RunModifier | null;
+	/** The twist flattened into the numbers the run applies */
+	readonly twist: RunTwist;
 	#random: Random = createRandom(1);
 	#scores: () => Highscores;
 	#seed: () => number;
@@ -133,13 +140,28 @@ export class ChipFabGame {
 	constructor({
 		reducedMotion = false,
 		scores = highscores,
-		seed = randomSeed
+		seed = randomSeed,
+		modifier = null
 	}: ChipFabOptions = {}) {
 		this.reducedMotion = reducedMotion;
 		this.#scores = scores;
 		this.#seed = seed;
-		this.state = createGame(this.#random);
+		this.modifier = modifier;
+		this.twist = twistOf(modifier, STARTING_LIVES);
+		this.state = this.#freshGame();
 		this.#syncChrome();
+	}
+
+	/** A new run, with the day's twist applied to the stacker, the hearts and the points */
+	#freshGame(): ChipFabState {
+		return createGame(this.#random, {
+			twist: {
+				speed: this.twist.speed,
+				tolerance: this.twist.tolerance,
+				reward: this.twist.reward
+			},
+			lives: this.twist.tries
+		});
 	}
 
 	/** The pose Jensen Huang shows right now */
@@ -160,7 +182,7 @@ export class ChipFabGame {
 
 	start() {
 		this.#random = createRandom(this.#seed());
-		this.state = createGame(this.#random);
+		this.state = this.#freshGame();
 		this.effects = [];
 		this.leaving = [];
 		this.toast = null;

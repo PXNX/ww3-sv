@@ -263,3 +263,27 @@ describe('Stage B', () => {
 		expect(ram.supply).toBe(12);
 	});
 });
+
+describe('a daily twist', () => {
+	const twist = { speed: 1.5, tolerance: 0.5, reward: 2 };
+
+	it('scales the stacker, the hearts and the points', () => {
+		const plain = createGame(createRandom(3));
+		const twisted = createGame(createRandom(3), { twist, lives: 1 });
+		expect(twisted.lives).toBe(1);
+		expect(twisted.stacker.speed).toBeCloseTo(plain.stacker.speed * 1.5);
+		expect(twisted.stacker.tolerance).toBeCloseTo(plain.stacker.tolerance * 0.5);
+		aim(plain);
+		aim(twisted);
+		dropLayer(plain, createRandom(4));
+		dropLayer(twisted, createRandom(4));
+		expect(plain.score).toBeGreaterThan(0);
+		expect(twisted.score).toBe(plain.score * 2);
+	});
+
+	it('leaves a run without a twist exactly as before', () => {
+		const plain = createGame(createRandom(3));
+		expect(plain.twist).toEqual({ speed: 1, tolerance: 1, reward: 1 });
+		expect(plain.lives).toBe(STARTING_LIVES);
+	});
+});
