@@ -35,6 +35,20 @@
 	let speed = $state(0); // bytes per second, smoothed
 	let attempt = $state(0);
 
+	// Once the new files are in, take over: reload after a short celebration. A reload that did
+	// not clear the update is not repeated within a minute, so a stale worker cannot loop the app.
+	const RELOAD_KEY = 'update:lastAutoReload';
+	$effect(() => {
+		if (phase !== 'ready') return;
+		const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+		if (Date.now() - last < 60_000) return;
+		const timer = setTimeout(() => {
+			sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+			location.reload();
+		}, 1600);
+		return () => clearTimeout(timer);
+	});
+
 	const progress = $derived(
 		phase === 'ready'
 			? 1
@@ -176,6 +190,7 @@
 		<button
 			type="button"
 			class="update-mascot -mt-1 w-20 shrink-0"
+			class:done={phase === 'ready'}
 			aria-label={m.update_fetch_character()}
 			onclick={poke}
 		>
@@ -251,8 +266,18 @@
 	.update-fill {
 		transition: width 200ms ease-out;
 	}
+	.update-screen {
+		animation: update-rise 420ms cubic-bezier(0.22, 1.1, 0.36, 1);
+	}
+	:global(dialog.modal)::backdrop {
+		animation: update-fade 250ms ease-out;
+	}
 	.update-mascot {
 		animation: update-mascot 2.4s ease-in-out infinite;
+	}
+	/* The download is done: the character hops while the app restarts */
+	.update-mascot.done {
+		animation: update-hop 0.7s ease-in-out infinite;
 	}
 	:global(.mascot-poke) {
 		animation: mascot-poke 300ms var(--ease-spring);
@@ -264,6 +289,31 @@
 		}
 		50% {
 			transform: translateY(-4px) rotate(2deg);
+		}
+	}
+	@keyframes update-rise {
+		from {
+			transform: translateY(100%);
+		}
+	}
+	@keyframes update-fade {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes update-hop {
+		0%,
+		100% {
+			transform: translateY(0) scale(1, 1);
+		}
+		15% {
+			transform: translateY(0) scale(1.08, 0.9);
+		}
+		45% {
+			transform: translateY(-0.7rem) scale(0.95, 1.06) rotate(-4deg);
+		}
+		70% {
+			transform: translateY(0) scale(1.05, 0.94);
 		}
 	}
 	@keyframes mascot-poke {
@@ -279,7 +329,9 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		/* The idle wobble stops; the poke is the answer to a tap, so it still plays */
-		.update-mascot {
+		.update-mascot,
+		.update-mascot.done,
+		.update-screen {
 			animation: none;
 		}
 	}
