@@ -44,6 +44,8 @@
 	onMount(() => {
 		game.loadBest();
 		showTutorial = firstPlay('chipfab');
+		if (import.meta.env.DEV)
+			(window as unknown as { __ww3_chipfab?: ChipFabGame }).__ww3_chipfab = game;
 	});
 
 	function openHelp() {

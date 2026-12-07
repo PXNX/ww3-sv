@@ -69,6 +69,8 @@ Massed armies and a calmer start page
 - Tint the field by stage and label it in the corner
 - Give the merged modules a little depth
 - A scanline texture on the wafer stage
+- A live landing column and a preview of the next layer's width
+- Landed layers bounce into place and kick up dust
 
 ### Fixed
 
