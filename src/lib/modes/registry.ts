@@ -357,7 +357,7 @@ export const MODES: readonly GameMode[] = [
 		href: '/play/chipfab',
 		icon: IconCpu,
 		tileClass: 'bg-sky',
-		leaders: ['huang', 'altman', 'musk'],
+		leaders: ['huang', 'altman', 'musk', 'zuckerberg'],
 		name: m.mode_chipfab_name,
 		description: m.mode_chipfab_description
 	},
