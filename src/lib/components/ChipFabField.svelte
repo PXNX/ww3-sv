@@ -208,7 +208,10 @@
 		transition: background 400ms ease-out;
 	}
 	.stage-stack {
-		background: radial-gradient(ellipse at 50% 0%, rgb(79 168 216 / 0.16), transparent 62%);
+		/* The wafer stage gets a faint scanline texture, like a machine under inspection */
+		background:
+			radial-gradient(ellipse at 50% 0%, rgb(79 168 216 / 0.16), transparent 62%),
+			repeating-linear-gradient(0deg, rgb(17 17 17 / 0.035) 0 2px, transparent 2px 4px);
 	}
 	.stage-merge {
 		background: radial-gradient(ellipse at 50% 100%, rgb(245 200 58 / 0.16), transparent 62%);
