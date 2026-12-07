@@ -63,6 +63,10 @@ Massed armies and a calmer start page
 
 - A ranked daily contest board around the player
 
+#### chipfab
+
+- A cleaner HUD with stage pills, stat chips and a stage banner
+
 ### Fixed
 
 #### home
