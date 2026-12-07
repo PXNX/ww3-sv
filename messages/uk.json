@@ -5215,5 +5215,6 @@
 	"tug_over_line": "{score} очок, {round} раундів",
 	"tug_restart": "Тягнути ще",
 	"tug_hint": "Торкнись поля або натисни пробіл у такт барабана; комбо тягне сильніше.",
-	"dragonstack_shift_start": "Початок зміни!"
+	"dragonstack_shift_start": "Початок зміни!",
+	"blocks_ready": "Готовий?"
 }

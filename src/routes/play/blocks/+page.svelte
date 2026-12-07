@@ -92,6 +92,8 @@
 		pickup: number;
 	} | null>(null);
 	let dragEndedAt = 0;
+	/** Replays the board's start beat on every new run */
+	let introKey = $state(0);
 
 	// A cosmetic spring on the dragged piece: a flick tips it the way it is pulled and it settles
 	// back, while the piece's actual position stays exactly under the pointer.
@@ -274,6 +276,7 @@
 		aim = null;
 		notice = null;
 		game.newGame();
+		introKey += 1;
 	}
 
 	function keyDown(event: KeyboardEvent) {
@@ -453,25 +456,38 @@
 				{/key}
 			{/if}
 		</div>
-		{#key game.placement ? `${game.placement.id}-${game.lastLines}-${game.cascade}` : 'idle'}
-			<div
-				class="relative {game.placement && game.lastLines > 0
-					? 'board-shake'
-					: game.placement
-						? 'board-settle'
-						: ''}"
-			>
-				<Grid
-					bind:this={gridRef}
-					board={game.board}
-					{preview}
-					feedback={game.feedback}
-					placement={game.placement}
-					danger={game.fits.filter(Boolean).length === 1 && !game.over}
-					{reducedMotion}
-					onaim={(cell) => (aim = cell)}
-					onplace={place}
-				/>
+		{#key introKey}
+			<div class="board-intro relative">
+				<div
+					class="intro-ready pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+				>
+					<span
+						class="rotate-[-4deg] rounded-xl border-3 border-ink bg-explosion-yellow px-4 py-1.5 font-display text-2xl font-black uppercase shadow-[3px_3px_0_var(--color-ink)]"
+					>
+						{m.blocks_ready()}
+					</span>
+				</div>
+				{#key game.placement ? `${game.placement.id}-${game.lastLines}-${game.cascade}` : 'idle'}
+					<div
+						class="relative {game.placement && game.lastLines > 0
+							? 'board-shake'
+							: game.placement
+								? 'board-settle'
+								: ''}"
+					>
+						<Grid
+							bind:this={gridRef}
+							board={game.board}
+							{preview}
+							feedback={game.feedback}
+							placement={game.placement}
+							danger={game.fits.filter(Boolean).length === 1 && !game.over}
+							{reducedMotion}
+							onaim={(cell) => (aim = cell)}
+							onplace={place}
+						/>
+					</div>
+				{/key}
 			</div>
 		{/key}
 	</div>
@@ -620,6 +636,51 @@
 			animation: none;
 		}
 	}
+	.board-intro {
+		animation: board-intro 420ms cubic-bezier(0.2, 1.35, 0.4, 1);
+	}
+	@keyframes board-intro {
+		from {
+			opacity: 0;
+			transform: translateY(-16px) scale(0.95);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	.intro-ready {
+		animation: intro-ready 1000ms ease-out forwards;
+	}
+	@keyframes intro-ready {
+		0% {
+			opacity: 0;
+			scale: 0.6;
+		}
+		15% {
+			opacity: 1;
+			scale: 1.1;
+		}
+		25% {
+			scale: 1;
+		}
+		70% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			scale: 0.98;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.board-intro,
+		.intro-ready {
+			animation: none;
+		}
+		.intro-ready {
+			display: none;
+		}
+	}
 	:global(.board-shake) {
 		animation: board-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
 	}
@@ -642,6 +703,51 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.board-intro {
+			animation: board-intro 420ms cubic-bezier(0.2, 1.35, 0.4, 1);
+		}
+		@keyframes board-intro {
+			from {
+				opacity: 0;
+				transform: translateY(-16px) scale(0.95);
+			}
+			to {
+				opacity: 1;
+				transform: none;
+			}
+		}
+		.intro-ready {
+			animation: intro-ready 1000ms ease-out forwards;
+		}
+		@keyframes intro-ready {
+			0% {
+				opacity: 0;
+				scale: 0.6;
+			}
+			15% {
+				opacity: 1;
+				scale: 1.1;
+			}
+			25% {
+				scale: 1;
+			}
+			70% {
+				opacity: 1;
+			}
+			100% {
+				opacity: 0;
+				scale: 0.98;
+			}
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.board-intro,
+			.intro-ready {
+				animation: none;
+			}
+			.intro-ready {
+				display: none;
+			}
+		}
 		:global(.board-shake) {
 			animation: none;
 		}

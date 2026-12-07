@@ -5215,5 +5215,6 @@
 	"tug_over_line": "{score} نقطة، {round} جولات",
 	"tug_restart": "اسحب مرة أخرى",
 	"tug_hint": "اضغط على الساحة أو مفتاح المسافة مع ضربة الطبل؛ التتابع يسحب أقوى.",
-	"dragonstack_shift_start": "بداية الوردية!"
+	"dragonstack_shift_start": "بداية الوردية!",
+	"blocks_ready": "جاهز؟"
 }
