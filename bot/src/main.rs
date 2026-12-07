@@ -782,19 +782,39 @@ async fn ep_gamescore(state:&AppState, data:&Value) -> Result<Value> {
     let rank_row = sqlx::query("SELECT COUNT(*)::bigint + 1 AS rank FROM group_scores WHERE chat_id=$1 AND game=$2 AND score > $3")
         .bind(chat_id).bind(&game).bind(best).fetch_one(&state.db).await?;
     let rank: i64 = rank_row.try_get("rank")?;
-    // overtaken: the player just below before? simple: none
+    // the strongest player the new best just passed, for the dash-past animation in the app
+    let overtaken = if new_best {
+        let row = sqlx::query("SELECT first_name, score FROM group_scores WHERE chat_id=$1 AND game=$2 AND user_id<>$3 AND score>$4 AND score<=$5 ORDER BY score DESC LIMIT 1")
+            .bind(chat_id).bind(&game).bind(user_id).bind(prev_score).bind(score)
+            .fetch_optional(&state.db).await?;
+        match row {
+            Some(r) => json!({"name": r.try_get::<String,_>("first_name")?, "score": r.try_get::<i64,_>("score")?}),
+            None => Value::Null
+        }
+    } else { Value::Null };
     let leaderboard = leaderboard(&state.db, chat_id, &game, user_id).await.unwrap_or_default();
     // try to set Telegram game score (best-effort)
     let _ = tg_call(state, "setGameScore", &json!({"user_id":user_id, "score":best, "chat_id":chat_id, "message_id":message_id, "force":false})).await;
-    Ok(json!({"new_best":new_best, "best":best, "rank":rank, "overtaken": Value::Null, "leaderboard": leaderboard, "overtook": null}))
+    Ok(json!({"new_best":new_best, "best":best, "rank":rank, "overtaken": overtaken, "leaderboard": leaderboard}))
 }
 
+/// The rows the result sheet shows: the top three, plus two above and two below the player.
+/// Positions are 1-based, and `me` marks the player's own row.
 async fn leaderboard(db:&PgPool, chat_id:i64, game:&str, user_id:i64) -> Result<Vec<Value>> {
-    let rows = sqlx::query("SELECT user_id, first_name, score FROM group_scores WHERE chat_id=$1 AND game=$2 ORDER BY score DESC, updated_at ASC LIMIT 10")
+    let rows = sqlx::query("SELECT user_id, first_name, score FROM group_scores WHERE chat_id=$1 AND game=$2 ORDER BY score DESC, updated_at ASC")
         .bind(chat_id).bind(game).fetch_all(db).await?;
+    let total = rows.len();
+    let mine = rows.iter().position(|r| r.try_get::<i64,_>("user_id").ok() == Some(user_id));
+    let mut window = std::collections::BTreeSet::new();
+    for i in 0..total.min(3) { window.insert(i); }
+    if let Some(i) = mine {
+        for j in i.saturating_sub(2)..=(i + 2).min(total.saturating_sub(1)) { window.insert(j); }
+    }
     let mut out = Vec::new();
-    for (i,r) in rows.iter().enumerate() {
-        out.push(json!({"rank": i+1, "user_id": r.try_get::<i64,_>("user_id")?, "first_name": r.try_get::<String,_>("first_name")?, "score": r.try_get::<i64,_>("score")?, "self": r.try_get::<i64,_>("user_id")? == user_id}));
+    for i in window {
+        if i >= total { continue; }
+        let r = &rows[i];
+        out.push(json!({"position": i+1, "name": r.try_get::<String,_>("first_name")?, "score": r.try_get::<i64,_>("score")?, "me": r.try_get::<i64,_>("user_id")? == user_id}));
     }
     Ok(out)
 }

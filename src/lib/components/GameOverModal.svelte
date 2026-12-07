@@ -14,7 +14,7 @@
 </script>
 
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { modeById, type ModeId } from '#lib/modes/registry.js';
@@ -213,6 +213,19 @@
 	/** Opened from a chat's game message: the sheet shows that chat's leaderboard instead of Share */
 	const groupGame = $derived(account.isGroupGame(mode));
 	let reviving = $state(false);
+	// The contest board is fetched from the bot, so it needs a connection as well as a login
+	let online = $state(true);
+	onMount(() => {
+		online = navigator.onLine;
+		const up = () => (online = true);
+		const down = () => (online = false);
+		window.addEventListener('online', up);
+		window.addEventListener('offline', down);
+		return () => {
+			window.removeEventListener('online', up);
+			window.removeEventListener('offline', down);
+		};
+	});
 
 	/** Revival tokens on hand: the ones earned on this device plus the ones bought with Stars */
 	const revivesLeft = $derived(
@@ -307,14 +320,14 @@
 		bind:this={box}
 		style:translate={offset > 0 ? `0 ${offset}px` : undefined}
 		style:transition={dragOffset === null ? undefined : 'none'}
-		class="sticker modal-box {wide
+		class="result-sheet sticker modal-box {wide
 			? 'sm:max-w-3xl'
-			: ''} flex max-h-[92dvh] flex-col items-center gap-2 overflow-y-auto rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-4 text-center shadow-(--shadow-hard) sm:gap-3 sm:p-5"
+			: ''} flex max-h-[92dvh] flex-col items-center overflow-y-auto rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper px-4 pt-2 pb-4 text-center shadow-(--shadow-hard) sm:px-6 sm:pb-5"
 		style:--tilt="-1deg"
 	>
 		<button
 			type="button"
-			class="-mt-2 flex h-7 w-full shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing sm:-mt-3 sm:h-8"
+			class="-mt-1 flex h-7 w-full shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing"
 			aria-label={peeked ? m.gameover_peek_show() : m.gameover_peek_hide()}
 			aria-expanded={!peeked}
 			onpointerdown={startDrag}
@@ -326,100 +339,133 @@
 			<span class="h-1.5 w-14 rounded-full bg-ink/40"></span>
 		</button>
 
-		<div class="flex w-full flex-col items-center gap-2 sm:gap-3" inert={peeked}>
+		<div class="flex w-full flex-col items-center gap-3" inert={peeked}>
 			{#if isNewBest && !terminal}
 				<Confetti />
 			{/if}
 
-			<!-- The title keeps its own line and the score shares one with the reacting host, which
-			     keeps the sheet roughly a hundred pixels shorter on a phone -->
-			<div
-				class="flex w-full flex-col items-center gap-2 {wide
-					? 'sm:flex-row sm:justify-center sm:gap-8'
-					: ''}"
-			>
-				<h2 id="game-over-title" class="text-3xl font-bold">{title ?? m.gameover_title()}</h2>
-
+			<!-- One hero block: how it went, how much it scored, and who reacts to it -->
+			<header class="flex w-full flex-col items-center gap-1">
+				<h2 id="game-over-title" class="font-display text-xl leading-tight font-bold opacity-75">
+					{title ?? m.gameover_title()}
+				</h2>
 				{#if !terminal}
-					<div class="flex items-center justify-center gap-3">
+					<div class="flex items-center justify-center gap-4">
+						{#if withCharacter && open}
+							<ResultCharacter {mode} {outcome} class="w-16 shrink-0 sm:w-20" />
+						{:else}
+							<Avatar
+								size={56}
+								reaction={outcome}
+								class="shrink-0 drop-shadow-[2px_2px_0_var(--color-ink)]"
+							/>
+						{/if}
 						<div class="flex flex-col items-center">
-							<span class="text-xs font-bold uppercase sm:text-sm">{m.gameover_final_score()}</span>
+							<span class="text-[0.65rem] font-bold tracking-wider uppercase opacity-60">
+								{m.gameover_final_score()}
+							</span>
 							<span
-								class="pop-in font-display text-4xl font-bold text-tie-red tabular-nums sm:text-5xl"
+								class="pop-in font-display text-5xl leading-none font-bold text-tie-red tabular-nums sm:text-6xl"
 								>{score}</span
 							>
-							{#if isNewBest}
-								<span
-									class="pop-in mt-1 rotate-2 rounded-md border-2 border-ink bg-explosion-yellow px-2 font-bold"
-								>
-									{m.gameover_new_best()}
-								</span>
-							{/if}
 						</div>
-
-						<Avatar
-							size={64}
-							reaction={outcome}
-							class="shrink-0 drop-shadow-[2px_2px_0_var(--color-ink)]"
-						/>
-						{#if withCharacter && open}
-							<ResultCharacter {mode} {outcome} class="w-20 sm:w-24" />
-						{/if}
 					</div>
+					{#if isNewBest}
+						<span
+							class="new-best-ribbon mt-1 inline-flex items-center gap-1 rounded-md border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-sm font-bold"
+						>
+							{m.gameover_new_best()}
+						</span>
+					{/if}
 				{/if}
-			</div>
+			</header>
 
 			{#if groupGame}
-				<GroupLeaderboard
-					rows={account.groupBoard}
-					status={account.groupBoardStatus}
-					overtaken={account.groupOvertaken}
-				/>
+				{#if !online}
+					<p class="text-center text-sm font-bold opacity-70">{m.gameover_contest_offline()}</p>
+				{:else if account.status !== 'verified'}
+					<p class="text-center text-sm font-bold opacity-70">{m.gameover_contest_login()}</p>
+				{:else}
+					<GroupLeaderboard
+						rows={account.groupBoard}
+						status={account.groupBoardStatus}
+						overtaken={account.groupOvertaken}
+					/>
+				{/if}
 			{/if}
 
 			{#if children}
 				<div class="w-full">{@render children()}</div>
 			{/if}
 
-			{#if reward}
-				<div
-					class="pop-in flex w-full flex-col items-center gap-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-sand p-2 text-sm font-bold"
+			{#if showCameo && !terminal && !groupGame}
+				<!-- Flavour, not a card: a round portrait and one line, no box around it -->
+				<figure class="flex w-full items-center gap-3 px-1 text-start">
+					<img
+						src={portrait}
+						alt={cameoAlt}
+						class="size-12 shrink-0 -rotate-3 rounded-full border-2 border-ink bg-paper object-cover sm:size-14"
+						style:background={flag ? `url(${flag}) center / 100% 100%` : undefined}
+						onerror={() => (portraitFailed = true)}
+					/>
+					<figcaption class="flex min-w-0 flex-col gap-0.5">
+						<span class="text-[0.65rem] font-bold tracking-wide uppercase opacity-60">
+							{cameoLabel}
+						</span>
+						<span class="text-sm leading-snug">{cameoMessage}</span>
+					</figcaption>
+				</figure>
+			{/if}
+
+			{#if nearBest}
+				<p
+					class="pop-in flex w-full items-center justify-center gap-2 rounded-lg border-2 border-ink bg-explosion-yellow px-2 py-1.5 text-sm font-bold"
 				>
-					<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-						{#if reward.coins > 0}
-							<span class="inline-flex items-center gap-1">
-								<IconNewspaper class="size-4 text-mustard" aria-hidden="true" />
-								{m.gameover_reward_coins({ count: reward.coins })}
-							</span>
-						{/if}
-						{#if reward.xp > 0}
-							<span class="xp-reward inline-flex items-center gap-1">
-								<IconZap class="size-4" aria-hidden="true" />
-								{m.gameover_reward_xp({ count: reward.xp })}
-							</span>
-						{/if}
-					</div>
+					<IconHeartPulse class="size-4 shrink-0" aria-hidden="true" />
+					{m.gameover_near_best({ gap: nearBestGap, best: previousBest ?? 0 })}
+				</p>
+			{/if}
+
+			{#if reward}
+				<!-- What the run paid, as slim chips instead of another boxed section -->
+				<div class="flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold">
+					{#if reward.coins > 0}
+						<span
+							class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sand px-2 py-0.5"
+						>
+							<IconNewspaper class="size-3.5 text-mustard" aria-hidden="true" />
+							{m.gameover_reward_coins({ count: reward.coins })}
+						</span>
+					{/if}
+					{#if reward.xp > 0}
+						<span
+							class="xp-reward inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sand px-2 py-0.5"
+						>
+							<IconZap class="size-3.5" aria-hidden="true" />
+							{m.gameover_reward_xp({ count: reward.xp })}
+						</span>
+					{/if}
 					{#if reward.levelsGained > 0}
 						<span
-							class="inline-flex -rotate-1 items-center gap-1 rounded-md border-2 border-ink bg-explosion-yellow px-2 py-0.5"
+							class="inline-flex -rotate-1 items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5"
 						>
-							<IconGift class="size-4" aria-hidden="true" />
+							<IconGift class="size-3.5" aria-hidden="true" />
 							{m.gameover_level_up({ level: reward.level, coins: reward.levelCoins })}
 						</span>
 					{/if}
 					{#if reward.challengeCompleted}
 						<span
-							class="inline-flex rotate-1 items-center gap-1 rounded-md border-2 border-ink bg-khaki px-2 py-0.5 text-paper"
+							class="inline-flex rotate-1 items-center gap-1 rounded-full border-2 border-ink bg-khaki px-2 py-0.5 text-paper"
 						>
-							<IconGift class="size-4" aria-hidden="true" />
+							<IconGift class="size-3.5" aria-hidden="true" />
 							{m.gameover_challenge_done()}
 						</span>
 					{/if}
 					{#if reward.contest?.improved}
 						<span
-							class="inline-flex -rotate-1 items-center gap-1 rounded-md border-2 border-ink bg-explosion-yellow px-2 py-0.5"
+							class="inline-flex -rotate-1 items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5"
 						>
-							<IconMedal class="size-4" aria-hidden="true" />
+							<IconMedal class="size-3.5" aria-hidden="true" />
 							{m.contest_medal_won({
 								tier:
 									reward.contest.tier === 'gold'
@@ -431,114 +477,94 @@
 						</span>
 					{/if}
 					{#if reward.capped}
-						<span class="text-xs font-semibold opacity-70">{m.gameover_daily_cap()}</span>
+						<span class="text-[0.65rem] font-semibold opacity-70">{m.gameover_daily_cap()}</span>
 					{/if}
 				</div>
 			{/if}
 
-			{#if showCameo && !terminal && !groupGame}
-				<figure
-					class="flex w-full items-center gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-sand p-2 text-start sm:gap-3 sm:p-3"
-				>
-					<img
-						src={portrait}
-						alt={cameoAlt}
-						class="size-16 shrink-0 -rotate-2 rounded-lg border-3 border-ink bg-paper object-cover sm:size-20"
-						style:background={flag ? `url(${flag}) center / 100% 100%` : undefined}
-						onerror={() => (portraitFailed = true)}
-					/>
-					<figcaption class="flex flex-col gap-1">
-						<span class="text-xs font-bold uppercase">{cameoLabel}</span>
-						<span class="leading-snug">{cameoMessage}</span>
-					</figcaption>
-				</figure>
-			{/if}
-
-			{#if nearBest}
-				<p
-					class="pop-in flex w-full items-center justify-center gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-explosion-yellow p-2 text-sm font-bold"
-				>
-					<IconHeartPulse class="size-4 shrink-0" aria-hidden="true" />
-					{m.gameover_near_best({ gap: nearBestGap, best: previousBest ?? 0 })}
-				</p>
-			{/if}
-
-			{#if onRevive}
-				{#if !isCareerMode(mode) || revivesLeft > 0}
-					<button
-						type="button"
-						class="btn-chunky text-lg revive-pulse {nearBest ? 'bg-explosion-yellow' : 'bg-khaki'}"
-						disabled={reviving}
-						onclick={revive}
-					>
-						<IconHeartPulse class="size-5" aria-hidden="true" />
-						{#if isCareerMode(mode)}
-							{m.gameover_revive_left({ count: revivesLeft })}
-						{:else}
-							{m.gameover_revive()}
-						{/if}
-					</button>
-				{:else}
-					{#if !adContinueUsed}
+			<!-- The way on: one clear primary action, then the offers and links in a quieter row -->
+			<div class="mt-1 flex w-full flex-col items-center gap-2">
+				{#if onRevive}
+					{#if !isCareerMode(mode) || revivesLeft > 0}
 						<button
 							type="button"
-							class="btn-chunky text-lg {nearBest ? 'bg-explosion-yellow' : 'bg-khaki'}"
-							onclick={() => openAd('continue')}
+							class="btn-chunky revive-pulse w-full text-base {nearBest
+								? 'bg-explosion-yellow'
+								: 'bg-khaki'}"
+							disabled={reviving}
+							onclick={revive}
 						>
-							<IconTv class="size-5" aria-hidden="true" />
-							{m.gameover_continue_ad()}
-						</button>
-					{/if}
-					{#if account.status === 'verified' && account.reviveItem}
-						<!-- One tap inside Telegram: once the revival arrives, the button above takes over -->
-						<StarsOffer item={account.reviveItem} compact />
-					{:else if !groupGame}
-						<a href={resolve('/shop')} class="btn-chunky bg-khaki text-lg">
 							<IconHeartPulse class="size-5" aria-hidden="true" />
-							{m.gameover_revive_none()}
-						</a>
+							{#if isCareerMode(mode)}
+								{m.gameover_revive_left({ count: revivesLeft })}
+							{:else}
+								{m.gameover_revive()}
+							{/if}
+						</button>
+					{:else}
+						{#if !adContinueUsed}
+							<button
+								type="button"
+								class="btn-chunky w-full text-base {nearBest ? 'bg-explosion-yellow' : 'bg-khaki'}"
+								onclick={() => openAd('continue')}
+							>
+								<IconTv class="size-5" aria-hidden="true" />
+								{m.gameover_continue_ad()}
+							</button>
+						{/if}
+						{#if account.status === 'verified' && account.reviveItem}
+							<!-- One tap inside Telegram: once the revival arrives, the button above takes over -->
+							<StarsOffer item={account.reviveItem} compact />
+						{:else if !groupGame}
+							<a href={resolve('/shop')} class="btn-chunky w-full bg-khaki text-base">
+								<IconHeartPulse class="size-5" aria-hidden="true" />
+								{m.gameover_revive_none()}
+							</a>
+						{/if}
 					{/if}
 				{/if}
-			{/if}
 
-			{#if outcome === 'won' && reward && careerState.adsLeft > 0}
-				<button
-					type="button"
-					class="btn-chunky bg-explosion-yellow px-3 py-1 text-sm"
-					onclick={() => openAd('coins')}
-				>
-					<IconTv class="size-4" aria-hidden="true" />
-					{m.gameover_double({ coins: AD_COINS })}
-				</button>
-			{/if}
-			{#if adCoins > 0}
-				<p role="status" class="pop-in text-sm font-bold text-khaki">
-					{m.shop_ad_done({ coins: adCoins })}
-				</p>
-			{/if}
-
-			<div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
 				<!-- Focus lands on the main action, not on the drag handle above it -->
 				<!-- svelte-ignore a11y_autofocus -->
 				<button
 					type="button"
-					class="btn-chunky bg-tie-red text-lg focus-visible:outline-none"
+					class="btn-chunky w-full bg-tie-red py-2 text-lg focus-visible:outline-none"
 					autofocus
 					onclick={retry}
 				>
 					<IconRotate class="size-5" aria-hidden="true" />
 					{m.gameover_try_again()}
 				</button>
-				<!-- Telegram's game browser has no start screen to go on to -->
+
 				{#if !groupGame}
-					<a href={resolve('/')} class="btn-chunky">{m.gameover_next()}</a>
+					<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm font-bold">
+						<a href={resolve('/')} class="underline decoration-2 underline-offset-2">
+							{m.gameover_next()}
+						</a>
+						{#if outcome === 'won' && reward && careerState.adsLeft > 0}
+							<button
+								type="button"
+								class="inline-flex items-center gap-1 underline decoration-2 underline-offset-2"
+								onclick={() => openAd('coins')}
+							>
+								<IconTv class="size-4" aria-hidden="true" />
+								{m.gameover_double({ coins: AD_COINS })}
+							</button>
+						{/if}
+					</div>
+				{/if}
+
+				{#if adCoins > 0}
+					<p role="status" class="pop-in text-sm font-bold text-khaki">
+						{m.shop_ad_done({ coins: adCoins })}
+					</p>
+				{/if}
+
+				<!-- A run from a chat's game message is already on that chat's leaderboard -->
+				{#if !groupGame && !terminal && score > 0}
+					<ShareButton {modeName} {score} {drawBoard} />
 				{/if}
 			</div>
-
-			<!-- A run from a chat's game message is already on that chat's leaderboard -->
-			{#if !groupGame && !terminal && score > 0}
-				<ShareButton {modeName} {score} {drawBoard} />
-			{/if}
 		</div>
 	</div>
 </dialog>
@@ -573,10 +599,19 @@
 		animation: revive-pulse 1.4s ease-in-out infinite;
 	}
 	@keyframes revive-pulse {
-		0%, 100% { transform: translateY(0) scale(1); box-shadow: 4px 4px 0 var(--color-ink); }
-		50% { transform: translateY(-2px) scale(1.03); box-shadow: 6px 6px 0 var(--color-ink); }
+		0%,
+		100% {
+			transform: translateY(0) scale(1);
+			box-shadow: 4px 4px 0 var(--color-ink);
+		}
+		50% {
+			transform: translateY(-2px) scale(1.03);
+			box-shadow: 6px 6px 0 var(--color-ink);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.revive-pulse { animation: none; }
+		.revive-pulse {
+			animation: none;
+		}
 	}
 </style>
