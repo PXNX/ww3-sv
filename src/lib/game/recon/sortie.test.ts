@@ -45,7 +45,8 @@ describe('generateSortie', () => {
 			expect(hostiles.length).toBeGreaterThanOrEqual(2);
 			expect(hostiles.some((c) => c.kind !== 'aa' && c.metal)).toBe(true);
 			expect(s.ordnance).toBe(hostiles.length + 1);
-			expect(s.contacts.length / s.params.timeS).toBeLessThan(1 / 6);
+			// Never more than one contact every six seconds of clock, so the map stays readable
+			expect(s.contacts.length / s.params.timeS).toBeLessThanOrEqual(1 / 6);
 		});
 	});
 
