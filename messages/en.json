@@ -5158,5 +5158,6 @@
 	"admin_daily_play": "Daily play (last 30d)",
 	"blocks_perfect_clear": "Perfect clear!",
 	"agifoundry_agi_level": "AGI level {level}!",
-	"agifoundry_agi_continue": "Keep building"
+	"agifoundry_agi_continue": "Keep building",
+	"agifoundry_wave_banner": "Wave {wave}!"
 }

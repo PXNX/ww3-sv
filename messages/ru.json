@@ -5158,5 +5158,6 @@
 	"admin_daily_play": "Игра по дням (30д)",
 	"blocks_perfect_clear": "Идеальная очистка!",
 	"agifoundry_agi_level": "Уровень AGI {level}!",
-	"agifoundry_agi_continue": "Строить дальше"
+	"agifoundry_agi_continue": "Строить дальше",
+	"agifoundry_wave_banner": "Волна {wave}!"
 }
