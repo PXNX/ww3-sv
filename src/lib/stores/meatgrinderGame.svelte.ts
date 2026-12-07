@@ -3,7 +3,14 @@
  * through gates. Wraps the pure engine with rAF loop, pause and highscores.
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
-import { createState, send, tick, type MeatGrinderState } from '#lib/game/meatgrinder/engine.js';
+import { STRIKE_COST } from '#lib/game/meatgrinder/engine.js';
+import {
+	createState,
+	send,
+	strike,
+	tick,
+	type MeatGrinderState
+} from '#lib/game/meatgrinder/engine.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import { haptic } from '#lib/haptic/haptic.svelte.js';
@@ -23,10 +30,14 @@ export class MeatGrinderGame {
 	score = $state(0);
 	best = $state<number | null>(null);
 	isNewBest = $state(false);
-	baseHp = $state(5);
+	baseHp = $state(100);
 	wave = $state(1);
 	ready = $state(0);
 	kills = $state(0);
+	/** Airstrike charge, 0 to 1 */
+	strikeCharge = $state(0);
+	/** Combo heat, 0 to 1 */
+	heat = $state(0);
 	gates = $state<MeatGrinderState['gates']>([]);
 	units = $state<MeatGrinderState['units']>([]);
 
@@ -38,7 +49,11 @@ export class MeatGrinderGame {
 	#raf: number | null = null;
 	#last = 0;
 
-	constructor({ reducedMotion = false, scores = highscores, seed = randomSeed }: MeatGrinderOptions = {}) {
+	constructor({
+		reducedMotion = false,
+		scores = highscores,
+		seed = randomSeed
+	}: MeatGrinderOptions = {}) {
 		this.reducedMotion = reducedMotion;
 		this.#scores = scores;
 		this.#seed = seed;
@@ -87,6 +102,15 @@ export class MeatGrinderGame {
 		this.#sync();
 	}
 
+	/** Calls in the airstrike once it is charged; it hits every Soviet crowd on the field */
+	airstrike() {
+		if (this.status !== 'playing' || this.strikeCharge < 1) return;
+		this.#state = strike(this.#state);
+		soundManager().play('explosion-big');
+		haptic().play(0.3);
+		this.#sync();
+	}
+
 	forfeit() {
 		if (this.status === 'over' || this.status === 'ready') return;
 		this.#finish();
@@ -104,8 +128,14 @@ export class MeatGrinderGame {
 		const prevKills = this.#state.kills;
 		const prevWave = this.#state.wave;
 		this.#state = tick(this.#state, dt, this.#random);
-		if (this.#state.kills > prevKills) { soundManager().play('pop'); haptic().play(0.04); }
-		if (this.#state.wave > prevWave) { soundManager().play('chime'); haptic().play(0.12); }
+		if (this.#state.kills > prevKills) {
+			soundManager().play('pop');
+			haptic().play(0.04);
+		}
+		if (this.#state.wave > prevWave) {
+			soundManager().play('chime');
+			haptic().play(0.12);
+		}
 		this.#sync();
 		if (this.#state.status === 'over') {
 			haptic().play(0.35);
@@ -127,6 +157,8 @@ export class MeatGrinderGame {
 	#sync() {
 		this.score = this.#state.score;
 		this.baseHp = this.#state.baseHp;
+		this.strikeCharge = this.#state.strike / STRIKE_COST;
+		this.heat = this.#state.heat;
 		this.wave = this.#state.wave;
 		this.ready = this.#state.ready;
 		this.kills = this.#state.kills;
