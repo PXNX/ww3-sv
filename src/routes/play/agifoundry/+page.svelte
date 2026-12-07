@@ -239,6 +239,24 @@
 				case 'wall-broken':
 					shakeMs = Math.max(shakeMs, 140);
 					break;
+				case 'boss':
+					flashMs = 420;
+					shakeMs = Math.max(shakeMs, 320);
+					break;
+				case 'boss-down':
+					shakeMs = Math.max(shakeMs, 260);
+					for (let i = 0; i < 16; i++) {
+						sparks.push({
+							x: SIZE / 2,
+							y: 1,
+							vx: (Math.random() - 0.5) * 5,
+							vy: (Math.random() - 0.5) * 5,
+							life: 400 + Math.random() * 350,
+							max: 750,
+							color: Math.random() < 0.5 ? '#f5c83a' : '#ffffff'
+						});
+					}
+					break;
 				case 'wave': {
 					const wave = event.wave;
 					waveBanner = { wave, key: (waveBanner?.key ?? 0) + 1 };
@@ -767,13 +785,11 @@
 					</button>
 				{/each}
 			</div>
-			<p class="min-h-5 text-center text-xs font-bold opacity-70" dir="auto">
-				{#if buildKind}
+			{#if buildKind}
+				<p class="min-h-5 text-center text-xs font-bold opacity-70" dir="auto">
 					{m.agifoundry_place_hint()}
-				{:else}
-					{m.agifoundry_controls_hint()}
-				{/if}
-			</p>
+				</p>
+			{/if}
 		{/if}
 	</div>
 </GameShell>

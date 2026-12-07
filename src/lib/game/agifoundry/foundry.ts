@@ -70,7 +70,7 @@ export interface Building extends Point {
 	cooldownMs: number;
 }
 
-export type EnemyKind = 'saboteur' | 'runner' | 'brute';
+export type EnemyKind = 'saboteur' | 'runner' | 'brute' | 'regulator';
 
 /** How each kind of intruder differs: speed, staying power and how hard it hits */
 export const ENEMY_KINDS: Record<
@@ -81,8 +81,16 @@ export const ENEMY_KINDS: Record<
 	// Fast and fragile: it slips past a slow line and reaches the lab sooner
 	runner: { hp: 0.6, speed: 1.55, attack: 0.7, radius: 0.28 },
 	// Slow and stubborn: it eats walls and turrets
-	brute: { hp: 2.4, speed: 0.62, attack: 1.9, radius: 0.46 }
+	brute: { hp: 2.4, speed: 0.62, attack: 1.9, radius: 0.46 },
+	// The boss of every fifth wave: a wall of a bureaucrat with a briefcase full of fines
+	regulator: { hp: 9, speed: 0.42, attack: 3, radius: 0.62 }
 };
+
+/** Every fifth wave sends one Regulator along with the rest */
+export const BOSS_EVERY = 5;
+/** What killing the Regulator pays, straight into the lab */
+export const BOSS_GPU = 15;
+export const BOSS_SCORE = 300;
 
 export interface Enemy extends Point {
 	id: number;
@@ -106,7 +114,9 @@ export type FoundryEvent =
 	| { kind: 'wave'; wave: number }
 	| { kind: 'hurt'; amount: number }
 	| { kind: 'swing'; x: number; y: number }
-	| { kind: 'miss' };
+	| { kind: 'miss' }
+	| { kind: 'boss'; x: number; y: number }
+	| { kind: 'boss-down' };
 
 export interface FoundryState {
 	timeMs: number;
@@ -432,6 +442,22 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 			s.nextSpawnMs = 0;
 			s.nextWaveMs = WAVE_BREAK_MS;
 			s.events.push({ kind: 'wave', wave: s.wave });
+			if (s.wave % BOSS_EVERY === 0) {
+				const hp = Math.round(enemyHp(s.wave) * ENEMY_KINDS.regulator.hp);
+				s.enemies = [
+					...s.enemies,
+					{
+						id: s.nextId++,
+						kind: 'regulator',
+						x: SIZE / 2,
+						y: 0.5,
+						hp,
+						maxHp: hp,
+						attacking: null
+					}
+				];
+				s.events.push({ kind: 'boss', x: SIZE / 2, y: 0.5 });
+			}
 		}
 	}
 	if (s.waveLeft > 0) {
@@ -520,10 +546,16 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		if (target.hp <= 0) killed.add(target.id);
 	}
 	if (killed.size > 0) {
+		const bossDown = s.enemies.some((enemy) => killed.has(enemy.id) && enemy.kind === 'regulator');
 		s.enemies = s.enemies.filter((enemy) => !killed.has(enemy.id));
 		s.kills += killed.size;
 		s.score += killed.size * 20;
 		s.events.push({ kind: 'kill' });
+		if (bossDown) {
+			s.gpu += BOSS_GPU;
+			s.score += BOSS_SCORE;
+			s.events.push({ kind: 'boss-down' });
+		}
 	}
 
 	if (s.integrity <= 0) {
