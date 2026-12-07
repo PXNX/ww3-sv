@@ -47,6 +47,7 @@ Massed armies and a calmer start page
 
 - Compact result actions with share only for a new best
 - Telegram's own haptic engine inside the Mini App, with vibration as the fallback
+- Result stars that slam in one by one with a sparkle
 
 #### news
 
