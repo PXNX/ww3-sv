@@ -7,7 +7,16 @@ import {
 	TRACK_LENGTH,
 	WIND_SPEEDS
 } from './config.js';
-import { chunkOf, layerCentre, layerOf, runFraction, windAt, windPattern } from './wind.js';
+import {
+	GUST_WIND,
+	chunkOf,
+	gustAt,
+	layerCentre,
+	layerOf,
+	runFraction,
+	windAt,
+	windPattern
+} from './wind.js';
 
 describe('wind layers', () => {
 	it('cuts the sky into equal layers with the top one first', () => {
@@ -56,5 +65,24 @@ describe('wind layers', () => {
 		expect(runFraction(TRACK_LENGTH / 2)).toBe(0.5);
 		expect(runFraction(TRACK_LENGTH * 3)).toBe(1);
 		expect(runFraction(-5)).toBe(0);
+	});
+});
+
+describe('gustAt', () => {
+	it('is deterministic and bounded by its strength', () => {
+		for (let time = 0; time < 30; time += 0.37) {
+			const gust = gustAt(7, time);
+			expect(gust).toBe(gustAt(7, time));
+			expect(Math.abs(gust)).toBeLessThanOrEqual(GUST_WIND);
+		}
+	});
+
+	it('swells and eases instead of staying flat', () => {
+		const values = new Set(Array.from({ length: 60 }, (_, i) => Math.round(gustAt(7, i * 0.4))));
+		expect(values.size).toBeGreaterThan(3);
+	});
+
+	it('differs between runs', () => {
+		expect(gustAt(7, 3.2)).not.toBe(gustAt(8, 3.2));
 	});
 });

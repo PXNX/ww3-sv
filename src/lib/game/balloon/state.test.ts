@@ -25,10 +25,11 @@ import {
 	screenX,
 	setBurner,
 	step,
+	SWING_LIMIT,
 	type BalloonEvent,
 	type BalloonState
 } from './state.js';
-import { chunkOf, layerCentre, layerOf, windAt, windPattern } from './wind.js';
+import { GUST_WIND, chunkOf, layerCentre, layerOf, windAt, windPattern } from './wind.js';
 
 const STEP = 1000 / 60;
 
@@ -114,7 +115,10 @@ describe('flying', () => {
 		expect(wind).toBeGreaterThan(0);
 		runPinned(state, random, 3, STEP);
 		expect(state.wind).toBe(wind);
-		expect(state.progress).toBeCloseTo(wind / 60, 5);
+		// Three frames of the layer wind, plus the gust riding on it
+		const gusted = state.progress - wind / 60;
+		expect(Math.abs(gusted)).toBeGreaterThan(0);
+		expect(Math.abs(gusted)).toBeLessThanOrEqual((GUST_WIND / 20) * 1.0001);
 	});
 
 	it('is pushed back by a headwind, but never past the start of the track', () => {
@@ -307,5 +311,36 @@ describe('the east coast', () => {
 		state.progress = 1000;
 		expect(screenX(state, 1000)).toBe(BALLOON_X);
 		expect(screenX(state, 1100)).toBe(BALLOON_X + 100);
+	});
+});
+
+describe('the basket swing', () => {
+	it('starts level', () => {
+		expect(createGame(createRandom(1)).swing).toBe(0);
+	});
+
+	it('is tipped by the wind and stays within its limit', () => {
+		const state = createGame(createRandom(1));
+		let min = 0;
+		let max = 0;
+		for (let frame = 0; frame < 1200; frame++) {
+			step(state, 16, createRandom(frame));
+			min = Math.min(min, state.swing);
+			max = Math.max(max, state.swing);
+			expect(Math.abs(state.swing)).toBeLessThanOrEqual(SWING_LIMIT);
+		}
+		// It swings both ways instead of sticking to one side
+		expect(min).toBeLessThan(-0.02);
+		expect(max).toBeGreaterThan(0.02);
+	});
+
+	it('is deterministic for a seed', () => {
+		const a = createGame(createRandom(1), 42);
+		const b = createGame(createRandom(1), 42);
+		for (let frame = 0; frame < 300; frame++) {
+			step(a, 16, createRandom(frame));
+			step(b, 16, createRandom(frame));
+		}
+		expect(a.swing).toBe(b.swing);
 	});
 });
