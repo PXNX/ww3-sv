@@ -5,15 +5,18 @@ State as of the PauseOverlay migration commit (`06bbcbd`). Source of truth for s
 ## Chip Fab Rush redo (in flight)
 
 Delivered and pushed: the HUD (stage pill, animated shortage gauge, stat chips, stage banner), the
-field stage tint and corner label, merge-grid module depth, and the wafer-stage scanline texture.
+field stage tint and corner label, merge-grid module depth, the wafer-stage scanline texture, and
+the stacker micro-visuals (landing bounce and dust, the live landing column, and the next-layer
+preview at the top edge, verified in the browser with pixel probes, `bun --smol run check` and the
+chipfab suites green).
 
-- [ ] **Stacker micro-visuals**: the drawing lives in `src/lib/game/chipfab/render.ts`
-  (`drawStacker`, world units) over `src/lib/game/chipfab/stacker.ts`; the 59-line
-  `ChipFabStacker.svelte` only wraps the canvas. Add layer-landing feedback (dust/squash when a
-  layer lands), an active-column highlight under the falling wafer, and a next-layer preview at
-  the top edge.
-- [ ] Verify in the browser preview on `http://localhost:3021/play/chipfab`, run `bun --smol run
-  check` and the chipfab suites, then commit and push.
+- [x] **Stacker micro-visuals**: the drawing lives in `src/lib/game/chipfab/render.ts`
+      (`drawStacker`, world units) over `src/lib/game/chipfab/stacker.ts`; the 59-line
+      `ChipFabStacker.svelte` only wraps the canvas. Add layer-landing feedback (dust/squash when a
+      layer lands), an active-column highlight under the falling wafer, and a next-layer preview at
+      the top edge.
+- [x] Verify in the browser preview on `http://localhost:3021/play/chipfab`, run `bun --smol run
+check` and the chipfab suites, then commit and push.
 
 ## 0. In flight: five modes still need implementation
 
