@@ -19,6 +19,24 @@ Massed armies and a calmer start page
 #### changelog
 - Show the history as a list of days
 
+#### agifoundry
+- A new lab defence mode with GPUs, walls and AGI research
+
+#### raid
+- A proper campaign briefing, mission HUD and reward dialog
+
+#### purr
+- More clue kinds, drawn fresh every night
+
+#### gameover
+- Show the contest board around you with avatars and an overtake dash
+
+#### ui
+- Compact result actions with share only for a new best
+
+#### news
+- Headlines fitted to the game, the result and the countries in it
+
 ### Fixed
 #### home
 - Keep the start page from going blank
@@ -37,6 +55,12 @@ Massed armies and a calmer start page
 
 #### modes
 - List the chip fab tech guests again
+
+#### motion
+- Keep the animation a tap caused under reduced motion
+
+#### blocks
+- Remove the score overlays
 
 ## 2026-12-06
 

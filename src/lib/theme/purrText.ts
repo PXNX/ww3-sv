@@ -100,6 +100,12 @@ export function clueText(clue: Clue): string {
 			return TRAIT[clue.trait]();
 		case 'between':
 			return m.purr_clue_between({ low: clue.low, high: clue.high });
+		case 'exclude':
+			return m.purr_clue_exclude({ coat: COAT[clue.coat](), quirk: QUIRK[clue.quirk]() });
+		case 'purrAbove':
+			return m.purr_clue_purr_above({ quirk: QUIRK[clue.quirk]() });
+		case 'purrBelow':
+			return m.purr_clue_purr_below({ coat: COAT[clue.coat]() });
 	}
 }
 

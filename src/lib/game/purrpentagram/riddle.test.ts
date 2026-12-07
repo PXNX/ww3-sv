@@ -13,6 +13,7 @@ import { seatPosition, starSeat } from './geometry';
 import {
 	assignSeats,
 	catMatchesClue,
+	CLUE_KINDS,
 	cluePointsAt,
 	duplicatedLook,
 	generateRiddle,
@@ -59,12 +60,14 @@ describe('the riddle validator', () => {
 				const cats = generateCats(random);
 				if (withLookalike) makeLookalikes(cats, random);
 				const riddle = generateRiddle(cats, random);
-				expect(validateRiddle(cats, riddle), `seed ${seed}, lookalike ${withLookalike}`).toEqual([]);
+				expect(validateRiddle(cats, riddle), `seed ${seed}, lookalike ${withLookalike}`).toEqual(
+					[]
+				);
 			}
 		}
 	});
 
-	it('visits every cat once, with a name, a purr, a habit and two more clues', () => {
+	it('visits every cat once with five different kinds, one of them learned', () => {
 		for (const seed of SEEDS) {
 			const random = createRandom(seed);
 			const cats = generateCats(random);
@@ -72,19 +75,71 @@ describe('the riddle validator', () => {
 			const riddle = generateRiddle(cats, random);
 			expect([...riddle.target].sort()).toEqual([0, 1, 2, 3, 4]);
 			const kinds = riddle.clues.map((clue) => clue.kind);
-			for (const kind of LEARNED_KINDS) expect(kinds.filter((k) => k === kind)).toHaveLength(1);
+			expect(new Set(kinds).size).toBe(kinds.length);
+			expect(kinds.some((kind) => LEARNED_KINDS.includes(kind))).toBe(true);
 			expect(kinds).toHaveLength(CAT_COUNT);
 			expect(riddle.lookalike).toBe(duplicatedLook(cats));
 		}
 	});
 
+	it('draws many different clue kinds across nights', () => {
+		const seen = new Set<string>();
+		for (const seed of SEEDS) {
+			const random = createRandom(seed);
+			const cats = generateCats(random);
+			for (const clue of generateRiddle(cats, random).clues) seen.add(clue.kind);
+		}
+		// The pool is much bigger than one verse, so across seeds nearly all of it shows up
+		expect(seen.size).toBeGreaterThanOrEqual(CLUE_KINDS.length - 2);
+	});
+
 	it('describes the cat whose purr lies between two named cats', () => {
 		const cats: CatProfile[] = [
-			{ id: 0, name: 'A', coat: 'black', personality: 'skittish', quirk: 'fat', possessed: false, purrRank: 0 },
-			{ id: 1, name: 'B', coat: 'ginger', personality: 'lazy', quirk: 'tophat', possessed: false, purrRank: 1 },
-			{ id: 2, name: 'C', coat: 'white', personality: 'curious', quirk: 'crazy', possessed: false, purrRank: 2 },
-			{ id: 3, name: 'D', coat: 'grey', personality: 'grumpy', quirk: 'glasses', possessed: false, purrRank: 3 },
-			{ id: 4, name: 'E', coat: 'tabby', personality: 'regal', quirk: 'crown', possessed: true, purrRank: 4 }
+			{
+				id: 0,
+				name: 'A',
+				coat: 'black',
+				personality: 'skittish',
+				quirk: 'fat',
+				possessed: false,
+				purrRank: 0
+			},
+			{
+				id: 1,
+				name: 'B',
+				coat: 'ginger',
+				personality: 'lazy',
+				quirk: 'tophat',
+				possessed: false,
+				purrRank: 1
+			},
+			{
+				id: 2,
+				name: 'C',
+				coat: 'white',
+				personality: 'curious',
+				quirk: 'crazy',
+				possessed: false,
+				purrRank: 2
+			},
+			{
+				id: 3,
+				name: 'D',
+				coat: 'grey',
+				personality: 'grumpy',
+				quirk: 'glasses',
+				possessed: false,
+				purrRank: 3
+			},
+			{
+				id: 4,
+				name: 'E',
+				coat: 'tabby',
+				personality: 'regal',
+				quirk: 'crown',
+				possessed: true,
+				purrRank: 4
+			}
 		];
 		const clue: Clue = { kind: 'between', low: 'B', high: 'D' };
 		expect(cluePointsAt(clue, cats)).toEqual([2]);
