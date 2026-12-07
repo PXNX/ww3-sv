@@ -201,6 +201,14 @@ export class AgiFoundryGame {
 				case 'miss':
 					soundManager().play('whoosh');
 					break;
+				case 'boss':
+					soundManager().play('alarm');
+					haptic().play(0.2);
+					break;
+				case 'boss-down':
+					soundManager().play('explosion-big');
+					haptic().play(0.4);
+					break;
 				case 'wave':
 					soundManager().play('alarm');
 					haptic().play(0.15);
