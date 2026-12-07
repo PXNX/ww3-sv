@@ -43,7 +43,8 @@ describe('mode leaders', () => {
 			'leakpatrol',
 			'tycoon',
 			'maple',
-			'firewall'
+			'firewall',
+			'straitmatch'
 		]);
 	});
 

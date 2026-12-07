@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
 import {
@@ -84,6 +85,12 @@ describe('createMatch', () => {
 		const flags = new Set(state.cards.map((card) => card.flag));
 		expect(flags.size).toBe(8);
 		for (const flag of flags) expect(FLAG_POOL).toContain(flag);
+	});
+
+	it('has a flag file for every code in the pool', () => {
+		for (const code of FLAG_POOL) {
+			expect(existsSync(`static/assets/flags/${code}.svg`), code).toBe(true);
+		}
 	});
 
 	it('refuses more pairs than the pool has', () => {
