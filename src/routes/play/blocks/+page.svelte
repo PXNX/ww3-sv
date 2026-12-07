@@ -399,17 +399,6 @@
 				{/key}
 			{/if}
 
-			{#if game.placement && (game.lastLines >= 2 || game.cascade >= 2)}
-				{#key `${game.placement.id}-${game.cascade}-${game.lastLines}`}
-					<div
-						class="combo-burst flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-explosion-yellow px-4 py-2 font-display text-xl font-bold shadow-[3px_3px_0_var(--color-ink)]"
-					>
-						<IconSparkles class="size-6" aria-hidden="true" />
-						<span>{game.cascade >= 2 ? `x${game.cascade}` : `+${game.lastLines}`}</span>
-					</div>
-				{/key}
-			{/if}
-
 			{#if game.perfectClear > 0}
 				{#key game.perfectClear}
 					<div
@@ -611,32 +600,6 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		:global(.board-shake) {
-			animation: none;
-		}
-	}
-	.combo-burst {
-		animation: combo-burst 700ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
-	}
-	@keyframes combo-burst {
-		0% {
-			opacity: 0;
-			transform: translateY(8px) scale(0.7) rotate(-4deg);
-		}
-		25% {
-			opacity: 1;
-			transform: translateY(-4px) scale(1.15) rotate(2deg);
-		}
-		60% {
-			opacity: 1;
-			transform: translateY(0) scale(1);
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-10px) scale(0.96);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.combo-burst {
 			animation: none;
 		}
 	}
