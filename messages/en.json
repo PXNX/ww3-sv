@@ -5174,5 +5174,14 @@
 	"dragonstack_lost": "Crane shut down",
 	"dragonstack_result": "Score {score}",
 	"dragonstack_restart": "New shift",
-	"dragonstack_hint": "Tap the yard or press Space when the container lines up."
+	"dragonstack_hint": "Tap the yard or press Space when the container lines up.",
+	"modifier_today": "Today: {name}",
+	"modifier_rush_hour": "Rush hour",
+	"modifier_rush_hour_hint": "Everything moves faster today.",
+	"modifier_night_fog": "Night fog",
+	"modifier_night_fog_hint": "The harbour is dim, but the crane keeps swinging.",
+	"modifier_one_crane": "One crane",
+	"modifier_one_crane_hint": "A single try per shift.",
+	"modifier_golden_cargo": "Golden cargo",
+	"modifier_golden_cargo_hint": "Good drops pay double."
 }

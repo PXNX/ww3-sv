@@ -5174,5 +5174,14 @@
 	"dragonstack_lost": "جرثقیل متوقف شد",
 	"dragonstack_result": "امتیاز {score}",
 	"dragonstack_restart": "شیفت تازه",
-	"dragonstack_hint": "وقتی کانتینر جفت شد، روی محوطه بزن یا کلید فاصله را فشار بده."
+	"dragonstack_hint": "وقتی کانتینر جفت شد، روی محوطه بزن یا کلید فاصله را فشار بده.",
+	"modifier_today": "امروز: {name}",
+	"modifier_rush_hour": "ساعت شلوغی",
+	"modifier_rush_hour_hint": "امروز همه‌چیز تندتر حرکت می‌کند.",
+	"modifier_night_fog": "مه شبانه",
+	"modifier_night_fog_hint": "بندر تاریک است، اما جرثقیل همچنان تاب می‌خورد.",
+	"modifier_one_crane": "یک جرثقیل",
+	"modifier_one_crane_hint": "برای هر شیفت فقط یک تلاش.",
+	"modifier_golden_cargo": "محموله طلایی",
+	"modifier_golden_cargo_hint": "فرودهای خوب دو برابر امتیاز می‌دهند."
 }

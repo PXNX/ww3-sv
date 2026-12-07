@@ -5174,5 +5174,14 @@
 	"dragonstack_lost": "توقفت الرافعة",
 	"dragonstack_result": "النقاط {score}",
 	"dragonstack_restart": "وردية جديدة",
-	"dragonstack_hint": "اضغط على الساحة أو مفتاح المسافة عندما تصطف الحاوية."
+	"dragonstack_hint": "اضغط على الساحة أو مفتاح المسافة عندما تصطف الحاوية.",
+	"modifier_today": "اليوم: {name}",
+	"modifier_rush_hour": "ساعة الذروة",
+	"modifier_rush_hour_hint": "كل شيء يتحرك أسرع اليوم.",
+	"modifier_night_fog": "ضباب الليل",
+	"modifier_night_fog_hint": "الميناء خافت، لكن الرافعة تواصل التأرجح.",
+	"modifier_one_crane": "رافعة واحدة",
+	"modifier_one_crane_hint": "محاولة واحدة لكل وردية.",
+	"modifier_golden_cargo": "حمولة ذهبية",
+	"modifier_golden_cargo_hint": "الإنزال الجيد يمنح نقاطاً مضاعفة."
 }
