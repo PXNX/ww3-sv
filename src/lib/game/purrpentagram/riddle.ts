@@ -49,7 +49,13 @@ export type Clue =
 	| { kind: 'purr'; rank: number }
 	| { kind: 'trait'; trait: TraitId }
 	/** The purr between two named cats: compare three purrs instead of reading one */
-	| { kind: 'between'; low: string; high: string };
+	| { kind: 'between'; low: string; high: string }
+	/** Two looks ruled out at once: neither this coat nor this hat */
+	| { kind: 'exclude'; coat: Coat; quirk: Quirk }
+	/** One purr above the cat with this quirk */
+	| { kind: 'purrAbove'; quirk: Quirk }
+	/** One purr below the cat with this coat */
+	| { kind: 'purrBelow'; coat: Coat };
 
 export type ClueKind = Clue['kind'];
 export const CLUE_KINDS: readonly ClueKind[] = [
@@ -59,7 +65,10 @@ export const CLUE_KINDS: readonly ClueKind[] = [
 	'name',
 	'purr',
 	'trait',
-	'between'
+	'between',
+	'exclude',
+	'purrAbove',
+	'purrBelow'
 ];
 /** The clues that need the player to pet, listen and watch: every riddle has one of each */
 export const LEARNED_KINDS: readonly ClueKind[] = ['name', 'purr', 'trait'];
@@ -104,6 +113,16 @@ export function catMatchesClue(cat: CatProfile, clue: Clue, cats: readonly CatPr
 			const place = purrPlace(cat, cats);
 			return place > purrPlace(low, cats) && place < purrPlace(high, cats);
 		}
+		case 'exclude':
+			return cat.coat !== clue.coat && cat.quirk !== clue.quirk;
+		case 'purrAbove': {
+			const reference = cats.find((other) => other.quirk === clue.quirk);
+			return !!reference && cat.purrRank === reference.purrRank + 1;
+		}
+		case 'purrBelow': {
+			const reference = cats.find((other) => other.coat === clue.coat);
+			return !!reference && cat.purrRank === reference.purrRank - 1;
+		}
 	}
 }
 
@@ -133,14 +152,35 @@ function clueFor(kind: ClueKind, cat: CatProfile, cats: readonly CatProfile[]): 
 			// The deepest and highest purr have nobody on one side to compare with
 			return low && high ? { kind, low: low.name, high: high.name } : { kind: 'purr', rank: place };
 		}
+		case 'exclude': {
+			// Two other cats to rule out, leaving only this one; the caller checks that they do
+			const others = cats.filter((other) => other.id !== cat.id);
+			const first = others[Math.floor(others.length / 2)];
+			const second = others.find((other) => other !== first) ?? others[0];
+			return first && second
+				? { kind, coat: first.coat, quirk: second.quirk }
+				: { kind: 'purr', rank: purrPlace(cat, cats) };
+		}
+		case 'purrAbove': {
+			const reference = cats.find((other) => other.purrRank === cat.purrRank - 1);
+			return reference
+				? { kind, quirk: reference.quirk }
+				: { kind: 'purr', rank: purrPlace(cat, cats) };
+		}
+		case 'purrBelow': {
+			const reference = cats.find((other) => other.purrRank === cat.purrRank + 1);
+			return reference
+				? { kind, coat: reference.coat }
+				: { kind: 'purr', rank: purrPlace(cat, cats) };
+		}
 	}
 }
 
 /** A clue only earns a place in the verse when it points at exactly the cat for that step */
 function usableClue(kind: ClueKind, cat: CatProfile, cats: readonly CatProfile[]): Clue | null {
 	const clue = clueFor(kind, cat, cats);
-	// A comparison needs cats on both sides, otherwise it is just another purr clue
-	if (kind === 'between' && clue.kind !== 'between') return null;
+	// A comparison or a chain needs its reference, otherwise it is just another purr clue
+	if (clue.kind !== kind) return null;
 	const pointsAt = cluePointsAt(clue, cats);
 	return pointsAt.length === 1 && pointsAt[0] === cat.id ? clue : null;
 }
@@ -153,9 +193,10 @@ export function duplicatedLook(cats: readonly CatProfile[]): Lookalike {
 }
 
 /**
- * A fresh riddle: the cats are put in a random ritual order. Three steps always ask for a name, a
- * purr and a habit, so the player has to pet, listen and watch; the other two are drawn from the
- * cats' looks, the possessed one and a comparison between purrs, whichever remains unambiguous.
+ * A fresh riddle: the cats are put in a random ritual order, then every step draws a different
+ * clue kind from the shuffled pool of all of them, whichever is unambiguous for that cat. The
+ * verse therefore never repeats a kind and changes shape from night to night; at least one line
+ * is a learned clue (name, purr or habit), so petting, listening and watching always matter.
  */
 export function generateRiddle(cats: readonly CatProfile[], random: Random): Riddle {
 	const target = shuffle(
@@ -163,21 +204,34 @@ export function generateRiddle(cats: readonly CatProfile[], random: Random): Rid
 		cats.map((cat) => cat.id)
 	);
 	const steps = shuffle(random, [...target.keys()]);
-	const learned = shuffle(random, [...LEARNED_KINDS]);
-	const clues: Clue[] = new Array(cats.length);
-	learned.forEach((kind, index) => {
-		const step = steps[index];
-		const cat = cats[target[step]];
-		if (step !== undefined && cat) clues[step] = clueFor(kind, cat, cats);
-	});
-	const rest = steps.slice(learned.length);
-	const pool = shuffle(random, [...VISIBLE_KINDS, 'between' as ClueKind]);
-	for (const step of rest) {
+	const pool = shuffle(random, [...CLUE_KINDS]);
+	const clues: Clue[] = [];
+	const used: ClueKind[] = [];
+	for (const step of steps) {
 		const cat = cats[target[step]];
 		if (!cat) continue;
-		// The pool is not consumed: a lookalike pair may need the same unambiguous clue twice
-		const clue = pool.map((kind) => usableClue(kind, cat, cats)).find((candidate) => candidate);
-		clues[step] = clue ?? clueFor('name', cat, cats);
+		const index = pool.findIndex(
+			(kind) => !used.includes(kind) && usableClue(kind, cat, cats) !== null
+		);
+		const kind = index >= 0 ? pool[index] : undefined;
+		if (kind) {
+			used.push(kind);
+			clues[step] = usableClue(kind, cat, cats)!;
+		} else {
+			clues[step] = clueFor('name', cat, cats);
+		}
+	}
+	// A verse without a learned line would ask for no petting at all: swap one in
+	if (!used.some((kind) => LEARNED_KINDS.includes(kind))) {
+		for (let step = 0; step < clues.length; step++) {
+			const cat = cats[target[step]];
+			if (!cat) continue;
+			const learned = LEARNED_KINDS.map((kind) => usableClue(kind, cat, cats)).find(Boolean);
+			if (learned) {
+				clues[step] = learned;
+				break;
+			}
+		}
 	}
 	return { clues, target, lookalike: duplicatedLook(cats) };
 }
