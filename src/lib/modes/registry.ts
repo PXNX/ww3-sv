@@ -48,6 +48,7 @@ import IconTerminal from '~icons/lucide/terminal';
 import IconMap from '~icons/lucide/map';
 import IconTreePalm from '~icons/lucide/tree-palm';
 import IconBrickWall from '~icons/lucide/brick-wall';
+import IconBrainCircuit from '~icons/lucide/brain-circuit';
 
 export type ModeId =
 	| 'blocks'
@@ -105,7 +106,8 @@ export type ModeId =
 	| 'feedtuner'
 	| 'modelhearing'
 	| 'meatgrinder'
-	| 'firewall';
+	| 'firewall'
+	| 'agifoundry';
 
 interface ModeBase {
 	id: ModeId;
@@ -691,6 +693,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['huang', 'xi', 'trump'],
 		name: m.mode_firewall_name,
 		description: m.mode_firewall_description
+	},
+	{
+		id: 'agifoundry',
+		status: 'playable',
+		href: '/play/agifoundry',
+		icon: IconBrainCircuit,
+		tileClass: 'bg-sky',
+		leaders: ['huang', 'altman', 'musk'],
+		name: m.mode_agifoundry_name,
+		description: m.mode_agifoundry_description
 	}
 ];
 

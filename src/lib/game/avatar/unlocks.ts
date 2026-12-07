@@ -555,6 +555,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		requirement: { kind: 'game', modes: ['firewall'] }
 	},
 	{
+		id: 'play-agifoundry',
+		part: 'hairColor',
+		value: '#5a3a22',
+		// Playing agifoundry opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['agifoundry'] }
+	},
+	{
 		id: 'play-meatgrinder',
 		part: 'hairColor',
 		value: '#8b0000',
