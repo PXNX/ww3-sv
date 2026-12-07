@@ -5240,5 +5240,14 @@
 	"blend_over_title": "Contract cancelled",
 	"blend_over_line": "{score} points, {tanks} tanks loaded",
 	"blend_restart": "New contract",
-	"blend_hint": "Keep the needle in the yellow band; up/down trims crude, left/right trims diluent."
+	"blend_hint": "Keep the needle in the yellow band; up/down trims crude, left/right trims diluent.",
+	"mode_maginot_name": "Maginot Breakout",
+	"mode_maginot_description": "Hold the line, break the wall, and outlast the surrender timer.",
+	"maginot_surrender": "Surrender",
+	"maginot_level": "Level {level}",
+	"maginot_field_label": "Breakout field with the Maginot line",
+	"maginot_over_title": "The government fell",
+	"maginot_over_line": "{score} points on level {level}",
+	"maginot_restart": "Rebuild the line",
+	"maginot_hint": "Slide the line under the ball; tap or press Space to serve. Bricks buy time."
 }

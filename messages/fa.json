@@ -5240,5 +5240,14 @@
 	"blend_over_title": "قرارداد لغو شد",
 	"blend_over_line": "{score} امتیاز، {tanks} مخزن بارگیری شد",
 	"blend_restart": "قرارداد تازه",
-	"blend_hint": "سوزن را در نوار زرد نگه دار؛ بالا/پایین نفت خام و چپ/راست رقیق‌کننده را تنظیم می‌کند."
+	"blend_hint": "سوزن را در نوار زرد نگه دار؛ بالا/پایین نفت خام و چپ/راست رقیق‌کننده را تنظیم می‌کند.",
+	"mode_maginot_name": "شکستن ماژینو",
+	"mode_maginot_description": "خط را نگه دار، دیوار را بشکن و از ساعت تسلیم جلو بزن.",
+	"maginot_surrender": "تسلیم",
+	"maginot_level": "مرحله {level}",
+	"maginot_field_label": "میدان بازی با خط ماژینو",
+	"maginot_over_title": "دولت سقوط کرد",
+	"maginot_over_line": "{score} امتیاز در مرحله {level}",
+	"maginot_restart": "ساختن دوباره خط",
+	"maginot_hint": "خط را زیر توپ ببر؛ برای پرتاب بزن یا کلید فاصله را فشار بده. آجرها زمان می‌خرند."
 }

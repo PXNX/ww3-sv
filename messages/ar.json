@@ -5240,5 +5240,14 @@
 	"blend_over_title": "أُلغي العقد",
 	"blend_over_line": "{score} نقطة، {tanks} خزان محمّل",
 	"blend_restart": "عقد جديد",
-	"blend_hint": "أبقِ المؤشر في الشريط الأصفر؛ أعلى/أسفل للنفط الخام ويسار/يمين للمخفف."
+	"blend_hint": "أبقِ المؤشر في الشريط الأصفر؛ أعلى/أسفل للنفط الخام ويسار/يمين للمخفف.",
+	"mode_maginot_name": "اختراق ماجينو",
+	"mode_maginot_description": "ثبّت الخط، اكسر الجدار، واصمد أمام مؤقت الاستسلام.",
+	"maginot_surrender": "الاستسلام",
+	"maginot_level": "المرحلة {level}",
+	"maginot_field_label": "ميدان اللعب مع خط ماجينو",
+	"maginot_over_title": "سقطت الحكومة",
+	"maginot_over_line": "{score} نقطة في المرحلة {level}",
+	"maginot_restart": "أعد بناء الخط",
+	"maginot_hint": "حرّك الخط تحت الكرة؛ اضغط أو مفتاح المسافة للإطلاق. الطوب يمنح وقتاً."
 }
