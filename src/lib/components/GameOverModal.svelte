@@ -21,6 +21,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { AD_COINS, isCareerMode, isNearBest } from '#lib/game/career/config.js';
 	import { career } from '#lib/game/career/store.svelte.js';
+	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import StarsOffer from '#lib/components/StarsOffer.svelte';
 	import type { RunReward } from '#lib/game/career/profile.js';
@@ -284,6 +285,45 @@
 	const nearBest = $derived(outcome === 'lost' && !isNewBest && isNearBest(score, previousBest));
 	const nearBestGap = $derived(previousBest === null ? 0 : Math.max(0, previousBest - score));
 
+	// Coins paid by this run fly from the reward chip into the wallet counter
+	let coinChip = $state<HTMLElement>();
+	let walletChip = $state<HTMLElement>();
+	let flyingCoins = $state<
+		{ id: number; x: number; y: number; dx: number; dy: number; delay: number }[]
+	>([]);
+	let coinId = 0;
+
+	$effect(() => {
+		const source = coinChip;
+		const wallet = walletChip;
+		const coins = reward?.coins ?? 0;
+		if (!open || !source || !wallet || coins <= 0 || prefersReducedMotion()) {
+			flyingCoins = [];
+			return;
+		}
+		// Measure after layout, so the chips are where they will be when the player sees them
+		const frame = requestAnimationFrame(() => {
+			const from = source.getBoundingClientRect();
+			const to = wallet.getBoundingClientRect();
+			const start = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
+			const end = { x: to.left + to.width / 2, y: to.top + to.height / 2 };
+			const count = Math.min(8, Math.max(3, Math.round(coins / 20)));
+			flyingCoins = Array.from({ length: count }, (_, index) => ({
+				id: ++coinId,
+				x: start.x,
+				y: start.y,
+				dx: end.x - start.x + (index - (count - 1) / 2) * 7,
+				dy: end.y - start.y,
+				delay: index * 55
+			}));
+		});
+		const clear = setTimeout(() => (flyingCoins = []), 1600);
+		return () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(clear);
+		};
+	});
+
 	async function revive() {
 		if (reviving) return;
 		// Modes outside the career layer have no token to spend. Earned tokens go first; a token
@@ -351,6 +391,18 @@
 		>
 			<span class="h-1.5 w-14 rounded-full bg-ink/40"></span>
 		</button>
+
+		{#if reward && reward.coins > 0}
+			<!-- Where the coins fly to: the wallet after this run's payout -->
+			<span
+				bind:this={walletChip}
+				class="wallet-chip absolute end-3 top-9 z-10 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-xs font-bold tabular-nums"
+				aria-live="polite"
+			>
+				<IconNewspaper class="size-3.5" aria-hidden="true" />
+				{careerState.profile.coins}
+			</span>
+		{/if}
 
 		<div class="flex w-full flex-col items-center gap-3" inert={peeked}>
 			{#if isNewBest && !terminal}
@@ -448,6 +500,7 @@
 				<div class="flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold">
 					{#if reward.coins > 0}
 						<span
+							bind:this={coinChip}
 							class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sand px-2 py-0.5"
 						>
 							<IconNewspaper class="size-3.5 text-mustard" aria-hidden="true" />
@@ -589,6 +642,20 @@
 		</div>
 	</div>
 </dialog>
+<!-- The coins of a reward, flying to the wallet chip; fixed, so outside the dialog's transforms -->
+{#each flyingCoins as coin (coin.id)}
+	<span
+		class="flying-coin"
+		aria-hidden="true"
+		style:left="{coin.x}px"
+		style:top="{coin.y}px"
+		style:--dx="{coin.dx}px"
+		style:--dy="{coin.dy}px"
+		style:animation-delay="{coin.delay}ms"
+	>
+		<IconNewspaper class="size-3" />
+	</span>
+{/each}
 <!-- Outside the result dialog: a second modal inside the top layer is unreliable in older Safari -->
 <RewardedAdModal
 	open={adOpen}
@@ -632,6 +699,57 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.revive-pulse {
+			animation: none;
+		}
+	}
+
+	/* Coins flying from the reward chip into the wallet chip */
+	.flying-coin {
+		position: fixed;
+		z-index: 60;
+		display: flex;
+		width: 20px;
+		height: 20px;
+		margin: -10px 0 0 -10px;
+		align-items: center;
+		justify-content: center;
+		border: 2px solid var(--color-ink);
+		border-radius: 999px;
+		background: var(--color-explosion-yellow);
+		pointer-events: none;
+		animation: coin-fly 720ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+	}
+	@keyframes coin-fly {
+		0% {
+			transform: translate(0, 0) scale(1);
+			opacity: 1;
+		}
+		70% {
+			transform: translate(calc(var(--dx) * 0.8), calc(var(--dy) * 0.8 - 34px)) scale(1.05);
+			opacity: 1;
+		}
+		100% {
+			transform: translate(var(--dx), var(--dy)) scale(0.35);
+			opacity: 0;
+		}
+	}
+	.wallet-chip {
+		animation: wallet-pop 320ms ease-out 700ms both;
+	}
+	@keyframes wallet-pop {
+		0% {
+			transform: scale(1);
+		}
+		40% {
+			transform: scale(1.18);
+		}
+		100% {
+			transform: scale(1);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.flying-coin,
+		.wallet-chip {
 			animation: none;
 		}
 	}
