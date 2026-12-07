@@ -33,6 +33,7 @@
 	let showTutorial = $state(false);
 	onMount(() => {
 		showTutorial = firstPlay('maze');
+		if (import.meta.env.DEV) (window as unknown as { __ww3_maze?: MazeGame }).__ww3_maze = game;
 	});
 
 	// The win panel waits a moment so the last step can be seen
