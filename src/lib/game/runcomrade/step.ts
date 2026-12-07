@@ -40,7 +40,7 @@ import { fogHidesDrone, weatherAt } from './weather';
 import { extendField, inTallSunflowers, nearestLane, pruneField, speedAt } from './patterns';
 import { absorbHit, applyPickup, isBoosted, reaches, speedFactor, tickPower } from './pickups';
 import { stepSurge, surgeSpeedFactor } from './surge';
-import { isAirborne, isDucking, type RunEvent, type RunState } from './state';
+import { isAirborne, isDucking, type Debris, type RunEvent, type RunState } from './state';
 
 export type Command = 'left' | 'right' | 'jump' | 'duck';
 
@@ -155,8 +155,9 @@ export function stepGame(state: RunState, random: Random, dtMs: number): RunEven
 	extendField(state.field, state.generator, random, state.distance + GENERATE_AHEAD);
 	pruneField(state.field, state.distance - KEEP_BEHIND);
 
-	collideWithObstacles(state, events);
+	collideWithObstacles(state, events, random);
 	collectPickups(state, events);
+	stepDebris(state, dtMs);
 
 	// The drone
 	const lane = nearestLane(runner.x);
@@ -192,7 +193,7 @@ export function stepGame(state: RunState, random: Random, dtMs: number): RunEven
 	return events;
 }
 
-function collideWithObstacles(state: RunState, events: RunEvent[]) {
+function collideWithObstacles(state: RunState, events: RunEvent[], random: Random) {
 	const runner = state.runner;
 	for (const row of state.field.rows) {
 		for (const lane of [0, 1, 2] as const) {
@@ -205,6 +206,7 @@ function collideWithObstacles(state: RunState, events: RunEvent[]) {
 			if (clears(kind, state)) continue;
 			if (isBoosted(state.power)) {
 				state.smashes += 1;
+				state.debris.push(...debrisFrom(kind, lane, row.z, random));
 				events.push({ type: 'smash', kind, lane });
 			} else if (runner.graceMs > 0) {
 				continue;
@@ -217,6 +219,39 @@ function collideWithObstacles(state: RunState, events: RunEvent[]) {
 			}
 		}
 	}
+}
+
+/** Gravity on a smashed obstacle, in units per second squared, and how long a piece lives */
+const DEBRIS_GRAVITY = 260;
+const DEBRIS_LIFE_MS = 850;
+
+/** Three tumbling chunks from an obstacle smashed during a boost */
+function debrisFrom(kind: ObstacleKind, lane: Lane, z: number, random: Random): Debris[] {
+	return Array.from({ length: 3 }, () => ({
+		kind,
+		lane: lane + (random() - 0.5) * 0.24,
+		z,
+		height: 8 + random() * 14,
+		laneSpeed: (random() - 0.5) * 2.6,
+		heightSpeed: 50 + random() * 80,
+		spin: (random() - 0.5) * 0.5,
+		spinSpeed: (random() - 0.5) * 10,
+		ageMs: 0
+	}));
+}
+
+/** Flies the smashed pieces up and off the course, then forgets them */
+function stepDebris(state: RunState, dtMs: number) {
+	if (state.debris.length === 0) return;
+	const seconds = dtMs / 1000;
+	for (const piece of state.debris) {
+		piece.ageMs += dtMs;
+		piece.height += piece.heightSpeed * seconds;
+		piece.heightSpeed -= DEBRIS_GRAVITY * seconds;
+		piece.lane += piece.laneSpeed * seconds;
+		piece.spin += piece.spinSpeed * seconds;
+	}
+	state.debris = state.debris.filter((piece) => piece.ageMs < DEBRIS_LIFE_MS && piece.height > -15);
 }
 
 /**

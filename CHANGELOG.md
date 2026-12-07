@@ -91,6 +91,10 @@ Massed armies and a calmer start page
 
 - A new frontline tug of war: pull on the drum beat, build a combo, hold the line
 
+#### runcomrade
+
+- Smashed obstacles tumble off the course instead of vanishing
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo

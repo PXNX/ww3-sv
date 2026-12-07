@@ -434,6 +434,33 @@ function drawEffects(ctx: CanvasRenderingContext2D, effects: readonly Effect[]) 
 }
 
 /** Draws the whole scene; the caller sets the transform so one unit is one world unit */
+/** The tumbling chunks of obstacles smashed during a boost */
+function drawDebris(ctx: CanvasRenderingContext2D, state: RunState) {
+	for (const piece of state.debris) {
+		const ahead = piece.z - state.distance;
+		if (ahead < -8 || ahead > 40) continue;
+		const s = scaleAt(ahead);
+		const x = laneX(piece.lane, ahead);
+		const y = groundY(ahead) - piece.height * s;
+		ctx.save();
+		ctx.globalAlpha = Math.max(0, 1 - piece.ageMs / 850);
+		ctx.translate(x, y);
+		ctx.rotate(piece.spin);
+		switch (piece.kind) {
+			case 'ditch':
+				drawDitch(ctx, 0, 0, s * 0.55);
+				break;
+			case 'arm':
+				drawTractorArm(ctx, 0, 0, s * 0.55);
+				break;
+			case 'mine':
+				drawMine(ctx, 0, 0, s * 0.55, false);
+				break;
+		}
+		ctx.restore();
+	}
+}
+
 export function drawScene(
 	ctx: CanvasRenderingContext2D,
 	state: RunState,
@@ -445,6 +472,7 @@ export function drawScene(
 	ctx.clip();
 	drawGround(ctx, state);
 	for (const item of collectItems(state)) drawItem(ctx, state, item, extras);
+	drawDebris(ctx, state);
 	drawAtmosphere(ctx, state, extras);
 
 	const drone = dronePlacement(state);
