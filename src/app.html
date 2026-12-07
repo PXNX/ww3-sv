@@ -31,9 +31,86 @@
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 		<meta name="apple-mobile-web-app-title" content="WW3" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg?v=app-icon" type="image/svg+xml" />
+		<style>
+			/* Shown only when the app is slow to start; see the script at the end of the body */
+			#boot-splash {
+				position: fixed;
+				inset: 0;
+				z-index: 9999;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 1rem;
+				background: #e8e1bc;
+				opacity: 0;
+				pointer-events: none;
+				transition: opacity 200ms ease;
+			}
+			#boot-splash.show {
+				opacity: 1;
+			}
+			#boot-splash img {
+				width: 4rem;
+				height: 4rem;
+				animation: boot-bob 1.2s ease-in-out infinite;
+			}
+			#boot-splash .boot-bar {
+				width: 8rem;
+				height: 0.6rem;
+				overflow: hidden;
+				border: 2px solid #111111;
+				border-radius: 999px;
+				background: #ffffff;
+			}
+			#boot-splash .boot-bar span {
+				display: block;
+				width: 40%;
+				height: 100%;
+				background: #ddb93c;
+				animation: boot-slide 1.1s ease-in-out infinite;
+			}
+			html[data-theme='dark'] #boot-splash {
+				background: #0e1628;
+			}
+			@keyframes boot-bob {
+				0%,
+				100% {
+					transform: translateY(0) rotate(-3deg);
+				}
+				50% {
+					transform: translateY(-6px) rotate(3deg);
+				}
+			}
+			@keyframes boot-slide {
+				from {
+					transform: translateX(-110%);
+				}
+				to {
+					transform: translateX(260%);
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				#boot-splash img,
+				#boot-splash .boot-bar span {
+					animation: none;
+				}
+			}
+		</style>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">%sveltekit.body%</div>
+		<div id="boot-splash" aria-hidden="true">
+			<img src="%sveltekit.assets%/favicon.svg?v=app-icon" alt="" />
+			<span class="boot-bar"><span></span></span>
+		</div>
+		<script>
+			// A slow start shows the splash instead of a blank page; the app removes it on mount
+			setTimeout(function () {
+				var splash = document.getElementById('boot-splash');
+				if (splash) splash.className = 'show';
+			}, 700);
+		</script>
 	</body>
 </html>

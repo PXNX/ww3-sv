@@ -131,6 +131,7 @@ Massed armies and a calmer start page
 #### app
 
 - A game that fails to load its code after a deploy now reloads once into the new build
+- A boot splash on slow starts, instead of a blank page
 
 #### home
 
