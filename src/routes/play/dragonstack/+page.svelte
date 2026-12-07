@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
+	import RunModifierBadge from '#lib/components/RunModifierBadge.svelte';
 	import {
 		START_TRIES,
 		TARGET,
@@ -23,6 +24,7 @@
 	} from '#lib/game/dragonstack/state.js';
 	import { juice } from '#lib/game/juice.svelte.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
+	import { dailyModifier, twistOf } from '#lib/game/runModifiers.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';
@@ -31,6 +33,15 @@
 
 	const KEY = ['dragonstack', 'score'] as const;
 	const modeName = m.mode_dragonstack_name();
+	// The day's twist, shared by everyone: the same all UTC day, drawn from the mode and the date
+	const modifier = dailyModifier('dragonstack');
+	const twist = twistOf(modifier, START_TRIES);
+	const freshCrane = () =>
+		createCrane(createRandom(randomSeed()), {
+			speed: twist.speed,
+			tolerance: twist.tolerance,
+			tries: twist.tries
+		});
 
 	// The field is a 100 by 120 box: x is the same 0..100 the rules use, y only matters visually
 	const VIEW_WIDTH = 100;
@@ -43,7 +54,7 @@
 	const COLORS = ['#cfc693', '#d64541', '#3b6ea5', '#4f8a5b', '#ddb93c', '#e08a3c', '#8a5a9e'];
 	const containerColor = (index: number) => COLORS[index % COLORS.length];
 
-	let game = $state.raw<CraneState>(createCrane(createRandom(randomSeed())));
+	let game = $state.raw<CraneState>(freshCrane());
 	let score = $state(0);
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
@@ -77,7 +88,7 @@
 		const result = releaseContainer(game);
 		game = result.state;
 		dropId += 1;
-		score += result.points;
+		score += Math.round(result.points * twist.reward);
 		cut = result.cut
 			? {
 					...result.cut,
@@ -129,7 +140,7 @@
 	}
 
 	function restart() {
-		game = createCrane(createRandom(randomSeed()));
+		game = freshCrane();
 		score = 0;
 		cut = null;
 		isNewBest = false;
@@ -160,7 +171,7 @@
 				class="flex items-center gap-0.5"
 				aria-label={m.dragonstack_tries({ count: game.tries })}
 			>
-				{#each Array.from({ length: START_TRIES }, (_, i) => i) as i (i)}
+				{#each Array.from({ length: Math.max(START_TRIES, game.tries) }, (_, i) => i) as i (i)}
 					<IconFlame
 						class="size-4 {i < game.tries ? 'text-tie-red' : 'opacity-20 grayscale'}"
 						aria-hidden="true"
@@ -183,6 +194,12 @@
 				role="img"
 				aria-label={m.dragonstack_field_label()}
 			>
+				<defs>
+					<linearGradient id="night-fog" x1="0" y1="0" x2="0" y2="1">
+						<stop offset="0" stop-color="#263342" stop-opacity="0.45" />
+						<stop offset="1" stop-color="#263342" stop-opacity="0.1" />
+					</linearGradient>
+				</defs>
 				<!-- the dock -->
 				<rect
 					x="0"
@@ -309,6 +326,17 @@
 						</g>
 					{/if}
 				{/key}
+
+				{#if twist.fog}
+					<rect
+						x="0"
+						y="0"
+						width={VIEW_WIDTH}
+						height={VIEW_HEIGHT}
+						fill="url(#night-fog)"
+						pointer-events="none"
+					/>
+				{/if}
 			</svg>
 		</button>
 
@@ -328,9 +356,12 @@
 				</button>
 			</div>
 		{:else}
-			<p class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
-				{m.dragonstack_hint()}
-			</p>
+			<div class="flex flex-wrap items-center justify-center gap-2">
+				<RunModifierBadge {modifier} />
+				<p class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
+					{m.dragonstack_hint()}
+				</p>
+			</div>
 		{/if}
 	</section>
 </GameShell>

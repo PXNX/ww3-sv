@@ -332,3 +332,21 @@ describe('the mock environment', () => {
 		expect([random(), random(), random()]).toEqual([0.1, 0.9, 0.9]);
 	});
 });
+
+describe('crane scales from a daily twist', () => {
+	it('applies speed and tolerance multipliers, also through the ramp', () => {
+		const fast = createCrane(createRandom(1), { speed: 1.5, tolerance: 0.5 });
+		expect(fast.trolleySpeed).toBeCloseTo(1.725);
+		expect(fast.tolerance).toBeCloseTo(0.8);
+		const chimney = Array.from({ length: 6 }, () => ({ left: 29, width: START_WIDTH }));
+		const later = releaseContainer({ ...fast, layers: chimney, phase: 0, angle: 0 }).state;
+		expect(later.trolleySpeed).toBeCloseTo(2.025);
+		expect(later.tolerance).toBeCloseTo(0.72);
+	});
+
+	it('never starts with no tries', () => {
+		expect(createCrane(createRandom(1), { tries: 0 }).tries).toBe(1);
+		expect(createCrane(createRandom(1), { tries: -4 }).tries).toBe(1);
+		expect(createCrane(createRandom(1), { tries: 5 }).tries).toBe(5);
+	});
+});

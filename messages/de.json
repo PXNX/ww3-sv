@@ -5174,5 +5174,14 @@
 	"dragonstack_lost": "Kran stillgelegt",
 	"dragonstack_result": "Punkte {score}",
 	"dragonstack_restart": "Neue Schicht",
-	"dragonstack_hint": "Tippe auf den Hof oder drücke Leertaste, wenn der Container passt."
+	"dragonstack_hint": "Tippe auf den Hof oder drücke Leertaste, wenn der Container passt.",
+	"modifier_today": "Heute: {name}",
+	"modifier_rush_hour": "Stoßzeit",
+	"modifier_rush_hour_hint": "Heute bewegt sich alles schneller.",
+	"modifier_night_fog": "Nachtnebel",
+	"modifier_night_fog_hint": "Der Hafen ist düster, aber der Kran schwingt weiter.",
+	"modifier_one_crane": "Ein Kran",
+	"modifier_one_crane_hint": "Nur ein Versuch pro Schicht.",
+	"modifier_golden_cargo": "Goldene Fracht",
+	"modifier_golden_cargo_hint": "Gute Ablagen zahlen doppelt."
 }

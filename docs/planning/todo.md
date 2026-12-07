@@ -220,7 +220,7 @@ The per-game depth ideas for the first 35 modes are in `improvements.md` §9.2, 
 - [ ] **Shared physics wrapper** around `planck` (already a dependency for Fury): fixed time step, deterministic seed, sleep handling and a debug overlay, so other modes can use it without copying `furyWorld.ts`.
 - [ ] **Result sheet celebration**: stars that slam in one by one with a sound, a new-best ribbon, and coins that fly to the wallet counter. Today most modes just show the numbers.
 - [ ] **Sound ids** that many items below need: whoosh, thud, splash, crunch, combo up, star, coin, level up.
-- [ ] **Run modifiers**: a small list of daily twists (double speed, fog, one life, golden items) that any arcade mode can opt into, shown as a card at the start. This is cheap variety for every mode with runs.
+- [x] **Run modifiers**: a small list of daily twists (double speed, fog, one life, golden items) that any arcade mode can opt into, shown as a card at the start. This is cheap variety for every mode with runs. Done in `src/lib/game/runModifiers.ts` with `RunModifierBadge.svelte`; Dragon Container Stack opts in first.
 
 ### 9.2 Physics where it pays
 
