@@ -22,7 +22,8 @@ export function tutorialSteps(): TutorialStep[] {
 		},
 		{
 			title,
-			text: m.fury_keyboard_hint()
+			text: m.fury_keyboard_hint(),
+			keys: ['↑', '↓', '←', '→', 'Space', 'Enter']
 		}
 	];
 }
