@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
 import {
+	craneAt,
+	craneFrames,
+	playAligned,
+	playReckless,
+	scriptedRandom
+} from '#lib/testing/crane.js';
+import {
 	FIELD_WIDTH,
 	MIN_OVERLAP,
 	START_TRIES,
@@ -20,15 +27,6 @@ import {
 } from './state';
 
 const TOLERANCE = 1.5;
-
-/** A crane whose hanging container has its left edge exactly at x */
-function craneAt(x: number, overrides: Partial<CraneState> = {}): CraneState {
-	const crane = { ...createCrane(createRandom(1)), ...overrides };
-	const width = topLayer(crane).width;
-	const target = x + width / 2;
-	const phase = Math.asin(Math.max(-1, Math.min(1, (target - FIELD_WIDTH / 2) / TROLLEY_TRAVEL)));
-	return { ...crane, phase, angle: 0 };
-}
 
 describe('trimLayer', () => {
 	const top = { left: 30, width: 40 };
@@ -216,5 +214,121 @@ describe('MIN_OVERLAP', () => {
 	it('is small enough to let a barely overlapping container stay', () => {
 		expect(trimLayer({ left: 30, width: 20 }, { left: 49.4, width: 20 }, 0).kind).toBe('trim');
 		expect(MIN_OVERLAP).toBeLessThan(1);
+	});
+});
+
+/** Everything that must stay true of a tower, whatever happened during the shift */
+function expectTowerSound(crane: CraneState) {
+	expect(crane.layers.length).toBeGreaterThan(0);
+	expect(crane.layers.length - 1).toBeLessThanOrEqual(TARGET);
+	for (const layer of crane.layers) {
+		expect(layer.width).toBeGreaterThan(0);
+		expect(layer.left).toBeGreaterThanOrEqual(0);
+		expect(layer.left + layer.width).toBeLessThanOrEqual(FIELD_WIDTH + 1e-9);
+		expect(layer.width).toBeLessThanOrEqual(START_WIDTH + 1e-9);
+	}
+	expect(crane.tries).toBeGreaterThanOrEqual(0);
+	expect(crane.tries).toBeLessThanOrEqual(START_TRIES);
+	if (crane.status === 'lost') expect(crane.tries).toBe(0);
+	if (crane.status === 'won') expect(stackedLayers(crane)).toBeGreaterThanOrEqual(TARGET);
+}
+
+describe('a whole shift', () => {
+	it('a patient player wins the port shift with perfect drops only', () => {
+		const { crane, drops } = playAligned(createCrane(createRandom(11)));
+		expect(crane.status).toBe('won');
+		expect(drops.length).toBeGreaterThanOrEqual(TARGET);
+		expect(drops.every((drop) => drop.kind === 'perfect')).toBe(true);
+		expect(crane.tries).toBe(START_TRIES);
+	});
+
+	it('always ends within a few drops, won or lost', () => {
+		const endings = new Set<string>();
+		for (let seed = 1; seed <= 25; seed++) {
+			const { crane } = playReckless(createCrane(createRandom(seed)), createRandom(seed * 13), {
+				maxDrops: 60,
+				aim: 5
+			});
+			expect(['won', 'lost']).toContain(crane.status);
+			expectTowerSound(crane);
+			endings.add(crane.status);
+		}
+		// The fuzz is worth having only if it reaches both endings
+		expect(endings).toEqual(new Set(['won', 'lost']));
+	});
+
+	it('keeps the tower sound under a fuzzed player', () => {
+		for (let seed = 1; seed <= 60; seed++) {
+			const { crane, drops } = playReckless(
+				createCrane(createRandom(seed)),
+				createRandom(seed * 7),
+				{ maxDrops: 40 }
+			);
+			expectTowerSound(crane);
+			for (const drop of drops) {
+				expect(drop.points).toBeGreaterThanOrEqual(0);
+				expect(drop.x).toBeGreaterThanOrEqual(0);
+				expect(drop.x).toBeLessThanOrEqual(FIELD_WIDTH);
+				if (drop.kind === 'perfect') expect(drop.cut).toBeNull();
+				else expect(drop.cut).not.toBeNull();
+			}
+		}
+	});
+
+	it('never widens on a trim, and only regrows on a perfect', () => {
+		let crane = createCrane(createRandom(3));
+		for (let i = 0; i < 30 && crane.status === 'playing'; i++) {
+			const before = topLayer(crane).width;
+			const result = releaseContainer(crane);
+			const after = topLayer(result.state).width;
+			if (result.kind === 'trim') expect(after).toBeLessThan(before);
+			if (result.kind === 'perfect') expect(after).toBeGreaterThanOrEqual(before);
+			crane = result.state;
+		}
+	});
+
+	it('never mutates the state it is given', () => {
+		const crane = craneAt(40);
+		const copy = structuredClone(crane);
+		stepCrane(crane, 16);
+		releaseContainer(crane);
+		expect(crane).toEqual(copy);
+	});
+
+	it('keeps the swing bounded at any frame rate', () => {
+		for (const dt of [1, 4, 16, 33, 50]) {
+			let crane = createCrane(createRandom(5));
+			for (let frame = 0; frame < 4000; frame++) crane = stepCrane(crane, dt);
+			expect(Math.abs(crane.angle)).toBeLessThan(0.8);
+		}
+	});
+});
+
+describe('the mock environment', () => {
+	it('places the hanging container exactly where asked', () => {
+		const crane = craneAt(38);
+		expect(containerX(crane)).toBeCloseTo(38, 6);
+	});
+
+	it('clamps a spot the trolley cannot reach', () => {
+		const crane = craneAt(-50);
+		expect(containerX(crane)).toBeGreaterThanOrEqual(0);
+	});
+
+	it('drives an exact crane from a scripted random', () => {
+		const crane = createCrane(scriptedRandom([0.5]));
+		expect(crane.phase).toBeCloseTo(Math.PI);
+		expect(trolleyX(crane)).toBeCloseTo(FIELD_WIDTH / 2);
+	});
+
+	it('walks the crane frame by frame', () => {
+		const frames = [...craneFrames(createCrane(createRandom(4)), 60)];
+		expect(frames).toHaveLength(60);
+		expect(frames[59].phase).not.toBe(frames[0].phase);
+	});
+
+	it('keeps the scripted random in step', () => {
+		const random = scriptedRandom([0.1, 0.9]);
+		expect([random(), random(), random()]).toEqual([0.1, 0.9, 0.9]);
 	});
 });
