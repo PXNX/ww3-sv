@@ -29,6 +29,7 @@ Massed armies and a calmer start page
 - Swing at saboteurs and celebrate every AGI level
 - Runners and brutes join the waves
 - A wave banner and a glowing lab while training
+- A Regulator boss every fifth wave
 
 #### raid
 
@@ -49,6 +50,18 @@ Massed armies and a calmer start page
 #### news
 
 - Headlines fitted to the game, the result and the countries in it
+
+#### tutorial
+
+- Key caps in tutorials and no key hints under games
+
+#### update
+
+- A non-closable update sheet that fetches and restarts by itself
+
+#### contest
+
+- A ranked daily contest board around the player
 
 ### Fixed
 
