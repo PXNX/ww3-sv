@@ -451,6 +451,21 @@ export function drawScene(
 		drawDart(context, diver.x, diver.y, DRONE_WIDTH, DRONE_HEIGHT, { angle });
 	}
 
+	// Destroyed drones tumbling to the ground, fading out as they fall
+	for (const wreck of state.wrecks) {
+		context.save();
+		context.globalAlpha = Math.max(0, 1 - wreck.ageMs / 1400);
+		drawDart(
+			context,
+			wreck.x,
+			wreck.y,
+			wreck.mega ? BOSS_WIDTH : DRONE_WIDTH,
+			wreck.mega ? BOSS_HEIGHT : DRONE_HEIGHT,
+			{ angle: wreck.angle, fill: DRONE_GREY }
+		);
+		context.restore();
+	}
+
 	if (state.boss) {
 		const { boss } = state;
 		const cx = boss.x + BOSS_WIDTH / 2;
