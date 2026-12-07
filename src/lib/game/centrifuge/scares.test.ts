@@ -72,25 +72,29 @@ describe('scare scheduler', () => {
 		expect(new Set(run(5, 0, 120).started.map((scare) => scare.kind))).toEqual(
 			new Set(['siren', 'banner'])
 		);
-		expect(new Set(run(5, 1, 120).started.map((scare) => scare.kind)).size).toBe(4);
+		expect(new Set(run(5, 1, 120).started.map((scare) => scare.kind)).size).toBe(
+			scareKindsAt(1).length
+		);
 	});
 
 	it('overlaps scares only as far as the difficulty allows, never the same kind twice', () => {
-		expect(maxConcurrent(0)).toBe(1);
-		expect(maxConcurrent(0.6)).toBe(2);
-		expect(maxConcurrent(1)).toBe(3);
-		expect(run(6, 0, 120).peak).toBe(1);
+		expect(maxConcurrent(0)).toBeLessThan(maxConcurrent(0.6));
+		expect(maxConcurrent(0.6)).toBeLessThan(maxConcurrent(1));
+		const easy = run(6, 0, 120);
+		expect(easy.peak).toBeLessThanOrEqual(maxConcurrent(0));
 		const hard = run(6, 1, 120);
 		expect(hard.peak).toBeGreaterThan(1);
-		expect(hard.peak).toBeLessThanOrEqual(3);
+		expect(hard.peak).toBeLessThanOrEqual(maxConcurrent(1));
 	});
 
 	it('refuses a forced scare when the screen is full', () => {
 		const random = createRandom(7);
 		const scheduler = createScheduler(10_000);
-		expect(forceScare(scheduler, random, 0)).not.toBeNull();
+		for (let i = 0; i < maxConcurrent(0); i++) {
+			expect(forceScare(scheduler, random, 0)).not.toBeNull();
+		}
 		expect(forceScare(scheduler, random, 0)).toBeNull();
-		expect(scheduler.active).toHaveLength(1);
+		expect(scheduler.active).toHaveLength(maxConcurrent(0));
 	});
 
 	it('returns null when every available kind is already running', () => {

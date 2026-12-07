@@ -189,7 +189,7 @@ describe('production tick', () => {
 		const rng = random();
 		for (let i = 0; i < 100; i++) stepGame(a, STEP_MS, rng);
 		stepGame(b, 100 * STEP_MS, rng);
-		expect(a.barrels).toBeCloseTo(9 * producerDef('tanker').baseCps, 6);
+		expect(a.barrels).toBeCloseTo(((100 * STEP_MS) / 1000) * 9 * producerDef('tanker').baseCps, 6);
 		expect(a.barrels).toBeCloseTo(b.barrels, 6);
 		expect(a.runTotal).toBeCloseTo(a.barrels, 9);
 		expect(a.lifetime).toBeCloseTo(a.barrels, 9);
@@ -280,7 +280,10 @@ describe('offline progress', () => {
 		const { report } = applyOffline(state, 60_000, random());
 		expect(report.creditedMs).toBe(60_000);
 		expect(report.capped).toBe(false);
-		expect(report.barrels).toBeCloseTo(10 * 60 * OFFLINE_EFFICIENCY, 6);
+		expect(report.barrels).toBeCloseTo(
+			10 * 60 * producerDef('tanker').baseCps * OFFLINE_EFFICIENCY,
+			6
+		);
 		expect(state.barrels).toBeCloseTo(report.barrels, 9);
 		expect(state.lifetime).toBeCloseTo(report.barrels, 9);
 	});
@@ -296,7 +299,10 @@ describe('offline progress', () => {
 		expect(wayPast.report.capped).toBe(true);
 		expect(wayPast.report.creditedMs).toBe(OFFLINE_CAP_MS);
 		expect(wayPast.report.barrels).toBeCloseTo(atCap.report.barrels, 6);
-		expect(atCap.report.barrels).toBeCloseTo(10 * (OFFLINE_CAP_MS / 1000) * OFFLINE_EFFICIENCY, 6);
+		expect(atCap.report.barrels).toBeCloseTo(
+			10 * (OFFLINE_CAP_MS / 1000) * producerDef('tanker').baseCps * OFFLINE_EFFICIENCY,
+			6
+		);
 	});
 
 	it('credits nothing for a clock that ran backwards or a nonsense time', () => {
@@ -324,7 +330,10 @@ describe('offline progress', () => {
 		expect(state.effects).toEqual([]);
 		expect(state.nextEventMs).toBeGreaterThanOrEqual(20_000);
 		// The calm output, not the leaking output, is what counts
-		expect(report.barrels).toBeCloseTo(10 * 10 * OFFLINE_EFFICIENCY, 6);
+		expect(report.barrels).toBeCloseTo(
+			10 * 10 * producerDef('tanker').baseCps * OFFLINE_EFFICIENCY,
+			6
+		);
 	});
 
 	it('unlocks achievements the offline time earned', () => {

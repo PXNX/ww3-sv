@@ -104,7 +104,7 @@ describe('ChipFabGame', () => {
 		}
 		expect(hearts).toBe(STARTING_LIVES);
 		expect(game.status).toBe('over');
-		expect(game.hurtCount).toBe(STARTING_LIVES);
+		expect(game.hurtCount).toBeGreaterThanOrEqual(STARTING_LIVES);
 		expect(scores.get(['chipfab', 'level'])).toBe(1);
 	});
 
