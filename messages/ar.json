@@ -5216,5 +5216,14 @@
 	"tug_restart": "اسحب مرة أخرى",
 	"tug_hint": "اضغط على الساحة أو مفتاح المسافة مع ضربة الطبل؛ التتابع يسحب أقوى.",
 	"dragonstack_shift_start": "بداية الوردية!",
-	"blocks_ready": "جاهز؟"
+	"blocks_ready": "جاهز؟",
+	"mode_pfand_name": "جمع الـ Pfand",
+	"mode_pfand_description": "التقط قوارير التأمين في العربة وأعدها.",
+	"pfand_score": "Pfand {cents} سنت",
+	"pfand_caught": "أُعيدت {count}",
+	"pfand_field_label": "آلة إعادة القوارير",
+	"pfand_over_title": "تعطلت الآلة",
+	"pfand_over_line": "أعدت {cents} سنتاً من التأمين",
+	"pfand_restart": "جولة جديدة",
+	"pfand_hint": "حرّك العربة تحت القوارير؛ الزجاج والصناديق أكثر قيمة."
 }

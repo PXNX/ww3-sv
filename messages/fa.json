@@ -5216,5 +5216,14 @@
 	"tug_restart": "دوبا��ه بکش",
 	"tug_hint": "روی محوطه بزن یا هم‌زمان با ضرب طبل کلید فاصله را فشار بده؛ کمبو قوی‌تر می‌کشد.",
 	"dragonstack_shift_start": "شروع شیفت!",
-	"blocks_ready": "آماده‌ای؟"
+	"blocks_ready": "آماده‌ای؟",
+	"mode_pfand_name": "جمع‌آوری پفاند",
+	"mode_pfand_description": "بطری‌های ودیعه را در سبد بگیر و برگردان.",
+	"pfand_score": "پفاند {cents} سنت",
+	"pfand_caught": "برگردانده {count}",
+	"pfand_field_label": "دستگاه برگشت بطری",
+	"pfand_over_title": "دستگاه گیر کرد",
+	"pfand_over_line": "{cents} سنت ودیعه برگرداندی",
+	"pfand_restart": "دور تازه",
+	"pfand_hint": "سبد را زیر بطری‌ها ببر؛ شیشه و جعبه‌ها ارزش بیشتری دارند."
 }

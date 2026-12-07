@@ -63,7 +63,7 @@ China
 Germany
 
 - [ ] Autobahn Dash: no speed limit runner
-- [ ] Pfand Pickup: catch bouncing bottles
+- [x] Pfand Pickup: catch bouncing bottles
 
 France
 

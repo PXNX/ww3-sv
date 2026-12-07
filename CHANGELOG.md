@@ -106,6 +106,10 @@ Massed armies and a calmer start page
 
 - Downed drones tumble to the ground as wrecks instead of vanishing
 
+#### pfand
+
+- A new Pfand return machine: catch the deposit bottles in the cart
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo
