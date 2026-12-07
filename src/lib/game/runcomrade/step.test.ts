@@ -470,3 +470,48 @@ describe('drone maneuvers', () => {
 		expect(maneuvers(run(state, 3000))).toEqual([]);
 	});
 });
+
+describe('smashed obstacles', () => {
+	/** A run where a helmet boost carries the runner through a mine */
+	function smashRun(): RunState {
+		const state = emptyRun();
+		addPickup(state, 'helmet', 1, 8);
+		addObstacle(state, 'mine', 1, 14);
+		runTo(state, 16);
+		return state;
+	}
+
+	it('a boosted smash throws three tumbling chunks', () => {
+		const state = smashRun();
+		expect(state.smashes).toBe(1);
+		expect(state.debris).toHaveLength(3);
+		expect(state.debris.every((piece) => piece.kind === 'mine')).toBe(true);
+		expect(state.debris.some((piece) => piece.heightSpeed > 0)).toBe(true);
+	});
+
+	it('the chunks fly up, fall back and are forgotten', () => {
+		const state = smashRun();
+		const start = state.debris.map((piece) => piece.height);
+		run(state, 100);
+		expect(state.debris).toHaveLength(3);
+		expect(state.debris.some((piece, index) => piece.height !== start[index])).toBe(true);
+		run(state, 400);
+		// Gravity has taken over: every chunk is on its way down
+		expect(state.debris).toHaveLength(3);
+		expect(state.debris.every((piece) => piece.heightSpeed < 0)).toBe(true);
+		run(state, 500);
+		expect(state.debris).toHaveLength(0);
+	});
+
+	it('a plain hit leaves no debris', () => {
+		const state = emptyRun();
+		addObstacle(state, 'mine', 1, 10);
+		const events = runTo(state, 12);
+		expect(types(events)).toContain('stumble');
+		expect(state.debris).toHaveLength(0);
+	});
+
+	it('is deterministic for a seed', () => {
+		expect(smashRun().debris).toEqual(smashRun().debris);
+	});
+});

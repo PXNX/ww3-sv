@@ -62,7 +62,25 @@ export interface RunState {
 	shieldBlocks: number;
 	smashes: number;
 	pickups: Record<PickupKind, number>;
+	/** Obstacles smashed during a boost, tumbling off the course */
+	debris: Debris[];
 	over: boolean;
+}
+
+/** A smashed obstacle flying off the course: purely visual, but stepped with the rules */
+export interface Debris {
+	kind: ObstacleKind;
+	/** Lane position, which drifts as it flies */
+	lane: number;
+	/** Course distance where it was hit */
+	z: number;
+	/** Height above the ground, in units */
+	height: number;
+	laneSpeed: number;
+	heightSpeed: number;
+	spin: number;
+	spinSpeed: number;
+	ageMs: number;
 }
 
 export function createRunner(): Runner {
@@ -101,6 +119,7 @@ export function createGame(seed = 1): RunState {
 		shieldBlocks: 0,
 		smashes: 0,
 		pickups: { helmet: 0, rice: 0, coin: 0 },
+		debris: [],
 		over: false
 	};
 }
