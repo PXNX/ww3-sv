@@ -176,9 +176,17 @@ export interface CampaignHud {
 	index: number;
 	total: number;
 	title: string;
-	dialog: { speaker: string; title: string; text: string } | null;
+	dialog: { speaker: string; title: string; text: string; done: boolean } | null;
+	reward: { xp: number; gold: number; scrap: number };
 	complete: boolean;
-	objectives: { id: string; kind: 'collect' | 'clear' | 'terminal'; progress: number; target: number; done: boolean; label: string }[];
+	objectives: {
+		id: string;
+		kind: 'collect' | 'clear' | 'terminal';
+		progress: number;
+		target: number;
+		done: boolean;
+		label: string;
+	}[];
 }
 /** The same sound never plays more often than this, so a fast weapon does not drown the rest */
 const SOUND_GAP_MS = 70;
@@ -1173,10 +1181,25 @@ export class RaidGame {
 			index: c.index,
 			total: c.missions.length,
 			title: mission?.title ?? '',
-			dialog: c.dialog ? { ...c.dialog } : null,
+			dialog: c.dialog
+				? {
+						speaker: c.dialog.speaker,
+						title: c.dialog.title,
+						text: c.dialog.text,
+						done: c.dialog.done === true
+					}
+				: null,
+			reward: mission?.reward ?? { xp: 0, gold: 0, scrap: 0 },
 			complete: c.complete,
 			objectives: mission
-				? mission.objectives.map((o) => ({ id: o.id, kind: o.kind, progress: o.progress, target: o.target, done: o.done, label: o.label }))
+				? mission.objectives.map((o) => ({
+						id: o.id,
+						kind: o.kind,
+						progress: o.progress,
+						target: o.target,
+						done: o.done,
+						label: o.label
+					}))
 				: []
 		};
 		const key = JSON.stringify(hud);

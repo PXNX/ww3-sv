@@ -407,27 +407,52 @@
 			{#if game.campaign}
 				{@const camp = game.campaign}
 				<div
-					class="w-full rounded-s-lg bg-linear-to-r from-[#2a2410]/90 via-[#2a2410]/60 to-transparent py-1.5 ps-3 pe-6 text-white"
+					class="w-full rounded-s-lg bg-linear-to-r from-[#2a2410]/92 via-[#2a2410]/65 to-transparent py-1.5 ps-3 pe-6 text-white"
 				>
-					<span
-						class="block font-display text-[0.7rem] font-bold tracking-wide text-[#f0c44c] uppercase"
-					>
-						{m.raid_lobby_mode_campaign()} · {camp.index + 1}/{camp.total}
-					</span>
+					<div class="flex items-baseline justify-between gap-3">
+						<span
+							class="font-display text-[0.7rem] font-bold tracking-wide text-[#f0c44c] uppercase"
+						>
+							{m.raid_lobby_mode_campaign()}
+						</span>
+						<span class="shrink-0 text-[0.65rem] font-bold text-white/70 tabular-nums">
+							{Math.min(camp.index + 1, camp.total)}/{camp.total}
+						</span>
+					</div>
 					<span dir="auto" class="block text-sm leading-tight font-bold">{camp.title}</span>
-					<div class="mt-1 flex flex-col gap-0.5 text-[0.7rem] font-bold">
+					<div class="mt-1 flex flex-col gap-1">
 						{#each camp.objectives as obj (obj.id)}
-							<span class={obj.done ? 'text-[#7ff0a0]' : 'text-white/90'}>
-								{obj.done ? '✓' : '•'}
-								{obj.kind === 'collect'
-									? m.raid_campaign_objective_collect()
-									: obj.kind === 'clear'
-										? m.raid_campaign_objective_clear()
-										: m.raid_campaign_objective_terminal()}
+							<span class="flex items-center gap-1.5 text-[0.7rem] font-bold">
+								<span class={obj.done ? 'text-[#7ff0a0]' : 'text-white/90'}>
+									{obj.done ? '✓' : '◆'}
+								</span>
+								<span class={obj.done ? 'text-[#7ff0a0]' : 'text-white/90'}>
+									{obj.kind === 'collect'
+										? m.raid_campaign_objective_collect()
+										: obj.kind === 'clear'
+											? m.raid_campaign_objective_clear()
+											: m.raid_campaign_objective_terminal()}
+								</span>
 								{#if obj.target > 1}
-									({obj.progress}/{obj.target}){/if}
+									<span class="min-w-16 flex-1">
+										<span class="block h-1.5 overflow-hidden rounded-full bg-white/20">
+											<span
+												class="block h-full rounded-full bg-[#f0c44c] transition-[width] duration-300"
+												style:width="{(Math.min(obj.progress, obj.target) / obj.target) * 100}%"
+											></span>
+										</span>
+									</span>
+									<span class="text-white/80 tabular-nums">{obj.progress}/{obj.target}</span>
+								{/if}
 							</span>
 						{/each}
+					</div>
+					<div
+						class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.65rem] font-bold text-[#f0c44c]"
+					>
+						<span>+{camp.reward.xp} XP</span>
+						<span>{camp.reward.gold} gold</span>
+						<span>{camp.reward.scrap} scrap</span>
 					</div>
 				</div>
 			{/if}
@@ -685,36 +710,61 @@
 		{@const d = game.campaign.dialog}
 		{@const portrait = campaignSpeakerPortrait(d.speaker)}
 		<div
-			class="absolute inset-0 z-30 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+			class="absolute inset-0 z-30 flex items-end justify-center bg-black/50 p-3 sm:items-center sm:p-4"
 			role="dialog"
 			aria-modal="true"
+			aria-labelledby="campaign-dialog-title"
 		>
 			<div
-				class="pop-in w-full max-w-lg rounded-[16px_10px_18px_12px] border-3 border-ink bg-paper p-4 text-ink shadow-[4px_4px_0_var(--color-ink)]"
+				class="campaign-dialog pop-in w-full max-w-lg overflow-hidden rounded-[16px_10px_18px_12px] border-3 border-ink bg-paper text-ink shadow-[4px_4px_0_var(--color-ink)]"
 			>
-				<div class="mb-3 flex items-center gap-3">
+				<div class="flex items-center gap-3 border-b-2 border-ink/15 bg-sand px-3 py-2">
 					{#if portrait}
 						<img
 							src={portrait}
 							alt={d.speaker}
-							class="size-14 rounded-full border-3 border-ink object-cover"
-							width="56"
-							height="56"
+							class="size-12 shrink-0 rounded-full border-3 border-ink object-cover"
+							width="48"
+							height="48"
 						/>
 					{/if}
-					<div>
-						<p class="font-display text-xs font-bold tracking-wide uppercase opacity-70">
+					<div class="min-w-0 flex-1">
+						<p class="font-display text-[0.65rem] font-bold tracking-wide uppercase opacity-60">
 							{d.speaker}
 						</p>
-						<h2 class="text-xl font-bold">{d.title}</h2>
+						<h2 id="campaign-dialog-title" class="truncate text-lg leading-tight font-bold">
+							{d.title}
+						</h2>
 					</div>
+					<span
+						class="shrink-0 rounded-full border-2 border-ink bg-paper px-2 py-0.5 text-xs font-bold tabular-nums"
+					>
+						{game.campaign.index + 1}/{game.campaign.total}
+					</span>
 				</div>
-				<p class="mb-4 text-sm leading-relaxed">{d.text}</p>
-				<button
-					type="button"
-					class="btn-chunky bg-explosion-yellow"
-					onclick={() => game.dismissCampaignDialog()}>{m.raid_campaign_dialog_continue()}</button
-				>
+				<p class="px-4 py-3 text-sm leading-relaxed">{d.text}</p>
+				{#if d.done}
+					<div class="flex flex-wrap gap-1.5 px-4 pb-3 text-xs font-bold">
+						<span class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5">
+							+{game.campaign.reward.xp} XP
+						</span>
+						<span class="rounded-full border-2 border-ink bg-mustard px-2 py-0.5">
+							{game.campaign.reward.gold} gold
+						</span>
+						<span class="rounded-full border-2 border-ink bg-sand px-2 py-0.5">
+							{game.campaign.reward.scrap} scrap
+						</span>
+					</div>
+				{/if}
+				<div class="px-4 pb-4">
+					<button
+						type="button"
+						class="btn-chunky w-full bg-explosion-yellow"
+						onclick={() => game.dismissCampaignDialog()}
+					>
+						{d.done ? m.raid_campaign_dialog_next() : m.raid_campaign_dialog_continue()}
+					</button>
+				</div>
 			</div>
 		</div>
 	{/if}
