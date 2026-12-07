@@ -49,6 +49,7 @@ Massed armies and a calmer start page
 - Telegram's own haptic engine inside the Mini App, with vibration as the fallback
 - Result stars that slam in one by one with a sparkle
 - Reward coins that fly into the wallet chip on the result sheet
+- New shared sounds for a crunch, a climbing combo, a coin and a level up
 
 #### news
 
