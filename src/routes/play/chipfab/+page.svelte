@@ -5,7 +5,7 @@
 	Jensen Huang of Novideo, the tech boss in the leather jacket, cheers, waits or sulks along the way.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import ChipFabField from '#lib/components/ChipFabField.svelte';
 	import ChipFabJacket from '#lib/components/ChipFabJacket.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
@@ -85,6 +85,20 @@
 		game.topTier > 0 ? formatPrice(modulePrice(game.topTier, game.shortage)) : '-'
 	);
 
+	// A short banner over the field whenever the level changes stage
+	let stageBanner = $state<{ stage: 'stack' | 'merge'; key: number } | null>(null);
+	let stageTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(stageTimer));
+	let prevStage = game.stage;
+	$effect(() => {
+		const stage = game.stage;
+		if (stage === prevStage) return;
+		prevStage = stage;
+		stageBanner = { stage, key: (stageBanner?.key ?? 0) + 1 };
+		clearTimeout(stageTimer);
+		stageTimer = setTimeout(() => (stageBanner = null), 1100);
+	});
+
 	const pad: { direction: Direction; label: () => string; icon: typeof IconLeft }[] = [
 		{ direction: 'left', label: m.chipfab_move_left, icon: IconLeft },
 		{ direction: 'up', label: m.chipfab_move_up, icon: IconUp },
@@ -137,66 +151,101 @@
 	>
 		<div
 			data-tutorial="hud"
-			class="flex w-full gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="flex w-full flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 		>
-			<ChipFabJacket pose={game.pose} class="size-16 shrink-0 self-center sm:size-20" />
-			<div class="flex min-w-0 flex-1 flex-col gap-1">
-				<div class="flex items-center justify-between gap-3">
-					<p dir="auto" class="font-display text-base font-bold sm:text-lg">
-						{m.chipfab_hud_level({ level: game.level })}
-						<span class="text-xs font-semibold sm:text-sm">
-							{game.stage === 'stack' ? m.chipfab_hud_stage_stack() : m.chipfab_hud_stage_merge()}
-						</span>
-					</p>
-					<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
-				</div>
-				<div class="flex items-center gap-2" data-tutorial="hud-shortage">
-					<div
-						class="h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
-						role="progressbar"
-						aria-label={m.chipfab_shortage_label()}
-						aria-valuemin={0}
-						aria-valuemax={100}
-						aria-valuenow={game.shortage}
-					>
-						<div
-							class="h-full transition-[width]"
-							class:bg-mustard={!alarming}
-							class:bg-tie-red={alarming}
-							style:width="{game.shortage}%"
-						></div>
+			<div class="flex items-center gap-2">
+				<ChipFabJacket pose={game.pose} class="size-14 shrink-0 self-start sm:size-16" />
+				<div class="flex min-w-0 flex-1 flex-col gap-1">
+					<div class="flex items-center justify-between gap-2">
+						<p dir="auto" class="font-display text-base font-bold sm:text-lg">
+							{m.chipfab_hud_level({ level: game.level })}
+						</p>
+						<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
 					</div>
-					<p
-						dir="auto"
-						class="w-24 shrink-0 text-end font-display text-xs font-bold tabular-nums"
-						class:text-tie-red={alarming}
+					<span
+						class="w-fit rounded-full border-2 border-ink px-2 py-0.5 font-display text-[0.65rem] font-black tracking-wide uppercase {game.stage ===
+						'stack'
+							? 'bg-flag-blue text-paper'
+							: 'bg-explosion-yellow'}"
 					>
-						{m.chipfab_hud_shortage({ percent: game.shortage })}
+						{game.stage === 'stack' ? m.chipfab_hud_stage_stack() : m.chipfab_hud_stage_merge()}
+					</span>
+					<p dir="auto" class="truncate font-display text-xs font-semibold italic opacity-75">
+						{captions[game.pose]()}
 					</p>
 				</div>
-				{#key game.topTier}
-					<p dir="auto" class="pop-in font-display text-xs font-bold tabular-nums" data-tutorial="hud-top">
+			</div>
+
+			<div class="flex items-center gap-2" data-tutorial="hud-shortage">
+				<span
+					class="shrink-0 text-sm {alarming ? 'shortage-alarm text-tie-red' : 'opacity-50'}"
+					aria-hidden="true">⚠</span
+				>
+				<div
+					class="h-3.5 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
+					role="progressbar"
+					aria-label={m.chipfab_shortage_label()}
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={game.shortage}
+				>
+					<div
+						class="shortage-fill h-full {alarming ? 'shortage-stripes bg-tie-red' : 'bg-mustard'}"
+						style:width="{game.shortage}%"
+					></div>
+				</div>
+				<p
+					dir="auto"
+					class="w-24 shrink-0 text-end font-display text-xs font-bold tabular-nums"
+					class:text-tie-red={alarming}
+				>
+					{m.chipfab_hud_shortage({ percent: game.shortage })}
+				</p>
+			</div>
+
+			{#key `${game.stage}-${game.topTier}`}
+				<div class="pop-in flex flex-wrap gap-1 font-display text-[0.7rem] font-bold tabular-nums">
+					<span class="rounded-full border-2 border-ink bg-sand px-2 py-0.5">
 						{#if game.stage === 'stack'}
 							{m.chipfab_hud_layers({ layers: game.layers, target: game.layersTarget })}
 						{:else}
 							{m.chipfab_hud_supply({ count: game.supply })}
 						{/if}
-						<span class="font-semibold">
-							· {m.chipfab_hud_top({ size: game.topTier > 0 ? moduleLabel(game.topTier) : '-' })}
-						</span>
-					</p>
-				{/key}
-				<p dir="auto" class="font-display text-xs font-bold tabular-nums">
-					{m.chipfab_hud_prices({ ram: topPrice, gpu })}
-				</p>
-				<p dir="auto" class="truncate font-display text-xs font-semibold italic" aria-live="off">
-					{captions[game.pose]()}
-				</p>
-			</div>
+					</span>
+					<span
+						data-tutorial="hud-top"
+						class="rounded-full border-2 border-ink bg-sand px-2 py-0.5"
+					>
+						{m.chipfab_hud_top({ size: game.topTier > 0 ? moduleLabel(game.topTier) : '-' })}
+					</span>
+					<span class="rounded-full border-2 border-ink bg-sand px-2 py-0.5">
+						{m.chipfab_hud_prices({ ram: topPrice, gpu })}
+					</span>
+				</div>
+			{/key}
 		</div>
 
-		<div data-tutorial="board" class="flex w-full justify-center">
+		<div data-tutorial="board" class="relative flex w-full justify-center">
 			<ChipFabField {game} />
+			{#if stageBanner}
+				{#key stageBanner.key}
+					<div
+						class="stage-banner pointer-events-none absolute inset-x-0 top-[36%] z-10 text-center"
+						aria-hidden="true"
+					>
+						<span
+							class="inline-block rounded-lg border-3 border-ink px-4 py-1 font-display text-2xl font-bold shadow-[3px_3px_0_var(--color-ink)] {stageBanner.stage ===
+							'stack'
+								? 'bg-flag-blue text-paper'
+								: 'bg-explosion-yellow'}"
+						>
+							{stageBanner.stage === 'stack'
+								? m.chipfab_hud_stage_stack()
+								: m.chipfab_hud_stage_merge()}
+						</span>
+					</div>
+				{/key}
+			{/if}
 		</div>
 
 		{#if game.stage === 'stack'}
