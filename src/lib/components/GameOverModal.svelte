@@ -318,9 +318,12 @@
 			}));
 		});
 		const clear = setTimeout(() => (flyingCoins = []), 1600);
+		// The ching lands when the coins reach the wallet
+		const walletSound = setTimeout(() => soundManager().play('coin'), 700);
 		return () => {
 			cancelAnimationFrame(frame);
 			clearTimeout(clear);
+			clearTimeout(walletSound);
 		};
 	});
 

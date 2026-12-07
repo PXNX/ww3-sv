@@ -104,12 +104,14 @@
 			haptic().play(0.9);
 			juice.shake(9);
 		} else if (result.kind === 'perfect') {
-			sound.play('chime');
+			sound.play(game.streak >= 2 ? 'combo-up' : 'chime', Math.min(1, game.streak / 8));
 			haptic().play(0.35);
 		} else {
 			sound.play('blocks-place');
 			haptic().play(0.2);
 		}
+		// Every third container speeds the crane up
+		if (game.status === 'playing' && stacked > 0 && stacked % 3 === 0) sound.play('level-up', 0.7);
 
 		// Celebrate where the container was let go, measured on the real field
 		const rect = field?.getBoundingClientRect();

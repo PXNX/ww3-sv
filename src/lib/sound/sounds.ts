@@ -110,7 +110,11 @@ export type SoundId =
 	| 'poll-scandal'
 	| 'war-crisis'
 	| 'war-stamp'
-	| 'war-escalate';
+	| 'war-escalate'
+	| 'crunch'
+	| 'combo-up'
+	| 'coin'
+	| 'level-up';
 
 /** Intensity runs from 0 to 1 and lets one sound scale (louder, higher) with how hard something happened */
 type SoundEffect = (ctx: AudioContext, dest: AudioNode, intensity: number) => void;
@@ -1259,5 +1263,64 @@ export const SOUNDS: Record<SoundId, SoundEffect> = {
 			{ frequency: 720, duration: 0.18, type: 'triangle', gain: 0.17 },
 			{ frequency: 540, duration: 0.18, type: 'triangle', gain: 0.17, delay: 0.19 },
 			{ frequency: 720, duration: 0.18, type: 'triangle', gain: 0.17, delay: 0.38 }
-		])
+		]),
+
+	// Something brittle giving way: a dry, gritty crackle that decays into crumbs
+	crunch: (ctx, dest, intensity) => {
+		const strength = 0.5 + Math.min(1, Math.max(0, intensity)) * 0.5;
+		noise(ctx, dest, {
+			duration: 0.16,
+			filterType: 'lowpass',
+			filterFrequency: 1800,
+			filterTo: 380,
+			gain: 0.26 * strength,
+			attack: 0.005
+		});
+		for (const [delay, frequency, gain] of [
+			[0.05, 3200, 0.16],
+			[0.11, 2400, 0.12]
+		] as const) {
+			noise(ctx, dest, {
+				duration: 0.05,
+				filterType: 'bandpass',
+				filterFrequency: frequency,
+				q: 1.4,
+				gain: gain * strength,
+				delay
+			});
+		}
+	},
+
+	// A combo climbing: three quick notes that climb with the streak
+	'combo-up': (ctx, dest, intensity) => {
+		const step = Math.round(Math.min(1, Math.max(0, intensity)) * 6);
+		const base = 440 * Math.pow(1.12, step);
+		[1, 1.25, 1.5].forEach((ratio, index) =>
+			tone(ctx, dest, {
+				frequency: base * ratio,
+				duration: 0.08,
+				type: 'triangle',
+				gain: 0.16,
+				delay: index * 0.055
+			})
+		);
+	},
+
+	// A coin landing in the wallet: a bright metallic ching
+	coin: (ctx, dest) => {
+		tone(ctx, dest, { frequency: 988, glideTo: 1319, duration: 0.08, type: 'square', gain: 0.12 });
+		tone(ctx, dest, { frequency: 1319, duration: 0.22, type: 'triangle', gain: 0.16, delay: 0.06 });
+		tone(ctx, dest, { frequency: 2637, duration: 0.18, type: 'sine', gain: 0.06, delay: 0.06 });
+	},
+
+	// A level up: a rising four-note fanfare with a shimmer on top
+	'level-up': (ctx, dest) => {
+		sequence(ctx, dest, [
+			{ frequency: 523.25, duration: 0.1, type: 'triangle', gain: 0.18 },
+			{ frequency: 659.25, duration: 0.1, type: 'triangle', gain: 0.18, delay: 0.09 },
+			{ frequency: 783.99, duration: 0.1, type: 'triangle', gain: 0.18, delay: 0.18 },
+			{ frequency: 1046.5, duration: 0.3, type: 'triangle', gain: 0.2, delay: 0.27 }
+		]);
+		tone(ctx, dest, { frequency: 2093, duration: 0.35, type: 'sine', gain: 0.05, delay: 0.27 });
+	}
 };

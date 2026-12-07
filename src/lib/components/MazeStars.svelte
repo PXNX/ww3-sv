@@ -20,7 +20,7 @@
 		if (reduced || stars <= 0) return;
 		const sound = soundManager();
 		const timers = Array.from({ length: Math.min(stars, 3) }, (_, index) =>
-			setTimeout(() => sound.play('sparkle', 0.6 + index * 0.15), LEAD + index * STAGGER)
+			setTimeout(() => sound.play('star-earn', 0.2 + index * 0.3), LEAD + index * STAGGER)
 		);
 		return () => timers.forEach(clearTimeout);
 	});
