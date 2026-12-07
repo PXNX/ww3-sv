@@ -275,8 +275,8 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.update-mascot,
-		:global(.mascot-poke) {
+		/* The idle wobble stops; the poke is the answer to a tap, so it still plays */
+		.update-mascot {
 			animation: none;
 		}
 	}

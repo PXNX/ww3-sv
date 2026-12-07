@@ -22,8 +22,12 @@ screen should reuse them instead of inventing its own style.
 - Svelte 5 runes: `$props()`, `$state`, `$derived`, `$effect`. Prefer derived values over effects.
 - Keep accessibility in: real `<button>`s, `aria-label`s on icon-only controls, `role="status"`
   for live announcements, and visible focus states.
-- Respect `prefers-reduced-motion`: every new animation needs a `@media (prefers-reduced-motion:
-reduce)` rule that turns it off (or a `reducedMotion` prop where the store already knows).
+- Respect `prefers-reduced-motion`, but do not silence direct feedback. Ambient or looping
+  animation (idle bobbing, breathing, hovering, pulsing, flicker, embers) is turned off; a short
+  one-shot animation that answers something the player just did (a petting, a tap, a placed piece,
+  a poke) still plays, shortened and smaller. A `@media (prefers-reduced-motion: reduce)` block
+  should therefore name only the ambient selectors, and a JS effect should check whether it was
+  user-triggered before it returns early (see `#burst` in the Purr Pentagram store).
 - Canvas fields scale with `devicePixelRatio` (cap it at 2) and redraw from one requestAnimationFrame
   loop; do not create a loop per element.
 

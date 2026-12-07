@@ -38,7 +38,7 @@
 	import { CHARACTER_NAME } from '#lib/theme/character.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import { telemetry } from '#lib/services/telemetry.js';
-	import { resultTip } from '#lib/game/resultTips.js';
+	import { modeNews } from '#lib/game/modeNews.js';
 	import { juice } from '#lib/game/juice.svelte.js';
 	import '#lib/styles/hackers.css';
 	import Avatar from './Avatar.svelte';
@@ -154,6 +154,11 @@
 	let cameo: Cameo | undefined = $state();
 	let cameoLine = $state(0);
 	let portraitFailed = $state(false);
+	/** A made-up headline fitted to this run, next to the cameo's own line */
+	let news = $state('');
+	$effect(() => {
+		news = open ? modeNews({ mode, outcome, isNewBest, random: Math.random }) : '';
+	});
 
 	const portrait = $derived(
 		customCameo
@@ -413,6 +418,9 @@
 							{cameoLabel}
 						</span>
 						<span class="text-sm leading-snug">{cameoMessage}</span>
+						{#if news}
+							<span class="text-xs leading-snug italic opacity-70">{news}</span>
+						{/if}
 					</figcaption>
 				</figure>
 			{/if}
@@ -524,23 +532,32 @@
 					{/if}
 				{/if}
 
-				<!-- Focus lands on the main action, not on the drag handle above it -->
-				<!-- svelte-ignore a11y_autofocus -->
-				<button
-					type="button"
-					class="btn-chunky w-full bg-tie-red py-2 text-lg focus-visible:outline-none"
-					autofocus
-					onclick={retry}
-				>
-					<IconRotate class="size-5" aria-hidden="true" />
-					{m.gameover_try_again()}
-				</button>
+				<!-- One row of actions: the main way on, the menu and the share of a new best -->
+				<div class="flex w-full flex-wrap items-center justify-center gap-2">
+					<!-- Focus lands on the main action, not on the drag handle above it -->
+					<!-- svelte-ignore a11y_autofocus -->
+					<button
+						type="button"
+						class="btn-chunky bg-tie-red px-3 py-1.5 text-sm focus-visible:outline-none sm:px-4"
+						autofocus
+						onclick={retry}
+					>
+						<IconRotate class="size-4" aria-hidden="true" />
+						{m.gameover_try_again()}
+					</button>
+					{#if !groupGame}
+						<a href={resolve('/')} class="btn-chunky px-3 py-1.5 text-sm">
+							{m.gameover_next()}
+						</a>
+					{/if}
+					<!-- The share card is worth offering when there is a new best to brag about -->
+					{#if isNewBest && !groupGame && !terminal && score > 0}
+						<ShareButton compact {modeName} {score} {drawBoard} />
+					{/if}
+				</div>
 
 				{#if !groupGame}
 					<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm font-bold">
-						<a href={resolve('/')} class="underline decoration-2 underline-offset-2">
-							{m.gameover_next()}
-						</a>
 						{#if outcome === 'won' && reward && careerState.adsLeft > 0}
 							<button
 								type="button"
@@ -558,11 +575,6 @@
 					<p role="status" class="pop-in text-sm font-bold text-khaki">
 						{m.shop_ad_done({ coins: adCoins })}
 					</p>
-				{/if}
-
-				<!-- A run from a chat's game message is already on that chat's leaderboard -->
-				{#if !groupGame && !terminal && score > 0}
-					<ShareButton {modeName} {score} {drawBoard} />
 				{/if}
 			</div>
 		</div>

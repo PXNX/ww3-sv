@@ -133,9 +133,12 @@
 	}
 
 	function squashOf(index: number) {
-		if (calm) return { x: 1, y: 1 };
 		const cat = ritual.cats[index];
-		return bodyScale(cat.body, cat.purr);
+		const squash = bodyScale(cat.body, cat.purr);
+		// Reduced motion keeps a hint of the squash on a petting, since the player caused it
+		if (!calm) return squash;
+		const soften = (value: number) => 1 + (value - 1) * 0.35;
+		return { x: soften(squash.x), y: soften(squash.y) };
 	}
 
 	/** Time for the flicker: the ritual's own clock, so a paused game holds its flames still */
