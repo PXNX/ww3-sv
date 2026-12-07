@@ -89,6 +89,25 @@
 	class="relative aspect-[5/7] w-full touch-none overflow-hidden rounded-[14px_8px_16px_10px] border-3 border-ink bg-sand shadow-[4px_4px_0_var(--color-ink)] select-none"
 	style:touch-action="none"
 >
+	<!-- A faint tint and label tell the two stages apart at a glance -->
+	<div
+		class="stage-tint pointer-events-none absolute inset-0 z-[1] {game.stage === 'stack'
+			? 'stage-stack'
+			: 'stage-merge'}"
+		aria-hidden="true"
+	></div>
+	<div
+		class="pointer-events-none absolute top-1.5 left-2 z-[5] rounded-full border-2 border-ink bg-paper/90 px-2 py-0.5 font-display text-[0.6rem] font-black tracking-wide uppercase"
+		aria-hidden="true"
+	>
+		{game.stage === 'stack' ? m.chipfab_hud_stage_stack() : m.chipfab_hud_stage_merge()}
+		{#if game.stage === 'stack'}
+			<span class="ms-1 tabular-nums opacity-70">{game.layers}/{game.layersTarget}</span>
+		{:else}
+			<span class="ms-1 tabular-nums opacity-70">{game.supply}</span>
+		{/if}
+	</div>
+
 	{#if game.stage === 'stack'}
 		<ChipFabStacker bind:this={stacker} {game} />
 	{:else}
@@ -183,6 +202,20 @@
 
 		.hurt {
 			animation-duration: 1ms;
+		}
+	}
+	.stage-tint {
+		transition: background 400ms ease-out;
+	}
+	.stage-stack {
+		background: radial-gradient(ellipse at 50% 0%, rgb(79 168 216 / 0.16), transparent 62%);
+	}
+	.stage-merge {
+		background: radial-gradient(ellipse at 50% 100%, rgb(245 200 58 / 0.16), transparent 62%);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.stage-tint {
+			transition: none;
 		}
 	}
 </style>
