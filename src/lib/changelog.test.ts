@@ -2,23 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	ChangelogError,
+	addCommits,
 	changeSections,
 	commitEntries,
+	dayAnchor,
 	entriesMarkdown,
 	groupByScope,
+	isDay,
 	parseChangelog,
-	releaseAnchor,
-	unseenReleases
+	unseenDays,
+	utcDay
 } from './changelog';
-import {
-	appVersion,
-	bumpVersion,
-	compareVersions,
-	isAppVersion,
-	latestVersion,
-	parseVersion
-} from './version';
-import { cutChangelog, fullChangelogLink } from '../../scripts/release';
 
 const SAMPLE = `# Changelog
 
@@ -27,7 +21,7 @@ const SAMPLE = `# Changelog
 ### New
 - Work in progress
 
-## v1.1.0 - 2026-11-12
+## 2026-11-12
 
 Formatting follows the learned language.
 
@@ -38,7 +32,7 @@ Formatting follows the learned language.
 ### Fixed
 - Weekday names
 
-## v1.0.0 - 2026-11-05
+## 2026-11-05
 
 Baseline.
 
@@ -46,37 +40,23 @@ Baseline.
 - Everything
 `;
 
-describe('versions', () => {
-	it('parses and validates versions', () => {
-		expect(parseVersion('1.2.0')).toEqual({ major: 1, minor: 2, patch: 0, rc: null });
-		expect(parseVersion('v2.0.0-rc.1')).toEqual({ major: 2, minor: 0, patch: 0, rc: 1 });
-		expect(parseVersion('1.02.0')).toBeNull();
-		expect(isAppVersion('1.1.0')).toBe(true);
-		expect(isAppVersion('v1.1.0')).toBe(false);
-		expect(appVersion('v1.1.0')).toBe('1.1.0');
-	});
-
-	it('orders versions numerically and bumps from the latest final tag', () => {
-		expect(['1.10.0', '1.0.0', '1.2.0', '2.0.0', '1.2.0-rc.1'].sort(compareVersions)).toEqual([
-			'1.0.0',
-			'1.2.0-rc.1',
-			'1.2.0',
-			'1.10.0',
-			'2.0.0'
-		]);
-		expect(latestVersion(['v1.0.0', 'v1.10.1', 'v1.11.0-rc.1', 'nightly'])).toBe('1.10.1');
-		expect(bumpVersion('1.10.1', 'minor')).toBe('1.11.0');
-		expect(bumpVersion('1.10.1', 'patch')).toBe('1.10.2');
-		expect(bumpVersion('1.2.0-rc.2', 'major')).toBe('2.0.0');
+describe('days', () => {
+	it('accepts real ISO days only', () => {
+		expect(isDay('2026-11-12')).toBe(true);
+		expect(isDay('2026-02-30')).toBe(false);
+		expect(isDay('2026-11-12T10:00:00Z')).toBe(false);
+		expect(isDay('12.11.2026')).toBe(false);
+		expect(isDay(20261112)).toBe(false);
+		expect(utcDay(new Date('2026-11-12T23:30:00Z'))).toBe('2026-11-12');
+		expect(utcDay(new Date('2026-11-13T00:30:00Z'))).toBe('2026-11-13');
 	});
 });
 
 describe('changelog parsing', () => {
-	it('lists tagged releases newest first, skips unreleased work and keeps each scope', () => {
-		const releases = parseChangelog(SAMPLE);
-		expect(releases.map((release) => release.version)).toEqual(['1.1.0', '1.0.0']);
-		expect(releases[0]).toEqual({
-			version: '1.1.0',
+	it('lists days newest first, skips unreleased work and keeps each scope', () => {
+		const days = parseChangelog(SAMPLE);
+		expect(days.map((day) => day.date)).toEqual(['2026-11-12', '2026-11-05']);
+		expect(days[0]).toEqual({
 			date: '2026-11-12',
 			summary: 'Formatting follows the learned language.',
 			entries: {
@@ -90,9 +70,9 @@ describe('changelog parsing', () => {
 	});
 
 	it('joins wrapped bullet lines into one entry', () => {
-		const releases = parseChangelog(`## v1.2.0 - 2026-11-13
+		const days = parseChangelog(`## 2026-11-13
 
-A release.
+A day.
 
 ### New
 - A long entry that wraps onto
@@ -101,37 +81,79 @@ A release.
 - Another entry, also
   wrapped over two lines
 `);
-		expect(releases[0]!.entries.new).toEqual([
+		expect(days[0]!.entries.new).toEqual([
 			{ scope: null, text: 'A long entry that wraps onto a second line and keeps its scope' },
 			{ scope: 'tutorials', text: 'Another entry, also wrapped over two lines' }
 		]);
 	});
 
-	it('rejects malformed sections, entries and scopes', () => {
+	it('rejects malformed headings, sections, entries and scopes', () => {
 		expect(() => parseChangelog('## 2026.11 - 2026-11-12')).toThrow(ChangelogError);
-		expect(() => parseChangelog('## v1.1.0 - 2026-11-12\n### Stuff\n- x')).toThrow(
-			'unknown section'
-		);
-		expect(() => parseChangelog('## v1.1.0 - 2026-11-12\n- x')).toThrow('outside a section');
-		expect(() => parseChangelog('## v1.1.0 - 2026-11-12\n#### parking\n- x')).toThrow(
+		expect(() => parseChangelog('## v1.1.0 - 2026-11-12')).toThrow(ChangelogError);
+		expect(() => parseChangelog('## 2026-11-12\n### Stuff\n- x')).toThrow('unknown section');
+		expect(() => parseChangelog('## 2026-11-12\n- x')).toThrow('outside a section');
+		expect(() => parseChangelog('## 2026-11-12\n#### parking\n- x')).toThrow(
 			'scope outside a section'
 		);
+		expect(() => parseChangelog('## 2026-11-12\n## 2026-11-12')).toThrow('duplicate day');
 	});
 
-	it('finds unseen releases and names anchors', () => {
-		const releases = parseChangelog(SAMPLE);
-		expect(unseenReleases(releases, null)).toHaveLength(2);
-		expect(unseenReleases(releases, '1.0.0').map((release) => release.version)).toEqual(['1.1.0']);
-		expect(unseenReleases(releases, '1.1.0')).toEqual([]);
-		expect(releaseAnchor(appVersion('1.1.0'))).toBe('v1.1.0');
+	it('finds unseen days and names anchors', () => {
+		const days = parseChangelog(SAMPLE);
+		expect(unseenDays(days, null)).toHaveLength(2);
+		expect(unseenDays(days, '2026-11-05').map((day) => day.date)).toEqual(['2026-11-12']);
+		expect(unseenDays(days, '2026-11-12')).toEqual([]);
+		expect(unseenDays(days, 'not a day')).toHaveLength(2);
+		expect(dayAnchor('2026-11-12')).toBe('day-2026-11-12');
 	});
 
 	it('keeps the real CHANGELOG.md valid', () => {
-		const releases = parseChangelog(
+		const days = parseChangelog(
 			readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8')
 		);
-		expect(releases.at(-1)?.version).toBe('1.0.0');
-		expect(changeSections(releases[0]!.entries).length).toBeGreaterThan(0);
+		expect(days.length).toBeGreaterThan(1);
+		expect(changeSections(days[0]!.entries).length).toBeGreaterThan(0);
+		// One section per day, newest first
+		const dates = days.map((day) => day.date);
+		expect([...dates].sort().reverse()).toEqual(dates);
+	});
+});
+
+describe('adding a day from commits', () => {
+	it('merges commit entries into an existing day without duplicates', () => {
+		const next = addCommits(SAMPLE, '2026-11-12', [
+			'feat(parking): one hint per level',
+			'fix(flamingo): label the bridge',
+			'chore(ci): bump'
+		]);
+		const [newest] = parseChangelog(next);
+		expect(newest!.date).toBe('2026-11-12');
+		expect(newest!.summary).toBe('Formatting follows the learned language.');
+		expect(newest!.entries.new).toEqual([
+			{ scope: null, text: 'Format like setting' },
+			{ scope: 'parking', text: 'One hint per level' }
+		]);
+		expect(newest!.entries.fixed).toEqual([
+			{ scope: null, text: 'Weekday names' },
+			{ scope: 'flamingo', text: 'Label the bridge' }
+		]);
+		expect(next).not.toContain('bump');
+	});
+
+	it('creates todays section at the top', () => {
+		const next = addCommits(SAMPLE, '2026-11-20', ['feat(maze): a shared daily']);
+		const days = parseChangelog(next);
+		expect(days[0]).toEqual({
+			date: '2026-11-20',
+			summary: '',
+			entries: { new: [{ scope: 'maze', text: 'A shared daily' }] }
+		});
+		expect(days.map((day) => day.date)).toEqual(['2026-11-20', '2026-11-12', '2026-11-05']);
+	});
+
+	it('refuses a day with nothing to add', () => {
+		expect(() => addCommits(SAMPLE, '2026-11-20', ['chore: tidy'])).toThrow('No feat or fix');
+		expect(() => addCommits(SAMPLE, '20.11.2026', ['feat: x'])).toThrow('Not a day');
 	});
 });
 
@@ -181,10 +203,10 @@ describe('grouping by type and scope', () => {
 		);
 	});
 
-	it('reads scope subheadings back per release', () => {
+	it('reads scope subheadings back per day', () => {
 		const [newest, older] = parseChangelog(
-			'## v1.1.0 - 2026-11-12\n\nHi.\n\n### New\n- General\n\n#### parking\n- Scoped\n\n' +
-				'## v1.0.0 - 2026-11-05\n\nBase.\n\n### Fixed\n#### flamingo\n- Older\n'
+			'## 2026-11-12\n\nHi.\n\n### New\n- General\n\n#### parking\n- Scoped\n\n' +
+				'## 2026-11-05\n\nBase.\n\n### Fixed\n#### flamingo\n- Older\n'
 		);
 		expect(newest!.entries).toEqual({
 			new: [
@@ -196,50 +218,7 @@ describe('grouping by type and scope', () => {
 	});
 });
 
-describe('cutting a release', () => {
-	const CUT_SAMPLE = `# Changelog
-
-## Unreleased
-
-### New
-- Work in progress
-
-## v1.0.0 - 2026-11-05
-
-Base.
-
-### New
-- Everything
-`;
-
-	it('merges manual and commit entries as scope-grouped bullets', () => {
-		const { changelog, notes } = cutChangelog(
-			CUT_SAMPLE,
-			appVersion('1.1.0'),
-			'2026-11-12',
-			'Next one.',
-			['feat(parking): add a hint', 'fix(flamingo): label the bridge', 'chore(ci): bump']
-		);
-		expect(changelog).toContain(
-			'## v1.1.0 - 2026-11-12\n\nNext one.\n\n### New\n- Work in progress\n\n' +
-				'#### parking\n- Add a hint\n\n### Fixed\n#### flamingo\n- Label the bridge\n'
-		);
-		expect(changelog).not.toContain('bump');
-		expect(notes).toContain('#### parking');
-		expect(parseChangelog(changelog)[0]!.version).toBe('1.1.0');
-		expect(() => cutChangelog(changelog, appVersion('1.2.0'), '2026-11-13', 'Empty')).toThrow(
-			'Nothing to release'
-		);
-	});
-
-	it('links the full changelog between the previous and new versions', () => {
-		expect(fullChangelogLink('PXNX/ww3-sv', '1.0.0', '1.1.0')).toBe(
-			'**Full Changelog**: https://github.com/PXNX/ww3-sv/compare/v1.0.0...v1.1.0'
-		);
-	});
-});
-
-describe('release notes from commits', () => {
+describe('entries from commits', () => {
 	it('lists features and fixes with their scope, never docs or chore', () => {
 		expect(
 			commitEntries([

@@ -1,257 +1,101 @@
 # Changelog
 
-All notable changes to the game. Entries are grouped by change type and by the part of the game they
-touch; `scripts/release.ts` cuts each release from the Unreleased section below and the Conventional
-Commits since the last tag. The in-app version history and public `/changelog` page read this file.
+All notable changes to the game, one section per UTC day. Entries are grouped by change type and by
+the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
+section. The in-app version history and public `/changelog` page read this file.
 
-## Unreleased
+## 2026-12-06
 
-## v1.9.17 - 2026-12-06
-
-Combo physics
-
-### Improved
-#### merge
-- Bump the board when a move merges multiple ships
-
-### Fixed
-#### blocks
-- Keep revive/combo/perfect-clear feedback as overlays so the board never shifts layout
-
-## v1.9.16 - 2026-12-06
-
-More scoring and safety feedback
-
-### Improved
-#### blocks
-- Show a floating score pop when placements increase score
-
-#### firewall
-- Color the suspicion bar green when safe and red when danger rises
-
-## v1.9.15 - 2026-12-06
-
-More guidance cues
-
-### Improved
-#### firewall
-- Pulse proxy action when suspicion is high and a proxy is available
-
-#### home
-- Nudge the continue button icon to draw attention
-
-## v1.9.14 - 2026-12-06
-
-Firewall risk and reward cues
-
-### Improved
-#### firewall
-- Pop the proxies counter when proxy count increases
-- Pulse high-heat crate cards with a red danger border
-
-## v1.9.13 - 2026-12-06
-
-Firewall delivery feedback
-
-### Improved
-#### firewall
-- Pop the delivered counter when a delivery succeeds
-- Color-code the last action chip (delivered/seized/proxy/wait)
-
-## v1.9.12 - 2026-12-06
-
-More tactile feedback
-
-### Improved
-#### whack
-- Show a floating -1 pop when a life is lost
-
-#### blocks
-- Animate newly dealt tray pieces with a springy drop-in
-
-## v1.9.11 - 2026-12-06
-
-Live best-run and proxy feedback
-
-### Improved
-#### merge
-- Show a New best badge during a run when score passes the previous best
-
-#### firewall
-- Add a distinct blue flash when a proxy is spent for a successful delivery
-
-## v1.9.10 - 2026-12-06
-
-Clearer danger and blocked-piece feedback
-
-### Improved
-#### merge
-- Style mine-drop notices as danger and submarine defuse as positive feedback
-
-#### blocks
-- Animate the no-room tray badge so blocked pieces are easier to notice
-
-## v1.9.9 - 2026-12-06
-
-Firewall streak and quota feedback
-
-### Improved
-#### firewall
-- Make high catch streaks glow hot for stronger streak feedback
-- Highlight delivered counter green when quota is reached
-
-## v1.9.8 - 2026-12-06
-
-Streak clarity and mine danger cues
-
-### Improved
-#### blocks
-- Animate cascade meter segments and pulse next-clear bonus when a streak is active
-
-#### merge
-- Pulse board border when a mine is imminent
-
-## v1.9.7 - 2026-12-06
-
-More physical and helpful feedback
-
-### Improved
-#### blocks
-- Add a small landing settle bounce on non-clearing piece placements
-
-#### firewall
-- Pulse the wait action when suspicion is high to suggest the safe move
-
-## v1.9.6 - 2026-12-06
-
-Hot streaks and mega celebration
-
-### Improved
-#### whack
-- Intensify high-streak combo badge with hot red glow at multiplier 3+
-
-#### merge
-- Animate mega-tanker celebration ship with a joyful floating bob
-
-## v1.9.5 - 2026-12-06
-
-Clearer feedback across runs
-
-### Improved
-#### firewall
-- Flash green on successful delivery (and red on bust) for clearer run feedback
-
-#### merge
-- Highlight combo/clear/submarine notices with a warm burst animation
-
-#### ui
-- Pulse revive button on game over to make recovery action more visible
-
-## v1.9.4 - 2026-12-06
-
-More tactile gameplay feedback
-
-### Improved
-#### merge
-- Make mine-clear burst animation more explosive and satisfying
-- Pulse the next-mine countdown in red when a mine is imminent
-
-#### blocks
-- Animate selected tray piece with a gentle bob for clearer selection feedback
-
-## v1.9.3 - 2026-12-06
-
-Perfect clears, sharing, and play-time shortcut
+Sharper drags and a smarter revival
 
 ### New
+#### merge
+- A revival clears a chosen 3×3 section of the board, previewed on hover or focus
+- Show a floating score pop animation when merges increase score
 #### blocks
 - Celebrate perfect clears with a sparkly banner and +250 bonus
-
-### Improved
-#### home
-- Show a total play-time chip linking to diagnostics
-
-#### ui
-- Allow sharing score cards from any completed run (not only new bests)
-
-## v1.9.2 - 2026-12-06
-
-More gameplay feedback polish
-
-### Improved
-#### firewall
-- Intensify suspicion meter danger glow at critical levels
-- Add springy physics to delivery score pop
-
-#### merge
-- Pulse submarine button when a mine can be cleared
-
-## v1.9.1 - 2026-12-06
-
-Profile stats and combat feel
-
-### New
 #### profile
 - Add a play statistics summary card with total time, sessions, and top modes
-
-### Improved
-#### blocks
-- Add a sparkly combo burst badge for multi-line clears and cascades
-
-#### whack
-- Make hurt shake stronger with quadratic decay for more physical hit feedback
-
-### Fixed
-#### home
-- Remove redundant random game button (Surprise me already covers random play)
-
-## v1.9.0 - 2026-12-06
-
-Gameplay polish, play statistics, and admin telemetry
-
-### New
 #### stats
 - Track per-mode play sessions and total play time locally
 - Show personal play statistics on the telemetry page
-
 #### admin
 - Add admin telemetry for per-mode play time, sessions, and active players
 - Add daily play-time chart and per-mode totals across users
-
 #### firewall
 - Show a bouncy streak badge for consecutive successful deliveries/proxy runs
-
-#### merge
-- Show a floating score pop animation when merges increase score
-
 #### whack
 - Add a celebratory combo burst animation and sparkles icon for high streak multipliers
 
 ### Improved
+#### blocks
+- Clamp dragged pieces to the board so edge drops land where the preview shows
+- Grow the drag ghost out of the tray piece and keep it selected when a drag ends off the board
+- Remove the floating placement score so feedback stays on clears
+- Show a floating score pop when placements increase score
+- Animate newly dealt tray pieces with a springy drop-in
+- Animate the no-room tray badge so blocked pieces are easier to notice
+- Animate cascade meter segments and pulse next-clear bonus when a streak is active
+- Add a small landing settle bounce on non-clearing piece placements
+- Animate selected tray piece with a gentle bob for clearer selection feedback
+- Add a sparkly combo burst badge for multi-line clears and cascades
+- Shake the board when a placement clears lines for more satisfying feedback
+#### merge
+- Remove the submarine; triple merges still count for the triple objective
+- Bump the board when a move merges multiple ships
+- Show a New best badge during a run when score passes the previous best
+- Style mine-drop notices as danger and submarine defuse as positive feedback
+- Pulse board border when a mine is imminent
+- Animate mega-tanker celebration ship with a joyful floating bob
+- Highlight combo/clear/submarine notices with a warm burst animation
+- Make mine-clear burst animation more explosive and satisfying
+- Pulse the next-mine countdown in red when a mine is imminent
+- Pulse submarine button when a mine can be cleared
+- Add revive celebration banner with chime and haptic feedback
+#### firewall
+- Color the suspicion bar green when safe and red when danger rises
+- Pulse proxy action when suspicion is high and a proxy is available
+- Pop the proxies counter when proxy count increases
+- Pulse high-heat crate cards with a red danger border
+- Pop the delivered counter when a delivery succeeds
+- Color-code the last action chip (delivered/seized/proxy/wait)
+- Add a distinct blue flash when a proxy is spent for a successful delivery
+- Make high catch streaks glow hot for stronger streak feedback
+- Highlight delivered counter green when quota is reached
+- Pulse the wait action when suspicion is high to suggest the safe move
+- Flash green on successful delivery (and red on bust) for clearer run feedback
+- Intensify suspicion meter danger glow at critical levels
+- Add springy physics to delivery score pop
 #### home
+- Nudge the continue button icon to draw attention
+- Show a total play-time chip linking to diagnostics
 - Show playable game count on the random game button
 - Add a playful dice wiggle animation to the random game button
-
-#### blocks
-- Shake the board when a placement clears lines for more satisfying feedback
-
 #### whack
+- Show a floating -1 pop when a life is lost
+- Intensify high-streak combo badge with hot red glow at multiplier 3+
+- Make hurt shake stronger with quadratic decay for more physical hit feedback
 - Add a playful pulsing animation to the start button
 - Add revive celebration banner with chime and haptic feedback
-
-#### merge
-- Add revive celebration banner with chime and haptic feedback
-
 #### ui
+- Pulse revive button on game over to make recovery action more visible
+- Allow sharing score cards from any completed run (not only new bests)
 - Replace emoji glyphs with fluent-emoji icons
 
 ### Fixed
+#### home
+- Remove the diagnostics link from the start screen, settings already has it
+- Remove redundant random game button (Surprise me already covers random play)
+#### profile
+- Resolve played mode names safely and label the telemetry table's last-played column
+#### blocks
+- Keep revive/combo/perfect-clear feedback as overlays so the board never shifts layout
 #### ci
 - Use Rust 1.88 for the bot Docker build
 
-## v1.8.2 - 2026-12-05
+## 2026-12-05
 
-Home fix and revive feedback
+Home fix and revive feedback · Game-over random pick · GFW firewall mode, revivals, and random game
 
 ### Fixed
 #### home
@@ -260,234 +104,136 @@ Home fix and revive feedback
 ### Improved
 #### blocks
 - Add chime and haptic feedback when reviving a run
-
-## v1.8.1 - 2026-12-05
-
-Game-over random pick
+#### bot
+- Rewrite the Telegram bot service in Rust (tokio/axum/sqlx) with the same Mini App API contract
 
 ### New
 #### ui
 - Add a random game button on the game-over screen
-
-## v1.8.0 - 2026-12-05
-
-GFW firewall mode, revivals, and random game
-
-### New
 #### firewall
 - Add selectable Great Firewall mode (Nvidia/China contraband mix) with a pure Silicon Run variant
-
 #### blocks
 - Add revive option to continue after a blocked board
-
 #### chess
 - Add revive option to step back to the last playable position
-
 #### merge
 - Add revive option to clear space and keep a run going
-
 #### whack
 - Add revive option to continue after game over
-
 #### home
 - Add a random game button for quick pick-up play
 
-### Improved
-#### bot
-- Rewrite the Telegram bot service in Rust (tokio/axum/sqlx) with the same Mini App API contract
+## 2026-12-04
 
-## v1.7.8 - 2026-12-04
-
-Firewall and Meatgrinder HUD pop feedback
+Firewall and Meatgrinder HUD pop feedback · HUD pop feedback for dome raid and best scores · Suez and Balloon HUD pop feedback · Meatgrinder squads and HUD juice · Botutil Rust service, haptics, and UI juice
 
 ### New
 #### firewall
 - Pop in delivered and proxy counters
-
+- Animate crate card entrance
+- Pulse swept tunnels for urgency
 #### meatgrinder
 - Pop in wave and base HP HUD values
-
-### Improved
-#### firewall
-- Pop in delivered and proxy counters
-
-#### meatgrinder
-- Pop in wave and base HP HUD values
-
-## v1.7.7 - 2026-12-04
-
-HUD pop feedback for dome raid and best scores
-
-### New
-#### dome
-- Highlight combo multiplier and pop blackout alert
-
-#### ui
-- Pop in best-score updates across games
-
-#### raid
-- Pop in wave and boss HUD updates
-
-### Improved
-#### ui
-- Pop in best-score updates across game headers
-
-#### dome
-- Highlight combo multiplier and pop blackout alert
-
-#### raid
-- Pop in wave and boss HUD updates
-
-## v1.7.6 - 2026-12-04
-
-Suez and Balloon HUD pop feedback
-
-### New
-#### suez
-- Pop in queue and excavator status changes
-
-#### balloon
-- Pop in photo count on change
-
-### Improved
-#### suez
-- Pop in queue and excavator status changes
-
-#### balloon
-- Pop in photo count on change
-
-## v1.7.5 - 2026-12-04
-
-Meatgrinder squads and HUD juice
-
-### New
-#### runcomrade
-- Pop in boost and shield HUD badges
-
-#### meatgrinder
 - Render squads of soldiers instead of number bubbles
 - Add send burst particles at gate
-
-### Improved
-#### meatgrinder
-- Render squads of soldiers with helmets instead of number bubbles
-- Add send-burst particles when dispatching soldiers
-
-#### runcomrade
-- Pop in boost and shield HUD badges on appearance
-
-## v1.7.4 - 2026-12-04
-
-Botutil Rust service, haptics, and UI juice
-
-### New
-#### bot
-- Extract invite and catalogue pure utilities into a Rust REST service (`services/botutil-rs`) with Python fallback client
-- Extract invite and catalogue utilities to rust REST service
-
-#### energiewende
-- Add haptic feedback on grid damage
-
-#### centrifuge
-- Add haptic feedback on hurt
-
-#### bordershift
-- Add haptic feedback on wrong decision
-
-#### chipfab
-- Add haptic feedback on shortage hit
-
-#### leakpatrol
-- Add haptic feedback on flood
-
-#### petrobras
-- Add haptic feedback on wrong decision
-
-#### rareearth
-- Add haptic feedback on hurt
-
-#### redsquare
-- Add haptic feedback on miss
-
-#### vault
-- Add haptic feedback on heart loss
-
-#### veto
-- Add haptic feedback on wrong or timeout
-
+- Add pop animation to wave banner
+#### dome
+- Highlight combo multiplier and pop blackout alert
 #### ui
+- Pop in best-score updates across games
 - Add subtle pop-in glow and sticker press feedback
 - Add subtle button glow and hazard dot sway
 - Balance heading text wrapping
-
-#### firewall
-- Animate crate card entrance
-- Pulse swept tunnels for urgency
-
-#### meatgrinder
-- Add pop animation to wave banner
-
+#### raid
+- Pop in wave and boss HUD updates
+#### suez
+- Pop in queue and excavator status changes
+#### balloon
+- Pop in photo count on change
+#### runcomrade
+- Pop in boost and shield HUD badges
+#### bot
+- Extract invite and catalogue pure utilities into a Rust REST service (`services/botutil-rs`) with Python fallback client
+- Extract invite and catalogue utilities to rust REST service
+#### energiewende
+- Add haptic feedback on grid damage
+#### centrifuge
+- Add haptic feedback on hurt
+#### bordershift
+- Add haptic feedback on wrong decision
+#### chipfab
+- Add haptic feedback on shortage hit
+#### leakpatrol
+- Add haptic feedback on flood
+#### petrobras
+- Add haptic feedback on wrong decision
+#### rareearth
+- Add haptic feedback on hurt
+#### redsquare
+- Add haptic feedback on miss
+#### vault
+- Add haptic feedback on heart loss
+#### veto
+- Add haptic feedback on wrong or timeout
 #### whack
 - Show live combo multiplier in HUD
-
 #### slice
 - Pop and highlight live streak multiplier
 
 ### Improved
-#### ui
-- Make score pop-ins brighter and bouncier, add score glow, sticker press feedback, yellow button hover glow, gentle hazard-dot sway, and balanced heading wrapping
-
 #### firewall
+- Pop in delivered and proxy counters
 - Animate crate card entrance and pulse swept tunnels for urgency
-
 #### meatgrinder
+- Pop in wave and base HP HUD values
+- Render squads of soldiers with helmets instead of number bubbles
+- Add send-burst particles when dispatching soldiers
 - Add pop animation to the wave-clear banner
-
+#### ui
+- Pop in best-score updates across game headers
+- Make score pop-ins brighter and bouncier, add score glow, sticker press feedback, yellow button hover glow, gentle hazard-dot sway, and balanced heading wrapping
+#### dome
+- Highlight combo multiplier and pop blackout alert
+#### raid
+- Pop in wave and boss HUD updates
+#### suez
+- Pop in queue and excavator status changes
+#### balloon
+- Pop in photo count on change
+#### runcomrade
+- Pop in boost and shield HUD badges on appearance
 #### whack
 - Show live combo multiplier in HUD
-
 #### slice
 - Pop and highlight the live streak multiplier
-
 #### energiewende
 - Add haptic feedback on grid damage
-
 #### centrifuge
 - Add haptic feedback on hurt
-
 #### bordershift
 - Add haptic feedback on wrong decisions
-
 #### chipfab
 - Add haptic feedback on shortage hits
-
 #### leakpatrol
 - Add haptic feedback on floods
-
 #### petrobras
 - Add haptic feedback on wrong decisions
-
 #### rareearth
 - Add haptic feedback on hurt
-
 #### redsquare
 - Add haptic feedback on misses
-
 #### vault
 - Add haptic feedback on heart loss
-
 #### veto
 - Add haptic feedback on wrong or timeout
-
 #### bot
 - Add Rust unit tests, Python fallback unit tests, and Python E2E tests for the botutil service
-
 #### web
 - Add Playwright smoke E2E config, firewall crate-effect tests, and meatgrinder wave-bonus test
 
-## v1.7.3 - 2026-12-03
+## 2026-12-03
 
-Haptic feedback and hurt shake polish
+Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentagram fix, and combat juice · Raid Campaign moves into Raid Zone as the Outpost campaign map · Raid Campaign: walkable linear story missions on a raid map
 
 ### New
 #### meatgrinder
@@ -496,156 +242,47 @@ Haptic feedback and hurt shake polish
 - Grant bonus soldiers on wave clear
 - Add floating wave-clear score pop
 - Add haptic feedback for combat events
-
+- Add kill particles shake and wave banner
+- A 3-lane defense game: Soviet soldiers march down toward your base, and you send your ready soldiers up through gates that add, multiply, subtract, or divide them to hold the line
+- Add Meat Grinder gate-run game
 #### whack
 - Add screen shake on hurt
 - Add haptic feedback on hits and mistakes
-
+- Add follow-up chains with a bonus for the second card
 #### firewall
 - Make tiktok and temu crates affect gameplay
 - Winnie crate attracts extra censor sweep
 - Add floating score pop on delivery
 - Scale possession chance with suspicion
 - Add haptic feedback for crate outcomes
-
-#### slice
-- Add screen shake on hurt
-
-#### games
-- Add hurt shake to balloon gpsliar suez venezuela
-
-#### flamingo
-- Add crash screen shake
-
-#### runcomrade
-- Add screen shake on hurt
-- Add haptic feedback on hurt
-
-#### raid
-- Add screen shake on hurt
-
-#### suez
-- Add haptic feedback on overflow
-
-#### balloon
-- Add haptic feedback on hit
-
-#### venezuela
-- Add haptic feedback on hurt
-
-### Improved
-#### firewall
-- Make TikTok deliveries distract censors (-heat) and Temu deliveries slip in an extra proxy
-- Winnie crates attract an extra censor sweep while on the board
-- Add floating score pop on delivery
-- Scale ghost-jacket possession and suspicion danger pulse with rising suspicion
-- Add haptic feedback for crate outcomes
-
-#### meatgrinder
-- Add base-hit red flash overlay for clearer damage feedback
-- Add kill and wave-clear sound cues
-- Grant bonus soldiers on wave clear
-- Add floating wave-clear score pop
-- Add haptic feedback for combat events
-
-#### whack
-- Add screen shake on hurt for stronger hit feedback
-- Add haptic feedback on hits and mistakes
-
-#### slice
-- Add screen shake on hurt for stronger hit feedback
-
-#### balloon
-- Add screen shake on hurt for stronger hit feedback
-- Add haptic feedback on hits
-
-#### gpsliar
-- Add screen shake on hurt for stronger hit feedback
-
-#### suez
-- Add screen shake on hurt for stronger hit feedback
-- Add haptic feedback on overflow damage
-
-#### venezuela
-- Add screen shake on hurt for stronger hit feedback
-- Add haptic feedback on hurt
-
-#### flamingo
-- Add crash screen shake
-
-#### runcomrade
-- Add screen shake on hurt for stronger hit feedback
-- Add haptic feedback on hurt
-
-#### raid
-- Add screen shake on hurt for stronger hit feedback
-
-## v1.7.2 - 2026-12-03
-
-Firewall contraband crates, Purr Pentagram fix, and combat juice
-
-### New
-#### firewall
 - Add Alice Huang spy and ghost leather jacket possession
 - Add tiktok temu and winnie crates
 - Add delivery shake and pop feedback
-
+- Add Great Firewall GPU smuggling mode
+#### slice
+- Add screen shake on hurt
+- Add formation volleys in later waves
 #### games
+- Add hurt shake to balloon gpsliar suez venezuela
 - Add background images to meatgrinder and firewall
-
+#### flamingo
+- Add crash screen shake
+#### runcomrade
+- Add screen shake on hurt
+- Add haptic feedback on hurt
 #### raid
+- Add screen shake on hurt
 - Fold story mode into linear campaign outpost
-
-#### meatgrinder
-- Add kill particles shake and wave banner
-
-### Improved
-#### raid
-- Fold Story Mode into Raid Campaign: play Zelensky, Merz, and Musk story dialogs as linear mission briefings on the Outpost run
-- Redesign the campaign Outpost as a linear map with authored enemy groups, arena checkpoints, and character objectives
-
-#### story
-- Remove Story Mode as a separate game; its campaign now lives inside Raid Zone
-
-#### firewall
-- Add Chinese spy Alice Huang, a floating ghost leather jacket that drifts around and possesses Jensen Huang, animated character scene, and playful spy/dialogue reactions
-- Add an atmospheric cyber background image
-- Add TikTok server, Temu knockoff, and banned Winnie-the-Pooh/Xi Jinping contraband crates with special reactions and alerts
-- Add delivery shake and pop feedback on crate outcomes
-
-#### meatgrinder
-- Add an atmospheric battlefield background image
-- Add kill particles, base-hit shake, and a wave-clear banner for punchier combat feedback
-
-#### flamingo
-- Keep the flamingo head visible at the top of the screen by raising the top clamp
-
-### Fixed
-#### purrpentagram
-- Fix random errors when a riddle uses a "between purrs" or lookalike clue by adding the missing translations
-
-#### flamingo
-- Prevent head clipping into obstacles and top cutoff
-
-- Stabilize purr pentagram clues and flamingo top clamp
-
-## v1.7.1 - 2026-12-03
-
-Raid Campaign moves into Raid Zone as the Outpost campaign map
-
-### Fixed
-#### raid
-- Move campaign into outpost map with missions and dialogs
-
-## v1.7.0 - 2026-12-03
-
-Raid Campaign: walkable linear story missions on a raid map
-
-### New
-#### meatgrinder
-- A 3-lane defense game: Soviet soldiers march down toward your base, and you send your ready soldiers up through gates that add, multiply, subtract, or divide them to hold the line
-- Add Meat Grinder gate-run game
-
+#### suez
+- Add haptic feedback on overflow
+- Add a tide cycle that changes pull strength and queue growth
+#### balloon
+- Add haptic feedback on hit
+- Photos are now scored on altitude, framing and weather, shown after each snap, so lining up a good shot pays more than a drive-by
+- A forecast strip before launch shows the first two wind patterns to help plan the climb
+- Score photo composition and show a wind forecast
+#### venezuela
+- Add haptic feedback on hurt
 #### avatar
 - Gift unlocked cosmetics to friends: your own agent carries the parcel to them in a little animation; a shareable link works for anyone, and the bot credits the look once per account
 - Four free cosmetics from gift codes: `FLAMINGO` (a full pink flamingo suit), `SKY`, `ORANGE` and `SLATE` shirt colours
@@ -655,7 +292,6 @@ Raid Campaign: walkable linear story missions on a raid map
 - Draw the flamingo suit and gate most options behind play
 - Gift cosmetics to friends with an animated delivery
 - Make the worn look react on result sheets
-
 #### alignment
 - Recalibration charges, a visible model mood and a streak bonus for steady answers
 - A new AI-control game: reward precise, creative or pleasing answers across eight prompts and keep the model helpful without letting it drift
@@ -663,25 +299,21 @@ Raid Campaign: walkable linear story missions on a raid map
 - Add AI reward-tuning game for Altman and Amodei
 - Give Amodei a voice on the result sheet and add the preview
 - Add model mood, recalibration and streak bonus
-
 #### gpugrid
 - Emergency coolant charges that drop the heat on every rack
 - A new Novideo scheduling game: send compute jobs to three racks, keeping them cool enough to avoid three thermal alarms
 - Add Novideo GPU scheduling game
 - Add emergency coolant charges
-
 #### feedtuner
 - Fact-checks that trade reach for a much bigger drop in outrage
 - A new Meta ranking game: promote, hold or demote posts while keeping reach up and outrage down
 - Add Meta feed ranking game
 - Add fact-checks that trade reach for calm
-
 #### modelhearing
 - A filibuster action that talks a witness down without spending a briefing
 - A new hearing game: Amodei argues to ban Chinese AI models while Huang, dating a Chinese spy, demands unlimited access; spend five briefings to hold the policy dial in the compromise band
 - Add the Amodei versus Huang Chinese-model hearing game
 - Add a filibuster action
-
 #### shop
 - A `PRO6M` gift code that grants six months of Pro and five revival tokens once per Telegram account, redeemable from a bot link, a Mini App link or the supply depot
 - Pro players get a warm gold wash and a slow sheen on the page, and the gift confirmation names the exact date Pro runs to
@@ -689,136 +321,131 @@ Raid Campaign: walkable linear story missions on a raid map
 - Show the Pro gift duration and give Pro players a gold sheen
 - Unify wallet strip and add result-sheet hints
 - Surface starter pack, pro gifts and the weekly deal
-
 #### warroom
 - Pro grants a second council directive every day, so a campaign can move faster without changing what a directive costs
 - Give Pro a second council directive each day
-
 #### fleethunt
 - Pro adds a few extra shots and one more sonar scan to each day's supply, so a hunt lasts longer
 - Give Pro extra daily ammo and a scan
-
 #### convoy
 - Ship choice before a run: the tanker is balanced, the corvette trades a heart for speed and a narrower silhouette, and the tug is slow but efficient and starts with an escort
 - Add ship classes with distinct hull, speed and fuel traits
-
-#### balloon
-- Photos are now scored on altitude, framing and weather, shown after each snap, so lining up a good shot pays more than a drive-by
-- A forecast strip before launch shows the first two wind patterns to help plan the climb
-- Score photo composition and show a wind forecast
-
 #### vault
 - A heist timer: the vault locks when time runs out even with hearts left; matches buy time, the bonus pair buys more, and mismatches cost it
 - The banker glances towards the side of the grid hiding the gold-and-cheese pair until it is found
 - Add heist timer and a banker glance toward the bonus pair
-
 #### tycoon
 - Delivery contracts: a time-limited barrel target that pays a cash reward and a small permanent output bonus, offered again after each run
 - Pro extends away-time earnings to a 24-hour shift credited at full speed
 - The bank now shows the active contract's progress and time, and toasts announce new, completed and missed contracts
 - Add time-limited delivery contracts with a permanent output bonus
 - Give Pro a 24-hour full-speed offline shift
-
 #### beachhead
 - Squad synergies: boats carrying complementary troops hit harder — combined arms, fire support, field medics and breach-and-clear — with the active ones listed in the landing party sheet
 - Add squad synergies that boost complementary landing troops
-
 #### maze
 - Add breadcrumb trail and blocked-move feedback
-
 #### merge
 - Add three scored run objectives
-
-#### slice
-- Add formation volleys in later waves
-
 #### bot
 - Add PRO6M gift code granting six months of Pro
 - Add five revival tokens to the PRO6M gift and report its end date
 - Record and claim cosmetic gifts, with start-link support
 - Add starter pack, pro gifts and a fixed weekly cosmetic deal
-
 #### theme
 - Add Amodei as an Anthropic guest with portrait and flag
-
 #### killswitch
 - Add swarm relay chains that drop a whole group with one cut
-
 #### recon
 - Reward corroborated strikes and penalise reckless shots
-
 #### bordershift
 - Add queue control that buys patience on correct calls
-
-#### suez
-- Add a tide cycle that changes pull strength and queue growth
-
-#### whack
-- Add follow-up chains with a bonus for the second card
-
 #### assets
 - WebP mascot, stickers and emoji packs
-
 #### dome
 - Add swift and heavy interceptor types
-
 #### hackers
 - Add proxy hops that buy back trace
 - Add casebook story, epilogues and cast mail
-
 #### leakpatrol
 - Spread flood water into adjacent rooms
-
 #### falklands
 - Add reconnaissance sorties that soften hazard damage
-
 #### purrpentagram
 - Give the cats a tiny AI-lab brand mark on their rear
 - Add lookalikes, relational clues and story epilogues
-
 #### giftcode
 - Add four free cosmetics including the flamingo suit
-
 #### preview
 - Capture card screenshots for the four AI modes
-
 #### home
 - Add one-tap Continue for the last played game
-
 #### story
 - Add daily story campaign mode
-
-#### firewall
-- Add Great Firewall GPU smuggling mode
-
 #### raidcampaign
 - Add linear story raid campaign mode
 
 ### Improved
+#### firewall
+- Make TikTok deliveries distract censors (-heat) and Temu deliveries slip in an extra proxy
+- Winnie crates attract an extra censor sweep while on the board
+- Add floating score pop on delivery
+- Scale ghost-jacket possession and suspicion danger pulse with rising suspicion
+- Add haptic feedback for crate outcomes
+- Add Chinese spy Alice Huang, a floating ghost leather jacket that drifts around and possesses Jensen Huang, animated character scene, and playful spy/dialogue reactions
+- Add an atmospheric cyber background image
+- Add TikTok server, Temu knockoff, and banned Winnie-the-Pooh/Xi Jinping contraband crates with special reactions and alerts
+- Add delivery shake and pop feedback on crate outcomes
+#### meatgrinder
+- Add base-hit red flash overlay for clearer damage feedback
+- Add kill and wave-clear sound cues
+- Grant bonus soldiers on wave clear
+- Add floating wave-clear score pop
+- Add haptic feedback for combat events
+- Add an atmospheric battlefield background image
+- Add kill particles, base-hit shake, and a wave-clear banner for punchier combat feedback
+#### whack
+- Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hits and mistakes
+- Follow-up chains: every third hit queues one more talking head in the same podium a moment later, worth a bonus if you catch it before the statement ends
+#### slice
+- Add screen shake on hurt for stronger hit feedback
+#### balloon
+- Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hits
+#### gpsliar
+- Add screen shake on hurt for stronger hit feedback
+#### suez
+- Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on overflow damage
+- A slow tide cycle: at high water the wedged ship moves more easily but the waiting queue grows faster; at low water the queue eases off
+#### venezuela
+- Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hurt
+#### flamingo
+- Add crash screen shake
+- Keep the flamingo head visible at the top of the screen by raising the top clamp
+#### runcomrade
+- Add screen shake on hurt for stronger hit feedback
+- Add haptic feedback on hurt
+#### raid
+- Add screen shake on hurt for stronger hit feedback
+- Fold Story Mode into Raid Campaign: play Zelensky, Merz, and Musk story dialogs as linear mission briefings on the Outpost run
+- Redesign the campaign Outpost as a linear map with authored enemy groups, arena checkpoints, and character objectives
+#### story
+- Remove Story Mode as a separate game; its campaign now lives inside Raid Zone
 #### falklands
 - Two reconnaissance sorties: the next few zones are scouted and hazard damage is halved
-
 #### leakpatrol
 - Floods now push water into neighbouring rooms, so one lost room puts the next one at risk
-
 #### hackers
 - Three proxy hops per contract: burn one to knock 18 points off the trace meter when the firewall is closing in
-
 #### dome
 - Three selectable interceptors: a fast one for late leakers, a heavy one with a wide blast for clusters (costing two rounds), and the balanced standard shot
-
-#### whack
-- Follow-up chains: every third hit queues one more talking head in the same podium a moment later, worth a bonus if you catch it before the statement ends
-
-#### suez
-- A slow tide cycle: at high water the wedged ship moves more easily but the waiting queue grows faster; at low water the queue eases off
-
 #### bordershift
 - A queue-control meter: correct calls give the post more nerve and the next convoy waits longer; wrong calls cost control and speed the queue up
-
 #### recon
 - Strikes backed by more sensor readings now pay a bonus; firing at an unread contact is reckless and raises escalation
-
 #### home
 - A single one-tap Continue button on the start screen, with the last game's icon, opens the game you played last
 - A single wallet strip in the supply depot (coins, revives and ads left), with Pro kept to its own card
@@ -829,361 +456,228 @@ Raid Campaign: walkable linear story missions on a raid map
 - Your own agent appears on the result sheet: the worn look sparkles on a win and droops on a loss
 
 ### Fixed
+#### purrpentagram
+- Fix random errors when a riddle uses a "between purrs" or lookalike clue by adding the missing translations
+#### flamingo
+- Prevent head clipping into obstacles and top cutoff
+- Stabilize purr pentagram clues and flamingo top clamp
+#### raid
+- Move campaign into outpost map with missions and dialogs
 #### shop
 - Distinguish bot failures from unknown gift codes
-
 #### bot
 - Stack the Pro gift on top of an active subscription
-
 #### home
 - Keep one Continue button and show the game's icon
-
 #### chess
 - A bare Putin king can no longer escape with a draw
-
 #### hackers
 - Add casebook mail thread and lore wiring
-
 #### story,purrpentagram
 - Restore missing i18n keys and rename story back to Raidzone
-
 #### meatgrinder
 - Redesign as 3-lane soviet defense with gates
-
 #### story
 - Restore Story Mode name to avoid Raid Zone confusion
 
-## v1.6.0 - 2026-11-28
+## 2026-11-28
 
 Interactive how-to-play walkthroughs in every game, with spotlights on the controls they describe.
 
 ### New
-
 #### beachhead
-
 - The two commanders are now animated 3D renders from Blender: the Azov commander raises his pistol
-  and pennant, Prigozhin swings his hammer and heals, on their hero screens and picker cards
-
 #### changelog
-
 - An in-app version history sheet and a public changelog page
 - Entries grouped by change type and by the part of the game they touch
-
 #### shop
-
 - Agent looks for Telegram Stars: a tinfoil hat, laser eyes, a gold shirt and neon pink hair, bought once
-  and kept on the Telegram account
-
 #### flamingo
-
 - The Crimea bridge is now a big target: fly into it to bring a span down for 150 points
-
 #### telegram
-
 - Search games from any chat in Telegram's inline mode: type `@game_ww3_bot games Flamingo` and open a
-  result, with the group's scoreboard in a group and a Mini App play button everywhere else
-
 #### tutorials
-
 - Every game's how-to-play screen is now an interactive walkthrough instead of a wall of text: one
-  short tip at a time, a spotlight on the real control it describes, and steps you finish by actually
-  using that control
 - The wizard has a progress bar, Back, Skip and Next, works with the arrow keys and Escape, and the
-  help button reopens it at any time
 
 ### Improved
-
 #### slice
-
 - Later waves mix in formation volleys: crossing pairs and V shapes whose arcs are laid out for
-  one well-planned swipe
-
 #### merge
-
 - Three optional run goals, drawn each game and paid out on completion: reach a ship tier, clear
-  mines, pull off a triple merge or hit a score target
-
 #### maze
-
 - A faint breadcrumb trail shows the route already walked, with the last step picked out
 - Bumping into a wall or a locked door now flashes that edge, so a blocked move reads at a glance
-
 #### telegram
-
 - The legal links in the bot (purchase consent, `/impressum`, `/agb`, `/widerruf` and `/datenschutz`) now open the
-  translated documents on the game website instead of pages on the bot's own server
-
 #### tutorials
-
 - Steps spotlight the control they actually describe — the board and cards in Chess, the armory in
-  Fleet Hunt, the source sliders in Energiewende, the shop tabs in Tycoon and War Room, and the HUD
-  counters in many modes — rather than a generic outline of the whole playfield
 
 ### Fixed
-
 #### runcomrade
-
 - Every obstacle you hit now costs a heart, and runs get faster and busier sooner
-
 #### telegram
-
 - Telegram Stars purchases go through again: revival tokens, Pro and agent looks can be bought in the
-  Mini App and in the bot, with the catalogue no longer held back by the operator data
 - Games opened from a group chat drop the back button and use a slimmer banner, and their playfields fit
-  the height of Telegram's game browser instead of running off the bottom
 - The score in a game's banner is readable again
-
 #### tutorials
-
 - Tutorial steps work from the very first visit, before the game is started: tapping the highlighted
-  Start or Resume overlay counts as doing the step and starts the game at the same time
 - Closing the walkthrough in Curling, Shuffle, Slider and Tycoon resumes the game again instead of
-  leaving it paused
 
-## v1.5.0 - 2026-11-17
+## 2026-11-17
 
 A mission-board home screen, small new toys in several modes and a fresh art pass.
 
 ### New
-
 #### home
-
 - The start screen is now a mission board, with games grouped by playstyle and a leaner profile
 - Game cards stay on a dark stage and the start screen no longer scrolls sideways
-
 #### physics
-
 - A shared fixed-step physics world that every game mode builds on
 - Particle effects and joyful feedback shared across all modes
-
 #### convoy
-
 - A fuel meter that tankers refill by driving through barrels
-
 #### maze
-
 - A shared daily building with its own best time
-
 #### slider
-
 - A rival campaign the press conference can push back
-
 #### flamingo
-
 - A rare Crimea bridge that is worth a lot of points
-
 #### parking
-
 - One hint per level, now finished
-
 #### telegram
-
 - A mock login with a fake bot database for local development
-
 #### ui
-
 - A refreshed game frame without sideways scrollbars
-
 #### assets
-
 - The canonical brand bomb for the PWA, regenerated game cards and missing link previews
-
 #### telemetry
-
 - A local-only event log with an in-app dashboard
 
 ### Fixed
-
 #### flamingo
-
 - Crashes into the Crimea bridge are labelled
-
 #### dark
-
 - Better contrast and readability in the night theme
 
-## v1.4.0 - 2026-11-11
+## 2026-11-11
 
 Crossovers between the games, group play with chat leaderboards and a full Beachhead base builder.
 
 ### New
-
 #### beachhead
-
 - A sea-map base builder: place, move and upgrade buildings and defences, train troops and heroes, socket crystals and raid other players' islands
 - Hero screens for the Azov commander and Prigozhin, with troop and support skills upgraded in the lab
 - Round timers, rising prices, bigger storage, expeditions with reward chests and a defence test for your own base
-
 #### hackers
-
 - A green terminal with a boot sequence and typed output, contracts against systems from the other modes and a bank of DogeLite
 - Hardware and software shops, favourites, a mail archive and terminal easter eggs
 - Other players' dossiers, a firewall log with a hack-back button and thefts taken from their banks
-
 #### telegram
-
 - Group games with chat leaderboards across sixteen more arcade modes
 - A rewritten bot with payments, invites, streak reminders and its own server for raids and hacks between players
 - When a group run beats someone's best, your agent runs past them on the result sheet's leaderboard
-
 #### crossover
-
 - Gifts between the games: Prigozhin's hammer for the raids, crystals for Beachhead, Fake News and DogeLite from hacking
 - The Matrix coat for finding the whole hacker network
-
 #### cloud
-
 - Mirror progress to your Telegram account, with a transfer link that carries browser progress over
-
 #### rivals
-
 - A server contract and a validated client for raiding and hacking other players
 
 ### Fixed
-
 #### rivals
-
 - Skip a rival entry the client cannot read instead of dropping the whole list
-
 #### bot
-
 - An invite link makes two players friends, and the bot answers the friends and presence calls the app already makes
 
-## v1.3.0 - 2026-11-04
+## 2026-11-04
 
 The five-mode pass: the new arcades made playable, animated and translated.
 
 ### New
-
 #### games
-
 - New modes: Grain Corridor, Shadow Fleet Shuffle, Iceberg Curling, Starlink Kill Switch, Recon, Iron Dome, Falklands, Fleet Hunt, GPS Liar and Purrpentagram
 - Curling gets two stones per end with sweep, curl, gambles, hazards and scored rings
 - Slice is reworked into an approval-rating survival game with rallies, scandals and a press conference
 - Warroom gets a crisis desk, council directives, escalating pacts and a ranked result screen
 - Grain Corridor, Shadow Fleet Shuffle and Kill Switch get canvas playfields, waves and star ratings
-
 #### hackers
-
 - A fullscreen green terminal with a boot sequence, typed output, glitches and flashes
 - A persistent profile with a bank, hardware and favourites, plus a shop for software and upgrades
-
 #### recon
-
 - FPV, satellite and UAV views with their own zoom, HUD and camera controls
 - Thermal vision, artillery barrages, ground orders, moving contacts and hidden bunkers
-
 #### sound
-
 - Sounds and haptics for the remaining effects and every mode in the pass
-
 #### pwa
-
 - A new-version nudge that appears as a bottom sheet
-
 #### i18n
-
 - Missing strings for the new modes in all six languages
 
-## v1.2.0 - 2026-10-31
+## 2026-10-31
 
 A wave of rebuilt classics and a first set of brand-new modes.
 
 ### New
-
 #### recon
-
 - Procedural terrain and solvable sorties that scale with the sortie number
 - A sortie engine with lock-on, strikes, collateral damage, AA fire and scoring
-
 #### hackers
-
 - Hermit Hackers rebuilt around breaking into a system, with a retro terminal and a crypto wallet
-
 #### killswitch
-
 - Starlink Kill Switch rebuilt as a canvas reaction game
-
 #### games
-
 - Shadow Fleet Shuffle, plus fresh cards for every new mode on the play page
-
 #### tycoon
-
 - Producer tiers, new events, a turbo perk and a fullscreen offline earnings overview
 
 ### Fixed
-
 #### i18n
-
 - Missing Oil Tycoon translations in all six languages
 
-## v1.1.0 - 2026-10-29
+## 2026-10-29
 
 Telegram sign-in, a custom agent, the raid and Oil Tycoon.
 
 ### New
-
 #### telegram
-
 - A bot with Stars payments, invites, streak reminders and legal pages
 - Mini App sign-in, with the Telegram profile and streak passed to the bot
 - Group games with chat leaderboards, starting with Block Puzzle
-
 #### profile
-
 - A customizable cartoon agent and a profile page to dress it up
 - Looks unlocked by playing, by streaks and by levelling, plus ready-made presets
 - Invite friends from the profile and earn a revival token for each one who starts the bot
-
 #### raid
-
 - A mo.co-style HUD, leave and result screens, weapon pages and a minimap
 - New weapons, skills and armour perks, elite bosses and sandstorms
 - Squad links shared through Telegram and a season of rewards
-
 #### tycoon
-
 - Oil Tycoon with producers, upgrade tiers, achievements and avatar hats
 - Producer countdowns and rates, critical taps and nationalisation
-
 #### career
-
 - Revivals bought with Telegram Stars, a daily reward and double XP for Pro players
 - A near-miss offer of a revival instead of an advert
-
 #### social
-
 - Gift codes in a leaner shop, with referrals, squads and friends kept apart
-
 #### legal
-
 - Imprint, privacy, terms and withdrawal pages, each with its own link preview
-
 #### brand
-
 - A globe-bomb app icon and a Telegram splash icon
 
 ### Fixed
-
 #### layout
-
 - Game controls stay clear of Telegram's fullscreen buttons
 
-## v1.0.0 - 2026-10-27
+## 2026-10-27
 
 The first public build: the game collection, the career and the Telegram bot.
 
 ### New
-
 #### games
-
 - Dozens of playable modes, from chess and maze to Beachhead and the supply convoys
-
 #### bot
-
 - Telegram play with friends, raids on Beachhead bases and hacking other players' rigs
-
 #### career
-
 - Personal records, streaks, coins and a shop across every mode

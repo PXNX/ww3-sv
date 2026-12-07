@@ -6,7 +6,6 @@ import Icons from 'unplugin-icons/vite';
 import vercelAdapter from '@sveltejs/adapter-vercel';
 import staticAdapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
 	plugins: [
@@ -37,11 +36,10 @@ export default defineConfig({
 		tailwindcss(),
 		Icons({ compiler: 'svelte' })
 	],
-	// The release shown on the About page, from package.json
-	define: {
-		__APP_VERSION__: JSON.stringify(pkg.version)
-	},
 	server: {
-		port: 3021
+		// A fixed port of this project's own: 3021 is not used by the sibling projects or their bots,
+		// and strictPort makes a clash fail loudly instead of silently drifting to someone else's port
+		port: 3021,
+		strictPort: true
 	}
 });
