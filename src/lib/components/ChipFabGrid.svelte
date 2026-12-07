@@ -131,6 +131,11 @@
 		z-index: 0;
 	}
 
+	/* A hair of depth under every module, so a full board does not read as one flat sheet */
+	.tile > * {
+		filter: drop-shadow(0 1px 0 rgb(17 17 17 / 0.22));
+	}
+
 	.absorbed {
 		animation: shrink 260ms ease-in both;
 	}
