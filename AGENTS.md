@@ -5,7 +5,8 @@
 - Commit directly onto `main` and push to `origin/main`. Do not create feature branches or pull requests unless asked.
 - Only commit your own changes. Other work may be in progress in the same working tree, so stage files explicitly and leave unrelated changes alone.
 - Commit feature by feature with Conventional Commit subjects (`feat(blocks): …`, `fix(merge): …`); the changelog is cut from them.
-- Every feature change is committed before the turn ends; never leave uncommitted feature work behind, and push each slice so the branch never runs ahead of `origin`.
+- Every feature change is committed before the turn ends; never leave uncommitted feature work behind.
+- Push in batches after a few commits, not after every one: each push triggers a Vercel deployment, and frequent pushes hit Vercel's rate limits and fail CI. A local branch a few commits ahead of `origin` is expected; push once the batch is ready.
 - If work was interrupted, pick up exactly where it left off instead of re-summarizing it.
 - Deeper material for agents lives in `docs/agents/` (architecture, game modes, UI, i18n, testing, changelog).
 
