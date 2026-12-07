@@ -9,7 +9,7 @@
  * Everything here is pure: functions take a state and return a new one, and all randomness comes
  * from a seeded Random so a run is reproducible in tests.
  */
-import { pickOne, randomInt, type Random } from '#lib/game/random.js';
+import { pickOne, pickWeighted, randomInt, type Random } from '#lib/game/random.js';
 
 /** The arena is SIZE by SIZE tiles; x is the column, y the row (0 at the top) */
 export const SIZE = 9;
@@ -70,8 +70,23 @@ export interface Building extends Point {
 	cooldownMs: number;
 }
 
+export type EnemyKind = 'saboteur' | 'runner' | 'brute';
+
+/** How each kind of intruder differs: speed, staying power and how hard it hits */
+export const ENEMY_KINDS: Record<
+	EnemyKind,
+	{ hp: number; speed: number; attack: number; radius: number }
+> = {
+	saboteur: { hp: 1, speed: 1, attack: 1, radius: 0.34 },
+	// Fast and fragile: it slips past a slow line and reaches the lab sooner
+	runner: { hp: 0.6, speed: 1.55, attack: 0.7, radius: 0.28 },
+	// Slow and stubborn: it eats walls and turrets
+	brute: { hp: 2.4, speed: 0.62, attack: 1.9, radius: 0.46 }
+};
+
 export interface Enemy extends Point {
 	id: number;
+	kind: EnemyKind;
 	hp: number;
 	maxHp: number;
 	/** The building it is chewing on right now, if one blocks the way */
@@ -287,6 +302,14 @@ export function enemyHp(wave: number): number {
 	return ENEMY_BASE_HP + (wave - 1) * ENEMY_HP_PER_WAVE;
 }
 
+/** Which kinds a wave can send: runners join from wave two, brutes from wave four */
+export function enemyKindAt(wave: number, random: Random): EnemyKind {
+	const kinds: { item: EnemyKind; weight: number }[] = [{ item: 'saboteur', weight: 6 }];
+	if (wave >= 2) kinds.push({ item: 'runner', weight: Math.min(4, wave - 1) });
+	if (wave >= 4) kinds.push({ item: 'brute', weight: Math.min(4, wave - 3) });
+	return pickWeighted(random, kinds);
+}
+
 /**
  * The player swings at the closest saboteur within reach. Returns the same state when the swing
  * is cooling down or nobody is close enough.
@@ -420,8 +443,10 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 				x: edge === 0 ? 0.5 : edge === 1 ? SIZE - 0.5 : along + 0.5,
 				y: edge === 2 ? 0.5 : edge === 3 ? SIZE - 0.5 : along + 0.5
 			};
-			const hp = enemyHp(s.wave);
-			s.enemies = [...s.enemies, { id: s.nextId++, ...at, hp, maxHp: hp, attacking: null }];
+			const kind = enemyKindAt(s.wave, random);
+			const spec = ENEMY_KINDS[kind];
+			const hp = Math.round(enemyHp(s.wave) * spec.hp);
+			s.enemies = [...s.enemies, { id: s.nextId++, kind, ...at, hp, maxHp: hp, attacking: null }];
 			s.waveLeft -= 1;
 			s.nextSpawnMs = SPAWN_INTERVAL_MS;
 		}
@@ -434,7 +459,8 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		const dx = labCenter.x - enemy.x;
 		const dy = labCenter.y - enemy.y;
 		const distance = Math.hypot(dx, dy) || 1;
-		const step = ENEMY_SPEED * dt;
+		const spec = ENEMY_KINDS[enemy.kind];
+		const step = ENEMY_SPEED * spec.speed * dt;
 		const next = { x: enemy.x + (dx / distance) * step, y: enemy.y + (dy / distance) * step };
 		const blocker = s.buildings.find(
 			(building) =>
@@ -442,7 +468,7 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		);
 		if (blocker) {
 			enemy.attacking = blocker.id;
-			blocker.hp -= ENEMY_ATTACK * dt;
+			blocker.hp -= ENEMY_ATTACK * spec.attack * dt;
 			if (blocker.hp <= 0) {
 				s.buildings = s.buildings.filter((building) => building.id !== blocker.id);
 				s.events.push({ kind: 'wall-broken' });
@@ -458,7 +484,11 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 	}
 	for (const id of reached) {
 		s.enemies = s.enemies.filter((enemy) => enemy.id !== id);
-		s.integrity = Math.max(0, s.integrity - ENEMY_LAB_DAMAGE);
+		const breach = s.enemies.find((enemy) => reached.includes(enemy.id));
+		s.integrity = Math.max(
+			0,
+			s.integrity - Math.round(ENEMY_LAB_DAMAGE * (breach ? ENEMY_KINDS[breach.kind].attack : 1))
+		);
 		s.gpu = Math.max(0, s.gpu - ENEMY_GPU_STEAL);
 		s.player.hurtMs = 500;
 		s.events.push({ kind: 'hurt', amount: ENEMY_LAB_DAMAGE });
