@@ -5,6 +5,9 @@
 - Commit directly onto `main` and push to `origin/main`. Do not create feature branches or pull requests unless asked.
 - Only commit your own changes. Other work may be in progress in the same working tree, so stage files explicitly and leave unrelated changes alone.
 - Commit feature by feature with Conventional Commit subjects (`feat(blocks): …`, `fix(merge): …`); the changelog is cut from them.
+- Every feature change is committed before the turn ends; never leave uncommitted feature work behind, and push each slice so the branch never runs ahead of `origin`.
+- If work was interrupted, pick up exactly where it left off instead of re-summarizing it.
+- Deeper material for agents lives in `docs/agents/` (architecture, game modes, UI, i18n, testing, changelog).
 
 ## Changelog and versions
 
