@@ -38,6 +38,7 @@ import IconLeaf from '~icons/lucide/leaf';
 import IconContainer from '~icons/lucide/container';
 import IconLayers from '~icons/lucide/layers';
 import IconTug from '~icons/lucide/arrow-left-right';
+import IconRecycle from '~icons/lucide/recycle';
 import IconSwords from '~icons/lucide/swords';
 import IconRocket from '~icons/lucide/rocket';
 import IconShuffle from '~icons/lucide/shuffle';
@@ -112,7 +113,8 @@ export type ModeId =
 	| 'agifoundry'
 	| 'dragonstack'
 	| 'straitmatch'
-	| 'tug';
+	| 'tug'
+	| 'pfand';
 
 interface ModeBase {
 	id: ModeId;
@@ -738,6 +740,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['putin', 'zelensky'],
 		name: m.mode_tug_name,
 		description: m.mode_tug_description
+	},
+	{
+		id: 'pfand',
+		status: 'playable',
+		href: '/play/pfand',
+		icon: IconRecycle,
+		tileClass: 'bg-khaki',
+		leaders: ['merz'],
+		name: m.mode_pfand_name,
+		description: m.mode_pfand_description
 	}
 ];
 

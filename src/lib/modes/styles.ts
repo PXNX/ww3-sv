@@ -28,6 +28,7 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	leakpatrol: 'reaction',
 	dragonstack: 'reaction',
 	tug: 'reaction',
+	pfand: 'reaction',
 	straitmatch: 'puzzle',
 
 	// Run, jump, steer and fly past what is in the way
