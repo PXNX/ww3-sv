@@ -76,19 +76,6 @@
 				})
 	);
 	const clearingByCell = $derived(new Map(clearing.map((entry) => [entry.index, entry])));
-	/** Where the score popup floats up: the middle of everything that was cleared */
-	const popup = $derived.by(() => {
-		if (!feedback || reducedMotion || clearing.length === 0) return null;
-		const mean = (values: number[]) =>
-			values.reduce((sum, value) => sum + value, 0) / values.length;
-		return {
-			row: mean(clearing.map((entry) => entry.row)),
-			col: mean(clearing.map((entry) => entry.col)),
-			text: m.blocks_points({ points: feedback.points + feedback.cascadeBonus }),
-			big: true
-		};
-	});
-
 	/**
 	 * The two dashes of one line, leaving the cell where the piece landed (`at`, as an index along the
 	 * line) in opposite directions. Both run until they have left the board, at the same speed.
@@ -330,18 +317,6 @@
 				</span>
 			{/key}
 		{/if}
-		{#if popup && feedback}
-			{#key feedback.id}
-				<span
-					class="blocks-popup pointer-events-none absolute z-20 font-display text-3xl font-bold text-explosion-yellow"
-					style:left="{((popup.col + 0.5) / board.size) * 100}%"
-					style:top="{((popup.row + 0.5) / board.size) * 100}%"
-					dir="ltr"
-				>
-					{popup.text}
-				</span>
-			{/key}
-		{/if}
 	</div>
 </div>
 
@@ -396,26 +371,6 @@
 		}
 	}
 
-	@keyframes blocks-popup {
-		0% {
-			translate: -50% -20%;
-			scale: 0.4;
-			opacity: 0;
-		}
-		25% {
-			translate: -50% -60%;
-			scale: 1.25;
-			opacity: 1;
-		}
-		100% {
-			translate: -50% -190%;
-			scale: 1;
-			opacity: 0;
-		}
-	}
-
-	/* A thin ring plus a faint glow that expand from the origin and fade out; the board is square, so
-	   the size is a share of the board width */
 	@keyframes blocks-blast {
 		0% {
 			scale: 0.05;
@@ -594,11 +549,7 @@
 		animation: blocks-shard 520ms ease-out var(--delay) both;
 	}
 
-	.blocks-popup {
-		-webkit-text-stroke: 2px var(--color-ink);
-		paint-order: stroke fill;
-		animation: blocks-popup 1000ms ease-out 120ms both;
-	}
+
 
 	@keyframes blocks-place-pop {
 		0% {
@@ -627,7 +578,6 @@
 		.blocks-clear,
 		.blocks-blast,
 		.blocks-lane,
-		.blocks-popup,
 		.blocks-place-pop {
 			display: none;
 		}

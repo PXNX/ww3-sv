@@ -417,7 +417,7 @@
 						dir="auto"
 					>
 						<IconSparkles class="size-6" aria-hidden="true" />
-						<span>{m.blocks_perfect_clear()} +250</span>
+						<span>{m.blocks_perfect_clear()}</span>
 					</div>
 				{/key}
 			{/if}
