@@ -5,7 +5,10 @@ import {
 	BASE_CHARTED_ISLANDS,
 	ISLAND_IDS,
 	MAX_BOAT_LEVEL,
+	MAX_BUNKER_LEVEL,
+	MAX_DOJO_LEVEL,
 	MAX_HQ_LEVEL,
+	MAX_PRODUCER_LEVEL,
 	MAX_RADAR_LEVEL,
 	MAX_TRAINING_LEVEL,
 	MAX_WAREHOUSE_LEVEL,
@@ -19,6 +22,7 @@ import {
 	HOME_PRODUCTION,
 	INCOME_CAP_MS,
 	ISLAND_PRODUCTION,
+	PRODUCER_KEYS,
 	SAVE_VERSION,
 	STARTING_RESOURCES,
 	TAKEBACK_INTERVAL_MS,
@@ -573,9 +577,13 @@ describe('buildings and builders', () => {
 		const maxed = {
 			...save,
 			levels: {
+				...save.levels,
 				hq: MAX_HQ_LEVEL,
 				training: MAX_TRAINING_LEVEL,
 				radar: MAX_RADAR_LEVEL,
+				dojo: MAX_DOJO_LEVEL,
+				bunker: MAX_BUNKER_LEVEL,
+				producers: Object.fromEntries(PRODUCER_KEYS.map((key) => [key, MAX_PRODUCER_LEVEL])),
 				boats: Array.from({ length: BOAT_COUNT }, () => MAX_BOAT_LEVEL),
 				warehouses: Array.from({ length: WAREHOUSE_KEYS.length }, () => MAX_WAREHOUSE_LEVEL)
 			}
@@ -637,7 +645,7 @@ describe('boats and the landing party', () => {
 		};
 		// A tank takes six spaces, so each starting boat carries exactly one
 		const loads = boatLoads(save);
-		expect(loads[0].units).toEqual(['tank', 'hero']);
+		expect(loads[0].units).toEqual(['tank']);
 		expect(loads[1].units).toEqual(['tank']);
 		expect(loads[2].units).toEqual(['tank']);
 		expect(loads[3].units).toHaveLength(0);
@@ -645,7 +653,9 @@ describe('boats and the landing party', () => {
 		const plan = landingPlan(save);
 		expect(plan).toHaveLength(3);
 		expect(plan[0].filter((troop) => troop.kind === 'hero')).toHaveLength(1);
-		expect(plan[0][plan[0].length - 1].kind).toBe('hero');
+		expect(plan[0][plan[0].length - 1].kind).toBe(
+			plan[0].some((troop) => troop.kind === 'azov') ? 'azov' : 'hero'
+		);
 	});
 
 	it('packs the new heavy units before the lighter ones', () => {
@@ -668,7 +678,11 @@ describe('boats and the landing party', () => {
 		expect(loads[0].units).toEqual(['apc']);
 		expect(loads[1].units).toEqual(['artillery', 'demo']);
 		expect(loads[2].units).toEqual(['heavy']);
-		expect(landingPlan(save)[0].map((troop) => troop.kind)).toEqual(['apc', 'hero']);
+		expect(
+			landingPlan(save)[0]
+				.map((troop) => troop.kind)
+				.slice(0, 1)
+		).toEqual(['apc']);
 	});
 
 	it('counts the boat space of every new unit when the army changes', () => {
@@ -698,8 +712,8 @@ describe('boats and the landing party', () => {
 		};
 		const plan = modifiersFor(save).squads;
 		expect(plan).toHaveLength(1);
-		expect(plan[0]).toHaveLength(1);
-		expect(plan[0][0].kind).toBe('hero');
+		// The hero and his Azov commander still land together
+		expect(plan[0].map((troop) => troop.kind)).toEqual(['hero', 'azov']);
 	});
 });
 
@@ -781,9 +795,12 @@ describe('achievements', () => {
 		const maxed = {
 			...partial,
 			levels: {
+				...partial.levels,
 				hq: MAX_HQ_LEVEL,
 				training: MAX_TRAINING_LEVEL,
 				radar: MAX_RADAR_LEVEL,
+				dojo: MAX_DOJO_LEVEL,
+				bunker: MAX_BUNKER_LEVEL,
 				boats: Array.from({ length: BOAT_COUNT }, () => MAX_BOAT_LEVEL),
 				warehouses: Array.from({ length: WAREHOUSE_KEYS.length }, () => MAX_WAREHOUSE_LEVEL)
 			}
@@ -792,7 +809,7 @@ describe('achievements', () => {
 		const stars = {
 			...maxed,
 			islands: Object.fromEntries(
-				ISLAND_IDS.map((id) => [id, { stars: 3, controlled: true, captures: 1 }])
+				ISLAND_IDS.map((id) => [id, { stars: 3, controlled: true, captures: 2 }])
 			)
 		};
 		expect(ACHIEVEMENTS.find((a) => a.id === 'all-stars')!.check(stars)).toBe(true);

@@ -272,9 +272,16 @@ describe('production cycles and speed', () => {
 		expect(speedMultiplier(state)).toBeCloseTo(1.02 ** 2 * 0.98, 9);
 	});
 
-	it('prices the speed upgrades above every other upgrade in the shop', () => {
+	it('prices the speed upgrades above the regular shop', () => {
 		const shop = UPGRADES.filter((upgrade) => upgrade.kind !== 'producer');
-		const others = shop.filter((upgrade) => upgrade.kind !== 'speed');
+		// The endgame click/global upgrades are deliberately astronomical; speed stays premium below them
+		const endgame = new Set([
+			'click_ultimate',
+			'click_eternal',
+			'global_immortal',
+			'global_eternal'
+		]);
+		const others = shop.filter((upgrade) => upgrade.kind !== 'speed' && !endgame.has(upgrade.id));
 		const dearest = Math.max(...others.map((upgrade) => upgrade.cost));
 		const speeds = shop.filter((upgrade) => upgrade.kind === 'speed');
 		expect(speeds).toHaveLength(3);
@@ -313,8 +320,11 @@ describe('achievement boosts', () => {
 		expect(producerCost(tanker, 0, 1, pricing(state))).toBeCloseTo(tanker.baseCost * 0.95, 9);
 	});
 
-	it('all grant a boost', () => {
-		for (const achievement of ACHIEVEMENTS) expect(achievement.reward.value).toBeGreaterThan(0);
+	it('all grant a boost or unlock clothing', () => {
+		for (const achievement of ACHIEVEMENTS) {
+			if (achievement.reward) expect(achievement.reward.value).toBeGreaterThan(0);
+			else expect(achievement.clothing).toBeDefined();
+		}
 	});
 });
 
