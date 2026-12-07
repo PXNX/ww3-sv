@@ -721,13 +721,13 @@ function createCampaign(map: RaidMap): CampaignState {
 		complete: false,
 		dialog: {
 			speaker: 'Zelensky',
-			title: 'Outpost Run',
-			text: m.story_swarm_briefing()
+			title: m.raid_campaign_start_title(),
+			text: m.raid_campaign_intro()
 		},
 		missions: [
 			{
 				id: 'swarm',
-				title: 'Drone Swarm',
+				title: m.raid_campaign_mission_swarm_title(),
 				speaker: 'Zelensky',
 				dialog: m.story_swarm_briefing(),
 				doneDialog: m.story_swarm_right(),
@@ -760,7 +760,7 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'convoy',
-				title: 'Convoy Supplies',
+				title: m.raid_campaign_mission_convoy_title(),
 				speaker: 'Zelensky',
 				dialog: m.story_convoy_briefing(),
 				doneDialog: m.story_convoy_right(),
@@ -807,7 +807,7 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'ledger',
-				title: 'Ledger Recovery',
+				title: m.raid_campaign_mission_ledger_title(),
 				speaker: 'Merz',
 				dialog: m.story_ledger_briefing(),
 				doneDialog: m.story_ledger_right(),
@@ -847,7 +847,7 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'prices',
-				title: 'Price Control',
+				title: m.raid_campaign_mission_prices_title(),
 				speaker: 'Merz',
 				dialog: m.story_prices_briefing(),
 				doneDialog: m.story_prices_right(),
@@ -877,7 +877,7 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'uplink',
-				title: 'Starlink Uplink',
+				title: m.raid_campaign_mission_uplink_title(),
 				speaker: 'Musk',
 				dialog: m.story_uplink_briefing(),
 				doneDialog: m.story_uplink_right(),
@@ -906,7 +906,7 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'target',
-				title: 'Final Target',
+				title: m.raid_campaign_mission_target_title(),
 				speaker: 'Musk',
 				dialog: m.story_target_briefing(),
 				doneDialog: m.story_target_right(),
