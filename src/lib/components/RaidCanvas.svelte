@@ -63,21 +63,30 @@
 	let cssWidth = 1;
 	let cssHeight = 1;
 	let mapOpen = $state(false);
-	let shakeMs = 0; let shakeX = 0; let shakeY = 0; let prevHurt = 0; let lastFrame = 0;
+	let shakeMs = 0;
+	let shakeX = 0;
+	let shakeY = 0;
+	let prevHurt = 0;
+	let lastFrame = 0;
 
 	function draw() {
 		if (!canvas || !context) return;
 		const now = performance.now();
 		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
 		lastFrame = now;
-		if (game.hurtCount > prevHurt) { shakeMs = 260; prevHurt = game.hurtCount; }
-		else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
+		if (game.hurtCount > prevHurt) {
+			shakeMs = 260;
+			prevHurt = game.hurtCount;
+		} else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
 		if (shakeMs > 0) {
 			shakeMs -= dt;
 			const m = (shakeMs / 260) * 4;
 			shakeX = (Math.random() - 0.5) * m;
 			shakeY = (Math.random() - 0.5) * m;
-		} else { shakeX = 0; shakeY = 0; }
+		} else {
+			shakeX = 0;
+			shakeY = 0;
+		}
 		const ratio = window.devicePixelRatio || 1;
 		context.setTransform(ratio, 0, 0, ratio, shakeX * ratio, shakeY * ratio);
 		context.clearRect(-20, -20, cssWidth + 40, cssHeight + 40);
@@ -397,8 +406,12 @@
 			{/if}
 			{#if game.campaign}
 				{@const camp = game.campaign}
-				<div class="w-full rounded-s-lg bg-linear-to-r from-[#2a2410]/90 via-[#2a2410]/60 to-transparent py-1.5 ps-3 pe-6 text-white">
-					<span class="block font-display text-[0.7rem] font-bold tracking-wide text-[#f0c44c] uppercase">
+				<div
+					class="w-full rounded-s-lg bg-linear-to-r from-[#2a2410]/90 via-[#2a2410]/60 to-transparent py-1.5 ps-3 pe-6 text-white"
+				>
+					<span
+						class="block font-display text-[0.7rem] font-bold tracking-wide text-[#f0c44c] uppercase"
+					>
 						{m.raid_lobby_mode_campaign()} · {camp.index + 1}/{camp.total}
 					</span>
 					<span dir="auto" class="block text-sm leading-tight font-bold">{camp.title}</span>
@@ -406,8 +419,13 @@
 						{#each camp.objectives as obj (obj.id)}
 							<span class={obj.done ? 'text-[#7ff0a0]' : 'text-white/90'}>
 								{obj.done ? '✓' : '•'}
-								{obj.kind === 'collect' ? m.raid_campaign_objective_collect() : obj.kind === 'clear' ? m.raid_campaign_objective_clear() : m.raid_campaign_objective_terminal()}
-								{#if obj.target > 1} ({obj.progress}/{obj.target}){/if}
+								{obj.kind === 'collect'
+									? m.raid_campaign_objective_collect()
+									: obj.kind === 'clear'
+										? m.raid_campaign_objective_clear()
+										: m.raid_campaign_objective_terminal()}
+								{#if obj.target > 1}
+									({obj.progress}/{obj.target}){/if}
 							</span>
 						{/each}
 					</div>
@@ -421,7 +439,7 @@
 						class="block font-display text-[0.7rem] font-bold tracking-wide text-[#b9a4ff] uppercase"
 						>{game.boss ? m.raid_hud_boss_now() : m.raid_hud_boss_next()}</span
 					>
-					{#key game.boss ? game.boss.type : 'next'}
+					{#key game.boss ? game.boss.variant : 'next'}
 						<span dir="auto" class="pop-in block text-sm leading-tight font-bold">
 							{#if game.boss && game.boss.variant !== 'normal'}
 								<span class={game.boss.variant === 'mega' ? 'text-[#ff6b6b]' : 'text-[#ffd23a]'}
@@ -666,19 +684,37 @@
 	{#if game.campaign?.dialog && game.status === 'playing'}
 		{@const d = game.campaign.dialog}
 		{@const portrait = campaignSpeakerPortrait(d.speaker)}
-		<div class="absolute inset-0 z-30 flex items-end justify-center bg-black/45 p-4 sm:items-center" role="dialog" aria-modal="true">
-			<div class="pop-in w-full max-w-lg rounded-[16px_10px_18px_12px] border-3 border-ink bg-paper p-4 text-ink shadow-[4px_4px_0_var(--color-ink)]">
+		<div
+			class="absolute inset-0 z-30 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+			role="dialog"
+			aria-modal="true"
+		>
+			<div
+				class="pop-in w-full max-w-lg rounded-[16px_10px_18px_12px] border-3 border-ink bg-paper p-4 text-ink shadow-[4px_4px_0_var(--color-ink)]"
+			>
 				<div class="mb-3 flex items-center gap-3">
 					{#if portrait}
-						<img src={portrait} alt={d.speaker} class="size-14 rounded-full border-3 border-ink object-cover" width="56" height="56" />
+						<img
+							src={portrait}
+							alt={d.speaker}
+							class="size-14 rounded-full border-3 border-ink object-cover"
+							width="56"
+							height="56"
+						/>
 					{/if}
 					<div>
-						<p class="font-display text-xs font-bold uppercase tracking-wide opacity-70">{d.speaker}</p>
+						<p class="font-display text-xs font-bold tracking-wide uppercase opacity-70">
+							{d.speaker}
+						</p>
 						<h2 class="text-xl font-bold">{d.title}</h2>
 					</div>
 				</div>
 				<p class="mb-4 text-sm leading-relaxed">{d.text}</p>
-				<button type="button" class="btn-chunky bg-explosion-yellow" onclick={() => game.dismissCampaignDialog()}>{m.raid_campaign_dialog_continue()}</button>
+				<button
+					type="button"
+					class="btn-chunky bg-explosion-yellow"
+					onclick={() => game.dismissCampaignDialog()}>{m.raid_campaign_dialog_continue()}</button
+				>
 			</div>
 		</div>
 	{/if}

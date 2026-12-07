@@ -55,8 +55,8 @@ class Juice {
 	combo(text: string) {
 		if (this.reduced) return;
 		this.comboText = text;
-		window.clearTimeout(this.comboTimer);
-		this.comboTimer = window.setTimeout(() => (this.comboText = ''), 1100);
+		clearTimeout(this.comboTimer);
+		this.comboTimer = setTimeout(() => (this.comboText = ''), 1100);
 	}
 
 	/** The result-sheet pop: a wide confetti burst plus a few drifting score numbers */

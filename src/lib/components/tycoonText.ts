@@ -299,7 +299,7 @@ export function achievementDescription(def: AchievementDef): string {
 }
 
 /** The boost an achievement unlocks, such as "+5% per tap" */
-export function achievementReward(reward: AchievementReward): string {
+export function achievementReward(reward: AchievementReward | undefined): string {
 	if (!reward) return '';
 	const percent = formatCount(reward.value * 100, getLocale());
 	switch (reward.kind) {
@@ -393,6 +393,14 @@ export function eventTitle(kind: EventKind): string {
 			return m.tycoon_event_pipeline_title();
 		case 'protest':
 			return m.tycoon_event_protest_title();
+		case 'strike':
+			return m.tycoon_event_strike_title();
+		case 'leak':
+			return m.tycoon_event_leak_title();
+		case 'bonus':
+			return m.tycoon_event_bonus_title();
+		default:
+			return '';
 	}
 }
 
@@ -406,6 +414,14 @@ export function eventText(kind: EventKind, producer?: ProducerId): string {
 			return m.tycoon_event_pipeline_text();
 		case 'protest':
 			return m.tycoon_event_protest_text();
+		case 'strike':
+			return m.tycoon_event_strike_text();
+		case 'leak':
+			return m.tycoon_event_leak_text();
+		case 'bonus':
+			return m.tycoon_event_bonus_text();
+		default:
+			return '';
 	}
 }
 
@@ -420,6 +436,12 @@ export function eventChoices(kind: EventKind, amount: string): { a: string; b: s
 			return { a: m.tycoon_event_pipeline_a(), b: m.tycoon_event_pipeline_b() };
 		case 'protest':
 			return { a: m.tycoon_event_protest_a({ amount }), b: m.tycoon_event_protest_b() };
+		case 'strike':
+			return { a: m.tycoon_event_strike_a(), b: m.tycoon_event_strike_b() };
+		case 'leak':
+			return { a: m.tycoon_event_leak_a({ amount }), b: m.tycoon_event_leak_b() };
+		case 'bonus':
+			return { a: m.tycoon_event_bonus_a(), b: m.tycoon_event_bonus_b() };
 	}
 }
 
@@ -437,12 +459,16 @@ export function effectLabel(id: EffectId, producer?: ProducerId): string {
 			return m.tycoon_effect_leak();
 		case 'protest':
 			return m.tycoon_effect_protest();
+		case 'critchance':
+			return m.tycoon_effect_critchance();
+		case 'strike':
+			return m.tycoon_effect_strike();
 	}
 }
 
 /** Whether an effect is good news for the player, for the colour of its chip */
 export function effectIsGood(id: EffectId): boolean {
-	return id === 'boom';
+	return id === 'boom' || id === 'critchance';
 }
 
 export function outcomeText(outcome: EventOutcome, values: { barrels: string }): string {
@@ -469,5 +495,17 @@ export function outcomeText(outcome: EventOutcome, values: { barrels: string }):
 			return m.tycoon_outcome_greenwashed();
 		case 'protest':
 			return m.tycoon_outcome_protest();
+		case 'mitigated':
+			return m.tycoon_outcome_mitigated();
+		case 'hit':
+			return m.tycoon_outcome_hit();
+		case 'patched':
+			return m.tycoon_outcome_patched();
+		case 'leaked':
+			return m.tycoon_outcome_leaked();
+		case 'critboost':
+			return m.tycoon_outcome_critboost();
+		default:
+			return '';
 	}
 }

@@ -274,14 +274,16 @@
 				<span class="rounded-full border-2 border-ink bg-sand px-2 py-0.5" dir="auto">
 					{m.tycoon_hud_per_tap({ amount: formatBig(game.tapGain, locale, 1) })}
 				</span>
-				<span
+				<button
+					type="button"
 					class="cursor-pointer rounded-full border-2 border-ink bg-sand px-2 py-0.5 tabular-nums transition hover:scale-105"
 					onclick={() => (showBreakdown = !showBreakdown)}
+					aria-expanded={showBreakdown}
 					dir="auto"
-					title="Click for breakdown"
+					title={m.tycoon_hud_breakdown_title()}
 				>
 					{m.tycoon_hud_multiplier({ value: formatMultiplier(game.totalMultiplier, locale) })}
-				</span>
+				</button>
 				{#if showBreakdown}
 					<div
 						class="w-full rounded-xl border-3 border-ink bg-paper p-3 font-display text-xs leading-snug shadow-[3px_3px_0_var(--color-ink)]"

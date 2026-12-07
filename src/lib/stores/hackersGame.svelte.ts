@@ -114,7 +114,11 @@ const TOOL_NAMES: Record<ToolId, () => string> = {
 	keylog: m.hackers_tool_keylog,
 	relays: m.hackers_tool_relays,
 	miner: m.hackers_tool_miner,
-	siphon: m.hackers_tool_siphon
+	siphon: m.hackers_tool_siphon,
+	bruteforce: m.hackers_tool_bruteforce,
+	worm: m.hackers_tool_worm,
+	rootkit: m.hackers_tool_rootkit,
+	backdoor: m.hackers_tool_backdoor
 };
 
 /** The display name of a system of the cast's network */

@@ -7,6 +7,7 @@
 	Keys: 1 to 8 type a vault symbol, Backspace deletes, Enter tries the lock (handled by the page).
 -->
 <script lang="ts">
+	import { leaderById } from '#lib/theme/leaders.js';
 	import { GLYPHS } from '#lib/game/hackers/config.js';
 	import { DESKTOP_TIME_MS, type DesktopItem } from '#lib/game/hackers/desktop.js';
 	import {
