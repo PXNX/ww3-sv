@@ -47,10 +47,18 @@ export function defaultProfile(): HackersProfile {
 export function isProfile(value: unknown): value is HackersProfile {
 	if (!value || typeof value !== 'object') return false;
 	const profile = value as Record<string, unknown>;
+	const hardware = profile.hardware as Record<string, unknown> | null;
+	// A save from before the cable was added only lacks that one part; everything else is checked
+	const hardwareOk =
+		isHardware(profile.hardware) ||
+		(!!hardware &&
+			typeof hardware === 'object' &&
+			hardware.cable === undefined &&
+			isHardware({ ...hardware, cable: 0 }));
 	return (
 		isFiniteNumber(profile.bank) &&
 		profile.bank >= 0 &&
-		isHardware(profile.hardware) &&
+		hardwareOk &&
 		(profile.botnet === undefined ||
 			(typeof profile.botnet === 'object' &&
 				typeof (profile.botnet as Record<string, unknown>).nodes === 'number')) &&

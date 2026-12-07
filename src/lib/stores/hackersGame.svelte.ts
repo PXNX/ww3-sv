@@ -1056,9 +1056,9 @@ export class HackersGame {
 
 	#applyProfile(profile: HackersProfile) {
 		this.bank = profile.bank;
-		this.hardware = { ...profile.hardware };
+		this.hardware = { ...emptyHardware(), ...profile.hardware };
 		this.favorites = [...profile.favorites];
-		this.#botnet = profile.botnet;
+		this.#botnet = { ...emptyBotnet(), ...profile.botnet };
 		this.lore = [...(profile.lore ?? [])];
 		this.network = [...(profile.network ?? [])];
 		this.hacks = profile.hacks ?? 0;
