@@ -91,6 +91,10 @@ Massed armies and a calmer start page
 
 ### Fixed
 
+#### app
+
+- A game that fails to load its code after a deploy now reloads once into the new build
+
 #### home
 
 - Keep the start page from going blank

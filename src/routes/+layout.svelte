@@ -9,6 +9,7 @@
 	import { career } from '#lib/game/career/store.svelte.js';
 	import { accountGiftCode } from '#lib/game/giftcode/config.js';
 	import { lookGiftCode } from '#lib/game/avatar/gifting.js';
+	import { recoverStaleChunk } from '#lib/services/staleBuild.js';
 	import { groupGameFromUrl, launchStartParam, startRoute } from '#lib/services/telegram.js';
 	import { squadCodeOf, squadStartParam } from '#lib/services/squad.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
@@ -118,6 +119,14 @@
 				type: import.meta.env.DEV ? 'module' : 'classic'
 			});
 		}
+		// A deploy can leave this page asking for chunks the new build no longer has, which makes
+		// games fail to start; one reload picks up the new build instead of a dead button
+		const onPreloadError = (event: Event) => {
+			event.preventDefault();
+			recoverStaleChunk();
+		};
+		window.addEventListener('vite:preloadError', onPreloadError);
+		return () => window.removeEventListener('vite:preloadError', onPreloadError);
 	});
 </script>
 
