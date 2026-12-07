@@ -5174,5 +5174,14 @@
 	"dragonstack_lost": "Кран зупинено",
 	"dragonstack_result": "Очки {score}",
 	"dragonstack_restart": "Нова зміна",
-	"dragonstack_hint": "Торкнись майданчика або натисни пробіл, коли контейнер збігається."
+	"dragonstack_hint": "Торкнись майданчика або натисни пробіл, коли контейнер збігається.",
+	"modifier_today": "Сьогодні: {name}",
+	"modifier_rush_hour": "Година пік",
+	"modifier_rush_hour_hint": "Сьогодні все рухається швидше.",
+	"modifier_night_fog": "Нічний туман",
+	"modifier_night_fog_hint": "У порту тьмяно, але кран не спиняється.",
+	"modifier_one_crane": "Один кран",
+	"modifier_one_crane_hint": "Лише одна спроба за зміну.",
+	"modifier_golden_cargo": "Золотий вантаж",
+	"modifier_golden_cargo_hint": "Вдалі скидання платять подвійно."
 }

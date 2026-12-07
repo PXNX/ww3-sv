@@ -5174,5 +5174,14 @@
 	"dragonstack_lost": "Кран остановлен",
 	"dragonstack_result": "Очки {score}",
 	"dragonstack_restart": "Новая смена",
-	"dragonstack_hint": "Коснись площадки или нажми пробел, когда контейнер совпадёт."
+	"dragonstack_hint": "Коснись площадки или нажми пробел, когда контейнер совпадёт.",
+	"modifier_today": "Сегодня: {name}",
+	"modifier_rush_hour": "Час пик",
+	"modifier_rush_hour_hint": "Сегодня всё движется быстрее.",
+	"modifier_night_fog": "Ночной туман",
+	"modifier_night_fog_hint": "В порту сумрачно, но кран не останавливается.",
+	"modifier_one_crane": "Один кран",
+	"modifier_one_crane_hint": "Только одна попытка за смену.",
+	"modifier_golden_cargo": "Золотой груз",
+	"modifier_golden_cargo_hint": "Удачные сбросы приносят вдвое больше."
 }

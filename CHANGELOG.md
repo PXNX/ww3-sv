@@ -78,6 +78,10 @@ Massed armies and a calmer start page
 - A new Shanghai crane stacker: swing the container, time the release, keep the edges
 - Perfect drops regrow the stack after a streak, and three misses end the shift
 
+#### modifiers
+
+- A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo
+
 ### Fixed
 
 #### home

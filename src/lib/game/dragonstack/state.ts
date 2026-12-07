@@ -46,6 +46,9 @@ export interface CraneState {
 	/** Position on the trolley's back-and-forth cycle */
 	phase: number;
 	trolleySpeed: number;
+	/** Multipliers from a daily twist, kept so the level ramp stays on top of them */
+	speedScale: number;
+	toleranceScale: number;
 	/** Cable angle from vertical, radians; positive swings right */
 	angle: number;
 	angularVelocity: number;
@@ -79,17 +82,30 @@ export function stackedLayers(state: CraneState): number {
 	return state.layers.length - 1;
 }
 
-export function createCrane(random: Random): CraneState {
+export interface CraneScales {
+	/** Multiplies the trolley speed */
+	speed?: number;
+	/** Multiplies the perfect window */
+	tolerance?: number;
+	/** Starting tries; at least one */
+	tries?: number;
+}
+
+export function createCrane(random: Random, scales: CraneScales = {}): CraneState {
 	const base: Layer = { left: (FIELD_WIDTH - START_WIDTH) / 2, width: START_WIDTH };
+	const speedScale = Math.max(0.2, scales.speed ?? 1);
+	const toleranceScale = Math.max(0.2, scales.tolerance ?? 1);
 	return {
 		layers: [base],
 		// A random start on the cycle, so two shifts never swing the same way
 		phase: random() * Math.PI * 2,
-		trolleySpeed: 1.15,
+		trolleySpeed: 1.15 * speedScale,
+		speedScale,
+		toleranceScale,
 		angle: 0,
 		angularVelocity: 0,
-		tolerance: 1.6,
-		tries: START_TRIES,
+		tolerance: 1.6 * toleranceScale,
+		tries: Math.max(1, Math.round(scales.tries ?? START_TRIES)),
 		perfects: 0,
 		streak: 0,
 		status: 'playing'
@@ -201,8 +217,14 @@ export function releaseContainer(state: CraneState): ReleaseResult {
 			streak,
 			perfects: state.perfects + (perfect ? 1 : 0),
 			// Every third container makes the crane faster and the perfect window tighter
-			trolleySpeed: Math.min(2.2, 1.15 + 0.1 * Math.floor(stacked / 3)),
-			tolerance: Math.max(0.8, 1.6 - 0.08 * Math.floor(stacked / 3)),
+			trolleySpeed: Math.min(
+				2.2 * state.speedScale,
+				(1.15 + 0.1 * Math.floor(stacked / 3)) * state.speedScale
+			),
+			tolerance: Math.max(
+				0.8 * state.toleranceScale,
+				(1.6 - 0.08 * Math.floor(stacked / 3)) * state.toleranceScale
+			),
 			status: won ? 'won' : 'playing'
 		},
 		kind: result.kind,
