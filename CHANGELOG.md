@@ -73,6 +73,11 @@ Massed armies and a calmer start page
 - A live landing column and a preview of the next layer's width
 - Landed layers bounce into place and kick up dust
 
+#### dragonstack
+
+- A new Shanghai crane stacker: swing the container, time the release, keep the edges
+- Perfect drops regrow the stack after a streak, and three misses end the shift
+
 ### Fixed
 
 #### home
