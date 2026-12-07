@@ -59,6 +59,8 @@
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
 	let showResult = $state(false);
+	/** Replays the shift-start beat on every new shift */
+	let introKey = $state(0);
 	/** The overhang (or the whole container on a miss) that fell off the last drop */
 	let cut = $state<(Layer & { id: number; y: number; miss: boolean }) | null>(null);
 	/** Counts drops so a repeated cut animation replays */
@@ -143,6 +145,7 @@
 
 	function restart() {
 		game = freshCrane();
+		introKey += 1;
 		score = 0;
 		cut = null;
 		isNewBest = false;
@@ -182,165 +185,179 @@
 			</span>
 		</div>
 
-		<button
-			type="button"
-			class="block w-full overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand text-start shadow-(--shadow-hard) disabled:opacity-100"
-			aria-label={m.dragonstack_release()}
-			disabled={game.status !== 'playing'}
-			onclick={drop}
-		>
-			<svg
-				bind:this={field}
-				viewBox="0 0 {VIEW_WIDTH} {VIEW_HEIGHT}"
-				class="block w-full"
-				role="img"
-				aria-label={m.dragonstack_field_label()}
+		<div class="relative">
+			<button
+				type="button"
+				class="block w-full overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand text-start shadow-(--shadow-hard) disabled:opacity-100"
+				aria-label={m.dragonstack_release()}
+				disabled={game.status !== 'playing'}
+				onclick={drop}
 			>
-				<defs>
-					<linearGradient id="night-fog" x1="0" y1="0" x2="0" y2="1">
-						<stop offset="0" stop-color="#263342" stop-opacity="0.45" />
-						<stop offset="1" stop-color="#263342" stop-opacity="0.1" />
-					</linearGradient>
-				</defs>
-				<!-- the dock -->
-				<rect
-					x="0"
-					y={STACK_BASE}
-					width={VIEW_WIDTH}
-					height={VIEW_HEIGHT - STACK_BASE}
-					fill="#7c8c5c"
-				/>
-				<rect x="0" y={STACK_BASE} width={VIEW_WIDTH} height="1" fill="#111111" />
-				<!-- the crane rail -->
-				<rect x="0" y="4" width={VIEW_WIDTH} height="2" fill="#111111" opacity="0.85" />
-				<rect x="0" y="6" width={VIEW_WIDTH} height="0.8" fill="#111111" opacity="0.2" />
+				<svg
+					bind:this={field}
+					viewBox="0 0 {VIEW_WIDTH} {VIEW_HEIGHT}"
+					class="block w-full"
+					role="img"
+					aria-label={m.dragonstack_field_label()}
+				>
+					<defs>
+						<linearGradient id="night-fog" x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0" stop-color="#263342" stop-opacity="0.45" />
+							<stop offset="1" stop-color="#263342" stop-opacity="0.1" />
+						</linearGradient>
+					</defs>
+					<!-- the dock -->
+					<rect
+						x="0"
+						y={STACK_BASE}
+						width={VIEW_WIDTH}
+						height={VIEW_HEIGHT - STACK_BASE}
+						fill="#7c8c5c"
+					/>
+					<rect x="0" y={STACK_BASE} width={VIEW_WIDTH} height="1" fill="#111111" />
+					<!-- the crane rail -->
+					<rect x="0" y="4" width={VIEW_WIDTH} height="2" fill="#111111" opacity="0.85" />
+					<rect x="0" y="6" width={VIEW_WIDTH} height="0.8" fill="#111111" opacity="0.2" />
 
-				<!-- the column the container is over -->
-				<line
-					x1={hangingLeft + width / 2}
-					y1={HOOK_Y + LAYER_H}
-					x2={hangingLeft + width / 2}
-					y2={STACK_BASE}
-					stroke="#111111"
-					stroke-width="0.5"
-					stroke-dasharray="1.5 1.5"
-					opacity="0.25"
-				/>
-
-				<!-- the stack, keel first -->
-				{#each game.layers as layer, index (index)}
-					<g
-						class="layer"
-						class:newest={index > 0 && index === game.layers.length - 1}
-						style:--fall="{HOOK_Y - (STACK_BASE - (index + 1) * LAYER_H)}px"
-					>
-						<rect
-							x={layer.left}
-							y={STACK_BASE - (index + 1) * LAYER_H}
-							width={layer.width}
-							height={LAYER_H}
-							fill={containerColor(index)}
-							stroke="#111111"
-							stroke-width="0.6"
-						/>
-						<rect
-							x={layer.left + 0.8}
-							y={STACK_BASE - (index + 1) * LAYER_H + 0.8}
-							width={Math.max(0, layer.width - 1.6)}
-							height="1.1"
-							fill="#ffffff"
-							opacity="0.32"
-						/>
-						{#each Array.from({ length: Math.max(1, Math.floor(layer.width / 3.2)) }, (_, rib) => rib) as rib (rib)}
-							<line
-								x1={layer.left + 1.6 + rib * 3.2}
-								y1={STACK_BASE - (index + 1) * LAYER_H + 1.8}
-								x2={layer.left + 1.6 + rib * 3.2}
-								y2={STACK_BASE - index * LAYER_H - 1.2}
-								stroke="#111111"
-								stroke-width="0.3"
-								opacity="0.28"
-							/>
-						{/each}
-					</g>
-				{/each}
-
-				<!-- the hanging container, its spreader and the cable to the trolley -->
-				{#if game.status === 'playing'}
+					<!-- the column the container is over -->
 					<line
-						x1={trolley}
-						y1="8"
+						x1={hangingLeft + width / 2}
+						y1={HOOK_Y + LAYER_H}
 						x2={hangingLeft + width / 2}
-						y2={HOOK_Y}
+						y2={STACK_BASE}
 						stroke="#111111"
-						stroke-width="0.7"
+						stroke-width="0.5"
+						stroke-dasharray="1.5 1.5"
+						opacity="0.25"
 					/>
-					<rect
-						x={trolley - 4}
-						y="6"
-						width="8"
-						height="3"
-						fill="#d64541"
-						stroke="#111111"
-						stroke-width="0.6"
-					/>
-					<rect
-						x={hangingLeft + width / 2 - 3}
-						y={HOOK_Y - 2.2}
-						width="6"
-						height="1.8"
-						fill="#111111"
-					/>
-					<g class="hanging">
+
+					<!-- the stack, keel first -->
+					{#each game.layers as layer, index (index)}
+						<g
+							class="layer"
+							class:newest={index > 0 && index === game.layers.length - 1}
+							style:--fall="{HOOK_Y - (STACK_BASE - (index + 1) * LAYER_H)}px"
+						>
+							<rect
+								x={layer.left}
+								y={STACK_BASE - (index + 1) * LAYER_H}
+								width={layer.width}
+								height={LAYER_H}
+								fill={containerColor(index)}
+								stroke="#111111"
+								stroke-width="0.6"
+							/>
+							<rect
+								x={layer.left + 0.8}
+								y={STACK_BASE - (index + 1) * LAYER_H + 0.8}
+								width={Math.max(0, layer.width - 1.6)}
+								height="1.1"
+								fill="#ffffff"
+								opacity="0.32"
+							/>
+							{#each Array.from({ length: Math.max(1, Math.floor(layer.width / 3.2)) }, (_, rib) => rib) as rib (rib)}
+								<line
+									x1={layer.left + 1.6 + rib * 3.2}
+									y1={STACK_BASE - (index + 1) * LAYER_H + 1.8}
+									x2={layer.left + 1.6 + rib * 3.2}
+									y2={STACK_BASE - index * LAYER_H - 1.2}
+									stroke="#111111"
+									stroke-width="0.3"
+									opacity="0.28"
+								/>
+							{/each}
+						</g>
+					{/each}
+
+					<!-- the hanging container, its spreader and the cable to the trolley -->
+					{#if game.status === 'playing'}
+						<line
+							x1={trolley}
+							y1="8"
+							x2={hangingLeft + width / 2}
+							y2={HOOK_Y}
+							stroke="#111111"
+							stroke-width="0.7"
+						/>
 						<rect
-							x={hangingLeft}
-							y={HOOK_Y}
-							{width}
-							height={LAYER_H}
-							fill={containerColor(game.layers.length)}
+							x={trolley - 4}
+							y="6"
+							width="8"
+							height="3"
+							fill="#d64541"
 							stroke="#111111"
 							stroke-width="0.6"
 						/>
 						<rect
-							x={hangingLeft + 0.8}
-							y={HOOK_Y + 0.8}
-							width={Math.max(0, width - 1.6)}
-							height="1.1"
-							fill="#ffffff"
-							opacity="0.4"
+							x={hangingLeft + width / 2 - 3}
+							y={HOOK_Y - 2.2}
+							width="6"
+							height="1.8"
+							fill="#111111"
 						/>
-					</g>
-				{/if}
-
-				<!-- the piece that fell off, animated once per drop -->
-				{#key dropId}
-					{#if cut}
-						<g class="cut" class:miss={cut.miss}>
+						<g class="hanging">
 							<rect
-								x={cut.left}
-								y={cut.y}
-								width={cut.width}
+								x={hangingLeft}
+								y={HOOK_Y}
+								{width}
 								height={LAYER_H}
 								fill={containerColor(game.layers.length)}
 								stroke="#111111"
 								stroke-width="0.6"
 							/>
+							<rect
+								x={hangingLeft + 0.8}
+								y={HOOK_Y + 0.8}
+								width={Math.max(0, width - 1.6)}
+								height="1.1"
+								fill="#ffffff"
+								opacity="0.4"
+							/>
 						</g>
 					{/if}
-				{/key}
 
-				{#if twist.fog}
-					<rect
-						x="0"
-						y="0"
-						width={VIEW_WIDTH}
-						height={VIEW_HEIGHT}
-						fill="url(#night-fog)"
-						pointer-events="none"
-					/>
-				{/if}
-			</svg>
-		</button>
+					<!-- the piece that fell off, animated once per drop -->
+					{#key dropId}
+						{#if cut}
+							<g class="cut" class:miss={cut.miss}>
+								<rect
+									x={cut.left}
+									y={cut.y}
+									width={cut.width}
+									height={LAYER_H}
+									fill={containerColor(game.layers.length)}
+									stroke="#111111"
+									stroke-width="0.6"
+								/>
+							</g>
+						{/if}
+					{/key}
+
+					{#if twist.fog}
+						<rect
+							x="0"
+							y="0"
+							width={VIEW_WIDTH}
+							height={VIEW_HEIGHT}
+							fill="url(#night-fog)"
+							pointer-events="none"
+						/>
+					{/if}
+				</svg>
+			</button>
+			{#key introKey}
+				<div
+					class="intro-card pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+					aria-hidden="true"
+				>
+					<span
+						class="-rotate-3 rounded-xl border-3 border-ink bg-explosion-yellow px-5 py-2 font-display text-2xl font-black uppercase shadow-(--shadow-hard)"
+					>
+						{m.dragonstack_shift_start()}
+					</span>
+				</div>
+			{/key}
+		</div>
 
 		{#if showResult}
 			<div
@@ -403,6 +420,30 @@
 		}
 	}
 
+	.intro-card {
+		animation: intro-card 1200ms cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+	}
+	@keyframes intro-card {
+		0% {
+			opacity: 0;
+			scale: 0.6;
+		}
+		18% {
+			opacity: 1;
+			scale: 1.15;
+		}
+		30% {
+			scale: 1;
+		}
+		75% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			scale: 1.05;
+		}
+	}
+
 	.cut {
 		animation: cut-fall 720ms cubic-bezier(0.3, 0, 0.85, 0.4) forwards;
 		transform-box: fill-box;
@@ -436,6 +477,18 @@
 		.hanging,
 		.newest {
 			animation: none;
+		}
+		.intro-card {
+			animation: intro-fade 1200ms ease-out forwards;
+		}
+		@keyframes intro-fade {
+			0%,
+			70% {
+				opacity: 1;
+			}
+			100% {
+				opacity: 0;
+			}
 		}
 		.cut {
 			animation: cut-fade 400ms ease-out forwards;

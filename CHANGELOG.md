@@ -82,6 +82,7 @@ Massed armies and a calmer start page
 
 - A new Shanghai crane stacker: swing the container, time the release, keep the edges
 - Perfect drops regrow the stack after a streak, and three misses end the shift
+- A shift-start beat when a new stack begins
 
 #### straitmatch
 
