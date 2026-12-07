@@ -150,9 +150,10 @@ export function createPhysicsWorld({
 				if (shape?.getType() === 'circle') {
 					ctx.arc(0, 0, (shape as CircleShape).getRadius(), 0, Math.PI * 2);
 				} else if (shape?.getType() === 'polygon') {
-					const vertices = (shape as PolygonShape).getVertices();
+					const polygon = shape as PolygonShape;
+					const vertices = polygon.m_vertices;
 					for (let i = 0; i < vertices.length; i++) {
-						const vertex = vertices[i];
+						const vertex = vertices[i]!;
 						if (i === 0) ctx.moveTo(vertex.x, vertex.y);
 						else ctx.lineTo(vertex.x, vertex.y);
 					}

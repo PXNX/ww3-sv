@@ -81,6 +81,25 @@ export interface Warehouse {
 	h: number;
 }
 
+/** A terrain with nothing on it, for a run that has not begun a sortie yet */
+export function emptyTerrain(): Terrain {
+	return {
+		fields: [],
+		woods: [],
+		roads: [],
+		villages: [],
+		houses: [],
+		barns: [],
+		pylons: [],
+		bridges: [],
+		warehouses: [],
+		bunkers: [],
+		river: [],
+		blocks: [],
+		substations: []
+	};
+}
+
 export interface Terrain {
 	fields: Field[];
 	woods: Wood[];

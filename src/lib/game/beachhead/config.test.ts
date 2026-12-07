@@ -179,7 +179,7 @@ describe('the expanded landing party', () => {
 	it('has an area gun that cannot hit the same spot twice', () => {
 		const artillery = TROOPS.artillery;
 		expect(artillery.projectile).toBe('shell');
-		expect(artillery.splash).toBeGreaterThan(TROOPS.mortar.splash);
+		expect(artillery.splash ?? 0).toBeGreaterThan(TROOPS.mortar.splash ?? 0);
 		expect(artillery.scatter).toBeGreaterThan(1);
 		// It outranges every other troop but pays for it with a slow reload
 		for (const [kind, stats] of Object.entries(TROOPS)) {

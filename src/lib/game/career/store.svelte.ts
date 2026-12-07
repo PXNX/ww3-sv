@@ -73,7 +73,7 @@ class CareerStore {
 			this.profile,
 			run,
 			now,
-			telegram().proUntil ? (new Date(telegram().proUntil) > now ? 2 : 1) : 1
+			telegram().proUntil ? (new Date(telegram().proUntil!) > now ? 2 : 1) : 1
 		);
 		this.#commit(result.profile);
 		return result;

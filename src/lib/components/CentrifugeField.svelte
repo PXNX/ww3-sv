@@ -408,12 +408,6 @@
 		animation-delay: -80ms;
 	}
 
-	/* The dial blushes a warm tone whenever the needle has left the band */
-	.dial-glow {
-		box-shadow: 0 0 12px 4px var(--color-tie-red);
-		animation: dial-pulse 700ms ease-in-out infinite alternate;
-	}
-
 	@keyframes flicker {
 		from {
 			opacity: 0.6;

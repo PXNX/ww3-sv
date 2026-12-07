@@ -930,25 +930,6 @@ function drawHeavy(context: CanvasRenderingContext2D, troop: Troop) {
 	context.restore();
 }
 
-function drawOrc(context: CanvasRenderingContext2D, troop: Troop) {
-	// Simple green orc silhouette: broad shoulders, green skin, red eyes, club
-	context.save();
-	drawLegs(context, troop);
-	context.fillStyle = '#3a6b1f';
-	context.beginPath();
-	context.arc(-0.02, -0.05, 0.14, Math.PI, 0);
-	context.fill();
-	context.fillStyle = '#2a4f14';
-	context.fillRect(-0.1, -0.05, 0.08, 0.1);
-	context.fillStyle = '#7a1a1a';
-	context.beginPath();
-	context.arc(0.06, -0.08, 0.03, 0, Math.PI * 2);
-	context.fill();
-	context.fillStyle = '#5a3a18';
-	context.fillRect(0.1, -0.02, 0.08, 0.06);
-	context.restore();
-}
-
 /** Lightens (positive) or darkens (negative) a colour given as #rrggbb or as the rgb() text shade() returns */
 function tone(color: string, amount: number): string {
 	const found = color.match(/\d+/g);
@@ -1394,9 +1375,6 @@ function drawTroop(
 				break;
 			case 'heavy':
 				drawHeavy(context, troop);
-				break;
-			case 'orc':
-				drawOrc(context, troop);
 				break;
 			default:
 				drawRifleman(context, troop);

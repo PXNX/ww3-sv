@@ -20,7 +20,11 @@
 	};
 
 	const gameName = (game: GiftGame): string =>
-		game === 'career' ? m.crossover_from_career() : modeById(game).name();
+		game === 'career'
+			? m.crossover_from_career()
+			: game === 'story'
+				? m.crossover_from_story()
+				: modeById(game).name();
 
 	$effect(() => {
 		if (gifts.received.length === 0) return;

@@ -34,7 +34,7 @@ import {
 	type Sensor
 } from './contacts.js';
 import { generateSortie, type Sortie } from './sortie.js';
-import type { Terrain } from './terrain.js';
+import { emptyTerrain, type Terrain } from './terrain.js';
 import type { Random } from '../random.js';
 import { confidenceBonus, isReckless, RECKLESS_ESCALATION } from './confidence.js';
 
@@ -141,7 +141,7 @@ export function createRun(random: Random): Run {
 		events: [],
 		random,
 		tracks: [],
-		terrain: { fields: [], woods: [], roads: [], villages: [], houses: [] },
+		terrain: emptyTerrain(),
 		counts: { hostilesStruck: 0, harmlessCleared: 0, civiliansStruck: 0, decoysStruck: 0 }
 	};
 	beginSortie(run, 1);

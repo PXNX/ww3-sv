@@ -44,6 +44,7 @@ function ready(state: BattleState, projectile: Partial<Projectile> & Pick<Projec
 	state.projectiles.push({
 		id: 99,
 		kind: 'shell',
+		friendly: false,
 		sourceId: 0,
 		fromX: 0,
 		fromY: 0,
