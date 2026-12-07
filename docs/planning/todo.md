@@ -231,7 +231,7 @@ The per-game depth ideas for the first 35 modes are in `improvements.md` §9.2, 
 - [ ] **Flamingo / Shootdown / Dome / Slice**: debris that tumbles and bounces off the ground after a hit, ragdoll-style falling for downed drones.
 - [ ] **Fleet Hunt / Grain**: buoyancy for sinking ships and floating mines that drift with the current, waves that rock the hull.
 - [ ] **Beachhead**: buildings that crumble into chunks when destroyed, shells on ballistic arcs with a lead on moving troops, and craters that stay for the battle.
-- [ ] **Run Comrade / Convoy**: obstacles that get knocked away on a boost instead of disappearing.
+- [x] **Run Comrade / Convoy**: obstacles that get knocked away on a boost instead of disappearing. (Run Comrade spawns tumbling debris on a boosted smash.)
 
 ### 9.3 Depth and variety for the modes that came after `improvements.md` §9.2
 
