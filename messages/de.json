@@ -5160,5 +5160,6 @@
 	"agifoundry_agi_level": "AGI-Stufe {level}!",
 	"agifoundry_agi_continue": "Weiterbauen",
 	"agifoundry_wave_banner": "Welle {wave}!",
-	"tutorial_keys": "Tasten"
+	"tutorial_keys": "Tasten",
+	"contest_board_title": "Heutiger Wettbewerb"
 }

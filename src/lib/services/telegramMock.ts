@@ -243,6 +243,34 @@ export async function mockCall(name: string, input: unknown): Promise<unknown> {
 			saveDb();
 			return {};
 		}
+		case 'contestboard': {
+			const { game, score } = (input ?? {}) as { game?: unknown; score?: unknown };
+			const key = `contest:${typeof game === 'string' ? game : ''}`;
+			const board = (db.boards[key] ??= RIVALS.map((rival) => ({ ...rival, me: false })));
+			let overtaken = null;
+			if (isCount(score)) {
+				const mine = board.find((row) => row.me);
+				const before = mine?.score ?? 0;
+				if (mine) mine.score = Math.max(mine.score, score);
+				else board.push({ name: MOCK_USER.firstName, score, me: true });
+				board.sort((a, b) => b.score - a.score);
+				overtaken =
+					board.find((row) => !row.me && row.score < score && row.score >= before) ?? null;
+				saveDb();
+			}
+			return {
+				day: new Date().toISOString().slice(0, 10),
+				game: key,
+				entries: board.length,
+				overtaken: overtaken ? { name: overtaken.name, score: overtaken.score } : null,
+				leaderboard: board.map((row, index) => ({
+					position: index + 1,
+					name: row.name,
+					score: row.score,
+					me: row.me
+				}))
+			};
+		}
 		default:
 			throw endpointError('UNKNOWN_ENDPOINT');
 	}

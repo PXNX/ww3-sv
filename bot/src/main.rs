@@ -300,6 +300,16 @@ CREATE TABLE IF NOT EXISTS group_scores (
     UNIQUE (chat_id, game, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_group_scores_chat_game_score ON group_scores (chat_id, game, score);
+CREATE TABLE IF NOT EXISTS contest_scores (
+    day text NOT NULL,
+    game text NOT NULL,
+    user_id bigint NOT NULL,
+    first_name text NOT NULL,
+    score bigint NOT NULL,
+    updated_at bigint NOT NULL,
+    PRIMARY KEY (day, game, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_contest_scores_day_game_score ON contest_scores (day, game, score);
 CREATE TABLE IF NOT EXISTS beachhead_bases (
     user_id bigint PRIMARY KEY,
     base jsonb NOT NULL,
@@ -558,6 +568,7 @@ async fn endpoint_handler(State(state): State<AppState>, Path(name): Path<String
         "streak" => ep_streak(&state, &data, init_data.as_ref().unwrap()).await,
         "invoice" => ep_invoice(&state, &data, init_data.as_ref().unwrap()).await,
         "gamescore" => ep_gamescore(&state, &data).await,
+        "contestboard" => ep_contestboard(&state, &data, init_data.as_ref().unwrap()).await,
         "ads" => ep_ads(&state).await,
         "adevent" => ep_adevent(&state, &data).await,
         "friends" => ep_friends(&state, init_data.as_ref().unwrap()).await,
@@ -796,6 +807,51 @@ async fn ep_gamescore(state:&AppState, data:&Value) -> Result<Value> {
     // try to set Telegram game score (best-effort)
     let _ = tg_call(state, "setGameScore", &json!({"user_id":user_id, "score":best, "chat_id":chat_id, "message_id":message_id, "force":false})).await;
     Ok(json!({"new_best":new_best, "best":best, "rank":rank, "overtaken": overtaken, "leaderboard": leaderboard}))
+}
+
+/// The daily contest's ranked list: the player's score is entered when one is sent, and the
+/// answer is a window of the day's board around them (top three plus two above and two below).
+async fn ep_contestboard(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let game = data.get("game").and_then(Value::as_str).unwrap_or("");
+    if !valid_mode_name(game) { return Err(api_err("INVALID_INPUT","Invalid input")); }
+    let day = chrono_like_utc_day(now());
+    let mut overtaken = Value::Null;
+    if let Some(score) = data.get("score").and_then(Value::as_i64) {
+        let first_name: String = user_of(init_data).get("first_name").and_then(Value::as_str)
+            .unwrap_or("Player").chars().take(32).collect();
+        upsert_account(&state.db, user_of(init_data)).await?;
+        let prev = sqlx::query("SELECT score FROM contest_scores WHERE day=$1 AND game=$2 AND user_id=$3")
+            .bind(&day).bind(game).bind(uid).fetch_optional(&state.db).await?;
+        let prev_score: i64 = prev.as_ref().and_then(|r| r.try_get("score").ok()).unwrap_or(0);
+        sqlx::query("INSERT INTO contest_scores (day, game, user_id, first_name, score, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+            ON CONFLICT (day, game, user_id) DO UPDATE SET first_name=EXCLUDED.first_name, score=GREATEST(contest_scores.score, EXCLUDED.score), updated_at=EXCLUDED.updated_at")
+            .bind(&day).bind(game).bind(uid).bind(&first_name).bind(score.max(0)).bind(now()).execute(&state.db).await?;
+        if score > prev_score {
+            let passed = sqlx::query("SELECT first_name, score FROM contest_scores WHERE day=$1 AND game=$2 AND user_id<>$3 AND score>$4 AND score<=$5 ORDER BY score DESC LIMIT 1")
+                .bind(&day).bind(game).bind(uid).bind(prev_score).bind(score)
+                .fetch_optional(&state.db).await?;
+            if let Some(r) = passed {
+                overtaken = json!({"name": r.try_get::<String,_>("first_name")?, "score": r.try_get::<i64,_>("score")?});
+            }
+        }
+    }
+    let rows = sqlx::query("SELECT user_id, first_name, score FROM contest_scores WHERE day=$1 AND game=$2 ORDER BY score DESC, updated_at ASC")
+        .bind(&day).bind(game).fetch_all(&state.db).await?;
+    let total = rows.len();
+    let mine = rows.iter().position(|r| r.try_get::<i64,_>("user_id").ok() == Some(uid));
+    let mut window = std::collections::BTreeSet::new();
+    for i in 0..total.min(3) { window.insert(i); }
+    if let Some(i) = mine {
+        for j in i.saturating_sub(2)..=(i + 2).min(total.saturating_sub(1)) { window.insert(j); }
+    }
+    let mut out = Vec::new();
+    for i in window {
+        if i >= total { continue; }
+        let r = &rows[i];
+        out.push(json!({"position": i+1, "name": r.try_get::<String,_>("first_name")?, "score": r.try_get::<i64,_>("score")?, "me": r.try_get::<i64,_>("user_id")? == uid}));
+    }
+    Ok(json!({"day": day, "game": game, "entries": total, "overtaken": overtaken, "leaderboard": out}))
 }
 
 /// The rows the result sheet shows: the top three, plus two above and two below the player.

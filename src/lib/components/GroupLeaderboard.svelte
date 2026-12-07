@@ -17,11 +17,14 @@
 	let {
 		rows,
 		status,
-		overtaken = null
+		overtaken = null,
+		title
 	}: {
 		rows: GroupBoardRow[] | null;
 		status: 'idle' | 'loading' | 'ready' | 'failed';
 		overtaken?: GroupOvertaken | null;
+		/** Overrides the heading, for the daily contest's board */
+		title?: string;
 	} = $props();
 
 	const MEDALS = ['🥇', '🥈', '🥉'];
@@ -111,7 +114,7 @@
 		class="flex items-center justify-center gap-1 text-sm font-bold uppercase"
 	>
 		<IconTrophy class="size-4" aria-hidden="true" />
-		{m.gameover_group_board_title()}
+		{title ?? m.gameover_group_board_title()}
 	</h3>
 
 	{#if ready && rows}

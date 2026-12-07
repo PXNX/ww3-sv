@@ -228,6 +228,42 @@ export function parseOvertaken(value: unknown): GroupOvertaken | null {
 	return { name: typeof name === 'string' ? name : '', score };
 }
 
+/**
+ * The daily contest's board: which day and game it belongs to, the rows around the player and
+ * whom their entry just passed. The same row shape as a group board, so they share a view.
+ */
+export interface ContestBoard {
+	day: string;
+	game: string;
+	entries: number;
+	rows: GroupBoardRow[];
+	overtaken: GroupOvertaken | null;
+}
+
+/** Validates the contest board the bot sent back; null when it is not the expected shape */
+export function parseContestBoard(value: unknown): ContestBoard | null {
+	const rows = parseGroupBoard(value);
+	if (!rows || !isRecord(value)) return null;
+	return {
+		day: typeof value.day === 'string' ? value.day : '',
+		game: typeof value.game === 'string' ? value.game : '',
+		entries: isCount(value.entries) ? value.entries : rows.length,
+		rows,
+		overtaken: parseOvertaken(value)
+	};
+}
+
+/** Reads the contest board, or enters the run's score into it first and reads it back */
+export async function postContestBoard(game: string, score?: number): Promise<ContestBoard> {
+	const result = await call<unknown>(
+		'contestboard',
+		score === undefined ? { game } : { game, score: Math.max(0, Math.floor(score)) }
+	);
+	const board = parseContestBoard(result);
+	if (!board) throw new TelegramCallError('UNKNOWN', 'Unexpected leaderboard');
+	return board;
+}
+
 /** The bot's answer to a group run: the chat's leaderboard and whom the run overtook */
 export interface GroupScoreResult {
 	rows: GroupBoardRow[];
@@ -591,7 +627,18 @@ const isCount = (value: unknown): value is number =>
 
 function toCatalogueItem(value: unknown): CatalogueItem | null {
 	if (!isRecord(value)) return null;
-	const { sku, title, stars, revives, subscription, look, weekly, one_time: oneTime, gift, pro_days: proDays } = value;
+	const {
+		sku,
+		title,
+		stars,
+		revives,
+		subscription,
+		look,
+		weekly,
+		one_time: oneTime,
+		gift,
+		pro_days: proDays
+	} = value;
 	if (typeof sku !== 'string' || sku === '' || typeof title !== 'string') return null;
 	if (!isCount(stars) || stars === 0 || !isCount(revives) || typeof subscription !== 'boolean') {
 		return null;
@@ -672,8 +719,8 @@ export function parseMe(value: unknown): TelegramMe | null {
 						typeof entry.part === 'string' &&
 						typeof entry.value === 'string' &&
 						typeof entry.from === 'number'
-					)
-				: []
+				)
+			: []
 	};
 }
 
