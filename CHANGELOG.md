@@ -18,6 +18,7 @@ Massed armies and a calmer start page
 #### blocks
 
 - Lean the tray toward pieces with room to go and pieces that finish a line
+- The dragged piece tips into a flick and springs back
 
 #### changelog
 
