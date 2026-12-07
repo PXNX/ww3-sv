@@ -231,7 +231,7 @@
 
 		<canvas
 			bind:this={canvas}
-			class="block w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"
+			class="aspect-5/6 block w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"
 			aria-label={m.maginot_field_label()}
 			onpointermove={point}
 			onpointerdown={(event) => {
