@@ -7,9 +7,11 @@ State as of the PauseOverlay migration commit (`06bbcbd`). Source of truth for s
 Delivered and pushed: the HUD (stage pill, animated shortage gauge, stat chips, stage banner), the
 field stage tint and corner label, merge-grid module depth, and the wafer-stage scanline texture.
 
-- [ ] **Stacker micro-visuals** in `src/lib/components/ChipFabStacker.svelte` (canvas-drawn, read it
-  in full first): layer-landing feedback (dust/squash when a layer lands), an active-column
-  highlight under the falling wafer, and a next-layer preview at the top edge.
+- [ ] **Stacker micro-visuals**: the drawing lives in `src/lib/game/chipfab/render.ts`
+  (`drawStacker`, world units) over `src/lib/game/chipfab/stacker.ts`; the 59-line
+  `ChipFabStacker.svelte` only wraps the canvas. Add layer-landing feedback (dust/squash when a
+  layer lands), an active-column highlight under the falling wafer, and a next-layer preview at
+  the top edge.
 - [ ] Verify in the browser preview on `http://localhost:3021/play/chipfab`, run `bun --smol run
   check` and the chipfab suites, then commit and push.
 
