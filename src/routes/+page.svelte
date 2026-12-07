@@ -15,7 +15,7 @@
 	import DailyPanel from '#lib/components/DailyPanel.svelte';
 	import InstallPwaHint from '#lib/components/InstallPwaHint.svelte';
 	import ModeSelect from '#lib/components/ModeSelect.svelte';
-	import UpdatePwaHint from '#lib/components/UpdatePwaHint.svelte';
+	import UpdateScreen from '#lib/components/UpdateScreen.svelte';
 	import IconChevronRight from '~icons/lucide/chevron-right';
 	import IconSettings from '~icons/lucide/settings';
 
@@ -123,7 +123,7 @@
 		<!-- Telegram installs and updates the Mini App itself -->
 		{#if !account.inTelegram}
 			<InstallPwaHint />
-			<UpdatePwaHint />
+			<UpdateScreen />
 		{/if}
 	</div>
 </main>

@@ -42,8 +42,11 @@
 			id={dayAnchor(day.date)}
 			open={index < 2 || unseen.has(day.date) || day.date === today}
 		>
-			<summary class="flex cursor-pointer list-none flex-wrap items-center gap-2">
-				<span class="font-display text-lg leading-tight font-bold">{dayLabel(day.date)}</span>
+			<summary class="flex cursor-pointer list-none flex-wrap items-baseline gap-2">
+				<!-- Folded in, a day is just its title and the date -->
+				<span class="font-display text-lg leading-tight font-bold"
+					>{day.summary || dayLabel(day.date)}</span
+				>
 				{#if unseen.has(day.date)}
 					<span
 						class="rounded-full bg-explosion-yellow px-2 py-0.5 text-[0.65rem] font-black tracking-wide uppercase"
@@ -51,12 +54,8 @@
 						{m.changelog_unseen()}
 					</span>
 				{/if}
-				<span class="ms-auto text-xs font-bold opacity-60">{day.date} UTC</span>
+				<span class="ms-auto text-xs font-bold opacity-60">{dayLabel(day.date)}</span>
 			</summary>
-
-			{#if day.summary}
-				<p class="mt-2 text-sm leading-snug font-bold">{day.summary}</p>
-			{/if}
 
 			{#each changeSections(day.entries) as section (section.type)}
 				<h3 class="mt-3 mb-1 text-xs font-black tracking-widest uppercase opacity-70">

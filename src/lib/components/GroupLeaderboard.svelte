@@ -26,6 +26,13 @@
 
 	const MEDALS = ['🥇', '🥈', '🥉'];
 	const RUSH_MS = 1300;
+	/** A colour of its own per player name, so the initial chips stay recognisable */
+	const TINTS = ['#f2c14e', '#8ecae6', '#f4978e', '#a7c957', '#cdb4db', '#ffb4a2', '#90dbf4'];
+	function tint(name: string): string {
+		let hash = 0;
+		for (const char of name) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+		return TINTS[hash % TINTS.length]!;
+	}
 
 	let rowEls = $state<HTMLElement[]>([]);
 	let runner = $state<HTMLElement | null>(null);
@@ -123,13 +130,24 @@
 						bind:this={rowEls[index]}
 						class="flex items-center gap-2 rounded-md px-2 py-0.5 font-bold {row.me
 							? 'border-2 border-ink bg-explosion-yellow'
-							: ''}"
+							: ''} {rushing && index === passedIndex ? 'passed-row' : ''}"
 						aria-current={row.me ? 'true' : undefined}
 					>
 						<span class="w-7 shrink-0 text-center tabular-nums">
 							{MEDALS[row.position - 1] ?? row.position}
 						</span>
+						<span
+							class="grid size-5 shrink-0 place-items-center rounded-full border-2 border-ink text-[0.6rem] leading-none font-black text-ink"
+							style:background={row.me ? 'var(--color-explosion-yellow)' : tint(row.name)}
+							aria-hidden="true">{row.name.trim().charAt(0).toLocaleUpperCase() || '?'}</span
+						>
 						<span class="min-w-0 flex-1 truncate" dir="auto">{row.name || '—'}</span>
+						{#if row.me && rushing}
+							<span
+								class="rank-gain rounded bg-flag-blue px-1 text-[0.6rem] text-paper"
+								aria-hidden="true">↑</span
+							>
+						{/if}
 						<span class="tabular-nums">{row.score}</span>
 					</li>
 				{/each}
@@ -183,8 +201,42 @@
 		}
 	}
 
+	.passed-row {
+		animation: passed-row 1s ease-out;
+	}
+
+	@keyframes passed-row {
+		0%,
+		30% {
+			background-color: transparent;
+		}
+		45% {
+			background-color: color-mix(in oklab, var(--color-tie-red) 25%, transparent);
+		}
+		100% {
+			background-color: transparent;
+		}
+	}
+
+	.rank-gain {
+		animation: rank-gain 1s var(--ease-spring) 0.9s both;
+	}
+
+	@keyframes rank-gain {
+		from {
+			transform: translateY(8px) scale(0.6);
+			opacity: 0;
+		}
+		to {
+			transform: translateY(0) scale(1);
+			opacity: 1;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
-		.runner-trail {
+		.runner-trail,
+		.passed-row,
+		.rank-gain {
 			animation: none;
 		}
 	}
