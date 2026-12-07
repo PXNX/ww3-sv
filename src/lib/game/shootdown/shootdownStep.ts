@@ -172,6 +172,21 @@ export interface ShootdownState {
 	intermissionMs: number;
 	sinceLifeLostMs: number;
 	nextId: number;
+	/** Destroyed drones tumbling to the ground */
+	wrecks: Wreck[];
+}
+
+/** A destroyed drone falling out of the sky: purely visual, but stepped with the game */
+export interface Wreck {
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	angle: number;
+	spin: number;
+	ageMs: number;
+	/** A Mega-Shahed wreck, drawn at boss size */
+	mega: boolean;
 }
 
 export interface ShootdownInput {
@@ -327,7 +342,8 @@ export function createGame(wave = 1): ShootdownState {
 		invulnerableMs: 0,
 		intermissionMs: 0,
 		sinceLifeLostMs: Number.POSITIVE_INFINITY,
-		nextId: 1
+		nextId: 1,
+		wrecks: []
 	};
 	startWave(state, definition.wave);
 	return state;
@@ -539,6 +555,38 @@ function stepMissiles(
 	state.missiles = survivors;
 }
 
+/** Gravity on a wreck, in world units per second squared, and how long it lives */
+const WRECK_GRAVITY = 900;
+const WRECK_LIFE_MS = 1400;
+
+/** A tumbling wreck thrown off the hit drone */
+function wreckFrom(x: number, y: number, random: Random, mega = false): Wreck {
+	return {
+		x,
+		y,
+		vx: (random() - 0.5) * 140,
+		vy: -60 - random() * 100,
+		angle: 0,
+		spin: (random() - 0.5) * 14,
+		ageMs: 0,
+		mega
+	};
+}
+
+/** Pulls the wrecks down, spins them and forgets the ones that hit the ground or wore out */
+function stepWrecks(state: ShootdownState, dtMs: number) {
+	if (state.wrecks.length === 0) return;
+	const dt = dtMs / 1000;
+	for (const wreck of state.wrecks) {
+		wreck.ageMs += dtMs;
+		wreck.vy += WRECK_GRAVITY * dt;
+		wreck.x += wreck.vx * dt;
+		wreck.y += wreck.vy * dt;
+		wreck.angle += wreck.spin * dt;
+	}
+	state.wrecks = state.wrecks.filter((wreck) => wreck.ageMs < WRECK_LIFE_MS);
+}
+
 function firstHit(
 	state: ShootdownState,
 	path: Rect,
@@ -556,6 +604,9 @@ function firstHit(
 			bottom: rect.bottom,
 			apply: () => {
 				drone.alive = false;
+				state.wrecks.push(
+					wreckFrom((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2, random)
+				);
 				const points = registerHit(state, dronePoints(drone.row, formation.rows, false));
 				events.push({
 					type: 'drone-destroyed',
@@ -575,6 +626,7 @@ function firstHit(
 			bottom: rect.bottom,
 			apply: () => {
 				state.divers = state.divers.filter((other) => other !== diver);
+				state.wrecks.push(wreckFrom(diver.x, diver.y, random));
 				const points = registerHit(state, dronePoints(diver.row, formation.rows, true));
 				events.push({ type: 'drone-destroyed', x: diver.x, y: diver.y, points, diving: true });
 			}
@@ -593,6 +645,7 @@ function firstHit(
 					const y = boss.y + BOSS_HEIGHT / 2;
 					if (boss.hitPoints <= 0) {
 						state.boss = null;
+						state.wrecks.push(wreckFrom(x, y, random, true));
 						const points = registerHit(state, BOSS_DESTROYED_SCORE * Math.ceil(state.wave / 5));
 						events.push({ type: 'boss-destroyed', x, y, points });
 					} else {
@@ -870,6 +923,7 @@ export function stepGame(
 	state.reloadMs = Math.max(0, state.reloadMs - dtMs);
 	state.invulnerableMs = Math.max(0, state.invulnerableMs - dtMs);
 	state.sinceLifeLostMs += dtMs;
+	stepWrecks(state, dtMs);
 
 	moveLauncher(state, input, dtMs);
 	stepBlimp(state, random, dtMs);
