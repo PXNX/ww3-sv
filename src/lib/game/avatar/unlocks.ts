@@ -569,6 +569,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		requirement: { kind: 'game', modes: ['blend'] }
 	},
 	{
+		id: 'play-maginot',
+		part: 'skin',
+		value: '#f1d3b8',
+		// Playing maginot opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['maginot'] }
+	},
+	{
 		id: 'play-feedtuner',
 		part: 'hairColor',
 		value: '#27ae60',

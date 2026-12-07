@@ -115,7 +115,8 @@ export type ModeId =
 	| 'straitmatch'
 	| 'tug'
 	| 'pfand'
-	| 'blend';
+	| 'blend'
+	| 'maginot';
 
 interface ModeBase {
 	id: ModeId;
@@ -761,6 +762,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['maduro'],
 		name: m.mode_blend_name,
 		description: m.mode_blend_description
+	},
+	{
+		id: 'maginot',
+		status: 'playable',
+		href: '/play/maginot',
+		icon: IconCastle,
+		tileClass: 'bg-banner-slate',
+		leaders: ['macron'],
+		name: m.mode_maginot_name,
+		description: m.mode_maginot_description
 	}
 ];
 

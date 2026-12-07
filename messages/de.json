@@ -5240,5 +5240,14 @@
 	"blend_over_title": "Auftrag storniert",
 	"blend_over_line": "{score} Punkte, {tanks} Tanks geladen",
 	"blend_restart": "Neuer Auftrag",
-	"blend_hint": "Halte die Nadel im gelben Band; hoch/runter regelt Rohöl, links/rechts den Verdünner."
+	"blend_hint": "Halte die Nadel im gelben Band; hoch/runter regelt Rohöl, links/rechts den Verdünner.",
+	"mode_maginot_name": "Maginot-Durchbruch",
+	"mode_maginot_description": "Halt die Linie, brich die Mauer und überlebe die Kapitulationsuhr.",
+	"maginot_surrender": "Kapitulation",
+	"maginot_level": "Level {level}",
+	"maginot_field_label": "Spielfeld mit der Maginot-Linie",
+	"maginot_over_title": "Die Regierung ist gefallen",
+	"maginot_over_line": "{score} Punkte in Level {level}",
+	"maginot_restart": "Linie neu aufbauen",
+	"maginot_hint": "Schieb die Linie unter den Ball; tippen oder Leertaste zum Aufschlag. Steine bringen Zeit."
 }
