@@ -87,6 +87,10 @@ Massed armies and a calmer start page
 
 - A new Strait memory match: flip cargo cards, pair the flags and beat your move count
 
+#### tug
+
+- A new frontline tug of war: pull on the drum beat, build a combo, hold the line
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo

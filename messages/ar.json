@@ -5201,5 +5201,18 @@
 	"straitmatch_won": "تم إنهاء اللوح!",
 	"straitmatch_result": "{moves} حركة لـ {pairs} أزواج",
 	"straitmatch_new_board": "لوح جديد",
-	"straitmatch_back_to_sizes": "أحجام أخرى"
+	"straitmatch_back_to_sizes": "أحجام أخرى",
+	"mode_tug_name": "شد الحبل على الجبهة",
+	"mode_tug_description": "اسحب الحبل على إيقاع الطبل وادفع خط الجبهة إلى الخلف.",
+	"tug_round": "الجولة {round}",
+	"tug_combo": "التتابع ×{count}",
+	"tug_beat": "{bpm} نبضة/دقيقة",
+	"tug_pull": "اسحب الحبل",
+	"tug_grade_perfect": "على الإيقاع!",
+	"tug_grade_good": "سحبة",
+	"tug_grade_weak": "خارج الإيقاع",
+	"tug_over_title": "انكسر الخط",
+	"tug_over_line": "{score} نقطة، {round} جولات",
+	"tug_restart": "اسحب مرة أخرى",
+	"tug_hint": "اضغط على الساحة أو مفتاح المسافة مع ضربة الطبل؛ التتابع يسحب أقوى."
 }

@@ -5201,5 +5201,18 @@
 	"straitmatch_won": "Поле пройдено!",
 	"straitmatch_result": "{moves} ходов на {pairs} пар",
 	"straitmatch_new_board": "Новое поле",
-	"straitmatch_back_to_sizes": "Другие размеры"
+	"straitmatch_back_to_sizes": "Другие размеры",
+	"mode_tug_name": "Перетягивание фронта",
+	"mode_tug_description": "Тяни канат в такт барабану и отодвигай линию фронта назад.",
+	"tug_round": "Раунд {round}",
+	"tug_combo": "Комбо ×{count}",
+	"tug_beat": "{bpm} уд/мин",
+	"tug_pull": "Тянуть канат",
+	"tug_grade_perfect": "В такт!",
+	"tug_grade_good": "Тянешь",
+	"tug_grade_weak": "Мимо такта",
+	"tug_over_title": "Линию прорвали",
+	"tug_over_line": "{score} очков, {round} раундов",
+	"tug_restart": "Тянуть ещё",
+	"tug_hint": "Коснись поля или нажми пробел в такт барабану; комбо тянет сильнее."
 }

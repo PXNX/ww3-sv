@@ -5201,5 +5201,18 @@
 	"straitmatch_won": "تخته کامل شد!",
 	"straitmatch_result": "{moves} حرکت برای {pairs} جفت",
 	"straitmatch_new_board": "تخته تازه",
-	"straitmatch_back_to_sizes": "اندازه‌های دیگر"
+	"straitmatch_back_to_sizes": "اندازه‌های دیگر",
+	"mode_tug_name": "طناب‌کشی خط مقدم",
+	"mode_tug_description": "در ریتم طبل طناب را بکش و خط مقدم را عقب بران.",
+	"tug_round": "دور {round}",
+	"tug_combo": "کمبو ×{count}",
+	"tug_beat": "{bpm} ضربه در دقیقه",
+	"tug_pull": "کشیدن طناب",
+	"tug_grade_perfect": "روی ضرب!",
+	"tug_grade_good": "کشش",
+	"tug_grade_weak": "بیرون از ضرب",
+	"tug_over_title": "خط شکست",
+	"tug_over_line": "{score} امتیاز، {round} دور",
+	"tug_restart": "دوبا��ه بکش",
+	"tug_hint": "روی محوطه بزن یا هم‌زمان با ضرب طبل کلید فاصله را فشار بده؛ کمبو قوی‌تر می‌کشد."
 }
