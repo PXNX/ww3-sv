@@ -1,10 +1,9 @@
 /*
- * CHANGELOG.md (maintained by scripts/release.ts) parsed into releases for the version history.
- * An entry keeps the Conventional Commit scope it came from, so entries are grouped first by change
- * type and then again by scope. Pure module: no browser globals, no `__APP_VERSION__`, so it can be
- * unit tested and reused by the release script.
+ * CHANGELOG.md parsed into the version history: one entry per UTC day, newest first. An entry
+ * keeps the Conventional Commit scope it came from, so entries are grouped first by change type
+ * and then again by scope. Pure module: no browser globals, so it can be unit tested and reused
+ * by the changelog script.
  */
-import { compareVersions, isAppVersion, type AppVersion } from './version.js';
 
 export const CHANGE_TYPES = ['new', 'improved', 'fixed', 'migration', 'known'] as const;
 export type ChangeType = (typeof CHANGE_TYPES)[number];
@@ -45,18 +44,31 @@ export interface ChangeSection {
 	groups: ChangeScopeGroup[];
 }
 
-export interface ChangelogRelease {
-	version: AppVersion;
-	/** ISO date `YYYY-MM-DD`. */
+/** Everything that changed on one UTC day. */
+export interface ChangelogDay {
+	/** ISO date `YYYY-MM-DD`, in UTC. */
 	date: string;
-	/** One-line English summary, shown as the release's highlight. */
+	/** One-line English summary, shown as the day's highlight. */
 	summary: string;
 	entries: ChangeEntries;
 }
 
 export class ChangelogError extends Error {}
 
-const RELEASE_HEADING = /^## \[?v?([^\]\s]+)\]?\s+[-–—]\s+(\d{4}-\d{2}-\d{2})\s*$/u;
+const DAY_HEADING = /^## (\d{4}-\d{2}-\d{2})\s*$/u;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** Whether a string is an ISO day (`YYYY-MM-DD`) that names a real date */
+export function isDay(value: unknown): value is string {
+	if (typeof value !== 'string' || !DAY_PATTERN.test(value)) return false;
+	const parsed = new Date(`${value}T00:00:00Z`);
+	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/** Today's day in UTC, the unit the changelog is written in */
+export function utcDay(now: Date = new Date()): string {
+	return now.toISOString().slice(0, 10);
+}
 
 /** Consecutive entries that share a scope, in first-appearance order (unscoped entries first). */
 export function groupByScope(entries: readonly ChangeEntry[]): ChangeScopeGroup[] {
@@ -81,9 +93,9 @@ export function changeSections(entries: ChangeEntries): ChangeSection[] {
 	});
 }
 
-export function parseChangelog(markdown: string): ChangelogRelease[] {
-	const releases: ChangelogRelease[] = [];
-	let current: ChangelogRelease | null = null;
+export function parseChangelog(markdown: string): ChangelogDay[] {
+	const days: ChangelogDay[] = [];
+	let current: ChangelogDay | null = null;
 	let section: ChangeType | null = null;
 	let scope: string | null = null;
 	let skipping = false;
@@ -101,14 +113,12 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
 				skipping = true;
 				continue;
 			}
-			const match = RELEASE_HEADING.exec(line);
-			if (!match || !isAppVersion(match[1]) || Number.isNaN(Date.parse(match[2]!)))
-				throw new ChangelogError(
-					`${at}: expected "## vMAJOR.MINOR.PATCH - YYYY-MM-DD", got "${line}"`
-				);
+			const match = DAY_HEADING.exec(line);
+			if (!match || !isDay(match[1]))
+				throw new ChangelogError(`${at}: expected "## YYYY-MM-DD", got "${line}"`);
 			skipping = false;
-			current = { version: match[1] as AppVersion, date: match[2]!, summary: '', entries: {} };
-			releases.push(current);
+			current = { date: match[1], summary: '', entries: {} };
+			days.push(current);
 		} else if (skipping || !current) {
 			continue;
 		} else if (line.startsWith('### ')) {
@@ -136,10 +146,9 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
 			current.summary = line.trim();
 		}
 	}
-	const versions = releases.map((release) => release.version);
-	if (new Set(versions).size !== versions.length)
-		throw new ChangelogError('duplicate release heading');
-	return releases.sort((a, b) => compareVersions(b.version, a.version));
+	const dates = days.map((day) => day.date);
+	if (new Set(dates).size !== dates.length) throw new ChangelogError('duplicate day heading');
+	return days.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 const COMMIT = /^(\w+)(?:\(([^)]*)\))?(!)?:\s*(.+)$/u;
@@ -197,16 +206,59 @@ export function entriesMarkdown(entries: ChangeEntries): string {
 		.join('\n\n');
 }
 
-/** Releases newer than the last one the player has opened the history for. */
-export function unseenReleases(
-	releases: readonly ChangelogRelease[],
-	lastSeen: string | null
-): ChangelogRelease[] {
-	if (!lastSeen || !isAppVersion(lastSeen)) return [...releases];
-	return releases.filter((release) => compareVersions(release.version, lastSeen) > 0);
+/** Merges two entry sets, keeping the first of any duplicate scope and text */
+export function mergeEntries(...sources: readonly ChangeEntries[]): ChangeEntries {
+	const merged: ChangeEntries = {};
+	for (const source of sources) {
+		for (const [type, items] of Object.entries(source) as Array<[ChangeType, ChangeEntry[]]>) {
+			const list = (merged[type] ??= []);
+			for (const item of items) {
+				if (!list.some((existing) => existing.scope === item.scope && existing.text === item.text))
+					list.push(item);
+			}
+		}
+	}
+	return merged;
 }
 
-/** Anchor id for a release, e.g. `v1.2.0`. */
-export function releaseAnchor(version: AppVersion): string {
-	return `v${version}`;
+/**
+ * Adds commit entries to the section of one day, creating it at the top when it is the newest day.
+ * Returns the new markdown; throws when there is nothing to add.
+ */
+export function addCommits(markdown: string, date: string, subjects: readonly string[]): string {
+	if (!isDay(date)) throw new ChangelogError(`Not a day: ${date}`);
+	const fromCommits = commitEntries(subjects);
+	if (entriesMarkdown(fromCommits) === '') throw new ChangelogError('No feat or fix commits');
+
+	const parsed = parseChangelog(markdown);
+	const existing = parsed.find((day) => day.date === date);
+	const merged: ChangelogDay = {
+		date,
+		summary: existing?.summary ?? '',
+		entries: mergeEntries(existing?.entries ?? {}, fromCommits)
+	};
+	const days = parsed
+		.filter((day) => day.date !== date)
+		.concat(merged)
+		.sort((a, b) => b.date.localeCompare(a.date));
+
+	const header = markdown.slice(0, markdown.search(/^## /mu));
+	const body = days
+		.map((day) => {
+			const summary = day.summary ? `\n${day.summary}\n` : '';
+			return `## ${day.date}\n${summary}\n${entriesMarkdown(day.entries)}\n`;
+		})
+		.join('\n');
+	return `${header}${body}`.replace(/\n{3,}/gu, '\n\n');
+}
+
+/** Days newer than the last one the player has opened the history for. */
+export function unseenDays(days: readonly ChangelogDay[], lastSeen: string | null): ChangelogDay[] {
+	if (!lastSeen || !isDay(lastSeen)) return [...days];
+	return days.filter((day) => day.date > lastSeen);
+}
+
+/** Anchor id for a day, e.g. `2026-12-06`. */
+export function dayAnchor(date: string): string {
+	return `day-${date}`;
 }
