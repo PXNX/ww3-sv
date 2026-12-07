@@ -535,8 +535,8 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 	},
 	{
 		id: 'play-dragonstack',
-		part: 'hairColor',
-		value: '#34495e',
+		part: 'nose',
+		value: 'pointy',
 		// Playing dragonstack opens one more piece for the agent
 		requirement: { kind: 'game', modes: ['dragonstack'] }
 	},
@@ -546,6 +546,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		value: '#111111',
 		// Playing straitmatch opens one more piece for the agent
 		requirement: { kind: 'game', modes: ['straitmatch'] }
+	},
+	{
+		id: 'play-tug',
+		part: 'shirtColor',
+		value: '#4fa8d8',
+		// Playing tug opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['tug'] }
 	},
 	{
 		id: 'play-feedtuner',

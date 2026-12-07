@@ -44,7 +44,7 @@ The commits `feat(slice)`, `feat(curling)`, `feat(fleethunt)`, `feat(gpsliar)` a
 Russia / Ukraine
 
 - [ ] Grain Corridor: guide grain ships through the Black Sea, dodge mines
-- [ ] Frontline Tug: tap-to-push tug of war
+- [x] Frontline Tug: tap-to-push tug of war
 
 Iran / Israel / USA
 

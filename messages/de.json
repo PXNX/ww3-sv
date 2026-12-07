@@ -5201,5 +5201,18 @@
 	"straitmatch_won": "Feld geschafft!",
 	"straitmatch_result": "{moves} Züge für {pairs} Paare",
 	"straitmatch_new_board": "Neues Feld",
-	"straitmatch_back_to_sizes": "Andere Größen"
+	"straitmatch_back_to_sizes": "Andere Größen",
+	"mode_tug_name": "Frontlinien-Tauziehen",
+	"mode_tug_description": "Zieh am Seil im Takt der Trommel und drück die Frontlinie zurück.",
+	"tug_round": "Runde {round}",
+	"tug_combo": "Kombo x{count}",
+	"tug_beat": "{bpm} BPM",
+	"tug_pull": "Am Seil ziehen",
+	"tug_grade_perfect": "Im Takt!",
+	"tug_grade_good": "Zug",
+	"tug_grade_weak": "Daneben",
+	"tug_over_title": "Die Linie ist gefallen",
+	"tug_over_line": "{score} Punkte, {round} Runden",
+	"tug_restart": "Nochmal ziehen",
+	"tug_hint": "Tippe auf das Feld oder drücke Leertaste im Trommeltakt; eine Kombo zieht stärker."
 }
