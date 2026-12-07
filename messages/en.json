@@ -5225,5 +5225,20 @@
 	"pfand_over_title": "The machine jammed",
 	"pfand_over_line": "You returned {cents}¢ of deposit",
 	"pfand_restart": "New round",
-	"pfand_hint": "Move the cart under the bottles; glass and crates are worth more."
+	"pfand_hint": "Move the cart under the bottles; glass and crates are worth more.",
+	"mode_blend_name": "Heavy Crude Blend",
+	"mode_blend_description": "Keep the crude and diluent mix inside the customer's spec while the tank loads.",
+	"blend_quality": "Mix {value}°",
+	"blend_target": "Target {target}°",
+	"blend_tanks": "Tanks {tanks}",
+	"blend_crude": "Crude",
+	"blend_diluent": "Diluent",
+	"blend_heavy": "Heavy",
+	"blend_light": "Light",
+	"blend_tank_label": "Tank",
+	"blend_patience_label": "Patience",
+	"blend_over_title": "Contract cancelled",
+	"blend_over_line": "{score} points, {tanks} tanks loaded",
+	"blend_restart": "New contract",
+	"blend_hint": "Keep the needle in the yellow band; up/down trims crude, left/right trims diluent."
 }

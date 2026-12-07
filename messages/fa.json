@@ -5225,5 +5225,20 @@
 	"pfand_over_title": "دستگاه گیر کرد",
 	"pfand_over_line": "{cents} سنت ودیعه برگرداندی",
 	"pfand_restart": "دور تازه",
-	"pfand_hint": "سبد را زیر بطری‌ها ببر؛ شیشه و جعبه‌ها ارزش بیشتری دارند."
+	"pfand_hint": "سبد را زیر بطری‌ها ببر؛ شیشه و جعبه‌ها ارزش بیشتری دارند.",
+	"mode_blend_name": "ترکیب نفت سنگین",
+	"mode_blend_description": "ترکیب نفت خام و رقیق‌کننده را در محدوده مشتری نگه دار تا مخزن پر شود.",
+	"blend_quality": "ترکیب {value}°",
+	"blend_target": "هدف {target}°",
+	"blend_tanks": "مخزن‌ها {tanks}",
+	"blend_crude": "نفت خام",
+	"blend_diluent": "رقیق‌کننده",
+	"blend_heavy": "سنگین",
+	"blend_light": "سبک",
+	"blend_tank_label": "مخزن",
+	"blend_patience_label": "صبر",
+	"blend_over_title": "قرارداد لغو شد",
+	"blend_over_line": "{score} امتیاز، {tanks} مخزن بارگیری شد",
+	"blend_restart": "قرارداد تازه",
+	"blend_hint": "سوزن را در نوار زرد نگه دار؛ بالا/پایین نفت خام و چپ/راست رقیق‌کننده را تنظیم می‌کند."
 }

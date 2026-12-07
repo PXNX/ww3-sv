@@ -21,7 +21,7 @@ const PUMP_FLOW = 0.06;
 export const IN_BAND_PER_SECOND = 30;
 export const TANK_BONUS = 150;
 /** How fast the customer's patience drains out of the band, and recovers inside it */
-export const PATIENCE_DRAIN = 0.22;
+export const PATIENCE_DRAIN = 0.08;
 export const PATIENCE_RECOVER = 0.06;
 export const START_PATIENCE = 1;
 /** Steps between new targets, tightening the band a little each time */
@@ -62,8 +62,12 @@ export function offSpec(state: BlendState): number {
 	return Math.max(0, Math.abs(state.quality - state.target) - state.bandHalf);
 }
 
-function newTarget(random: Random): number {
-	return TARGET_MIN + random() * (TARGET_MAX - TARGET_MIN);
+/**
+ * The next target: near the current mix, so a new contract is a turn of the pumps rather than a
+ * hopeless jump, but always inside the range the customer buys.
+ */
+function newTarget(quality: number, random: Random): number {
+	return Math.min(TARGET_MAX, Math.max(TARGET_MIN, quality + (random() - 0.5) * 10));
 }
 
 export function createBlend(random: Random): BlendState {
@@ -80,7 +84,7 @@ export function createBlend(random: Random): BlendState {
 		score: 0,
 		status: 'playing'
 	};
-	state.target = newTarget(random);
+	state.target = newTarget(state.quality, random);
 	state.inBand = Math.abs(state.quality - state.target) <= state.bandHalf;
 	return state;
 }
@@ -119,7 +123,7 @@ export function stepBlend(state: BlendState, dtMs: number, random: Random): Blen
 		state.patience = Math.min(1, state.patience + PATIENCE_RECOVER * dt);
 	} else {
 		// Far off spec drains the customer faster than a near miss
-		state.patience = Math.max(0, state.patience - PATIENCE_DRAIN * (1 + offSpec(state)) * dt);
+		state.patience = Math.max(0, state.patience - PATIENCE_DRAIN * (1 + offSpec(state) * 0.4) * dt);
 	}
 
 	const flow = BASE_FLOW + state.crude * PUMP_FLOW + state.diluent * PUMP_FLOW;
@@ -130,7 +134,7 @@ export function stepBlend(state: BlendState, dtMs: number, random: Random): Blen
 		state.score += bonus;
 		events.push({ type: 'tank', tanks: state.tanks, bonus });
 		state.filled = 0;
-		state.target = newTarget(random);
+		state.target = newTarget(state.quality, random);
 		state.bandHalf = Math.max(MIN_BAND_HALF, state.bandHalf - TOLERANCE_PER_TANK);
 	}
 
