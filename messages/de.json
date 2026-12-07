@@ -5161,5 +5161,18 @@
 	"agifoundry_agi_continue": "Weiterbauen",
 	"agifoundry_wave_banner": "Welle {wave}!",
 	"tutorial_keys": "Tasten",
-	"contest_board_title": "Heutiger Wettbewerb"
+	"contest_board_title": "Heutiger Wettbewerb",
+	"mode_dragonstack_name": "Drachen-Containerstapel",
+	"mode_dragonstack_description": "Schwenk den Portal-Kran von Shanghai und staple die Container gerade.",
+	"dragonstack_containers": "Container {done}/{target}",
+	"dragonstack_streak": "Serie x{count}",
+	"dragonstack_tries": "Versuche übrig: {count}",
+	"dragonstack_release": "Container loslassen",
+	"dragonstack_field_label": "Containerstapel und Portal-Kran",
+	"dragonstack_perfect": "Perfekt!",
+	"dragonstack_won": "Schicht geschafft!",
+	"dragonstack_lost": "Kran stillgelegt",
+	"dragonstack_result": "Punkte {score}",
+	"dragonstack_restart": "Neue Schicht",
+	"dragonstack_hint": "Tippe auf den Hof oder drücke Leertaste, wenn der Container passt."
 }

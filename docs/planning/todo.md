@@ -57,7 +57,7 @@ Venezuela
 
 China
 
-- [ ] Dragon Container Stack: crane timing stacker
+- [x] Dragon Container Stack: crane timing stacker
 - [ ] Taiwan Strait Slalom: chip cargo ships dodge patrol boats
 
 Germany

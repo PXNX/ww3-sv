@@ -5161,5 +5161,18 @@
 	"agifoundry_agi_continue": "Будувати далі",
 	"agifoundry_wave_banner": "Хвиля {wave}!",
 	"tutorial_keys": "Клавіші",
-	"contest_board_title": "Сьогоднішній конкурс"
+	"contest_board_title": "Сьогоднішній конкурс",
+	"mode_dragonstack_name": "Вежа контейнерів дракона",
+	"mode_dragonstack_description": "Розгойдай шанхайський портальний кран і складай контейнери рівно.",
+	"dragonstack_containers": "Контейнери {done}/{target}",
+	"dragonstack_streak": "Серія ×{count}",
+	"dragonstack_tries": "Залишилось спроб: {count}",
+	"dragonstack_release": "Відпустити контейнер",
+	"dragonstack_field_label": "Вежа контейнерів і портальний кран",
+	"dragonstack_perfect": "Ідеально!",
+	"dragonstack_won": "Зміну завершено!",
+	"dragonstack_lost": "Кран зупинено",
+	"dragonstack_result": "Очки {score}",
+	"dragonstack_restart": "Нова зміна",
+	"dragonstack_hint": "Торкнись майданчика або натисни пробіл, коли контейнер збігається."
 }

@@ -107,7 +107,8 @@ export type ModeId =
 	| 'modelhearing'
 	| 'meatgrinder'
 	| 'firewall'
-	| 'agifoundry';
+	| 'agifoundry'
+	| 'dragonstack';
 
 interface ModeBase {
 	id: ModeId;
@@ -703,6 +704,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['huang', 'altman', 'musk'],
 		name: m.mode_agifoundry_name,
 		description: m.mode_agifoundry_description
+	},
+	{
+		id: 'dragonstack',
+		status: 'playable',
+		href: '/play/dragonstack',
+		icon: IconContainer,
+		tileClass: 'bg-tie-red',
+		leaders: ['xi'],
+		name: m.mode_dragonstack_name,
+		description: m.mode_dragonstack_description
 	}
 ];
 

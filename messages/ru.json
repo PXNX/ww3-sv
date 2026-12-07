@@ -5161,5 +5161,18 @@
 	"agifoundry_agi_continue": "Строить дальше",
 	"agifoundry_wave_banner": "Волна {wave}!",
 	"tutorial_keys": "Клавиши",
-	"contest_board_title": "Сегодняшний конкурс"
+	"contest_board_title": "Сегодняшний конкурс",
+	"mode_dragonstack_name": "Башня контейнеров дракона",
+	"mode_dragonstack_description": "Раскачай шанхайский портальный кран и складывай контейнеры ровно.",
+	"dragonstack_containers": "Контейнеры {done}/{target}",
+	"dragonstack_streak": "Серия ×{count}",
+	"dragonstack_tries": "Осталось попыток: {count}",
+	"dragonstack_release": "Отпустить контейнер",
+	"dragonstack_field_label": "Башня контейнеров и портальный кран",
+	"dragonstack_perfect": "Идеально!",
+	"dragonstack_won": "Смена окончена!",
+	"dragonstack_lost": "Кран остановлен",
+	"dragonstack_result": "Очки {score}",
+	"dragonstack_restart": "Новая смена",
+	"dragonstack_hint": "Коснись площадки или нажми пробел, когда контейнер совпадёт."
 }
