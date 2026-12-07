@@ -10,6 +10,8 @@
 	import type { Piece } from '#lib/game/blocks/pieces.js';
 	import type { MascotPose } from '#lib/theme/character.js';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
+	import { haptic } from '#lib/haptic/haptic.svelte.js';
+	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import { PointerDrag, clamp } from '#lib/game/pointerDrag.js';
 	import BlocksCell, { KIND_HEX } from '#lib/components/BlocksCell.svelte';
 	import CharacterMascot from '#lib/components/CharacterMascot.svelte';
@@ -259,6 +261,9 @@
 			text: outcome === 'blocked' ? m.blocks_does_not_fit() : m.blocks_pick_first(),
 			id: ++noticeId
 		};
+		// A refused placement shakes the notice and buzzes
+		soundManager().play('ui-error');
+		haptic().play(0.2);
 	}
 
 	function select(index: number) {
@@ -367,7 +372,7 @@
 				{/key}
 			{:else if notice}
 				{#key notice.id}
-					<p class="pop-in font-bold text-tie-red">{notice.text}</p>
+					<p class="notice-shake pop-in font-bold text-tie-red">{notice.text}</p>
 				{/key}
 			{:else if showTutorial}
 				<p class="text-xs leading-snug sm:text-sm">{m.blocks_instructions()}</p>
@@ -672,6 +677,29 @@
 			scale: 0.98;
 		}
 	}
+	.notice-shake {
+		animation: notice-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+	}
+	@keyframes notice-shake {
+		0%,
+		100% {
+			transform: translateX(0);
+		}
+		25% {
+			transform: translateX(-4px) rotate(-1deg);
+		}
+		50% {
+			transform: translateX(4px) rotate(1deg);
+		}
+		75% {
+			transform: translateX(-2px);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.notice-shake {
+			animation: none;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.board-intro,
 		.intro-ready {
@@ -703,51 +731,6 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.board-intro {
-			animation: board-intro 420ms cubic-bezier(0.2, 1.35, 0.4, 1);
-		}
-		@keyframes board-intro {
-			from {
-				opacity: 0;
-				transform: translateY(-16px) scale(0.95);
-			}
-			to {
-				opacity: 1;
-				transform: none;
-			}
-		}
-		.intro-ready {
-			animation: intro-ready 1000ms ease-out forwards;
-		}
-		@keyframes intro-ready {
-			0% {
-				opacity: 0;
-				scale: 0.6;
-			}
-			15% {
-				opacity: 1;
-				scale: 1.1;
-			}
-			25% {
-				scale: 1;
-			}
-			70% {
-				opacity: 1;
-			}
-			100% {
-				opacity: 0;
-				scale: 0.98;
-			}
-		}
-		@media (prefers-reduced-motion: reduce) {
-			.board-intro,
-			.intro-ready {
-				animation: none;
-			}
-			.intro-ready {
-				display: none;
-			}
-		}
 		:global(.board-shake) {
 			animation: none;
 		}
