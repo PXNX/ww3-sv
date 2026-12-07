@@ -37,6 +37,23 @@ describe('ChipFabGame', () => {
 		expect(game.lives).toBe(STARTING_LIVES);
 	});
 
+	it("applies the day's twist to a run", () => {
+		const scores = createHighscores(createStore(memoryStorage()));
+		const modifier = {
+			id: 'one-crane',
+			speed: 1,
+			tolerance: 1.1,
+			tries: -2,
+			reward: 1.5,
+			fog: false
+		} as const;
+		const game = new ChipFabGame({ scores: () => scores, seed: () => 7, modifier });
+		expect(game.modifier).toBe(modifier);
+		expect(game.twist.tries).toBe(STARTING_LIVES - 2);
+		game.start();
+		expect(game.lives).toBe(STARTING_LIVES - 2);
+	});
+
 	it('runs only while playing', () => {
 		const { game } = newGame();
 		game.start();
