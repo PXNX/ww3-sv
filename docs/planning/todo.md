@@ -76,7 +76,7 @@ France
 
 Generic
 
-- [ ] Strait Memory Match (flags and cargo, Circle Flags already bundled)
+- [x] Strait Memory Match (flags and cargo, Circle Flags already bundled)
 - [ ] Bosphorus Traffic Jam (sliding block with ferries, tankers, cats)
 - [ ] Pasta Pipeline (Italy gas pipe puzzle)
 - [ ] Production Cut Dial (Saudi Arabia balance game)

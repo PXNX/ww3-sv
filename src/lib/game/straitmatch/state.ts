@@ -5,7 +5,7 @@
  */
 import type { Random } from '../random';
 
-/** The pool pairs are drawn from, in the order the seed shuffles it */
+/** The pool pairs are drawn from, in the order the seed shuffles it: flags bundled in static */
 export const FLAG_POOL = [
 	'ir',
 	'us',
@@ -18,18 +18,12 @@ export const FLAG_POOL = [
 	'gb',
 	'br',
 	'in',
-	'jp',
-	'kr',
 	'tr',
 	'sa',
 	've',
 	'pl',
-	'mx',
-	'ca',
-	'au',
-	'ng',
-	'ar',
-	'za'
+	'kp',
+	'ar'
 ] as const;
 
 export const SIZES = { small: 6, medium: 8, large: 10 } as const;
