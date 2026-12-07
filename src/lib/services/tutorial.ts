@@ -62,4 +62,9 @@ export type TutorialStep = {
 	 * with the Next button (or Enter / arrow right).
 	 */
 	action?: 'tap';
+	/**
+	 * Keys the step talks about, drawn as daisyUI `kbd` caps under the text: `['W', 'A', 'S', 'D']`
+	 * or `['↑', '↓', '←', '→', 'Space', 'P']`.
+	 */
+	keys?: readonly string[];
 };

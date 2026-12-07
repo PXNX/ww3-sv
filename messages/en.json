@@ -5159,5 +5159,6 @@
 	"blocks_perfect_clear": "Perfect clear!",
 	"agifoundry_agi_level": "AGI level {level}!",
 	"agifoundry_agi_continue": "Keep building",
-	"agifoundry_wave_banner": "Wave {wave}!"
+	"agifoundry_wave_banner": "Wave {wave}!",
+	"tutorial_keys": "Keys"
 }

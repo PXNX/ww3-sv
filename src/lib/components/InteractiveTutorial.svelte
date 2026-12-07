@@ -199,6 +199,11 @@
 			</div>
 			<h2 class="text-xl leading-tight font-bold" dir="auto">{step.title}</h2>
 			<p class="text-sm leading-snug" dir="auto">{step.text}</p>
+			{#if step.keys?.length}
+				<p class="flex flex-wrap items-center gap-1" aria-label={m.tutorial_keys()}>
+					{#each step.keys as key (key)}<kbd class="kbd kbd-sm">{key}</kbd>{/each}
+				</p>
+			{/if}
 			{#if step.action === 'tap' && step.target}
 				<p class="text-xs font-bold text-tie-red" dir="auto">{m.tutorial_tap_target()}</p>
 			{/if}

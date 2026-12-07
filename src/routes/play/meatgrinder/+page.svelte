@@ -654,9 +654,6 @@
 					{Math.floor(game.strikeCharge * 100)}%
 				</button>
 			</div>
-			<p class="text-center text-xs font-bold opacity-70" dir="auto">
-				{m.meatgrinder_controls_hint()}
-			</p>
 		{/if}
 	</div>
 </GameShell>
