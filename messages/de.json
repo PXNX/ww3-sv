@@ -5225,5 +5225,20 @@
 	"pfand_over_title": "Der Automat ist verstopft",
 	"pfand_over_line": "Du hast {cents} ¢ Pfand zurückgeholt",
 	"pfand_restart": "Neue Runde",
-	"pfand_hint": "Schieb den Wagen unter die Flaschen; Glas und Kisten bringen mehr."
+	"pfand_hint": "Schieb den Wagen unter die Flaschen; Glas und Kisten bringen mehr.",
+	"mode_blend_name": "Schweröl-Mischung",
+	"mode_blend_description": "Halte die Mischung aus Rohöl und Verdünner in der Spezifikation, während der Tank lädt.",
+	"blend_quality": "Mischung {value}°",
+	"blend_target": "Ziel {target}°",
+	"blend_tanks": "Tanks {tanks}",
+	"blend_crude": "Rohöl",
+	"blend_diluent": "Verdünner",
+	"blend_heavy": "Schwer",
+	"blend_light": "Leicht",
+	"blend_tank_label": "Tank",
+	"blend_patience_label": "Geduld",
+	"blend_over_title": "Auftrag storniert",
+	"blend_over_line": "{score} Punkte, {tanks} Tanks geladen",
+	"blend_restart": "Neuer Auftrag",
+	"blend_hint": "Halte die Nadel im gelben Band; hoch/runter regelt Rohöl, links/rechts den Verdünner."
 }

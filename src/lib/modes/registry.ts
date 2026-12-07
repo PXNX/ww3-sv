@@ -114,7 +114,8 @@ export type ModeId =
 	| 'dragonstack'
 	| 'straitmatch'
 	| 'tug'
-	| 'pfand';
+	| 'pfand'
+	| 'blend';
 
 interface ModeBase {
 	id: ModeId;
@@ -750,6 +751,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['merz'],
 		name: m.mode_pfand_name,
 		description: m.mode_pfand_description
+	},
+	{
+		id: 'blend',
+		status: 'playable',
+		href: '/play/blend',
+		icon: IconFuel,
+		tileClass: 'bg-mustard',
+		leaders: ['maduro'],
+		name: m.mode_blend_name,
+		description: m.mode_blend_description
 	}
 ];
 
