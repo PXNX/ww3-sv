@@ -68,6 +68,7 @@ Massed armies and a calmer start page
 - A cleaner HUD with stage pills, stat chips and a stage banner
 - Tint the field by stage and label it in the corner
 - Give the merged modules a little depth
+- A scanline texture on the wafer stage
 
 ### Fixed
 
