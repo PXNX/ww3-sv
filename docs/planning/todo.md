@@ -218,7 +218,7 @@ The per-game depth ideas for the first 35 modes are in `improvements.md` §9.2, 
 - [ ] **Juice helpers** in `src/lib/game/juice.ts` plus a `JuiceLayer.svelte`: screen shake with decay, hit-stop (freeze a few frames on a big hit), squash and stretch on landing or tapping, floating score numbers that pop and drift, particle bursts (sparks, smoke, confetti, splash) and a combo banner. One API for canvas and DOM games, all switched off under `prefers-reduced-motion`.
 - [x] **Haptics** through one helper: Telegram `HapticFeedback` inside the Mini App, `navigator.vibrate` elsewhere, a setting to turn it off. Every store already goes through `haptic()`; the manager now prefers Telegram's engine (iOS has no vibration API), and the settings page has the toggle.
 - [ ] **Shared physics wrapper** around `planck` (already a dependency for Fury): fixed time step, deterministic seed, sleep handling and a debug overlay, so other modes can use it without copying `furyWorld.ts`.
-- [ ] **Result sheet celebration**: stars that slam in one by one with a sound, a new-best ribbon, and coins that fly to the wallet counter. Today most modes just show the numbers.
+- [x] **Result sheet celebration**: stars that slam in one by one with a sound (`MazeStars`), a new-best ribbon, and coins that fly to the wallet counter (`GameOverModal`).
 - [ ] **Sound ids** that many items below need: whoosh, thud, splash, crunch, combo up, star, coin, level up.
 - [x] **Run modifiers**: a small list of daily twists (double speed, fog, one life, golden items) that any arcade mode can opt into, shown as a card at the start. This is cheap variety for every mode with runs. Done in `src/lib/game/runModifiers.ts` with `RunModifierBadge.svelte`; Dragon Container Stack opts in first.
 
