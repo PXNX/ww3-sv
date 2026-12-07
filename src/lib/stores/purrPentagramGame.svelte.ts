@@ -371,8 +371,12 @@ export class PurrPentagramGame {
 		this.particles = this.#pool.slice();
 	}
 
-	#burst(kind: Parameters<typeof spawn>[1], point: Point, count: number) {
-		if (this.reducedMotion) return;
+	#burst(kind: Parameters<typeof spawn>[1], point: Point, count: number, forced = false) {
+		// Ambient effects stop under reduced motion; a burst the player caused still plays, smaller
+		if (this.reducedMotion) {
+			if (!forced) return;
+			count = Math.max(1, Math.ceil(count / 2));
+		}
 		spawn(this.#pool, kind, point.x, point.y, this.#fxRandom, count);
 	}
 
@@ -478,22 +482,22 @@ export class PurrPentagramGame {
 				break;
 			case 'candle-out':
 				this.#play('candle-snuff');
-				this.#burst('smoke', this.#candleTip(event.index), 5);
+				this.#burst('smoke', this.#candleTip(event.index), 5, true);
 				break;
 			case 'candle-lit':
 				this.#play('candle-light', this.state.candles.filter((c) => c.lit).length / 5);
-				this.#burst('ember', this.#candleTip(event.index), 6);
+				this.#burst('ember', this.#candleTip(event.index), 6, true);
 				haptic().play(0.1);
 				break;
 			case 'candle-spent':
-				this.#burst('smoke', this.#candleTip(event.index), 4);
+				this.#burst('smoke', this.#candleTip(event.index), 4, true);
 				this.#say('candle-spent');
 				this.#play('ui-error');
 				break;
 			case 'treat':
 				this.#play('treat-crunch');
 				this.#play('sparkle', 0.5);
-				this.#burst('heart', this.#catTip(event.cat), 4);
+				this.#burst('heart', this.#catTip(event.cat), 4, true);
 				haptic().play(0.3);
 				break;
 			case 'no-treats':
@@ -507,7 +511,7 @@ export class PurrPentagramGame {
 				if (event.strength > 450) {
 					this.#play('cat-pounce');
 					const tip = this.#catTip(event.cat);
-					this.#burst('dust', { x: tip.x, y: tip.y + 90 }, 4);
+					this.#burst('dust', { x: tip.x, y: tip.y + 90 }, 4, true);
 					haptic().play(0.08);
 				}
 				break;
@@ -522,7 +526,7 @@ export class PurrPentagramGame {
 				break;
 			case 'line':
 				this.#play('ritual-line', (event.index + 1) / 4);
-				this.#burst('spark', seatPosition(this.state.cats[event.to].seat), 10);
+				this.#burst('spark', seatPosition(this.state.cats[event.to].seat), 10, true);
 				haptic().play(0.3 + event.index * 0.1);
 				break;
 			case 'mistake':

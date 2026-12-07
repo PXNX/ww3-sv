@@ -859,7 +859,8 @@
 		animation: none;
 	}
 
+	/* The hearts answer a petting, so they still rise once under reduced motion - just not forever */
 	.cat.calm .heart {
-		opacity: 0.9;
+		animation: rise 900ms ease-out 1 both;
 	}
 </style>
