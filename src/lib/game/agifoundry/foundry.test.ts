@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
+	BOSS_GPU,
 	DATACENTER_COMPUTE,
 	MELEE_COOLDOWN_MS,
 	MELEE_DAMAGE,
@@ -238,5 +239,36 @@ describe('the player swing', () => {
 		const swung = attack(state);
 		expect(swung.enemies[0]!.hp).toBe(20);
 		expect(swung.events[0]!.kind).toBe('miss');
+	});
+});
+
+describe('the Regulator boss', () => {
+	it('arrives with every fifth wave', () => {
+		let state = quiet({ wave: 4, waveLeft: 0, nextWaveMs: 0 });
+		state = tick(state, 16, r());
+		expect(state.wave).toBe(5);
+		const boss = state.enemies.find((enemy) => enemy.kind === 'regulator');
+		expect(boss).toBeDefined();
+		expect(boss!.hp).toBeGreaterThan(enemyHp(5));
+		expect(state.events.some((event) => event.kind === 'boss')).toBe(true);
+	});
+
+	it('pays a GPU and score bounty when it goes down', () => {
+		const turret = { id: 1, kind: 'turret' as const, x: 4, y: 4, hp: 40, cooldownMs: 0 };
+		const gpu = 3;
+		const boss = {
+			id: 2,
+			kind: 'regulator' as const,
+			x: 4.5,
+			y: 5,
+			hp: 1,
+			maxHp: 1,
+			attacking: null
+		};
+		const state = quiet({ gpu, buildings: [turret], enemies: [boss] });
+		const next = tick(state, 100, r());
+		expect(next.enemies).toHaveLength(0);
+		expect(next.gpu).toBe(gpu + BOSS_GPU);
+		expect(next.events.some((event) => event.kind === 'boss-down')).toBe(true);
 	});
 });
