@@ -36,6 +36,7 @@ import IconDrill from '~icons/lucide/drill';
 import IconSpellCheck from '~icons/lucide/spell-check';
 import IconLeaf from '~icons/lucide/leaf';
 import IconContainer from '~icons/lucide/container';
+import IconLayers from '~icons/lucide/layers';
 import IconSwords from '~icons/lucide/swords';
 import IconRocket from '~icons/lucide/rocket';
 import IconShuffle from '~icons/lucide/shuffle';
@@ -108,7 +109,8 @@ export type ModeId =
 	| 'meatgrinder'
 	| 'firewall'
 	| 'agifoundry'
-	| 'dragonstack';
+	| 'dragonstack'
+	| 'straitmatch';
 
 interface ModeBase {
 	id: ModeId;
@@ -714,6 +716,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['xi'],
 		name: m.mode_dragonstack_name,
 		description: m.mode_dragonstack_description
+	},
+	{
+		id: 'straitmatch',
+		status: 'playable',
+		href: '/play/straitmatch',
+		icon: IconLayers,
+		tileClass: 'bg-sky',
+		leaders: ['khamenei', 'trump'],
+		name: m.mode_straitmatch_name,
+		description: m.mode_straitmatch_description
 	}
 ];
 
