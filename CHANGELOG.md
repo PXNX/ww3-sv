@@ -96,6 +96,10 @@ Massed armies and a calmer start page
 
 - Smashed obstacles tumble off the course instead of vanishing
 
+#### balloon
+
+- The wind comes in gusts now, and the basket swings under the envelope
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo

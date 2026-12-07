@@ -520,18 +520,19 @@ function drawBalloon(ctx: CanvasRenderingContext2D, state: BalloonState, still: 
 		ctx.closePath();
 		ctx.fill();
 	}
-	// Basket and ropes
+	// Basket and ropes, leaning with the swing
+	const lean = still ? 0 : Math.sin(state.swing) * 14;
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 2;
 	ctx.beginPath();
 	ctx.moveTo(x - 12, y + BALLOON_RADIUS - 4);
-	ctx.lineTo(x - 7, y + BALLOON_RADIUS + 12);
+	ctx.lineTo(x - 7 + lean, y + BALLOON_RADIUS + 12);
 	ctx.moveTo(x + 12, y + BALLOON_RADIUS - 4);
-	ctx.lineTo(x + 7, y + BALLOON_RADIUS + 12);
+	ctx.lineTo(x + 7 + lean, y + BALLOON_RADIUS + 12);
 	ctx.stroke();
 	ctx.fillStyle = BROWN;
 	ctx.beginPath();
-	ctx.rect(x - 9, y + BALLOON_RADIUS + 12, 18, 11);
+	ctx.rect(x - 9 + lean, y + BALLOON_RADIUS + 12, 18, 11);
 	ctx.fill();
 	outline(ctx, 2);
 	// Envelope with white stripes

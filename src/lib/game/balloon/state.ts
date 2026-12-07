@@ -39,10 +39,36 @@ import {
 } from './config.js';
 import { generateCourse, type Course, type HazardKind, type PoiKind } from './course.js';
 import { BASE_FIELD, jetRows, type BalloonField } from './field.js';
-import { layerCentre, runFraction, windAt } from './wind.js';
+import { gustAt, layerCentre, runFraction, windAt } from './wind.js';
 import { photoScore } from './photo.js';
 
 export type BalloonPhase = 'fly' | 'finale' | 'over';
+
+/** The basket is a pendulum under the envelope: restoring stiffness (rad/s squared), drag and drive */
+const SWING_STIFFNESS = 26;
+const SWING_DAMPING = 1.6;
+const SWING_DRIVE = 0.06;
+/** The swing never leans further than this, in radians */
+export const SWING_LIMIT = 0.6;
+
+/** A damped pendulum driven by the wind, integrated in small fixed sub-steps for stability */
+function stepSwing(state: BalloonState, dtMs: number) {
+	let remaining = Math.min(dtMs, 100) / 1000;
+	const h = 1 / 120;
+	while (remaining > 0) {
+		const dt = Math.min(h, remaining);
+		const accel =
+			-SWING_STIFFNESS * Math.sin(state.swing) -
+			SWING_DAMPING * state.swingVelocity +
+			(state.wind + state.gust) * SWING_DRIVE;
+		state.swingVelocity += accel * dt;
+		state.swing = Math.max(
+			-SWING_LIMIT,
+			Math.min(SWING_LIMIT, state.swing + state.swingVelocity * dt)
+		);
+		remaining -= dt;
+	}
+}
 
 export interface Jet {
 	layer: number;
@@ -69,6 +95,11 @@ export interface BalloonState {
 	vy: number;
 	/** Wind speed the balloon is drifting with right now */
 	wind: number;
+	/** The gust riding on the layer wind right now */
+	gust: number;
+	/** Swing of the basket under the envelope, radians from vertical, and its speed */
+	swing: number;
+	swingVelocity: number;
 	burning: boolean;
 	fuel: number;
 	lives: number;
@@ -118,6 +149,9 @@ export function createGame(
 		y: layerCentre(2, field),
 		vy: 0,
 		wind: windAt(seed, 0, layerCentre(2, field), field),
+		gust: gustAt(seed, 0),
+		swing: 0,
+		swingVelocity: 0,
 		burning: false,
 		fuel: 1,
 		lives: STARTING_LIVES,
@@ -214,10 +248,12 @@ export function step(state: BalloonState, dtMs: number, random: Random): Balloon
 		state.vy = Math.min(0, state.vy);
 	}
 
-	// Horizontal flight: whatever the wind of this layer and this stretch of track does
+	// Horizontal flight: the layer wind plus the gust riding on it, which also tips the basket
 	state.wind = windAt(state.seed, state.progress, state.y, field);
-	state.progress = Math.max(0, state.progress + state.wind * dt);
+	state.gust = gustAt(state.seed, state.timeMs / 1000);
+	state.progress = Math.max(0, state.progress + (state.wind + state.gust) * dt);
 	state.distance = Math.max(state.distance, Math.min(TRACK_LENGTH, state.progress));
+	stepSwing(state, dtMs);
 
 	state.invulnerableMs = Math.max(0, state.invulnerableMs - dtMs);
 	stepHazards(state, dt, events);
