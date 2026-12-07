@@ -5215,5 +5215,6 @@
 	"tug_over_line": "{score} очков, {round} раундов",
 	"tug_restart": "Тянуть ещё",
 	"tug_hint": "Коснись поля или нажми пробел в такт барабану; комбо тянет сильнее.",
-	"dragonstack_shift_start": "Начало смены!"
+	"dragonstack_shift_start": "Начало смены!",
+	"blocks_ready": "Готов?"
 }

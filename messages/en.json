@@ -5215,5 +5215,6 @@
 	"tug_over_line": "{score} points, {round} rounds",
 	"tug_restart": "Pull again",
 	"tug_hint": "Tap the yard or press Space on the drum beat; a combo pulls harder.",
-	"dragonstack_shift_start": "Shift start!"
+	"dragonstack_shift_start": "Shift start!",
+	"blocks_ready": "Ready?"
 }
