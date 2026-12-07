@@ -141,7 +141,10 @@ export class VaultGame {
 		if (this.status === 'paused') this.status = 'playing';
 	}
 
-	togglePause() {}
+	togglePause() {
+		if (this.status === 'playing') this.pause();
+		else if (this.status === 'paused') this.resume();
+	}
 
 	/** The back link during a run: ends it as a loss */
 	forfeit() {
