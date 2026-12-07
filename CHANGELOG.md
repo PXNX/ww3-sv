@@ -100,6 +100,10 @@ Massed armies and a calmer start page
 
 - The wind comes in gusts now, and the basket swings under the envelope
 
+#### shootdown
+
+- Downed drones tumble to the ground as wrecks instead of vanishing
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo

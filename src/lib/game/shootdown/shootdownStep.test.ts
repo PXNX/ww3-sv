@@ -596,3 +596,42 @@ describe('determinism', () => {
 		expect(play()).toEqual(play());
 	});
 });
+
+describe('falling wrecks', () => {
+	it('a destroyed drone leaves a wreck that falls under gravity', () => {
+		const state = createGame(1);
+		const events = runUntil(state, 'drone-destroyed', FIRE);
+		expect(ofType(events, 'drone-destroyed').length).toBeGreaterThan(0);
+		expect(state.wrecks.length).toBeGreaterThan(0);
+		const wreck = state.wrecks[0];
+		const startY = wreck.y;
+		run(state, 300);
+		expect(wreck.vy).toBeGreaterThan(0);
+		expect(wreck.y).toBeGreaterThan(startY);
+		expect(wreck.angle).not.toBe(0);
+	});
+
+	it('wrecks wear out and are forgotten', () => {
+		const state = createGame(1);
+		runUntil(state, 'drone-destroyed', FIRE);
+		const wreck = state.wrecks[0];
+		expect(wreck).toBeDefined();
+		run(state, 1500);
+		expect(state.wrecks).not.toContain(wreck);
+	});
+
+	it('leaves no wreck when nothing is destroyed', () => {
+		const state = createGame(1);
+		run(state, 800);
+		expect(state.wrecks).toHaveLength(0);
+	});
+
+	it('is deterministic for a seed', () => {
+		const play = () => {
+			const state = createGame(1);
+			runUntil(state, 'drone-destroyed', FIRE, createRandom(5));
+			return state.wrecks.map((wreck) => ({ ...wreck }));
+		};
+		expect(play()).toEqual(play());
+	});
+});
