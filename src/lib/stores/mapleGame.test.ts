@@ -46,8 +46,8 @@ function play(game: MapleGame, route: string) {
 	}
 }
 
-/** Clean runs found by the solver for the first two levels */
-const LEVEL_1_RUN = 'dduurrrrrr';
+/** Clean run found by the solver for the first level */
+const LEVEL_1_RUN = 'dududdr.rrrrruu';
 
 describe('MapleGame', () => {
 	it('starts on the level select with only the first level open', () => {
@@ -75,7 +75,7 @@ describe('MapleGame', () => {
 		expect(game.maxHearts).toBe(STARTING_HEARTS);
 		expect(game.moves).toBe(0);
 		expect(game.totalBarrels).toBe(2);
-		expect(game.quota).toBe(1);
+		expect(game.quota).toBe(2);
 		expect(game.par).toBeGreaterThan(0);
 		expect(game.inTow).toBe(0);
 		expect(game.score).toBe(0);

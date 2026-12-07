@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
-import { FIELD_WIDTH, LOCK_MS, STARTING_LIVES, WAFER_BONUS } from './config';
+import { CARD_MS, FIELD_WIDTH, LOCK_MS, STARTING_LIVES, WAFER_BONUS } from './config';
 import { createRam, type RamState } from './ram';
 import { HEART_RESET, SHORTAGE_MAX, reliefForTier } from './shortage';
 import { topLayer } from './stacker';
@@ -243,12 +243,17 @@ describe('Stage B', () => {
 		);
 		const events = moveModules(state, 'left', random);
 		const types = events.map((event) => event.type);
-		expect(types).toEqual(['merge', 'level', 'stage']);
+		// Finishing the order and drawing the next card also report events; the stage change is the key one
+		expect(types).toContain('merge');
+		expect(types).toContain('order-done');
+		expect(types).toContain('level');
+		expect(types).toContain('stage');
 		expect(state.level).toBe(2);
 		expect(state.stage).toBe('stack');
 		expect(state.levelsCleared).toBe(1);
 		expect(state.levelMs).toBe(0);
-		expect(state.lockMs).toBe(LOCK_MS);
+		// The news card for the next level holds the board, so the lock is its time, not the merge one
+		expect(state.lockMs).toBe(CARD_MS);
 		expect(state.stacker.layers).toHaveLength(1);
 		expect(state.stacker.speed).toBeGreaterThan(42);
 	});

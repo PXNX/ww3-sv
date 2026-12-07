@@ -171,8 +171,10 @@ describe('RaidGame', () => {
 	});
 
 	it('claims season rewards and sockets crystals in the lobby', () => {
-		const { game, store } = newGame();
-		const profile = newProfile();
+		const { game, store, setNow } = newGame();
+		const now = Date.UTC(2026, 9, 24, 12, 5);
+		setNow(now);
+		const profile = newProfile(new Date(now));
 		store.write('raid:profile', {
 			...profile,
 			crystals: { 'crit:common': 1 },
