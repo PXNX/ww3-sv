@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom, pickOne } from '#lib/game/random.js';
 import { boardFromRows, createBoard, fitsAnywhere, type Board } from './board';
-import { generateTray, placeableWeight, TRAY_SIZE } from './pieceGenerator';
-import { PIECES, type Piece } from './pieces';
+import { generateTray, pieceWeight, placeableWeight, TRAY_SIZE } from './pieceGenerator';
+import { pieceById, PIECES, type Piece } from './pieces';
 
 /** Nearly full: only the two-cell lines fit, in the top-left corner */
 const NEARLY_FULL = boardFromRows([
@@ -64,6 +64,40 @@ describe('piece generator', () => {
 	it('biases toward placeable pieces more strongly as the board fills', () => {
 		expect(placeableWeight(createBoard())).toBe(1);
 		expect(placeableWeight(NEARLY_FULL)).toBeGreaterThan(4);
+	});
+
+	it('favours a piece that can finish a line over one that only fits', () => {
+		const board = boardFromRows([
+			'XX..XXXX',
+			'........',
+			'........',
+			'........',
+			'........',
+			'........',
+			'........',
+			'........'
+		]);
+		const finisher = pieceById('line-2-h')!;
+		const filler = pieceById('line-2-v')!;
+		expect(pieceWeight(board, finisher)).toBeGreaterThan(pieceWeight(board, filler));
+	});
+
+	it('favours flexible pieces when the board is tight, without ignoring the rest', () => {
+		const board = boardFromRows([
+			'..XXXXXX',
+			'..XXXXXX',
+			'XXXXXXXX',
+			'XXXXXXXX',
+			'XXXXXXXX',
+			'XXXXXXXX',
+			'XXXXXXXX',
+			'XXXXXXXX'
+		]);
+		const small = pieceById('square-2')!;
+		const large = pieceById('line-5-h')!;
+		expect(pieceWeight(board, small)).toBeGreaterThan(pieceWeight(board, large));
+		// A piece that fits nowhere keeps a weight of one, so the tray never becomes a promise
+		expect(pieceWeight(board, large)).toBe(1);
 	});
 
 	it('offers a placeable piece on a nearly full board far more often than uniform picking', () => {
