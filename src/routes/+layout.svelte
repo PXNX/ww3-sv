@@ -61,6 +61,8 @@
 	});
 
 	onMount(() => {
+		// The app is up: take the slow-start splash away
+		document.getElementById('boot-splash')?.remove();
 		telemetry.track('app_open');
 		// Gifts from the games for the career: the Fake News coins of a full mail archive
 		receive('career', (ids) =>
