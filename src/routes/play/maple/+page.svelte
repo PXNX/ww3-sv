@@ -197,7 +197,6 @@
 					</button>
 				</div>
 			</div>
-			<p class="hidden text-center text-sm sm:block">{m.maple_controls_hint()}</p>
 		</section>
 	{:else}
 		<div data-tutorial="playfield" class="flex min-h-0 flex-1 flex-col">

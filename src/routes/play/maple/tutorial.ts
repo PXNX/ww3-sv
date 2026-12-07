@@ -30,6 +30,11 @@ export function tutorialSteps(): TutorialStep[] {
 		{
 			title: m.maple_tutorial_title(),
 			text: m.maple_tutorial_noise()
+		},
+		{
+			title: m.maple_tutorial_title(),
+			text: m.maple_controls_hint(),
+			keys: ['↑', '↓', '←', '→', 'W', 'A', 'S', 'D', 'Space', '.']
 		}
 	];
 }
