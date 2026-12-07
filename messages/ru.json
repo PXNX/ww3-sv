@@ -5027,7 +5027,7 @@
 	"agifoundry_build_turret": "Турель",
 	"agifoundry_build_datacenter": "Дата-центр",
 	"agifoundry_place_hint": "Коснись свободной клетки, чтобы построить.",
-	"agifoundry_controls_hint": "Коснись, чтобы идти, или WASD/стрелки. Сдавай GPU в лаборатории.",
+	"agifoundry_controls_hint": "Коснись, чтобы идти, или WASD/стрелки. Коснись диверсанта или нажми пробел для удара. Сдавай GPU в лаборатории.",
 	"agifoundry_gameover_title": "Лаборатория захвачена",
 	"agifoundry_stat_agi": "Уровень AGI",
 	"agifoundry_stat_wave": "Волна",
@@ -5156,5 +5156,7 @@
 	"admin_time": "Время",
 	"admin_users": "Игроки",
 	"admin_daily_play": "Игра по дням (30д)",
-	"blocks_perfect_clear": "Идеальная очистка!"
+	"blocks_perfect_clear": "Идеальная очистка!",
+	"agifoundry_agi_level": "Уровень AGI {level}!",
+	"agifoundry_agi_continue": "Строить дальше"
 }

@@ -5027,7 +5027,7 @@
 	"agifoundry_build_turret": "Geschütz",
 	"agifoundry_build_datacenter": "Rechenzentrum",
 	"agifoundry_place_hint": "Tippe auf ein freies Feld, um es zu bauen.",
-	"agifoundry_controls_hint": "Tippen zum Laufen, oder WASD/Pfeiltasten. GPUs im Labor abgeben.",
+	"agifoundry_controls_hint": "Tippen zum Laufen, oder WASD/Pfeiltasten. Tippe einen Saboteur an oder drücke Leertaste zum Zuschlagen. GPUs im Labor abgeben.",
 	"agifoundry_gameover_title": "Das Labor ist überrannt",
 	"agifoundry_stat_agi": "AGI-Stufe",
 	"agifoundry_stat_wave": "Welle",
@@ -5156,5 +5156,7 @@
 	"admin_time": "Zeit",
 	"admin_users": "Nutzer",
 	"admin_daily_play": "Tägliches Spiel (letzte 30T)",
-	"blocks_perfect_clear": "Perfekt abgeräumt!"
+	"blocks_perfect_clear": "Perfekt abgeräumt!",
+	"agifoundry_agi_level": "AGI-Stufe {level}!",
+	"agifoundry_agi_continue": "Weiterbauen"
 }

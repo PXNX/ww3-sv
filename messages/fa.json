@@ -5027,7 +5027,7 @@
 	"agifoundry_build_turret": "برجک",
 	"agifoundry_build_datacenter": "مرکز داده",
 	"agifoundry_place_hint": "برای ساختن روی یک خانه خالی بزن.",
-	"agifoundry_controls_hint": "برای راه رفتن بزن یا از WASD/کلیدهای جهت استفاده کن. GPU را در آزمایشگاه تحویل بده.",
+	"agifoundry_controls_hint": "برای راه رفتن بزن یا از WASD/کلیدهای جهت استفاده کن. روی خرابکار بزن یا Space را برای ضربه فشار بده. GPU را در آزمایشگاه تحویل بده.",
 	"agifoundry_gameover_title": "آزمایشگاه سقوط کرد",
 	"agifoundry_stat_agi": "سطح AGI",
 	"agifoundry_stat_wave": "موج",
@@ -5156,5 +5156,7 @@
 	"admin_time": "زمان",
 	"admin_users": "کاربران",
 	"admin_daily_play": "بازی روزانه (۳۰ روز)",
-	"blocks_perfect_clear": "پاکسازی کامل!"
+	"blocks_perfect_clear": "پاکسازی کامل!",
+	"agifoundry_agi_level": "سطح AGI {level}!",
+	"agifoundry_agi_continue": "ادامه بده"
 }
