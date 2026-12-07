@@ -4,6 +4,7 @@
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import {
+	attack as swing,
 	build as placeBuilding,
 	createFoundry,
 	pointAt,
@@ -43,6 +44,8 @@ export class AgiFoundryGame {
 	wave = $state(0);
 	carrying = $state(0);
 	state = $state.raw<FoundryState | null>(null);
+	/** An AGI level was reached: the page shows its celebration until dismissed */
+	celebrating = $state(false);
 
 	readonly reducedMotion: boolean;
 	#scores: () => Highscores;
@@ -53,7 +56,11 @@ export class AgiFoundryGame {
 	/** Events of the last frames, for the page's effects */
 	pending: FoundryEvent[] = [];
 
-	constructor({ reducedMotion = false, scores = highscores, seed = randomSeed }: FoundryOptions = {}) {
+	constructor({
+		reducedMotion = false,
+		scores = highscores,
+		seed = randomSeed
+	}: FoundryOptions = {}) {
 		this.reducedMotion = reducedMotion;
 		this.#scores = scores;
 		this.#seed = seed;
@@ -70,6 +77,7 @@ export class AgiFoundryGame {
 		this.state = createFoundry(this.#random);
 		this.pending = [];
 		this.isNewBest = false;
+		this.celebrating = false;
 		this.status = 'playing';
 		this.#sync();
 		this.#last = performance.now();
@@ -110,6 +118,16 @@ export class AgiFoundryGame {
 	}
 
 	/** Places one building; false when the tile or the GPUs do not allow it */
+	/** Swings at the nearest saboteur in reach */
+	attack() {
+		if (!this.state || this.status !== 'playing') return;
+		const next = swing(this.state);
+		if (next === this.state) return;
+		this.pending.push(...next.events);
+		this.state = next;
+		this.#sync();
+	}
+
 	build(kind: BuildKind, x: number, y: number): boolean {
 		if (!this.state) return false;
 		const next = placeBuilding(this.state, kind, { x, y });
@@ -124,6 +142,10 @@ export class AgiFoundryGame {
 		this.state = toggleTraining(this.state);
 		this.training = this.state.training;
 		soundManager().play('ui-toggle');
+	}
+
+	dismissCelebration() {
+		this.celebrating = false;
 	}
 
 	forfeit() {
@@ -168,8 +190,16 @@ export class AgiFoundryGame {
 					haptic().play(0.08);
 					break;
 				case 'agi':
+					this.celebrating = true;
 					soundManager().play('chime-big');
 					haptic().play(0.25);
+					break;
+				case 'swing':
+					soundManager().play('hit');
+					haptic().play(0.08);
+					break;
+				case 'miss':
+					soundManager().play('whoosh');
 					break;
 				case 'wave':
 					soundManager().play('alarm');

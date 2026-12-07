@@ -25,6 +25,10 @@ export const CRATE_RESPAWN_MS = 3500;
 export const WAVE_BREAK_MS = 4000;
 
 export const COSTS = { wall: 2, turret: 6, datacenter: 8 } as const;
+/** The player's own swing: short reach, a short cooldown and less damage than a turret */
+export const MELEE_RANGE = 1.7;
+export const MELEE_DAMAGE = 8;
+export const MELEE_COOLDOWN_MS = 380;
 export type BuildKind = keyof typeof COSTS;
 
 export const TURRET_RANGE = 3.2;
@@ -85,11 +89,13 @@ export type FoundryEvent =
 	| { kind: 'wall-broken' }
 	| { kind: 'agi'; level: number }
 	| { kind: 'wave'; wave: number }
-	| { kind: 'hurt'; amount: number };
+	| { kind: 'hurt'; amount: number }
+	| { kind: 'swing'; x: number; y: number }
+	| { kind: 'miss' };
 
 export interface FoundryState {
 	timeMs: number;
-	player: Point & { carrying: number; hurtMs: number };
+	player: Point & { carrying: number; hurtMs: number; swingMs: number };
 	/** Where a tap wants the player to go; null while a key steers */
 	target: Point | null;
 	/** Direction held on the keyboard, -1, 0 or 1 on each axis */
@@ -122,7 +128,13 @@ export interface FoundryState {
 export function createFoundry(random: Random): FoundryState {
 	const state: FoundryState = {
 		timeMs: 0,
-		player: { x: (LAB.x0 + LAB.x1 + 1) / 2, y: (LAB.y0 + LAB.y1 + 1) / 2, carrying: 0, hurtMs: 0 },
+		player: {
+			x: (LAB.x0 + LAB.x1 + 1) / 2,
+			y: (LAB.y0 + LAB.y1 + 1) / 2,
+			carrying: 0,
+			hurtMs: 0,
+			swingMs: 0
+		},
 		target: null,
 		input: { x: 0, y: 0 },
 		crates: [],
@@ -154,9 +166,7 @@ export function createFoundry(random: Random): FoundryState {
 }
 
 export function insideLab(point: Point): boolean {
-	return (
-		point.x >= LAB.x0 && point.x <= LAB.x1 + 1 && point.y >= LAB.y0 && point.y <= LAB.y1 + 1
-	);
+	return point.x >= LAB.x0 && point.x <= LAB.x1 + 1 && point.y >= LAB.y0 && point.y <= LAB.y1 + 1;
 }
 
 export function tileOf(point: Point): Point {
@@ -277,6 +287,38 @@ export function enemyHp(wave: number): number {
 	return ENEMY_BASE_HP + (wave - 1) * ENEMY_HP_PER_WAVE;
 }
 
+/**
+ * The player swings at the closest saboteur within reach. Returns the same state when the swing
+ * is cooling down or nobody is close enough.
+ */
+export function attack(state: FoundryState): FoundryState {
+	if (state.status !== 'playing' || state.player.swingMs > 0) return state;
+	let target: Enemy | null = null;
+	let best = MELEE_RANGE;
+	for (const enemy of state.enemies) {
+		const distance = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
+		if (distance <= best) {
+			best = distance;
+			target = enemy;
+		}
+	}
+	if (!target)
+		return { ...state, player: { ...state.player, swingMs: 120 }, events: [{ kind: 'miss' }] };
+	const hit = { ...target, hp: target.hp - MELEE_DAMAGE };
+	const enemies =
+		hit.hp > 0
+			? state.enemies.map((enemy) => (enemy.id === hit.id ? hit : enemy))
+			: state.enemies.filter((enemy) => enemy.id !== hit.id);
+	return {
+		...state,
+		enemies,
+		kills: hit.hp > 0 ? state.kills : state.kills + 1,
+		score: hit.hp > 0 ? state.score : state.score + 20,
+		player: { ...state.player, swingMs: MELEE_COOLDOWN_MS },
+		events: [{ kind: 'swing', x: target.x, y: target.y }]
+	};
+}
+
 export function tick(state: FoundryState, dtMs: number, random: Random): FoundryState {
 	if (state.status !== 'playing') return state;
 	const dt = dtMs / 1000;
@@ -284,7 +326,11 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		...state,
 		timeMs: state.timeMs + dtMs,
 		events: [],
-		player: { ...state.player, hurtMs: Math.max(0, state.player.hurtMs - dtMs) },
+		player: {
+			...state.player,
+			hurtMs: Math.max(0, state.player.hurtMs - dtMs),
+			swingMs: Math.max(0, state.player.swingMs - dtMs)
+		},
 		buildings: state.buildings.map((building) => ({ ...building })),
 		enemies: state.enemies.map((enemy) => ({ ...enemy }))
 	};
@@ -293,21 +339,9 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 	if (s.input.x !== 0 || s.input.y !== 0) {
 		const step = PLAYER_SPEED * dt;
 		const length = Math.hypot(s.input.x, s.input.y) || 1;
-		const moved = moveAxis(
-			s,
-			(s.input.x / length) * step,
-			'x',
-			PLAYER_RADIUS,
-			true
-		);
+		const moved = moveAxis(s, (s.input.x / length) * step, 'x', PLAYER_RADIUS, true);
 		s = { ...s, player: { ...s.player, ...moved } };
-		const movedY = moveAxis(
-			s,
-			(s.input.y / length) * step,
-			'y',
-			PLAYER_RADIUS,
-			true
-		);
+		const movedY = moveAxis(s, (s.input.y / length) * step, 'y', PLAYER_RADIUS, true);
 		s = { ...s, player: { ...s.player, ...movedY } };
 	} else if (s.target) {
 		const dx = s.target.x - s.player.x;
@@ -387,10 +421,7 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 				y: edge === 2 ? 0.5 : edge === 3 ? SIZE - 0.5 : along + 0.5
 			};
 			const hp = enemyHp(s.wave);
-			s.enemies = [
-				...s.enemies,
-				{ id: s.nextId++, ...at, hp, maxHp: hp, attacking: null }
-			];
+			s.enemies = [...s.enemies, { id: s.nextId++, ...at, hp, maxHp: hp, attacking: null }];
 			s.waveLeft -= 1;
 			s.nextSpawnMs = SPAWN_INTERVAL_MS;
 		}
@@ -407,8 +438,7 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		const next = { x: enemy.x + (dx / distance) * step, y: enemy.y + (dy / distance) * step };
 		const blocker = s.buildings.find(
 			(building) =>
-				Math.abs(building.x + 0.5 - next.x) < 0.6 &&
-				Math.abs(building.y + 0.5 - next.y) < 0.6
+				Math.abs(building.x + 0.5 - next.x) < 0.6 && Math.abs(building.y + 0.5 - next.y) < 0.6
 		);
 		if (blocker) {
 			enemy.attacking = blocker.id;

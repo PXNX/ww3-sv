@@ -5027,7 +5027,7 @@
 	"agifoundry_build_turret": "Turret",
 	"agifoundry_build_datacenter": "Datacenter",
 	"agifoundry_place_hint": "Tap a free tile to build it.",
-	"agifoundry_controls_hint": "Tap to walk, or use WASD/arrows. Deliver GPUs at the lab.",
+	"agifoundry_controls_hint": "Tap to walk, or use WASD/arrows. Tap a saboteur or press Space to swing. Deliver GPUs at the lab.",
 	"agifoundry_gameover_title": "The lab is overrun",
 	"agifoundry_stat_agi": "AGI level",
 	"agifoundry_stat_wave": "Wave",
@@ -5156,5 +5156,7 @@
 	"admin_time": "Time",
 	"admin_users": "Users",
 	"admin_daily_play": "Daily play (last 30d)",
-	"blocks_perfect_clear": "Perfect clear!"
+	"blocks_perfect_clear": "Perfect clear!",
+	"agifoundry_agi_level": "AGI level {level}!",
+	"agifoundry_agi_continue": "Keep building"
 }

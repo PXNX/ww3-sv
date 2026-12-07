@@ -5027,7 +5027,7 @@
 	"agifoundry_build_turret": "برج",
 	"agifoundry_build_datacenter": "مركز بيانات",
 	"agifoundry_place_hint": "اضغط خلية فارغة لبناءها.",
-	"agifoundry_controls_hint": "اضغط للمشي أو استخدم WASD/الأسهم. سلّم GPU في المختبر.",
+	"agifoundry_controls_hint": "اضغط للمشي أو استخدم WASD/الأسهم. اضغط على مخرب أو زر المسافة للضرب. سلّم GPU في المختبر.",
 	"agifoundry_gameover_title": "اقتُحم المختبر",
 	"agifoundry_stat_agi": "مستوى AGI",
 	"agifoundry_stat_wave": "الموجة",
@@ -5156,5 +5156,7 @@
 	"admin_time": "الوقت",
 	"admin_users": "المستخدمون",
 	"admin_daily_play": "اللعب اليومي (آخر 30 يومًا)",
-	"blocks_perfect_clear": "مسح مثالي!"
+	"blocks_perfect_clear": "مسح مثالي!",
+	"agifoundry_agi_level": "مستوى AGI {level}!",
+	"agifoundry_agi_continue": "واصل البناء"
 }
