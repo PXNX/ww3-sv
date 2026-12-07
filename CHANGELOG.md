@@ -110,6 +110,10 @@ Massed armies and a calmer start page
 
 - A new Pfand return machine: catch the deposit bottles in the cart
 
+#### fury
+
+- A moment of slow motion when a dome breaks or several pieces collapse at once
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo
