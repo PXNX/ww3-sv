@@ -13,7 +13,12 @@ import {
 
 describe('hackers profile', () => {
 	it('starts empty', () => {
-		expect(defaultProfile()).toEqual({ bank: 0, hardware: emptyHardware(), favorites: [] });
+		expect(defaultProfile()).toEqual({
+			bank: 0,
+			hardware: emptyHardware(),
+			botnet: { nodes: 0, data: 0 },
+			favorites: []
+		});
 	});
 
 	it('banks what a run earned and ignores nothing to bank', () => {
