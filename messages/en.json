@@ -5161,5 +5161,18 @@
 	"agifoundry_agi_continue": "Keep building",
 	"agifoundry_wave_banner": "Wave {wave}!",
 	"tutorial_keys": "Keys",
-	"contest_board_title": "Today's contest"
+	"contest_board_title": "Today's contest",
+	"mode_dragonstack_name": "Dragon Container Stack",
+	"mode_dragonstack_description": "Swing the Shanghai gantry crane and stack containers straight.",
+	"dragonstack_containers": "Containers {done}/{target}",
+	"dragonstack_streak": "Streak x{count}",
+	"dragonstack_tries": "Tries left: {count}",
+	"dragonstack_release": "Release the container",
+	"dragonstack_field_label": "Container stack and gantry crane",
+	"dragonstack_perfect": "Perfect!",
+	"dragonstack_won": "Shift complete!",
+	"dragonstack_lost": "Crane shut down",
+	"dragonstack_result": "Score {score}",
+	"dragonstack_restart": "New shift",
+	"dragonstack_hint": "Tap the yard or press Space when the container lines up."
 }

@@ -534,6 +534,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		requirement: { kind: 'game', modes: ['gpugrid'] }
 	},
 	{
+		id: 'play-dragonstack',
+		part: 'hairColor',
+		value: '#34495e',
+		// Playing dragonstack opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['dragonstack'] }
+	},
+	{
 		id: 'play-feedtuner',
 		part: 'hairColor',
 		value: '#27ae60',

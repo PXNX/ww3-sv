@@ -29,7 +29,8 @@ describe('mode leaders', () => {
 			'balloon',
 			'rareearth',
 			'modelhearing',
-			'firewall'
+			'firewall',
+			'dragonstack'
 		]);
 		expect(modesFeaturing('trump').map((mode) => mode.id)).toEqual([
 			'blocks',

@@ -5161,5 +5161,18 @@
 	"agifoundry_agi_continue": "ادامه بده",
 	"agifoundry_wave_banner": "موج {wave}!",
 	"tutorial_keys": "کلیدها",
-	"contest_board_title": "مسابقه امروز"
+	"contest_board_title": "مسابقه امروز",
+	"mode_dragonstack_name": "برج کانتینر اژدها",
+	"mode_dragonstack_description": "جرثقیل بندری شانگهای را تاب بده و کانتینرها را صاف روی هم بچین.",
+	"dragonstack_containers": "کانتینرها {done}/{target}",
+	"dragonstack_streak": "زنجیره ×{count}",
+	"dragonstack_tries": "تلاش‌های باقی‌مانده: {count}",
+	"dragonstack_release": "رها کردن کانتینر",
+	"dragonstack_field_label": "برج کانتینر و جرثقیل بندری",
+	"dragonstack_perfect": "عالی!",
+	"dragonstack_won": "شیفت تمام شد!",
+	"dragonstack_lost": "جرثقیل متوقف شد",
+	"dragonstack_result": "امتیاز {score}",
+	"dragonstack_restart": "شیفت تازه",
+	"dragonstack_hint": "وقتی کانتینر جفت شد، روی محوطه بزن یا کلید فاصله را فشار بده."
 }

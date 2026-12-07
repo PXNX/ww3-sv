@@ -5161,5 +5161,18 @@
 	"agifoundry_agi_continue": "واصل البناء",
 	"agifoundry_wave_banner": "الموجة {wave}!",
 	"tutorial_keys": "المفاتيح",
-	"contest_board_title": "مسابقة اليوم"
+	"contest_board_title": "مسابقة اليوم",
+	"mode_dragonstack_name": "برج حاويات التنين",
+	"mode_dragonstack_description": "أرجح رافعة ميناء شنغهاي ورصّ الحاويات باستقامة.",
+	"dragonstack_containers": "الحاويات {done}/{target}",
+	"dragonstack_streak": "سلسلة ×{count}",
+	"dragonstack_tries": "المحاولات المتبقية: {count}",
+	"dragonstack_release": "أفلت الحاوية",
+	"dragonstack_field_label": "برج الحاويات والرافعة الجسرية",
+	"dragonstack_perfect": "ممتاز!",
+	"dragonstack_won": "انتهت الوردية!",
+	"dragonstack_lost": "توقفت الرافعة",
+	"dragonstack_result": "النقاط {score}",
+	"dragonstack_restart": "وردية جديدة",
+	"dragonstack_hint": "اضغط على الساحة أو مفتاح المسافة عندما تصطف الحاوية."
 }
