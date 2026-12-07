@@ -3,7 +3,7 @@
 	and clear full rows and columns. The game ends when none of the offered pieces fits.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { BlocksGame } from '#lib/stores/blocksGame.svelte.js';
 	import type { ObjectiveId } from '#lib/game/blocks/objectives.js';
@@ -93,6 +93,45 @@
 	} | null>(null);
 	let dragEndedAt = 0;
 
+	// A cosmetic spring on the dragged piece: a flick tips it the way it is pulled and it settles
+	// back, while the piece's actual position stays exactly under the pointer.
+	let wobble = $state(0);
+	let wobbleVelocity = 0;
+	let wobbleFrame = 0;
+	let wobbleLast = 0;
+
+	function settleWobble(now: number) {
+		const dt = Math.min(0.05, Math.max(0.001, (now - wobbleLast) / 1000));
+		wobbleLast = now;
+		wobbleVelocity += (-180 * wobble - 14 * wobbleVelocity) * dt;
+		wobble = clamp(wobble + wobbleVelocity * dt, -8, 8);
+		if (Math.abs(wobble) < 0.05 && Math.abs(wobbleVelocity) < 0.5) {
+			wobble = 0;
+			wobbleVelocity = 0;
+			wobbleFrame = 0;
+			return;
+		}
+		wobbleFrame = requestAnimationFrame(settleWobble);
+	}
+
+	function kickWobble(dx: number) {
+		if (reducedMotion) return;
+		wobbleVelocity = clamp(wobbleVelocity + dx * 6, -400, 400);
+		if (!wobbleFrame) {
+			wobbleLast = performance.now();
+			wobbleFrame = requestAnimationFrame(settleWobble);
+		}
+	}
+
+	function stopWobble() {
+		if (wobbleFrame) cancelAnimationFrame(wobbleFrame);
+		wobbleFrame = 0;
+		wobble = 0;
+		wobbleVelocity = 0;
+	}
+
+	onDestroy(stopWobble);
+
 	/** The board cell the dragged piece's top-left corner snaps to, or null when it is off the board */
 	function aimFor(current: NonNullable<typeof drag>) {
 		const board = gridRef?.metrics();
@@ -121,6 +160,7 @@
 		threshold: DRAG_THRESHOLD,
 		onStart: (session) => {
 			if (!pending) return;
+			stopWobble();
 			const { index, piece, cell, gap, grabX, grabY } = pending;
 			// Select without toggling: dragging a piece that was already tapped must keep it selected
 			if (game.selected !== index) game.select(index);
@@ -141,6 +181,7 @@
 		},
 		onMove: (session) => {
 			if (!drag) return;
+			kickWobble(session.position.x - drag.x);
 			drag = { ...drag, x: session.position.x, y: session.position.y };
 			aim = aimFor(drag);
 		},
@@ -160,6 +201,7 @@
 	});
 
 	function stopDrag() {
+		stopWobble();
 		drag = null;
 		aim = null;
 		dragEndedAt = performance.now();
@@ -458,6 +500,7 @@
 			data-playfield
 			class="blocks-drag-piece grid opacity-80 drop-shadow-[3px_5px_0_rgb(0_0_0_/_0.35)]"
 			style:transform-origin="{drag.grabX * 100}% {drag.grabY * 100}%"
+			style:rotate="{wobble}deg"
 			style:--pickup={drag.pickup}
 			style:gap="{drag.gap}px"
 			style:grid-template-columns="repeat({drag.piece.width}, {drag.cell}px)"
