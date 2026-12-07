@@ -5,7 +5,7 @@
 	has been collected, so the contest has a collection behind it instead of a single daily number.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname, RouteId } from '$app/types';
 	import { CONTEST_TIERS, type ContestTier } from '#lib/game/contest/config.js';
@@ -29,6 +29,19 @@
 	const account = telegram();
 
 	let now = $state(new Date());
+	// The contest board comes from the bot, so it needs a connection as well as a login
+	let online = $state(true);
+	onMount(() => {
+		online = navigator.onLine;
+		const up = () => (online = true);
+		const down = () => (online = false);
+		window.addEventListener('online', up);
+		window.addEventListener('offline', down);
+		return () => {
+			window.removeEventListener('online', up);
+			window.removeEventListener('offline', down);
+		};
+	});
 
 	// Same slow tick as the daily panel, so a card left open overnight rolls on to the new contest
 	$effect(() => {
@@ -55,6 +68,12 @@
 	const counts = $derived(medalCounts(careerState.profile.medals));
 	const totalMedals = $derived(careerState.profile.medals.length);
 	const earnedRank = $derived(tierRank(contest.tier));
+
+	// Read the ranked list once per contest game, when the player is logged in and online
+	$effect(() => {
+		if (!online || account.status !== 'verified') return;
+		void account.loadContestBoard(contest.mode);
+	});
 
 	const TIER_LABEL: Record<ContestTier, () => string> = {
 		bronze: m.contest_tier_bronze,
@@ -110,6 +129,13 @@
 
 		{#if account.inTelegram && account.groupBoard && account.groupBoardStatus === 'ready' && contest.mode === (account.groupGame?.mode ?? '')}
 			<GroupLeaderboard rows={account.groupBoard} status={account.groupBoardStatus} />
+		{:else if online && account.status === 'verified'}
+			<GroupLeaderboard
+				rows={account.contestBoard}
+				status={account.contestBoardStatus}
+				overtaken={account.contestOvertaken}
+				title={m.contest_board_title()}
+			/>
 		{/if}
 
 		{#if gameHref}

@@ -5160,5 +5160,6 @@
 	"agifoundry_agi_level": "مستوى AGI {level}!",
 	"agifoundry_agi_continue": "واصل البناء",
 	"agifoundry_wave_banner": "الموجة {wave}!",
-	"tutorial_keys": "المفاتيح"
+	"tutorial_keys": "المفاتيح",
+	"contest_board_title": "مسابقة اليوم"
 }
