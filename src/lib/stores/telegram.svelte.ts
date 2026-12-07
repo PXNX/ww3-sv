@@ -12,6 +12,7 @@ import {
 	loadTelegram,
 	openInvoice,
 	parseMe,
+	postContestBoard,
 	postGroupScore,
 	requestWriteAccess,
 	toCallError,
@@ -117,6 +118,12 @@ class TelegramStore {
 	groupBoardStatus = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
 	/** The player the last reported run overtook in that chat, for the result sheet's animation */
 	groupOvertaken = $state<GroupOvertaken | null>(null);
+	/** The daily contest's board after the last read or reported run */
+	contestBoard = $state<GroupBoardRow[] | null>(null);
+	contestBoardStatus = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+	contestOvertaken = $state<GroupOvertaken | null>(null);
+	/** The contest game the loaded board belongs to, so it is not fetched twice */
+	#contestBoardGame = '';
 
 	#started = false;
 	/** The last streak report the bot accepted, so an unchanged streak is not sent again */
@@ -172,6 +179,36 @@ class TelegramStore {
 	 * the leaderboard the bot answers with for the result sheet. Other modes and plain launches send
 	 * nothing.
 	 */
+	/** Reads the contest board for a game, once per game */
+	async loadContestBoard(game: string): Promise<void> {
+		if (this.#contestBoardGame === game && this.contestBoardStatus !== 'failed') return;
+		this.#contestBoardGame = game;
+		this.contestBoardStatus = 'loading';
+		try {
+			const board = await postContestBoard(game);
+			this.contestBoard = board.rows;
+			this.contestOvertaken = null;
+			this.contestBoardStatus = 'ready';
+		} catch {
+			this.contestBoardStatus = 'failed';
+		}
+	}
+
+	/** Enters a finished run into the contest board and keeps the ranked list around the player */
+	async reportContestScore(game: string, score: number): Promise<void> {
+		this.#contestBoardGame = game;
+		this.contestBoardStatus = 'loading';
+		this.contestOvertaken = null;
+		try {
+			const board = await postContestBoard(game, score);
+			this.contestBoard = board.rows;
+			this.contestOvertaken = board.overtaken;
+			this.contestBoardStatus = 'ready';
+		} catch {
+			this.contestBoardStatus = 'failed';
+		}
+	}
+
 	async reportGroupScore(mode: string, score: number): Promise<void> {
 		const game = this.groupGame;
 		if (!game || game.mode !== mode || !Number.isFinite(score)) return;

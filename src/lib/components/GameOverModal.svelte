@@ -264,6 +264,13 @@
 		telemetry.track('game_end', { mode, outcome, score });
 		// Opened from a chat's game message: the run also counts on that chat's leaderboard
 		void untrack(() => account.reportGroupScore(mode, score));
+		// A run of today's contest game also enters the contest's ranked list
+		if (
+			untrack(() => careerState.profile.contest.mode) === mode &&
+			untrack(() => account.status) === 'verified'
+		) {
+			void untrack(() => account.reportContestScore(mode, score));
+		}
 		const careerMode = isCareerMode(mode) ? mode : null;
 		if (!careerMode) return;
 		previousBest = untrack(() => careerState.profile.modes[careerMode]?.best ?? null);
@@ -273,6 +280,7 @@
 	// A lost run close to the previous best is the one moment a revival is worth offering loudly:
 	// the advert line used to sit in the same corner and compete with it, so it now only appears
 	// after a win.
+	const isContestRun = $derived(careerState.profile.contest.mode === mode);
 	const nearBest = $derived(outcome === 'lost' && !isNewBest && isNearBest(score, previousBest));
 	const nearBestGap = $derived(previousBest === null ? 0 : Math.max(0, previousBest - score));
 
@@ -385,16 +393,17 @@
 				{/if}
 			</header>
 
-			{#if groupGame}
+			{#if groupGame || isContestRun}
 				{#if !online}
 					<p class="text-center text-sm font-bold opacity-70">{m.gameover_contest_offline()}</p>
 				{:else if account.status !== 'verified'}
 					<p class="text-center text-sm font-bold opacity-70">{m.gameover_contest_login()}</p>
 				{:else}
 					<GroupLeaderboard
-						rows={account.groupBoard}
-						status={account.groupBoardStatus}
-						overtaken={account.groupOvertaken}
+						rows={groupGame ? account.groupBoard : account.contestBoard}
+						status={groupGame ? account.groupBoardStatus : account.contestBoardStatus}
+						overtaken={groupGame ? account.groupOvertaken : account.contestOvertaken}
+						title={groupGame ? undefined : m.contest_board_title()}
 					/>
 				{/if}
 			{/if}

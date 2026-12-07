@@ -5160,5 +5160,6 @@
 	"agifoundry_agi_level": "AGI level {level}!",
 	"agifoundry_agi_continue": "Keep building",
 	"agifoundry_wave_banner": "Wave {wave}!",
-	"tutorial_keys": "Keys"
+	"tutorial_keys": "Keys",
+	"contest_board_title": "Today's contest"
 }

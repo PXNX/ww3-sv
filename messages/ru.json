@@ -5160,5 +5160,6 @@
 	"agifoundry_agi_level": "Уровень AGI {level}!",
 	"agifoundry_agi_continue": "Строить дальше",
 	"agifoundry_wave_banner": "Волна {wave}!",
-	"tutorial_keys": "Клавиши"
+	"tutorial_keys": "Клавиши",
+	"contest_board_title": "Сегодняшний конкурс"
 }
