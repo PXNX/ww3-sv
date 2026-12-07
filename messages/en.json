@@ -5201,5 +5201,18 @@
 	"straitmatch_won": "Board cleared!",
 	"straitmatch_result": "{moves} moves for {pairs} pairs",
 	"straitmatch_new_board": "New board",
-	"straitmatch_back_to_sizes": "Other sizes"
+	"straitmatch_back_to_sizes": "Other sizes",
+	"mode_tug_name": "Frontline Tug",
+	"mode_tug_description": "Pull the rope in time with the drum and push the frontline back.",
+	"tug_round": "Round {round}",
+	"tug_combo": "Combo x{count}",
+	"tug_beat": "{bpm} BPM",
+	"tug_pull": "Pull the rope",
+	"tug_grade_perfect": "On beat!",
+	"tug_grade_good": "Pull",
+	"tug_grade_weak": "Off beat",
+	"tug_over_title": "The line broke",
+	"tug_over_line": "{score} points, {round} rounds",
+	"tug_restart": "Pull again",
+	"tug_hint": "Tap the yard or press Space on the drum beat; a combo pulls harder."
 }

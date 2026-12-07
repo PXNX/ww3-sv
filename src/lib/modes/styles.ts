@@ -27,6 +27,7 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	dome: 'reaction',
 	leakpatrol: 'reaction',
 	dragonstack: 'reaction',
+	tug: 'reaction',
 	straitmatch: 'puzzle',
 
 	// Run, jump, steer and fly past what is in the way

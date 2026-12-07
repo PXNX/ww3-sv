@@ -5201,5 +5201,18 @@
 	"straitmatch_won": "Поле пройдено!",
 	"straitmatch_result": "{moves} ходів на {pairs} пар",
 	"straitmatch_new_board": "Нове поле",
-	"straitmatch_back_to_sizes": "Інші розміри"
+	"straitmatch_back_to_sizes": "Інші розміри",
+	"mode_tug_name": "Перетягування фронту",
+	"mode_tug_description": "Тягни линву в такт барабану й відсувай фронт назад.",
+	"tug_round": "Раунд {round}",
+	"tug_combo": "Комбо ×{count}",
+	"tug_beat": "{bpm} ударів/хв",
+	"tug_pull": "Тягнути линву",
+	"tug_grade_perfect": "У такт!",
+	"tug_grade_good": "Тягнеш",
+	"tug_grade_weak": "Поза тактом",
+	"tug_over_title": "Лінію прорвано",
+	"tug_over_line": "{score} очок, {round} раундів",
+	"tug_restart": "Тягнути ще",
+	"tug_hint": "Торкнись поля або натисни пробіл у такт барабана; комбо тягне сильніше."
 }

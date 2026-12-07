@@ -37,6 +37,7 @@ import IconSpellCheck from '~icons/lucide/spell-check';
 import IconLeaf from '~icons/lucide/leaf';
 import IconContainer from '~icons/lucide/container';
 import IconLayers from '~icons/lucide/layers';
+import IconTug from '~icons/lucide/arrow-left-right';
 import IconSwords from '~icons/lucide/swords';
 import IconRocket from '~icons/lucide/rocket';
 import IconShuffle from '~icons/lucide/shuffle';
@@ -110,7 +111,8 @@ export type ModeId =
 	| 'firewall'
 	| 'agifoundry'
 	| 'dragonstack'
-	| 'straitmatch';
+	| 'straitmatch'
+	| 'tug';
 
 interface ModeBase {
 	id: ModeId;
@@ -726,6 +728,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['khamenei', 'trump'],
 		name: m.mode_straitmatch_name,
 		description: m.mode_straitmatch_description
+	},
+	{
+		id: 'tug',
+		status: 'playable',
+		href: '/play/tug',
+		icon: IconTug,
+		tileClass: 'bg-flag-blue',
+		leaders: ['putin', 'zelensky'],
+		name: m.mode_tug_name,
+		description: m.mode_tug_description
 	}
 ];
 
