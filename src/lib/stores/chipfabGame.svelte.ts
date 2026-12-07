@@ -49,6 +49,7 @@ const CHEER_MS = 2800;
 const SULK_MS = 3500;
 const CUT_MS = 900;
 const FLASH_MS = 420;
+const LAND_MS = 420;
 /** Shortest time between two plays of a frequent sound */
 const SOUND_GAP_MS = 120;
 
@@ -251,6 +252,19 @@ export class ChipFabGame {
 						color: slabIndex,
 						ageMs: 0,
 						durationMs: CUT_MS * short
+					});
+				}
+				if (event.kind !== 'miss') {
+					const landed = this.state.stacker.layers[index];
+					this.effects.push({
+						kind: 'land',
+						index,
+						left: landed.left,
+						width: landed.width,
+						perfect: event.kind === 'perfect',
+						gold: event.gold,
+						ageMs: 0,
+						durationMs: LAND_MS * short
 					});
 				}
 				if (event.kind === 'perfect') {
