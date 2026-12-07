@@ -7,9 +7,9 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
-	import { unseenReleases } from '#lib/changelog.js';
-	import { lastSeenVersion, markVersionSeen } from '#lib/changelogSeen.js';
-	import { releases } from '#lib/releases.js';
+	import { unseenDays, utcDay } from '#lib/changelog.js';
+	import { lastSeenDay, markDaySeen } from '#lib/changelogSeen.js';
+	import { days } from '#lib/releases.js';
 	import { changelogSheet } from '#lib/stores/changelog.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import ChangelogList from './ChangelogList.svelte';
@@ -21,16 +21,16 @@
 	onMount(() => {
 		// A game opened from a group chat is a quick round in Telegram's game browser, not a visit
 		if (telegram().groupGame) return;
-		const lastSeen = lastSeenVersion();
-		if (lastSeen && unseenReleases(releases, lastSeen).length) changelogSheet.show();
+		const lastSeen = lastSeenDay();
+		if (lastSeen && unseenDays(days, lastSeen).length) changelogSheet.show();
 	});
 
-	// Read the badges before the newest release counts as seen, so they last for this visit.
+	// Read the badges before the newest day counts as seen, so they last for this visit.
 	$effect(() => {
 		if (!changelogSheet.open) return;
-		unseen = new Set(unseenReleases(releases, lastSeenVersion()).map((release) => release.version));
-		const newest = releases[0];
-		if (newest) markVersionSeen(newest.version);
+		unseen = new Set(unseenDays(days, lastSeenDay()).map((day) => day.date));
+		const newest = days[0];
+		if (newest) markDaySeen(newest.date);
 	});
 
 	$effect(() => {
@@ -55,7 +55,6 @@
 				<h2 id="whats-new-title" class="font-display text-3xl leading-tight font-bold">
 					{m.changelog_title()}
 				</h2>
-				<p class="text-xs font-bold opacity-60" dir="ltr">v{__APP_VERSION__}</p>
 			</div>
 			<button
 				type="button"
@@ -67,7 +66,7 @@
 			</button>
 		</div>
 
-		<ChangelogList {releases} {unseen} current={__APP_VERSION__} />
+		<ChangelogList {days} {unseen} today={utcDay()} />
 
 		<a href={resolve('/changelog')} class="btn-chunky self-start px-3 py-1.5 text-sm">
 			{m.changelog_all()}

@@ -8,14 +8,15 @@
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { APP_NAME } from '#lib/config.js';
-	import { markVersionSeen } from '#lib/changelogSeen.js';
-	import { releases } from '#lib/releases.js';
+	import { utcDay } from '#lib/changelog.js';
+	import { markDaySeen } from '#lib/changelogSeen.js';
+	import { days } from '#lib/releases.js';
 	import ChangelogList from '#lib/components/ChangelogList.svelte';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
 
 	onMount(() => {
-		const newest = releases[0];
-		if (newest) markVersionSeen(newest.version);
+		const newest = days[0];
+		if (newest) markDaySeen(newest.date);
 	});
 </script>
 
@@ -41,9 +42,9 @@
 
 	<p class="leading-relaxed">{m.changelog_intro()}</p>
 
-	<ChangelogList {releases} current={__APP_VERSION__} />
+	<ChangelogList {days} today={utcDay()} />
 
 	<p class="text-center text-xs font-semibold opacity-60">
-		{APP_NAME} v{__APP_VERSION__}
+		{APP_NAME}
 	</p>
 </main>
