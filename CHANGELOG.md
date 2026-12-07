@@ -66,6 +66,7 @@ Massed armies and a calmer start page
 #### chipfab
 
 - A cleaner HUD with stage pills, stat chips and a stage banner
+- Tint the field by stage and label it in the corner
 
 ### Fixed
 
