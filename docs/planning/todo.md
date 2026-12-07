@@ -72,7 +72,7 @@ France
 - [ ] Nuclear Fuel Rod Juggler
 - [ ] Wine & Cheese Diplomat: matching game
 - [ ] Fromage Chase: maze chaser with a surrender countdown
-- [ ] Maginot Breakout: brick breaker with a surrender timer
+- [x] Maginot Breakout: brick breaker with a surrender timer
 
 Generic
 

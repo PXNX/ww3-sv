@@ -118,6 +118,10 @@ Massed armies and a calmer start page
 
 - A new crude-blending terminal: trim two pumps to keep the mix in spec while the tank loads
 
+#### maginot
+
+- A new Maginot breakout: hold the line, break the wall and beat the surrender timer
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo
