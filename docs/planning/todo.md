@@ -216,7 +216,7 @@ The per-game depth ideas for the first 35 modes are in `improvements.md` §9.2, 
 ### 9.1 Shared kit first (it makes every later item cheaper)
 
 - [ ] **Juice helpers** in `src/lib/game/juice.ts` plus a `JuiceLayer.svelte`: screen shake with decay, hit-stop (freeze a few frames on a big hit), squash and stretch on landing or tapping, floating score numbers that pop and drift, particle bursts (sparks, smoke, confetti, splash) and a combo banner. One API for canvas and DOM games, all switched off under `prefers-reduced-motion`.
-- [ ] **Haptics** through one helper: Telegram `HapticFeedback` inside the Mini App, `navigator.vibrate` elsewhere, a setting to turn it off. Several stores call haptics directly today (grain, curling, sabotage, hackers, purrpentagram, gpsliar, slider, killswitch, recon, shuffle); move them onto the helper and add it to the older modes.
+- [x] **Haptics** through one helper: Telegram `HapticFeedback` inside the Mini App, `navigator.vibrate` elsewhere, a setting to turn it off. Every store already goes through `haptic()`; the manager now prefers Telegram's engine (iOS has no vibration API), and the settings page has the toggle.
 - [ ] **Shared physics wrapper** around `planck` (already a dependency for Fury): fixed time step, deterministic seed, sleep handling and a debug overlay, so other modes can use it without copying `furyWorld.ts`.
 - [ ] **Result sheet celebration**: stars that slam in one by one with a sound, a new-best ribbon, and coins that fly to the wallet counter. Today most modes just show the numbers.
 - [ ] **Sound ids** that many items below need: whoosh, thud, splash, crunch, combo up, star, coin, level up.

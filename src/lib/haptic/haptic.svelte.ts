@@ -3,6 +3,8 @@
  * Matches the pattern of soundManager.svelte.ts with localStore persistence.
  */
 import { localStore } from '#lib/services/storage.js';
+import { telegramHaptics } from '#lib/services/telegram.js';
+import { hapticCue } from './cue.js';
 
 const SETTINGS_KEY = 'haptic:settings';
 
@@ -24,20 +26,28 @@ class HapticManager {
 
 	/**
 	 * Provides vibration feedback with the given intensity (0 to 1).
-	 * Maps intensity to different vibration patterns:
-	 * - 0: no vibration
+	 * Inside the Telegram Mini App it uses Telegram's haptic engine, which also works on iOS;
+	 * elsewhere it falls back to the vibration API with patterns for the intensity:
+	 * - 0: no feedback
 	 * - 0-0.3: light tap (short vibration)
 	 * - 0.3-0.7: medium feedback (longer vibration)
 	 * - 0.7-1.0: strong feedback (longer vibration with pattern)
 	 */
 	play(intensity: number) {
-		if (!this.enabled || typeof window === 'undefined' || typeof navigator.vibrate !== 'function')
+		if (!this.enabled || typeof window === 'undefined') return;
+		const telegram = telegramHaptics();
+		if (telegram) {
+			const cue = hapticCue(intensity);
+			if (cue) telegram.impactOccurred?.(cue.style);
 			return;
-		const duration = Math.round(intensity * 200); // Max 200ms at full intensity
+		}
+		if (typeof navigator.vibrate !== 'function') return;
+		const level = Math.max(0, Math.min(1, intensity));
+		const duration = Math.round(level * 200); // Max 200ms at full intensity
 		// Use patterns for stronger feedback to add variation
-		if (intensity < 0.4) {
+		if (level < 0.4) {
 			navigator.vibrate(duration);
-		} else if (intensity < 0.8) {
+		} else if (level < 0.8) {
 			navigator.vibrate([duration * 0.6, 100, duration * 0.4]);
 		} else {
 			navigator.vibrate([duration * 0.5, 150, duration * 0.5]);

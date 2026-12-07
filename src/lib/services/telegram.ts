@@ -59,6 +59,11 @@ export interface TelegramWebApp {
 	DeviceOrientation?: TelegramMotion;
 	lockOrientation?: () => void;
 	unlockOrientation?: () => void;
+	HapticFeedback?: {
+		impactOccurred?: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void;
+		notificationOccurred?: (type: 'error' | 'success' | 'warning') => void;
+		selectionChanged?: () => void;
+	};
 }
 
 type TelegramWindow = Window & { Telegram?: { WebApp?: TelegramWebApp } };
@@ -72,6 +77,11 @@ export function isTelegramLaunch(hash: string): boolean {
 
 function webApp(): TelegramWebApp | undefined {
 	return typeof window === 'undefined' ? undefined : (window as TelegramWindow).Telegram?.WebApp;
+}
+
+/** Telegram's own haptic engine, when the Mini App provides one (iOS has no vibration API) */
+export function telegramHaptics(): TelegramWebApp['HapticFeedback'] | undefined {
+	return webApp()?.HapticFeedback;
 }
 
 let loading: Promise<TelegramWebApp | null> | null = null;
