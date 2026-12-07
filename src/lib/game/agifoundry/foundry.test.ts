@@ -131,7 +131,7 @@ describe('agi foundry', () => {
 	it('turrets shoot the nearest saboteur in range and count the kill', () => {
 		let state = quiet({
 			buildings: [{ id: 1, kind: 'turret', x: 4, y: 4, hp: 40, cooldownMs: 0 }],
-			enemies: [{ id: 2, x: 4.5, y: 6, hp: 8, maxHp: 8, attacking: null }]
+			enemies: [{ id: 2, kind: 'saboteur', x: 4.5, y: 6, hp: 8, maxHp: 8, attacking: null }]
 		});
 		state = tick(state, 100, r());
 		expect(state.enemies[0]!.hp).toBe(2);
@@ -144,7 +144,7 @@ describe('agi foundry', () => {
 	it('leaves enemies out of range alone', () => {
 		const state = quiet({
 			buildings: [{ id: 1, kind: 'turret', x: 0, y: 0, hp: 40, cooldownMs: 0 }],
-			enemies: [{ id: 2, x: 8.5, y: 8.5, hp: 8, maxHp: 8, attacking: null }]
+			enemies: [{ id: 2, kind: 'saboteur', x: 8.5, y: 8.5, hp: 8, maxHp: 8, attacking: null }]
 		});
 		const next = tick(state, 100, r());
 		expect(next.enemies[0]!.hp).toBe(8);
@@ -153,7 +153,7 @@ describe('agi foundry', () => {
 	it('saboteurs chew through a wall in their way', () => {
 		let state = quiet({
 			buildings: [{ id: 1, kind: 'wall', x: 4, y: 5, hp: 5, cooldownMs: 0 }],
-			enemies: [{ id: 2, x: 4.5, y: 4.0, hp: 100, maxHp: 100, attacking: null }]
+			enemies: [{ id: 2, kind: 'saboteur', x: 4.5, y: 4.0, hp: 100, maxHp: 100, attacking: null }]
 		});
 		for (let i = 0; i < 400; i++) state = tick(state, 16, r());
 		expect(state.buildings).toHaveLength(0);
@@ -165,7 +165,7 @@ describe('agi foundry', () => {
 			quiet({
 				gpu: 10,
 				integrity: 50,
-				enemies: [{ id: 2, x: 4.5, y: 8, hp: 100, maxHp: 100, attacking: null }]
+				enemies: [{ id: 2, kind: 'saboteur', x: 4.5, y: 8, hp: 100, maxHp: 100, attacking: null }]
 			}),
 			16,
 			r()
@@ -175,7 +175,7 @@ describe('agi foundry', () => {
 		const over = tick(
 			quiet({
 				integrity: 5,
-				enemies: [{ id: 2, x: 4.5, y: 8, hp: 100, maxHp: 100, attacking: null }]
+				enemies: [{ id: 2, kind: 'saboteur', x: 4.5, y: 8, hp: 100, maxHp: 100, attacking: null }]
 			}),
 			16,
 			r()
@@ -198,6 +198,7 @@ describe('agi foundry', () => {
 describe('the player swing', () => {
 	const saboteur = (id: number, x: number, y: number, hp = 20) => ({
 		id,
+		kind: 'saboteur' as const,
 		x,
 		y,
 		hp,

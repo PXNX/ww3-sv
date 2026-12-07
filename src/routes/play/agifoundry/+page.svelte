@@ -409,12 +409,14 @@
 				}
 			}
 
-			// Enemies: red saboteurs
+			// Enemies: saboteurs, fast runners and heavy brutes
 			for (const enemy of state.enemies) {
 				const ex = enemy.x * scale;
 				const ey = enemy.y * scale;
-				const size = scale * 0.34;
-				ctx.fillStyle = '#d94f4f';
+				const size =
+					scale * (enemy.kind === 'brute' ? 0.46 : enemy.kind === 'runner' ? 0.28 : 0.34);
+				ctx.fillStyle =
+					enemy.kind === 'brute' ? '#8a2f2f' : enemy.kind === 'runner' ? '#e0602f' : '#d94f4f';
 				roundRect(ctx, ex - size / 2, ey - size / 2, size, size, 4);
 				ctx.fill();
 				ctx.strokeStyle = '#3b0d0d';

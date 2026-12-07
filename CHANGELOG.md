@@ -27,6 +27,7 @@ Massed armies and a calmer start page
 
 - A new lab defence mode with GPUs, walls and AGI research
 - Swing at saboteurs and celebrate every AGI level
+- Runners and brutes join the waves
 
 #### raid
 
