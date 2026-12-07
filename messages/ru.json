@@ -5225,5 +5225,20 @@
 	"pfand_over_title": "Автомат заклинило",
 	"pfand_over_line": "Ты вернул {cents} ¢ залога",
 	"pfand_restart": "Новый раунд",
-	"pfand_hint": "Двигай тележку под бутылки; стекло и ящики стоят дороже."
+	"pfand_hint": "Двигай тележку под бутылки; стекло и ящики стоят дороже.",
+	"mode_blend_name": "Смесь тяжёлой нефти",
+	"mode_blend_description": "Держи смесь нефти и разбавителя в пределах спецификации, пока грузится цистерна.",
+	"blend_quality": "Смесь {value}°",
+	"blend_target": "Цель {target}°",
+	"blend_tanks": "Цистерны {tanks}",
+	"blend_crude": "Нефть",
+	"blend_diluent": "Разбавитель",
+	"blend_heavy": "Тяжёлая",
+	"blend_light": "Лёгкая",
+	"blend_tank_label": "Цистерна",
+	"blend_patience_label": "Терпение",
+	"blend_over_title": "Контракт отменён",
+	"blend_over_line": "{score} очков, {tanks} цистерн загружено",
+	"blend_restart": "Новый контракт",
+	"blend_hint": "Держи стрелку в жёлтой полосе; вверх/вниз - нефть, влево/вправо - разбавитель."
 }

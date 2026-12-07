@@ -114,6 +114,10 @@ Massed armies and a calmer start page
 
 - A moment of slow motion when a dome breaks or several pieces collapse at once
 
+#### blend
+
+- A new crude-blending terminal: trim two pumps to keep the mix in spec while the tank loads
+
 #### modifiers
 
 - A daily twist for arcade runs: rush hour, night fog, one crane or golden cargo

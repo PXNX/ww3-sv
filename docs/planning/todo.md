@@ -53,7 +53,7 @@ Iran / Israel / USA
 
 Venezuela
 
-- [ ] Heavy Crude Blend: mix crude and diluent to hit a quality target
+- [x] Heavy Crude Blend: mix crude and diluent to hit a quality target
 
 China
 

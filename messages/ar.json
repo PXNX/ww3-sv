@@ -5225,5 +5225,20 @@
 	"pfand_over_title": "تعطلت الآلة",
 	"pfand_over_line": "أعدت {cents} سنتاً من التأمين",
 	"pfand_restart": "جولة جديدة",
-	"pfand_hint": "حرّك العربة تحت القوارير؛ الزجاج والصناديق أكثر قيمة."
+	"pfand_hint": "حرّك العربة تحت القوارير؛ الزجاج والصناديق أكثر قيمة.",
+	"mode_blend_name": "مزج النفط الثقيل",
+	"mode_blend_description": "أبقِ مزيج النفط الخام والمخفف ضمن مواصفات العميل أثناء تعبئة الخزان.",
+	"blend_quality": "المزيج {value}°",
+	"blend_target": "الهدف {target}°",
+	"blend_tanks": "الخزانات {tanks}",
+	"blend_crude": "خام",
+	"blend_diluent": "مخفف",
+	"blend_heavy": "ثقيل",
+	"blend_light": "خفيف",
+	"blend_tank_label": "الخزان",
+	"blend_patience_label": "الصبر",
+	"blend_over_title": "أُلغي العقد",
+	"blend_over_line": "{score} نقطة، {tanks} خزان محمّل",
+	"blend_restart": "عقد جديد",
+	"blend_hint": "أبقِ المؤشر في الشريط الأصفر؛ أعلى/أسفل للنفط الخام ويسار/يمين للمخفف."
 }

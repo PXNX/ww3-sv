@@ -5225,5 +5225,20 @@
 	"pfand_over_title": "Автомат заклинило",
 	"pfand_over_line": "Ти повернув {cents} ¢ застави",
 	"pfand_restart": "Новий раунд",
-	"pfand_hint": "Рухай візок під пляшки; скло й ящики коштують більше."
+	"pfand_hint": "Рухай візок під пляшки; скло й ящики коштують більше.",
+	"mode_blend_name": "Суміш важкої нафти",
+	"mode_blend_description": "Тримай суміш нафти й розріджувача в межах специфікації, поки вантажиться цистерна.",
+	"blend_quality": "Суміш {value}°",
+	"blend_target": "Ціль {target}°",
+	"blend_tanks": "Цистерни {tanks}",
+	"blend_crude": "Нафта",
+	"blend_diluent": "Розріджувач",
+	"blend_heavy": "Важка",
+	"blend_light": "Легка",
+	"blend_tank_label": "Цистерна",
+	"blend_patience_label": "Терпіння",
+	"blend_over_title": "Контракт скасовано",
+	"blend_over_line": "{score} очок, {tanks} цистерн завантажено",
+	"blend_restart": "Новий контракт",
+	"blend_hint": "Тримай стрілку в жовтій смузі; вгору/вниз - нафта, вліво/вправо - розріджувач."
 }

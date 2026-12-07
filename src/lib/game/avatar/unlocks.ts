@@ -562,6 +562,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		requirement: { kind: 'game', modes: ['pfand'] }
 	},
 	{
+		id: 'play-blend',
+		part: 'face',
+		value: 'oval',
+		// Playing blend opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['blend'] }
+	},
+	{
 		id: 'play-feedtuner',
 		part: 'hairColor',
 		value: '#27ae60',
