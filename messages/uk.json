@@ -5216,5 +5216,14 @@
 	"tug_restart": "Тягнути ще",
 	"tug_hint": "Торкнись поля або натисни пробіл у такт барабана; комбо тягне сильніше.",
 	"dragonstack_shift_start": "Початок зміни!",
-	"blocks_ready": "Готовий?"
+	"blocks_ready": "Готовий?",
+	"mode_pfand_name": "Збір пфанду",
+	"mode_pfand_description": "Лови пляшки із заставою у візок і здавай їх.",
+	"pfand_score": "Пфанд {cents} ¢",
+	"pfand_caught": "Здано {count}",
+	"pfand_field_label": "Автомат приймання пляшок",
+	"pfand_over_title": "Автомат заклинило",
+	"pfand_over_line": "Ти повернув {cents} ¢ застави",
+	"pfand_restart": "Новий раунд",
+	"pfand_hint": "Рухай візок під пляшки; скло й ящики коштують більше."
 }

@@ -5216,5 +5216,14 @@
 	"tug_restart": "Pull again",
 	"tug_hint": "Tap the yard or press Space on the drum beat; a combo pulls harder.",
 	"dragonstack_shift_start": "Shift start!",
-	"blocks_ready": "Ready?"
+	"blocks_ready": "Ready?",
+	"mode_pfand_name": "Pfand Pickup",
+	"mode_pfand_description": "Catch the deposit bottles in the cart and return them for their Pfand.",
+	"pfand_score": "Pfand {cents}¢",
+	"pfand_caught": "Returned {count}",
+	"pfand_field_label": "Bottle return machine",
+	"pfand_over_title": "The machine jammed",
+	"pfand_over_line": "You returned {cents}¢ of deposit",
+	"pfand_restart": "New round",
+	"pfand_hint": "Move the cart under the bottles; glass and crates are worth more."
 }

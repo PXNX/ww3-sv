@@ -5216,5 +5216,14 @@
 	"tug_restart": "Nochmal ziehen",
 	"tug_hint": "Tippe auf das Feld oder drücke Leertaste im Trommeltakt; eine Kombo zieht stärker.",
 	"dragonstack_shift_start": "Schichtbeginn!",
-	"blocks_ready": "Bereit?"
+	"blocks_ready": "Bereit?",
+	"mode_pfand_name": "Pfand-Sammler",
+	"mode_pfand_description": "Fang die Pfandflaschen im Wagen und gib sie zurück.",
+	"pfand_score": "Pfand {cents} ¢",
+	"pfand_caught": "Zurückgegeben {count}",
+	"pfand_field_label": "Leergutautomat",
+	"pfand_over_title": "Der Automat ist verstopft",
+	"pfand_over_line": "Du hast {cents} ¢ Pfand zurückgeholt",
+	"pfand_restart": "Neue Runde",
+	"pfand_hint": "Schieb den Wagen unter die Flaschen; Glas und Kisten bringen mehr."
 }

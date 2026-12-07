@@ -5216,5 +5216,14 @@
 	"tug_restart": "Тянуть ещё",
 	"tug_hint": "Коснись поля или нажми пробел в такт барабану; комбо тянет сильнее.",
 	"dragonstack_shift_start": "Начало смены!",
-	"blocks_ready": "Готов?"
+	"blocks_ready": "Готов?",
+	"mode_pfand_name": "Сбор пфанда",
+	"mode_pfand_description": "Лови бутылки с залогом в тележку и сдавай их.",
+	"pfand_score": "Пфанд {cents} ¢",
+	"pfand_caught": "Сдано {count}",
+	"pfand_field_label": "Автомат приёма бутылок",
+	"pfand_over_title": "Автомат заклинило",
+	"pfand_over_line": "Ты вернул {cents} ¢ залога",
+	"pfand_restart": "Новый раунд",
+	"pfand_hint": "Двигай тележку под бутылки; стекло и ящики стоят дороже."
 }
