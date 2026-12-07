@@ -103,7 +103,7 @@ function spawn(state: PfandState, random: Random): Bottle {
 	const spec = BOTTLE_SPECS[kind];
 	const radius = spec.radius;
 	return {
-		id: state.nextId,
+		id: state.nextId++,
 		kind,
 		x: radius + random() * (FIELD_WIDTH - radius * 2),
 		y: -radius,

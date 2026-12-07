@@ -188,3 +188,18 @@ describe('a whole run', () => {
 		}
 	});
 });
+
+describe('bottle ids', () => {
+	it('gives every bottle its own id, so the field can key them', () => {
+		const state = quiet();
+		for (let i = 0; i < 5; i++) {
+			state.nextSpawnMs = 1;
+			stepPfand(state, STEP, createRandom(i));
+			// Keep them in the machine instead of letting them fall out
+			for (const drop of state.bottles) drop.y = 0;
+		}
+		const ids = state.bottles.map((drop) => drop.id);
+		expect(ids).toHaveLength(5);
+		expect(new Set(ids).size).toBe(5);
+	});
+});
