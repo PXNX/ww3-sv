@@ -1,7 +1,7 @@
 # World War 3
 
 A satirical cartoon arcade and puzzle collection about oil, shipping, chips and geopolitics:
-**58 playable game modes** in one SvelteKit Progressive Web App, also shipped as a Telegram Mini
+**57 playable game modes** in one SvelteKit Progressive Web App, also shipped as a Telegram Mini
 App. Scores and settings stay in the browser's local storage; inside Telegram an optional cloud
 save mirrors progress to the bot's database. Local diagnostics never leave the device.
 
