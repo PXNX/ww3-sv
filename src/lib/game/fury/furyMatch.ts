@@ -11,6 +11,7 @@ import { FuryWorld } from './furyWorld';
 import { MIN_POWER, launchVelocity, type Aim } from './launch';
 import type { LevelData } from './levels/schema';
 import { calculateStars, finalScore, resolveTurn, unusedBirdBonus } from './rules';
+import { NO_SLOW_MOTION, startSlowMotion, stepSlowMotion, type SlowMotion } from './slowMotion';
 
 export type FuryPhase = 'aiming' | 'flying' | 'settling' | 'won' | 'failed';
 
@@ -27,6 +28,13 @@ export class FuryMatch {
 	squad: BirdKind[];
 	stepsInPhase = 0;
 	#restSteps = 0;
+	/** Half-speed window after a big hit, so a collapse can be watched */
+	#slow: SlowMotion = NO_SLOW_MOTION;
+
+	/** True while a big hit plays in slow motion */
+	get slow(): boolean {
+		return this.#slow.stepsLeft > 0;
+	}
 
 	constructor(level: LevelData, random: Random) {
 		this.level = level;
@@ -84,7 +92,16 @@ export class FuryMatch {
 
 	/** Advances one fixed step; the world keeps simulating after the result so debris can land */
 	step(): void {
+		const motion = stepSlowMotion(this.#slow);
+		this.#slow = motion.state;
+		// Half speed holds every other step back; the physics itself is unchanged
+		if (!motion.advance) return;
+		const domes = this.world.domesRemaining;
 		this.world.step();
+		this.#slow = startSlowMotion(
+			this.#slow,
+			this.world.domesRemaining < domes || this.world.collapse >= 2
+		);
 		this.stepsInPhase++;
 		if (this.isOver) return;
 

@@ -226,6 +226,8 @@ export class FuryWorld {
 	readonly physics: World;
 	readonly pieces: Piece[] = [];
 	readonly effects: Effect[] = [];
+	/** Pieces destroyed in the step just run, for the slow-motion trigger */
+	collapse = 0;
 	readonly blocksTotal: number;
 	readonly domesTotal: number;
 	blocksDestroyed = 0;
@@ -289,6 +291,7 @@ export class FuryWorld {
 	step(): void {
 		this.#damage.clear();
 		this.#strongestImpact = 0;
+		this.collapse = 0;
 		this.physics.step(STEP_SECONDS, VELOCITY_ITERATIONS, POSITION_ITERATIONS);
 		this.steps++;
 
@@ -687,6 +690,7 @@ export class FuryWorld {
 		const angle = piece.body.getAngle();
 		this.physics.destroyBody(piece.body);
 		piece.alive = false;
+		this.collapse += 1;
 
 		if (piece.kind === 'dome') {
 			this.domesDestroyed++;
