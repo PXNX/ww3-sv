@@ -1,0 +1,43 @@
+# Testing
+
+Vitest covers pure logic only: rules, stores, helpers and static checks. Tests are colocated with
+the code as `*.test.ts` (`vitest.config.ts` includes `src/**/*.test.ts`), run in a node environment
+with a 30 s per-test timeout for the heavy suites. `~icons/*` imports are stubbed.
+
+## Commands
+
+```sh
+bun --smol run test                      # everything (also compiles messages first)
+bun --smol x vitest run src/lib/game/merge   # one folder
+bun --smol x vitest run src/lib/stores/raidGame.test.ts
+bun run test:watch                       # watch mode
+```
+
+Use `--smol` and a `timeout` on this host: several always-on services share its memory, and a
+full suite can get large. Check `free -h` before a full run, and never run two full suites at
+once.
+
+## CI
+
+`.github/workflows/test.yml` runs `bun install --frozen-lockfile` and `bun run test` on every push
+to `main`, on every pull request and on demand. A red suite blocks nothing automatically, but
+pushing is only done when it is green.
+
+## Writing tests that do not go stale
+
+- Derive numbers from exported constants: `producerDef('tanker').baseCps`, `CARD_MS`,
+  `scareKindsAt(difficulty)`, `maxConcurrent(d)`, `BOAT_CAPACITY`. A test that hard-codes a
+  balance number breaks on every tuning pass.
+- Anything time-dependent takes a fixed clock: `now: () => fixed`, or `newProfile(new Date(...))`.
+  Otherwise the test fails when the day, season or DST rolls over.
+- A seeded `Random` makes a game replayable: `createRandom(seed)`.
+- Board helpers usually have a text form (`boardFromRows`, `parse(['1 1 .', …])`), which makes
+  failures readable.
+- When content grows (a new upgrade, achievement, building, level), the message-coverage test in
+  that game's test file will list the missing keys - add the messages rather than deleting the
+  check.
+
+## Static checks
+
+`bun --smol run check` runs `svelte-kit sync`, compiles messages and runs `svelte-check` over the
+whole project. `bun run lint` checks formatting (`bun fmt --check`) and ESLint.

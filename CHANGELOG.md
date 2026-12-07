@@ -6,6 +6,8 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-07
 
+Massed armies and a calmer start page
+
 ### New
 #### meatgrinder
 - Send real armies that grind against each other in massed combat

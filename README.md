@@ -1,20 +1,22 @@
 # World War 3
 
-A satirical cartoon puzzle and arcade collection about oil, shipping, and geopolitics, built as a
-SvelteKit Progressive Web App with 50 playable modes. Scores and settings stay in the browser's
-local storage; inside Telegram the optional cloud save mirrors progress to the bot's database in
-`bot/`. Diagnostics are recorded locally too and never leave the device.
+A satirical cartoon arcade and puzzle collection about oil, shipping, chips and geopolitics:
+**58 playable game modes** in one SvelteKit Progressive Web App, also shipped as a Telegram Mini
+App. Scores and settings stay in the browser's local storage; inside Telegram an optional cloud
+save mirrors progress to the bot's database. Local diagnostics never leave the device.
 
 ## Tech stack
 
-- SvelteKit with Svelte 5 runes, deployed with `@sveltejs/adapter-vercel`
-- Tailwind CSS and daisyUI (custom `ww3` theme)
-- unplugin-icons with the Fluent, Lucide, Fluent Emoji, and Circle Flags icon sets (bundled locally)
-- inlang Paraglide JS for English, German, Ukrainian, Russian, Persian, and Arabic (Persian and Arabic are right-to-left)
-- Vitest for pure logic unit tests
-- Planck for the shared rigid-body physics wrapper
-- Bun 1.4.4 as package manager and local runtime
-- Self-hosted Baloo 2 display font (SIL Open Font License) under `static/fonts/`
+- **SvelteKit 3** with **Svelte 5** runes, TypeScript, deployed with `@sveltejs/adapter-vercel`
+- **Tailwind CSS 4** and **daisyUI** with a custom `ww3` theme
+- **unplugin-icons** with the Lucide, Fluent, Fluent Emoji and Circle Flags sets (bundled locally)
+- **inlang Paraglide JS** for English, German, Ukrainian, Russian, Persian and Arabic
+  (Persian and Arabic are right-to-left)
+- **Vitest** for unit tests; **Playwright** for the smoke test
+- **planck** for the shared rigid-body physics wrapper
+- **Bun 1.4.4** as package manager and runtime
+- Self-hosted **Baloo 2** display font (SIL Open Font License) under `static/fonts/`
+- A **Rust** Telegram bot and Mini App API in `bot/` (tokio, axum, sqlx/PostgreSQL)
 
 ## Setup
 
@@ -23,108 +25,115 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-The development server runs on <http://localhost:3021>.
-
-## Deployment
-
-[`vercel.json`](vercel.json) holds the deploy configuration. Vercel installs with
-`bun install --frozen-lockfile` and builds with `bun run lint && bun run build`, so a deploy fails
-if formatting (`bun fmt --check`) or ESLint fails. `bun run lint` is the one command that runs both;
-use `bun fmt` to fix formatting and `bun lint --fix` for the linter's own fixes. The SvelteKit
-Vercel adapter (configured in `vite.config.ts`) builds the serverless function, so no extra output
-settings are needed here.
-
-Pushing to `main` deploys the web app automatically. Before pushing, run the same commands locally:
-
-```sh
-bun install --frozen-lockfile
-bun run lint
-bun run check
-bun run test
-bun run build
-```
-
-The Telegram bot in `bot/` is not deployed by Vercel; it runs as a container on the server.
+The development server runs on <http://localhost:3021> (fixed in `vite.config.ts` with
+`strictPort`, so a port clash fails loudly instead of drifting to another project's port).
 
 ## Scripts
 
 | Script                 | Purpose                                                           |
 | ---------------------- | ----------------------------------------------------------------- |
-| `bun run dev`          | Development server                                                |
-| `bun run check`        | Compiles the message files, then Svelte and TypeScript type check |
-| `bun run lint`         | `bun fmt --check` and ESLint                                      |
-| `bun run format`       | Formats all files with `bun fmt`                                  |
-| `bun run test`         | Vitest unit tests (single run)                                    |
+| `bun run dev`          | Development server on port 3021                                    |
+| `bun run check`        | Compiles messages, then type-checks Svelte and TypeScript          |
+| `bun run lint`         | `bun fmt --check` and ESLint                                       |
+| `bun run format`       | Formats all files with `bun fmt`                                   |
+| `bun run test`         | Vitest unit tests (single run)                                     |
 | `bun run test:watch`   | Vitest in watch mode                                              |
 | `bun run build`        | Production build using the Vercel adapter                         |
 | `bun run preview`      | Serves the production build locally                               |
-| `bun run i18n:compile` | Regenerates `src/lib/paraglide/` from `messages/`                 |
+| `bun run i18n:compile` | Regenerates `src/lib/paraglide/` from `messages/`                  |
 
-Before every commit, all of these must pass: `bun install --frozen-lockfile`, `bun run check`,
-`bun run lint`, `bun run test`, and `bun run build`.
+On a memory-constrained or shared machine run the heavy commands as
+`bun --smol run test` / `bun --smol run check` under a `timeout`.
+
+## Quality gates
+
+CI (`.github/workflows/test.yml`) runs the unit tests on every push and pull request. Locally,
+before pushing:
+
+```sh
+bun run lint
+bun --smol run check
+bun --smol run test
+bun run build
+```
+
+`vercel.json` builds with `bun fmt && bun lint && bun run build`, so a deploy also fails on
+formatting or lint errors. Use `bun fmt` to fix formatting and `bun lint --fix` for the linter's
+own fixes.
 
 ## Project layout
 
 ```
 messages/{en,de,fa,ar,uk,ru}.json  translatable strings (key parity is enforced by a unit test)
-project.inlang/settings.json      inlang project configuration
+project.inlang/settings.json       inlang project configuration
 src/lib/modes/registry.ts         single list of game modes; the start screen renders from it
 src/lib/game/                     per-mode rules plus the shared juice and physics helpers
-src/lib/services/telemetry.ts     local-only event log; /telemetry reads the same store
+src/lib/stores/                   reactive stores wrapping the rules, one per game
+src/lib/services/                 storage, highscores, telemetry, share, Telegram, rivals
 src/lib/theme/                    mascot, cameos, leaders and sprite configuration
-src/lib/styles/tokens.css         design tokens and font faces
+src/lib/styles/tokens.css          design tokens and font faces
 src/lib/styles/playful.css        sticker, button, banner and juice animations
 src/lib/components/               shared components (mode select, game shell, overlays)
-src/routes/+page.svelte           start screen
+src/routes/+page.svelte            start screen
 src/routes/play/<mode>/           one route per game mode
-bot/                              Telegram Mini App bot (Python, its own database)
+bot/                              Rust Telegram bot and Mini App API (see bot/README.md)
+services/botutil-rs/              shared Rust helpers for the bots
 brand/                            canonical logo sources and Telegram artwork
-docs/                             API contracts and planning documents
-scripts/                          generators for cards, OG images, brand and level data
+docs/                             API contracts, planning notes and docs/agents/ for contributors
+scripts/                          generators for cards, OG images, brand, levels, changelog
 static/cards/                     gameplay backgrounds for the mode cards (one per mode)
 static/og/                        link-preview images (one per mode)
 static/icons/                     PWA and touch icons rendered from brand/
 static/assets/mascot/             mascot artwork, one SVG per pose
 static/assets/cameos/             cameo portraits, one SVG per cameo id
 static/fonts/                     self-hosted font files and license
+e2e/                              Playwright smoke test
 ```
 
-Planning notes live in `docs/planning/` (`todo.md` is the short open-work list and `improvements.md`
-is the idea catalogue). API contracts for the Mini App are in `docs/`.
+## Changelog
 
-### Internationalization and right-to-left
+The history is kept as one section per UTC day in [`CHANGELOG.md`](CHANGELOG.md) - no version
+numbers. `bun scripts/changelog.ts "summary"` folds the day's `feat`/`fix` commits into today's
+section. The in-app "what's new" sheet and the public `/changelog` page read the same file.
 
-The locale is taken from local storage if the player picked one in the locale switcher, otherwise
-from the browser language, and falls back to English. Pages are rendered in the browser only
-(`ssr = false`, prerendered shells), because the locale is only known on the device. When Persian or Arabic
-is active, the document direction switches to right-to-left; playing fields must carry the
-`data-playfield` attribute so they always stay left-to-right.
+## Docs
 
-### Mascot artwork
+- [`docs/agents/`](docs/agents/README.md) - architecture, game modes, UI, i18n, testing and the
+  changelog, written for contributors and AI agents (start with [`AGENTS.md`](AGENTS.md))
+- [`docs/planning/`](docs/planning/) - open work and the idea catalogue
+- API contracts for the Mini App: [`docs/cloud-save-api.md`](docs/cloud-save-api.md),
+  [`docs/rivals-api.md`](docs/rivals-api.md), [`docs/squad-api.md`](docs/squad-api.md)
 
-Every pose and every cameo ships with an original SVG caricature. The generic placeholders
-(`_placeholder-mascot.svg`, `_placeholder.svg`) remain as fallbacks for a missing file. To replace
-a pose with the owner-supplied artwork, add the file to `static/assets/mascot/` and point the pose
-in `POSE_FILES` in `src/lib/theme/character.ts` at it; cameo portraits work the same way in
+## Deployment
+
+Pushing to `main` deploys the web app to Vercel automatically (`vercel.json` holds the settings).
+The Rust bot in `bot/` is not deployed by Vercel; it runs as a long-lived service with its own
+PostgreSQL database (see `bot/README.md`).
+
+## Internationalization and right-to-left
+
+The locale comes from local storage if the player picked one, otherwise from the browser language,
+falling back to English. Pages render in the browser only (`ssr = false`, prerendered shells),
+because the locale is only known on the device. Persian and Arabic switch the document to
+right-to-left; playing fields carry `data-playfield` so they always stay left-to-right.
+
+## Mascot artwork
+
+Every pose and cameo ships as an original SVG caricature. Placeholders remain as fallbacks for a
+missing file. To replace a pose, add the file to `static/assets/mascot/` and point `POSE_FILES` in
+`src/lib/theme/character.ts` at it; cameo portraits work the same way in
 `src/lib/theme/cameos.ts`.
 
-### Local diagnostics
+## Juice and physics
 
-`/telemetry` shows a bounded log of app opens, page and mode visits, results and dashboard actions.
-`src/lib/services/telemetry.ts` keeps it under its own localStorage key so it never joins the cloud
-save and nothing is sent over the network. Events are sanitized to small primitives: no free text,
-contact details or Telegram launch parameters. Export and clear are available on the dashboard.
-
-### Juice and physics
-
-`src/lib/game/juice.ts` holds the pure particle physics (gravity, drag, floor bounce), drifting score
-numbers and screen-shake decay; `juice.svelte.ts` is its reactive front end and `JuiceLayer.svelte`
-is mounted once in the root layout. Any mode can call `juice.burst()`, `juice.float()` or
-`juice.shake()` without its own effects code. `src/lib/game/physics.ts` wraps planck with a fixed
-time step, sleeping bodies and a debug draw for modes that need rigid bodies. Both respect
+`src/lib/game/juice.ts` holds the pure particle physics (gravity, drag, floor bounce), drifting
+score numbers and screen-shake decay; `juice.svelte.ts` is its reactive front end and
+`JuiceLayer.svelte` is mounted once in the root layout. Any mode can call `juice.burst()`,
+`juice.float()` or `juice.shake()` without its own effects code. `src/lib/game/physics.ts` wraps
+planck with a fixed time step, sleeping bodies and a debug draw. Both respect
 `prefers-reduced-motion`.
 
-### Generated artwork
+## Generated artwork
 
 The pictures under `static/cards/`, `static/og/` and `static/icons/` are generated, not hand-edited:
 
@@ -138,23 +147,9 @@ bun scripts/generate-og-images.ts
 `brand/README.md` for the rest of the Telegram artwork. Card captures hide the shared game shell so
 only gameplay shows in the background of a mode card.
 
-## Commit plan
+## Local diagnostics
 
-1. `chore: scaffold Chokepoint Chaos with start screen`
-2. `feat: add shared services and game-over cameo`
-3. `feat(blocks): add Block Puzzle mode`
-4. `feat(minefield): add Minefield mode`
-5. `feat(merge): add Merge Tankers mode`
-6. `feat(convoy): add Convoy Runner mode`
-7. `feat(shootdown): add Shahed Shootdown mode`
-8. `feat(pipeline): add Pipeline Panic mode`
-9. `feat(flamingo): add Flamingo Flight mode`
-10. `feat(fury): add Feathered Fury mode`
-11. `feat: add About page with artist credit and privacy notice`
-12. `feat: add consent management and Google H5 Games Ads on game over`
-13. `feat: add Progressive Web App support and generated icons`
-14. `chore: final polish, right-to-left review, and deployment configuration`
-
-Each step is a separate commit that leaves the repository in a working state. The ninth mode, 4D Chess
-(`feat(chess): add 4D Chess mode`), is a chess match against Putin with event cards; it was added after
-Feathered Fury.
+`/telemetry` shows a bounded log of app opens, page and mode visits, results and dashboard actions.
+`src/lib/services/telemetry.ts` keeps it under its own localStorage key, so it never joins the cloud
+save and nothing is sent over the network. Events are sanitized to small primitives: no free text,
+contact details or Telegram launch parameters. Export and clear are available on the dashboard.
