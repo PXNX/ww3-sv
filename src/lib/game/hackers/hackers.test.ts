@@ -422,7 +422,7 @@ describe('own hardware', () => {
 			creepMultiplier: 1,
 			siphonBonus: 0
 		});
-		const effects = hardwareEffects({ cpu: 2, ram: 3, gpu: 2 });
+		const effects = hardwareEffects({ cpu: 2, ram: 3, gpu: 2, cable: 0 });
 		expect(effects.minerMultiplier).toBeCloseTo(1.5);
 		expect(effects.creepMultiplier).toBeCloseTo(0.96 ** 3);
 		expect(effects.siphonBonus).toBeCloseTo(0.1);
@@ -437,7 +437,7 @@ describe('own hardware', () => {
 	});
 
 	it('makes the miner pay more with a better CPU', () => {
-		const hardware = { cpu: 2, ram: 0, gpu: 0 };
+		const hardware = { cpu: 2, ram: 0, gpu: 0, cable: 0 };
 		const state = createGame(createRandom(5), { hardware });
 		state.score = 100_000;
 		buyUpgrade(state, 'miner');
@@ -451,7 +451,7 @@ describe('own hardware', () => {
 
 	it('leaves more room before the trace fills with more RAM', () => {
 		const base = contractSpec(1).creep;
-		const state = createGame(createRandom(5), { hardware: { cpu: 0, ram: 2, gpu: 0 } });
+		const state = createGame(createRandom(5), { hardware: { cpu: 0, ram: 2, gpu: 0, cable: 0 } });
 		expect(state.contract.spec.creep.breach).toBeCloseTo(base.breach * 0.96 ** 2);
 		expect(state.contract.spec.creep.keylog).toBeCloseTo(base.keylog * 0.96 ** 2);
 		expect(state.contract.spec.creep.breaker).toBeCloseTo(base.breaker * 0.96 ** 2);
@@ -460,7 +460,7 @@ describe('own hardware', () => {
 	it('lets a better GPU take a bigger share of the wallet', () => {
 		const upgrades = { ...emptyUpgrades(), siphon: 1 };
 		const plain = siphonShare(upgrades);
-		const boosted = siphonShare(upgrades, { cpu: 0, ram: 0, gpu: 2 });
+		const boosted = siphonShare(upgrades, { cpu: 0, ram: 0, gpu: 2, cable: 0 });
 		expect(boosted).toBeCloseTo(plain + 0.1);
 	});
 });

@@ -2,7 +2,8 @@
 import type { PerkId, ProducerId } from './config.js';
 import type { ActiveContract } from './contracts.js';
 
-export type EventKind = 'spike' | 'sanctions' | 'pipeline' | 'protest';
+export type EventKind =
+	'spike' | 'sanctions' | 'pipeline' | 'protest' | 'strike' | 'leak' | 'bonus';
 
 /** What a player can answer to a crisis; 'timeout' is what happens when nobody answers */
 export type EventChoice = 'a' | 'b' | 'timeout';
@@ -93,4 +94,9 @@ export type EventOutcome =
 	| 'fine'
 	| 'leak'
 	| 'greenwashed'
-	| 'protest';
+	| 'protest'
+	| 'mitigated'
+	| 'hit'
+	| 'patched'
+	| 'leaked'
+	| 'critboost';

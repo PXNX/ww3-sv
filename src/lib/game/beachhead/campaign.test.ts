@@ -8,7 +8,6 @@ import {
 	MAX_BUNKER_LEVEL,
 	MAX_DOJO_LEVEL,
 	MAX_HQ_LEVEL,
-	MAX_PRODUCER_LEVEL,
 	MAX_RADAR_LEVEL,
 	MAX_TRAINING_LEVEL,
 	MAX_WAREHOUSE_LEVEL,
@@ -17,6 +16,7 @@ import {
 	roundPrice
 } from './config';
 import {
+	MAX_PRODUCER_LEVEL,
 	ACHIEVEMENTS,
 	BUILDING_KEYS,
 	HOME_PRODUCTION,
@@ -746,7 +746,7 @@ describe('troop training', () => {
 		const save = {
 			...base,
 			levels: { ...base.levels, training: MAX_TRAINING_LEVEL },
-			troops: { assault: 8, tank: 8, mortar: 8, drone: 8, medic: 8, hero: 8 }
+			troops: Object.fromEntries(Object.keys(TROOPS).map((kind) => [kind, 8])) as typeof base.troops
 		};
 		expect(troopUpgradeCost(save, 'assault')).toBeNull();
 		expect(canUpgradeTroop(save, 'tank')).toBe(false);

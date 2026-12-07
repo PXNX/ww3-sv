@@ -26,7 +26,11 @@
 		keylog: m.hackers_tool_keylog,
 		relays: m.hackers_tool_relays,
 		miner: m.hackers_tool_miner,
-		siphon: m.hackers_tool_siphon
+		siphon: m.hackers_tool_siphon,
+		bruteforce: m.hackers_tool_bruteforce,
+		worm: m.hackers_tool_worm,
+		rootkit: m.hackers_tool_rootkit,
+		backdoor: m.hackers_tool_backdoor
 	};
 
 	const daySeconds = SIPHON_DAY_MS / 1000;
@@ -55,6 +59,14 @@
 					pct: Math.round(siphonShare(game.upgrades, game.hardware) * 100),
 					seconds: daySeconds
 				});
+			case 'bruteforce':
+				return m.hackers_tool_bruteforce_effect();
+			case 'worm':
+				return m.hackers_tool_worm_effect();
+			case 'rootkit':
+				return m.hackers_tool_rootkit_effect();
+			case 'backdoor':
+				return m.hackers_tool_backdoor_effect();
 		}
 	}
 </script>

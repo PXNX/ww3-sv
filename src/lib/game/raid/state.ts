@@ -11,7 +11,7 @@
  * step returns events for sounds and effects.
  */
 import { m } from '#lib/paraglide/messages.js';
-import { pickWeighted, randomInt, type Random } from '#lib/game/random.js';
+import { pickWeighted, randomInt, type Random, createRandom } from '#lib/game/random.js';
 import { updateSandstorms, type Flung, type Tornado } from './sandstorm';
 import {
 	ARCHETYPE_CAP,
@@ -746,8 +746,16 @@ function createCampaign(map: RaidMap): CampaignState {
 					}
 				],
 				enemyGroups: [
-					{ x: cx - 120, y: y(0.83), enemies: [{ archetype: 'drone' }, { archetype: 'drone' }, { archetype: 'grunt' }] },
-					{ x: cx + 140, y: y(0.8), enemies: [{ archetype: 'drone' }, { archetype: 'fast' }, { archetype: 'grunt' }] }
+					{
+						x: cx - 120,
+						y: y(0.83),
+						enemies: [{ archetype: 'drone' }, { archetype: 'drone' }, { archetype: 'grunt' }]
+					},
+					{
+						x: cx + 140,
+						y: y(0.8),
+						enemies: [{ archetype: 'drone' }, { archetype: 'fast' }, { archetype: 'grunt' }]
+					}
 				]
 			},
 			{
@@ -758,9 +766,39 @@ function createCampaign(map: RaidMap): CampaignState {
 				doneDialog: m.story_convoy_right(),
 				reward: { xp: 100, gold: 75, scrap: 25 },
 				objectives: [
-					{ id: 'convoy-c1', kind: 'collect', x: cx - 220, y: y(0.68), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
-					{ id: 'convoy-c2', kind: 'collect', x: cx + 200, y: y(0.66), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
-					{ id: 'convoy-c3', kind: 'collect', x: cx, y: y(0.62), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' }
+					{
+						id: 'convoy-c1',
+						kind: 'collect',
+						x: cx - 220,
+						y: y(0.68),
+						radius: 36,
+						target: 1,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_collect'
+					},
+					{
+						id: 'convoy-c2',
+						kind: 'collect',
+						x: cx + 200,
+						y: y(0.66),
+						radius: 36,
+						target: 1,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_collect'
+					},
+					{
+						id: 'convoy-c3',
+						kind: 'collect',
+						x: cx,
+						y: y(0.62),
+						radius: 36,
+						target: 1,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_collect'
+					}
 				],
 				enemyGroups: [
 					{ x: cx - 180, y: y(0.68), enemies: [{ archetype: 'grunt' }, { archetype: 'ranged' }] },
@@ -775,11 +813,35 @@ function createCampaign(map: RaidMap): CampaignState {
 				doneDialog: m.story_ledger_right(),
 				reward: { xp: 110, gold: 80, scrap: 30 },
 				objectives: [
-					{ id: 'ledger-c1', kind: 'collect', x: cx - 180, y: y(0.52), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' },
-					{ id: 'ledger-c2', kind: 'collect', x: cx + 190, y: y(0.49), radius: 36, target: 1, progress: 0, done: false, label: 'raid_campaign_objective_collect' }
+					{
+						id: 'ledger-c1',
+						kind: 'collect',
+						x: cx - 180,
+						y: y(0.52),
+						radius: 36,
+						target: 1,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_collect'
+					},
+					{
+						id: 'ledger-c2',
+						kind: 'collect',
+						x: cx + 190,
+						y: y(0.49),
+						radius: 36,
+						target: 1,
+						progress: 0,
+						done: false,
+						label: 'raid_campaign_objective_collect'
+					}
 				],
 				enemyGroups: [
-					{ x: cx, y: y(0.53), enemies: [{ archetype: 'grunt' }, { archetype: 'grunt' }, { archetype: 'medic' }] },
+					{
+						x: cx,
+						y: y(0.53),
+						enemies: [{ archetype: 'grunt' }, { archetype: 'grunt' }, { archetype: 'medic' }]
+					},
 					{ x: cx + 160, y: y(0.5), enemies: [{ archetype: 'ranged' }, { archetype: 'fast' }] }
 				]
 			},
@@ -805,7 +867,11 @@ function createCampaign(map: RaidMap): CampaignState {
 				],
 				enemyGroups: [
 					{ x: cx - 160, y: y(0.39), enemies: [{ archetype: 'heavy' }, { archetype: 'grunt' }] },
-					{ x: cx + 150, y: y(0.36), enemies: [{ archetype: 'ranged' }, { archetype: 'ranged' }, { archetype: 'grunt' }] },
+					{
+						x: cx + 150,
+						y: y(0.36),
+						enemies: [{ archetype: 'ranged' }, { archetype: 'ranged' }, { archetype: 'grunt' }]
+					},
 					{ x: cx, y: y(0.34), enemies: [{ archetype: 'fast' }, { archetype: 'fast' }] }
 				]
 			},
@@ -830,7 +896,11 @@ function createCampaign(map: RaidMap): CampaignState {
 					}
 				],
 				enemyGroups: [
-					{ x: cx - 120, y: y(0.24), enemies: [{ archetype: 'drone' }, { archetype: 'drone' }, { archetype: 'grunt' }] },
+					{
+						x: cx - 120,
+						y: y(0.24),
+						enemies: [{ archetype: 'drone' }, { archetype: 'drone' }, { archetype: 'grunt' }]
+					},
 					{ x: cx + 130, y: y(0.21), enemies: [{ archetype: 'mortar' }, { archetype: 'grunt' }] }
 				]
 			},
@@ -856,8 +926,16 @@ function createCampaign(map: RaidMap): CampaignState {
 				],
 				enemyGroups: [
 					{ x: cx - 140, y: y(0.12), enemies: [{ archetype: 'heavy' }, { archetype: 'ranged' }] },
-					{ x: cx + 140, y: y(0.11), enemies: [{ archetype: 'heavy' }, { archetype: 'fast' }, { archetype: 'fast' }] },
-					{ x: cx, y: y(0.08), enemies: [{ archetype: 'pion' }, { archetype: 'grunt' }, { archetype: 'grunt' }] }
+					{
+						x: cx + 140,
+						y: y(0.11),
+						enemies: [{ archetype: 'heavy' }, { archetype: 'fast' }, { archetype: 'fast' }]
+					},
+					{
+						x: cx,
+						y: y(0.08),
+						enemies: [{ archetype: 'pion' }, { archetype: 'grunt' }, { archetype: 'grunt' }]
+					}
 				]
 			}
 		]
@@ -954,7 +1032,11 @@ export function createRaid(
 		spawnMs: 900,
 		// A defense brings its bosses with the checkpoint waves instead
 		nextBossMs:
-			mode === 'boss' ? BOSS_FIGHT_SPAWN_MS : mode === 'defense' || mode === 'campaign' ? Infinity : FIRST_BOSS_MS,
+			mode === 'boss'
+				? BOSS_FIGHT_SPAWN_MS
+				: mode === 'defense' || mode === 'campaign'
+					? Infinity
+					: FIRST_BOSS_MS,
 		revivesLeft: REVIVES_PER_RAID,
 		down: false,
 		over: false,
@@ -1489,7 +1571,10 @@ function activateCampaignMission(state: RaidState, random: Random) {
 	}
 }
 
-export function dismissCampaignDialog(state: RaidState, random: Random = createRandom(state.nextId * 9973)) {
+export function dismissCampaignDialog(
+	state: RaidState,
+	random: Random = createRandom(state.nextId * 9973)
+) {
 	const c = state.campaign;
 	if (!c?.dialog) return;
 	const wasDone = c.dialog.done === true;
@@ -1546,7 +1631,12 @@ function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
 		state.gold += mission.reward.gold;
 		state.scrap += mission.reward.scrap;
 		if (mission.doneDialog) {
-			c.dialog = { speaker: mission.speaker, title: mission.title, text: mission.doneDialog, done: true };
+			c.dialog = {
+				speaker: mission.speaker,
+				title: mission.title,
+				text: mission.doneDialog,
+				done: true
+			};
 		} else {
 			c.index += 1;
 			const next = currentCampaignMission(c);
@@ -2270,7 +2360,11 @@ function defeat(state: RaidState, enemy: Enemy, events: RaidEvent[]) {
 		const mission = state.campaign.missions[state.campaign.index];
 		if (mission) {
 			for (const obj of mission.objectives) {
-				if (obj.kind === 'clear' && !obj.done && Math.hypot(enemy.x - obj.x, enemy.y - obj.y) <= obj.radius) {
+				if (
+					obj.kind === 'clear' &&
+					!obj.done &&
+					Math.hypot(enemy.x - obj.x, enemy.y - obj.y) <= obj.radius
+				) {
 					obj.progress = Math.min(obj.target, obj.progress + 1);
 				}
 			}

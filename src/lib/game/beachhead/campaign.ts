@@ -1219,9 +1219,10 @@ export interface BoatLoad {
 }
 
 function packArmy(save: BeachheadSave): BoatLoad[] {
-	const remaining: Army = { ...save.army };
+	// The Azov commander is not part of the packed army: he always lands with the hero
+	const remaining: Record<Exclude<TroopKind, 'hero' | 'azov'>, number> = { ...save.army };
 	// Big units first, so a tank is never squeezed out by a crowd of assault soldiers
-	const order: Exclude<TroopKind, 'hero'>[] = [
+	const order: Exclude<TroopKind, 'hero' | 'azov'>[] = [
 		'tank',
 		'apc',
 		'artillery',

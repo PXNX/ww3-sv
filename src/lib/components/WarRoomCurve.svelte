@@ -44,7 +44,6 @@
 		preserveAspectRatio="none"
 		role="img"
 		aria-label={m.warroom_curve_title()}
-		dir="ltr"
 	>
 		<path
 			d={stability}

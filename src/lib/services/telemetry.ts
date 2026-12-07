@@ -121,7 +121,7 @@ export function createTelemetry(
 	let cached: Log | null | undefined;
 
 	function read(): Log {
-		if (cached !== undefined) return cached;
+		if (cached) return cached;
 		let loaded: Log | null = null;
 		try {
 			const raw = storage.getItem(TELEMETRY_KEY);

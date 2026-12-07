@@ -18,7 +18,7 @@
 	const mode = $derived(modeFromPath(page.url.pathname));
 
 	async function report() {
-		if (!account.loggedIn) return;
+		if (account.status !== 'verified') return;
 		const modes = playStats.modes().map((m) => ({
 			mode: m.mode,
 			sessions: m.sessions,
