@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
 	DATACENTER_COMPUTE,
+	MELEE_COOLDOWN_MS,
+	MELEE_DAMAGE,
 	agiCost,
+	attack,
 	build,
 	canBuild,
 	createFoundry,
@@ -48,7 +51,7 @@ describe('agi foundry', () => {
 
 	it('walks the player with the keyboard and stops at walls', () => {
 		const state = quiet({
-			player: { x: 4.5, y: 4.5, carrying: 0, hurtMs: 0 },
+			player: { x: 4.5, y: 4.5, carrying: 0, hurtMs: 0, swingMs: 0 },
 			buildings: [{ id: 1, kind: 'wall', x: 4, y: 3, hp: 60, cooldownMs: 0 }]
 		});
 		let moved = press(state, 0, -1);
@@ -62,7 +65,7 @@ describe('agi foundry', () => {
 	});
 
 	it('walks toward a tapped point and stops there', () => {
-		let state = quiet({ player: { x: 1.5, y: 1.5, carrying: 0, hurtMs: 0 } });
+		let state = quiet({ player: { x: 1.5, y: 1.5, carrying: 0, hurtMs: 0, swingMs: 0 } });
 		state = { ...state, target: { x: 5.5, y: 1.5 } };
 		for (let i = 0; i < 200; i++) state = tick(state, 16, r());
 		expect(state.player.x).toBeCloseTo(5.5, 1);
@@ -71,7 +74,7 @@ describe('agi foundry', () => {
 
 	it('picks up crates and banks them at the lab', () => {
 		let state = quiet({
-			player: { x: 2.5, y: 2.5, carrying: 0, hurtMs: 0 },
+			player: { x: 2.5, y: 2.5, carrying: 0, hurtMs: 0, swingMs: 0 },
 			crates: [{ id: 50, x: 2, y: 2 }]
 		});
 		state = tick(state, 16, r());
@@ -79,7 +82,10 @@ describe('agi foundry', () => {
 		expect(state.crates).toHaveLength(0);
 		const carrying = state.player.carrying;
 		const gpu = state.gpu;
-		state = { ...state, player: { ...state.player, x: (LAB.x0 + LAB.x1 + 1) / 2, y: (LAB.y0 + LAB.y1 + 1) / 2 } };
+		state = {
+			...state,
+			player: { ...state.player, x: (LAB.x0 + LAB.x1 + 1) / 2, y: (LAB.y0 + LAB.y1 + 1) / 2 }
+		};
 		state = tick(state, 16, r());
 		expect(state.player.carrying).toBe(0);
 		expect(state.gpu).toBe(gpu + carrying);
@@ -109,7 +115,12 @@ describe('agi foundry', () => {
 		});
 		state = tick(state, 1000, r());
 		expect(state.compute).toBeCloseTo(DATACENTER_COMPUTE, 6);
-		state = { ...state, compute: 100, agi: { level: 0, progress: agiCost(0) - 0.1 }, training: true };
+		state = {
+			...state,
+			compute: 100,
+			agi: { level: 0, progress: agiCost(0) - 0.1 },
+			training: true
+		};
 		state = toggleTraining(state); // was already true: this turns it off
 		state = toggleTraining(state); // ...and back on
 		state = tick(state, 1000, r());
@@ -181,5 +192,50 @@ describe('agi foundry', () => {
 		expect(state.enemies).toHaveLength(1);
 		expect(waveEnemies(5)).toBeGreaterThan(waveEnemies(1));
 		expect(enemyHp(5)).toBeGreaterThan(enemyHp(1));
+	});
+});
+
+describe('the player swing', () => {
+	const saboteur = (id: number, x: number, y: number, hp = 20) => ({
+		id,
+		x,
+		y,
+		hp,
+		maxHp: hp,
+		attacking: null
+	});
+
+	it('hits the nearest saboteur in reach and starts the cooldown', () => {
+		const state = quiet({
+			player: { x: 4.5, y: 4.5, carrying: 0, hurtMs: 0, swingMs: 0 },
+			enemies: [saboteur(1, 5.5, 4.5)]
+		});
+		const swung = attack(state);
+		expect(swung.enemies[0]!.hp).toBe(state.enemies[0]!.hp - MELEE_DAMAGE);
+		expect(swung.player.swingMs).toBe(MELEE_COOLDOWN_MS);
+		expect(swung.events[0]!.kind).toBe('swing');
+		// Cooling down: the next swing changes nothing
+		expect(attack(swung)).toBe(swung);
+	});
+
+	it('kills a weakened saboteur and scores it', () => {
+		const state = quiet({
+			player: { x: 4.5, y: 4.5, carrying: 0, hurtMs: 0, swingMs: 0 },
+			enemies: [saboteur(1, 4.8, 4.5, 3)]
+		});
+		const swung = attack(state);
+		expect(swung.enemies).toHaveLength(0);
+		expect(swung.kills).toBe(1);
+		expect(swung.score).toBeGreaterThan(0);
+	});
+
+	it('misses when nobody is close', () => {
+		const state = quiet({
+			player: { x: 0.5, y: 0.5, carrying: 0, hurtMs: 0, swingMs: 0 },
+			enemies: [saboteur(1, 7.5, 7.5)]
+		});
+		const swung = attack(state);
+		expect(swung.enemies[0]!.hp).toBe(20);
+		expect(swung.events[0]!.kind).toBe('miss');
 	});
 });

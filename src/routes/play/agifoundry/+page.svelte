@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import Confetti from '#lib/components/Confetti.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
@@ -12,6 +13,7 @@
 		COSTS,
 		LAB,
 		SIZE,
+		MELEE_RANGE,
 		agiCost,
 		type BuildKind,
 		type FoundryEvent
@@ -25,6 +27,7 @@
 	import IconPlay from '~icons/lucide/play';
 	import IconRotate from '~icons/lucide/rotate-ccw';
 	import IconServer from '~icons/lucide/server';
+	import IconSwords from '~icons/lucide/swords';
 	import IconShield from '~icons/lucide/shield';
 	import IconZap from '~icons/lucide/zap';
 	import { tutorialSteps } from './tutorial.js';
@@ -105,8 +108,18 @@
 	function sendKey(event: KeyboardEvent, down: boolean) {
 		if (game.status !== 'playing') return;
 		const key = event.key;
-		const dx = key === 'ArrowLeft' || key === 'a' || key === 'A' ? -1 : key === 'ArrowRight' || key === 'd' || key === 'D' ? 1 : 0;
-		const dy = key === 'ArrowUp' || key === 'w' || key === 'W' ? -1 : key === 'ArrowDown' || key === 's' || key === 'S' ? 1 : 0;
+		const dx =
+			key === 'ArrowLeft' || key === 'a' || key === 'A'
+				? -1
+				: key === 'ArrowRight' || key === 'd' || key === 'D'
+					? 1
+					: 0;
+		const dy =
+			key === 'ArrowUp' || key === 'w' || key === 'W'
+				? -1
+				: key === 'ArrowDown' || key === 's' || key === 'S'
+					? 1
+					: 0;
 		if (dx === 0 && dy === 0) {
 			if (down && key === 'Escape') buildKind = null;
 			return;
@@ -128,7 +141,7 @@
 		}
 		if (event.key === ' ') {
 			event.preventDefault();
-			game.toggleTraining();
+			game.attack();
 			return;
 		}
 		sendKey(event, true);
@@ -148,7 +161,20 @@
 			if (game.build(buildKind, Math.floor(x), Math.floor(y))) buildKind = null;
 			return;
 		}
-		// A tap on the lab walks you home; anywhere else walks you there
+		// A tap on a saboteur within reach swings at it; anywhere else walks you there
+		const state = game.state;
+		const nearest = state?.enemies
+			.map((enemy) => ({ enemy, distance: Math.hypot(enemy.x - x, enemy.y - y) }))
+			.filter(
+				({ enemy, distance }) =>
+					distance < 0.8 &&
+					Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y) <= MELEE_RANGE
+			)
+			.sort((a, b) => a.distance - b.distance)[0];
+		if (nearest) {
+			game.attack();
+			return;
+		}
 		game.pointAt(x, y);
 	}
 
@@ -173,13 +199,34 @@
 					}
 					break;
 				case 'collect':
-					floats.push({ x: game.state?.player.x ?? 4.5, y: (game.state?.player.y ?? 4.5) - 0.4, text: `+${event.amount}`, life: 700, max: 700, color: '#8ee06a' });
+					floats.push({
+						x: game.state?.player.x ?? 4.5,
+						y: (game.state?.player.y ?? 4.5) - 0.4,
+						text: `+${event.amount}`,
+						life: 700,
+						max: 700,
+						color: '#8ee06a'
+					});
 					break;
 				case 'deliver':
-					floats.push({ x: (LAB.x0 + LAB.x1 + 1) / 2, y: LAB.y0 - 0.3, text: `+${event.amount}`, life: 800, max: 800, color: '#f5c83a' });
+					floats.push({
+						x: (LAB.x0 + LAB.x1 + 1) / 2,
+						y: LAB.y0 - 0.3,
+						text: `+${event.amount}`,
+						life: 800,
+						max: 800,
+						color: '#f5c83a'
+					});
 					break;
 				case 'agi':
-					floats.push({ x: SIZE / 2, y: SIZE / 2, text: `AGI ${event.level}`, life: 1200, max: 1200, color: '#8ecae6' });
+					floats.push({
+						x: SIZE / 2,
+						y: SIZE / 2,
+						text: `AGI ${event.level}`,
+						life: 1200,
+						max: 1200,
+						color: '#8ecae6'
+					});
 					shakeMs = Math.max(shakeMs, 260);
 					break;
 				case 'hurt':
@@ -226,7 +273,7 @@
 			spark.life -= dt;
 			spark.x += (spark.vx * dt) / 1000;
 			spark.y += (spark.vy * dt) / 1000;
-			spark.vy += 6 * dt / 1000;
+			spark.vy += (6 * dt) / 1000;
 			return spark.life > 0;
 		});
 		floats = floats.filter((float) => {
@@ -239,7 +286,14 @@
 
 		const scale = cssW / SIZE;
 		const shake = shakeMs > 0 ? (shakeMs / 300) * 3 : 0;
-		ctx.setTransform(dpr, 0, 0, dpr, (Math.random() - 0.5) * shake * dpr, (Math.random() - 0.5) * shake * dpr);
+		ctx.setTransform(
+			dpr,
+			0,
+			0,
+			dpr,
+			(Math.random() - 0.5) * shake * dpr,
+			(Math.random() - 0.5) * shake * dpr
+		);
 		ctx.clearRect(-10, -10, cssW + 20, cssH + 20);
 
 		// The arena floor: warm sand with a soft checker so the grid reads without lines
@@ -330,8 +384,14 @@
 					ctx.stroke();
 					// blinking server lights
 					for (let i = 0; i < 3; i++) {
-						ctx.fillStyle = (Math.floor(now / 300) + i + building.id) % 3 === 0 ? '#a7f3d0' : '#1e3a8a';
-						ctx.fillRect(bx + scale * 0.25, by + scale * 0.25 + i * scale * 0.18, scale * 0.12, scale * 0.1);
+						ctx.fillStyle =
+							(Math.floor(now / 300) + i + building.id) % 3 === 0 ? '#a7f3d0' : '#1e3a8a';
+						ctx.fillRect(
+							bx + scale * 0.25,
+							by + scale * 0.25 + i * scale * 0.18,
+							scale * 0.12,
+							scale * 0.1
+						);
 					}
 				}
 				// damage crack
@@ -368,7 +428,12 @@
 				ctx.fillStyle = '#3b0d0d';
 				ctx.fillRect(ex - size / 2, ey - size * 1.05, size, 3);
 				ctx.fillStyle = '#f5c83a';
-				ctx.fillRect(ex - size / 2, ey - size * 1.05, size * Math.max(0, enemy.hp / enemy.maxHp), 3);
+				ctx.fillRect(
+					ex - size / 2,
+					ey - size * 1.05,
+					size * Math.max(0, enemy.hp / enemy.maxHp),
+					3
+				);
 			}
 
 			// The player: a yellow worker with a hard hat and what they carry
@@ -400,8 +465,27 @@
 				ctx.font = `bold ${Math.max(7, scale * 0.14)}px system-ui, sans-serif`;
 				ctx.fillText(String(state.player.carrying), px + ps * 0.75, py - ps * 0.55);
 			}
-			if (game.status === 'playing' && buildKind) {
-				// A soft ring on the tile under the pointer would need a hover position; the hint line says enough
+			// The swing: a quick hammer arc while the attack animation lasts
+			if (state.player.swingMs > 300) {
+				const px = state.player.x * scale;
+				const py = state.player.y * scale;
+				ctx.save();
+				ctx.strokeStyle = '#f5f1e6';
+				ctx.lineWidth = 3;
+				ctx.beginPath();
+				ctx.arc(px, py, scale * 0.55, -Math.PI / 2, Math.PI / 3);
+				ctx.stroke();
+				ctx.fillStyle = '#f5c83a';
+				ctx.beginPath();
+				ctx.arc(
+					px + Math.cos(Math.PI / 5) * scale * 0.55,
+					py + Math.sin(Math.PI / 5) * scale * 0.55,
+					5,
+					0,
+					Math.PI * 2
+				);
+				ctx.fill();
+				ctx.restore();
 			}
 		}
 
@@ -445,7 +529,14 @@
 		}
 	}
 
-	function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+	function roundRect(
+		ctx: CanvasRenderingContext2D,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		r: number
+	) {
 		ctx.beginPath();
 		ctx.moveTo(x + r, y);
 		ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -458,18 +549,43 @@
 
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} />
 
-<GameShell title={modeName} score={game.score} best={game.best} confirmLeave={running} onQuit={() => game.forfeit()}>
+<GameShell
+	title={modeName}
+	score={game.score}
+	best={game.best}
+	confirmLeave={running}
+	onQuit={() => game.forfeit()}
+>
 	{#snippet actions()}
-		<button type="button" class="btn-chunky px-2 py-1 text-sm sm:px-3" aria-label={m.agifoundry_help_button()} onclick={openHelp}>
+		<button
+			type="button"
+			class="btn-chunky px-2 py-1 text-sm sm:px-3"
+			aria-label={m.agifoundry_help_button()}
+			onclick={openHelp}
+		>
 			<IconBrain class="size-4" aria-hidden="true" />
 			<span class="hidden sm:inline">{m.agifoundry_help_button()}</span>
 		</button>
 		{#if running}
-			<button type="button" class="btn-chunky px-2 py-1 text-sm sm:px-3" aria-label={game.status === 'paused' ? m.game_resume() : m.game_pause()} onclick={() => game.togglePause()}>
-				{#if game.status === 'paused'}<IconPlay class="size-4" aria-hidden="true" /><span class="hidden sm:inline">{m.game_resume()}</span>{:else}<IconPause class="size-4" aria-hidden="true" /><span class="hidden sm:inline">{m.game_pause()}</span>{/if}
+			<button
+				type="button"
+				class="btn-chunky px-2 py-1 text-sm sm:px-3"
+				aria-label={game.status === 'paused' ? m.game_resume() : m.game_pause()}
+				onclick={() => game.togglePause()}
+			>
+				{#if game.status === 'paused'}<IconPlay class="size-4" aria-hidden="true" /><span
+						class="hidden sm:inline">{m.game_resume()}</span
+					>{:else}<IconPause class="size-4" aria-hidden="true" /><span class="hidden sm:inline"
+						>{m.game_pause()}</span
+					>{/if}
 			</button>
 		{/if}
-		<button type="button" class="btn-chunky px-2 py-1 text-sm sm:px-3" aria-label={m.agifoundry_new_game()} onclick={newGame}>
+		<button
+			type="button"
+			class="btn-chunky px-2 py-1 text-sm sm:px-3"
+			aria-label={m.agifoundry_new_game()}
+			onclick={newGame}
+		>
 			<IconRotate class="size-4" aria-hidden="true" />
 			<span class="hidden sm:inline">{m.agifoundry_new_game()}</span>
 		</button>
@@ -477,36 +593,112 @@
 
 	<div class="mx-auto flex w-full max-w-md flex-col gap-2">
 		{#if game.status === 'ready'}
-			<div class="flex flex-col items-center justify-center gap-4 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-8 text-center">
+			<div
+				class="flex flex-col items-center justify-center gap-4 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-8 text-center"
+			>
 				<h2 class="text-xl font-bold">{m.agifoundry_start_title()}</h2>
 				<p class="text-sm leading-relaxed opacity-80">{m.agifoundry_start_body()}</p>
-				<button type="button" class="btn-chunky bg-explosion-yellow px-6 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" onclick={newGame}>{m.agifoundry_start_button()}</button>
+				<button
+					type="button"
+					class="btn-chunky bg-explosion-yellow px-6 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					onclick={newGame}>{m.agifoundry_start_button()}</button
+				>
 			</div>
 		{:else}
 			<!-- The economy strip -->
-			<div class="flex w-full items-center justify-between gap-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-2 py-1 font-display text-xs font-bold shadow-[3px_3px_0_var(--color-ink)] sm:text-sm">
-				<span class="inline-flex items-center gap-1 text-tie-red"><IconZap class="size-4" aria-hidden="true" />{game.gpu}</span>
-				<span class="inline-flex items-center gap-1 text-flag-blue"><IconServer class="size-4" aria-hidden="true" />{game.compute < 10 ? game.compute.toFixed(1) : Math.floor(game.compute)}</span>
-				<span class="inline-flex items-center gap-1"><IconBrain class="size-4" aria-hidden="true" />AGI {game.agiLevel}</span>
-				<span class="inline-flex items-center gap-1 {game.wave > 0 ? 'text-tie-red' : ''}"><IconShield class="size-4" aria-hidden="true" />{game.integrity}</span>
+			<div
+				class="flex w-full items-center justify-between gap-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-2 py-1 font-display text-xs font-bold shadow-[3px_3px_0_var(--color-ink)] sm:text-sm"
+			>
+				<span class="inline-flex items-center gap-1 text-tie-red"
+					><IconZap class="size-4" aria-hidden="true" />{game.gpu}</span
+				>
+				<span class="inline-flex items-center gap-1 text-flag-blue"
+					><IconServer class="size-4" aria-hidden="true" />{game.compute < 10
+						? game.compute.toFixed(1)
+						: Math.floor(game.compute)}</span
+				>
+				<span class="inline-flex items-center gap-1"
+					><IconBrain class="size-4" aria-hidden="true" />AGI {game.agiLevel}</span
+				>
+				<span class="inline-flex items-center gap-1 tabular-nums" class:opacity-40={game.wave === 0}
+					><IconSwords class="size-4" aria-hidden="true" />{game.wave}</span
+				>
+				<span class="inline-flex items-center gap-1 {game.wave > 0 ? 'text-tie-red' : ''}"
+					><IconShield class="size-4" aria-hidden="true" />{game.integrity}</span
+				>
 			</div>
 
-			<div data-tutorial="field" class="relative overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)]" bind:this={wrap}>
-				<canvas bind:this={canvas} class="block aspect-square w-full touch-none" aria-label={modeName} onpointerdown={onCanvasPointer}></canvas>
+			<div
+				data-tutorial="field"
+				class="relative overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)]"
+				bind:this={wrap}
+			>
+				<canvas
+					bind:this={canvas}
+					class="block aspect-square w-full touch-none"
+					aria-label={modeName}
+					onpointerdown={onCanvasPointer}
+				></canvas>
 				{#if game.status === 'paused'}
-					<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/55 text-paper">
+					<div
+						class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/55 text-paper"
+					>
 						<p class="font-display text-2xl font-bold">{m.game_paused()}</p>
-						<button type="button" class="btn-chunky bg-explosion-yellow px-6 py-2 font-display font-bold text-ink" onclick={() => game.resume()}>{m.game_resume()}</button>
+						<button
+							type="button"
+							class="btn-chunky bg-explosion-yellow px-6 py-2 font-display font-bold text-ink"
+							onclick={() => game.resume()}>{m.game_resume()}</button
+						>
 					</div>
 				{/if}
 			</div>
 
+			{#if game.celebrating}
+				<div
+					class="absolute inset-0 z-20 flex items-center justify-center overflow-hidden p-4"
+					role="status"
+				>
+					<Confetti />
+					<div
+						class="sticker pop-in flex flex-col items-center gap-2 p-4 text-center"
+						style:--tilt="-2deg"
+					>
+						<span class="agi-badge">AGI</span>
+						<h2 class="text-2xl font-bold">{m.agifoundry_agi_level({ level: game.agiLevel })}</h2>
+						<button
+							type="button"
+							class="btn-chunky bg-explosion-yellow"
+							onclick={() => game.dismissCelebration()}
+						>
+							{m.agifoundry_agi_continue()}
+						</button>
+					</div>
+				</div>
+			{/if}
+
 			<!-- The AGI track: compute fills it while training -->
 			<div class="flex items-center gap-2">
-				<div class="h-4 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/15" role="meter" aria-label={m.agifoundry_agi()} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((game.agiProgress / agiCost(game.agiLevel)) * 100)}>
-					<div class="agi-fill h-full bg-flag-blue" style:width="{Math.round((game.agiProgress / agiCost(game.agiLevel)) * 100)}%"></div>
+				<div
+					class="h-4 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
+					role="meter"
+					aria-label={m.agifoundry_agi()}
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={Math.round((game.agiProgress / agiCost(game.agiLevel)) * 100)}
+				>
+					<div
+						class="agi-fill h-full bg-flag-blue"
+						style:width="{Math.round((game.agiProgress / agiCost(game.agiLevel)) * 100)}%"
+					></div>
 				</div>
-				<button type="button" class="btn-chunky px-3 py-1 text-sm" class:bg-explosion-yellow={game.training} class:train-on={game.training} disabled={game.status !== 'playing'} onclick={() => game.toggleTraining()}>
+				<button
+					type="button"
+					class="btn-chunky px-3 py-1 text-sm"
+					class:bg-explosion-yellow={game.training}
+					class:train-on={game.training}
+					disabled={game.status !== 'playing'}
+					onclick={() => game.toggleTraining()}
+				>
 					{game.training ? m.agifoundry_train_stop() : m.agifoundry_train()}
 				</button>
 			</div>
@@ -514,15 +706,21 @@
 			<!-- The build palette -->
 			<div class="grid grid-cols-3 gap-2">
 				{#each [{ kind: 'wall', icon: IconHammer }, { kind: 'turret', icon: IconShield }, { kind: 'datacenter', icon: IconServer }] as const as entry (entry.kind)}
-					<button type="button" class="btn-chunky flex flex-col items-center gap-0.5 px-2 py-1.5 text-xs" class:bg-explosion-yellow={buildKind === entry.kind} disabled={game.status !== 'playing' || game.gpu < COSTS[entry.kind]} onclick={() => pickBuild(entry.kind)}>
+					<button
+						type="button"
+						class="btn-chunky flex flex-col items-center gap-0.5 px-2 py-1.5 text-xs"
+						class:bg-explosion-yellow={buildKind === entry.kind}
+						disabled={game.status !== 'playing' || game.gpu < COSTS[entry.kind]}
+						onclick={() => pickBuild(entry.kind)}
+					>
 						<entry.icon class="size-4" aria-hidden="true" />
-						<span class="font-bold">{
-							entry.kind === 'wall'
+						<span class="font-bold"
+							>{entry.kind === 'wall'
 								? m.agifoundry_build_wall()
 								: entry.kind === 'turret'
 									? m.agifoundry_build_turret()
-									: m.agifoundry_build_datacenter()
-						}</span>
+									: m.agifoundry_build_datacenter()}</span
+						>
 						<span class="tabular-nums opacity-80">{COSTS[entry.kind]} GPU</span>
 					</button>
 				{/each}
@@ -538,19 +736,62 @@
 	</div>
 </GameShell>
 
-<GameOverModal open={game.status === 'over'} score={game.score} mode="agifoundry" modeName={modeName} isNewBest={game.isNewBest} title={m.agifoundry_gameover_title()} onRetry={() => game.start()}>
+<GameOverModal
+	open={game.status === 'over'}
+	score={game.score}
+	mode="agifoundry"
+	{modeName}
+	isNewBest={game.isNewBest}
+	title={m.agifoundry_gameover_title()}
+	onRetry={() => game.start()}
+>
 	<dl class="grid grid-cols-3 gap-2 text-sm">
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.agifoundry_stat_agi()}</dt><dd class="font-display text-2xl font-bold">{game.agiLevel}</dd></div>
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.agifoundry_stat_wave()}</dt><dd class="font-display text-2xl font-bold">{game.wave}</dd></div>
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2"><dt class="font-bold">{m.agifoundry_stat_integrity()}</dt><dd class="font-display text-2xl font-bold">{game.integrity}</dd></div>
+		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
+			<dt class="font-bold">{m.agifoundry_stat_agi()}</dt>
+			<dd class="font-display text-2xl font-bold">{game.agiLevel}</dd>
+		</div>
+		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
+			<dt class="font-bold">{m.agifoundry_stat_wave()}</dt>
+			<dd class="font-display text-2xl font-bold">{game.wave}</dd>
+		</div>
+		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
+			<dt class="font-bold">{m.agifoundry_stat_integrity()}</dt>
+			<dd class="font-display text-2xl font-bold">{game.integrity}</dd>
+		</div>
 	</dl>
 </GameOverModal>
 
-<InteractiveTutorial open={showTutorial} title={m.agifoundry_tutorial_title()} steps={tutorialSteps()} closeLabel={m.agifoundry_tutorial_close()} onclose={() => (showTutorial = false)} />
+<InteractiveTutorial
+	open={showTutorial}
+	title={m.agifoundry_tutorial_title()}
+	steps={tutorialSteps()}
+	closeLabel={m.agifoundry_tutorial_close()}
+	onclose={() => (showTutorial = false)}
+/>
 
 <style>
 	.agi-fill {
 		transition: width 180ms ease-out;
+	}
+	.agi-badge {
+		display: grid;
+		place-items: center;
+		width: 4.5rem;
+		height: 4.5rem;
+		border: 3px solid var(--color-ink);
+		border-radius: 1rem 0.55rem 0.9rem 0.65rem;
+		background: var(--color-flag-blue);
+		color: var(--color-paper);
+		font-family: var(--font-display, inherit);
+		font-size: 1.35rem;
+		font-weight: 800;
+		box-shadow: 3px 3px 0 var(--color-ink);
+		animation: agi-badge 1.4s ease-in-out infinite;
+	}
+	@keyframes agi-badge {
+		50% {
+			transform: rotate(-3deg) scale(1.05);
+		}
 	}
 	.train-on {
 		animation: train-on 1s ease-in-out infinite;
@@ -561,6 +802,26 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.agi-badge {
+			display: grid;
+			place-items: center;
+			width: 4.5rem;
+			height: 4.5rem;
+			border: 3px solid var(--color-ink);
+			border-radius: 1rem 0.55rem 0.9rem 0.65rem;
+			background: var(--color-flag-blue);
+			color: var(--color-paper);
+			font-family: var(--font-display, inherit);
+			font-size: 1.35rem;
+			font-weight: 800;
+			box-shadow: 3px 3px 0 var(--color-ink);
+			animation: agi-badge 1.4s ease-in-out infinite;
+		}
+		@keyframes agi-badge {
+			50% {
+				transform: rotate(-3deg) scale(1.05);
+			}
+		}
 		.train-on {
 			animation: none;
 		}
