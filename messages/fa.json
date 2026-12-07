@@ -5158,5 +5158,6 @@
 	"admin_daily_play": "بازی روزانه (۳۰ روز)",
 	"blocks_perfect_clear": "پاکسازی کامل!",
 	"agifoundry_agi_level": "سطح AGI {level}!",
-	"agifoundry_agi_continue": "ادامه بده"
+	"agifoundry_agi_continue": "ادامه بده",
+	"agifoundry_wave_banner": "موج {wave}!"
 }

@@ -77,6 +77,9 @@
 	let floats: FloatText[] = [];
 	let shakeMs = 0;
 	let flashMs = 0;
+	let waveBanner = $state<{ wave: number; key: number } | null>(null);
+	let waveTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(waveTimer));
 
 	onMount(() => {
 		game.loadBest();
@@ -236,6 +239,13 @@
 				case 'wall-broken':
 					shakeMs = Math.max(shakeMs, 140);
 					break;
+				case 'wave': {
+					const wave = event.wave;
+					waveBanner = { wave, key: (waveBanner?.key ?? 0) + 1 };
+					clearTimeout(waveTimer);
+					waveTimer = setTimeout(() => (waveBanner = null), 1600);
+					break;
+				}
 				default:
 					break;
 			}
@@ -327,6 +337,21 @@
 			roundRect(ctx, labX + labW / 2 - 12, labY + labH / 2 - 12, 24, 24, 6);
 			ctx.fill();
 			ctx.globalAlpha = 1;
+			// While the AGI is training, the lab glows and pulses like it is working
+			if (state.training) {
+				const glow = 0.5 + 0.5 * Math.sin(now / 180);
+				ctx.strokeStyle = `rgba(142, 202, 230, ${0.45 + glow * 0.5})`;
+				ctx.lineWidth = 3;
+				roundRect(
+					ctx,
+					labX - 2 - glow * 3,
+					labY - 2 - glow * 3,
+					labW + 4 + glow * 6,
+					labH + 4 + glow * 6,
+					14
+				);
+				ctx.stroke();
+			}
 			ctx.fillStyle = '#e8e1bc';
 			ctx.font = `bold ${Math.max(9, scale * 0.24)}px system-ui, sans-serif`;
 			ctx.textAlign = 'center';
@@ -655,6 +680,21 @@
 				{/if}
 			</div>
 
+			{#if waveBanner}
+				{#key waveBanner.key}
+					<div
+						class="wave-banner pointer-events-none absolute inset-x-0 top-[18%] z-10 text-center"
+						aria-hidden="true"
+					>
+						<span
+							class="inline-block rounded-lg border-3 border-ink bg-tie-red px-4 py-1 font-display text-2xl font-bold text-paper shadow-[3px_3px_0_var(--color-ink)]"
+						>
+							{m.agifoundry_wave_banner({ wave: waveBanner.wave })}
+						</span>
+					</div>
+				{/key}
+			{/if}
+
 			{#if game.celebrating}
 				<div
 					class="absolute inset-0 z-20 flex items-center justify-center overflow-hidden p-4"
@@ -775,6 +815,34 @@
 	.agi-fill {
 		transition: width 180ms ease-out;
 	}
+	.wave-banner {
+		animation: wave-banner 1.6s ease-out forwards;
+	}
+	@keyframes wave-banner {
+		0% {
+			opacity: 0;
+			transform: translateY(10px) scale(0.7);
+		}
+		18% {
+			opacity: 1;
+			transform: translateY(0) scale(1.08);
+		}
+		30% {
+			transform: scale(1);
+		}
+		78% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-16px);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.wave-banner {
+			animation: none;
+		}
+	}
 	.agi-badge {
 		display: grid;
 		place-items: center;
@@ -804,6 +872,34 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.wave-banner {
+			animation: wave-banner 1.6s ease-out forwards;
+		}
+		@keyframes wave-banner {
+			0% {
+				opacity: 0;
+				transform: translateY(10px) scale(0.7);
+			}
+			18% {
+				opacity: 1;
+				transform: translateY(0) scale(1.08);
+			}
+			30% {
+				transform: scale(1);
+			}
+			78% {
+				opacity: 1;
+			}
+			100% {
+				opacity: 0;
+				transform: translateY(-16px);
+			}
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.wave-banner {
+				animation: none;
+			}
+		}
 		.agi-badge {
 			display: grid;
 			place-items: center;

@@ -5158,5 +5158,6 @@
 	"admin_daily_play": "Гра по днях (30д)",
 	"blocks_perfect_clear": "Ідеальне очищення!",
 	"agifoundry_agi_level": "Рівень AGI {level}!",
-	"agifoundry_agi_continue": "Будувати далі"
+	"agifoundry_agi_continue": "Будувати далі",
+	"agifoundry_wave_banner": "Хвиля {wave}!"
 }
