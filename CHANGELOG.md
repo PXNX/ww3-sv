@@ -131,6 +131,7 @@ Massed armies and a calmer start page
 #### hackers
 
 - Logging off from the terminal now banks what the run earned instead of doing nothing
+- Spicy classified documents to find and read on the bank's desktop
 
 #### app
 
