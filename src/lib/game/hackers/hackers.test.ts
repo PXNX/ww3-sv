@@ -553,3 +553,22 @@ describe('trace', () => {
 		expect(state.lives).toBe(STARTING_LIVES - 1);
 	});
 });
+
+describe('the miner economy', () => {
+	it('pays every second into the run score', () => {
+		const state = createGame(createRandom(1));
+		state.upgrades = { ...state.upgrades, miner: 2 };
+		const rate = minerIncome(state.upgrades, state.hardware);
+		const before = state.score;
+		for (let i = 0; i < 300; i++) step(state, 16, createRandom(i));
+		expect(state.score - before).toBeGreaterThanOrEqual(Math.floor(rate * 4.5));
+	});
+
+	it('pays more after a miner upgrade', () => {
+		const state = createGame(createRandom(1));
+		state.score = 100_000;
+		const before = minerIncome(state.upgrades, state.hardware);
+		buyUpgrade(state, 'miner');
+		expect(minerIncome(state.upgrades, state.hardware)).toBeGreaterThan(before);
+	});
+});
