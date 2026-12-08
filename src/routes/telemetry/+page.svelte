@@ -132,7 +132,7 @@
 				<div class="mt-3 overflow-x-auto">
 					<table class="w-full text-sm">
 						<thead>
-							<tr class="border-b-2 border-ink/30 text-left">
+							<tr class="border-b-2 border-ink/30 text-start">
 								<th class="py-2 pr-2 font-bold">{m.telemetry_mode()}</th>
 								<th class="py-2 pr-2 font-bold">{m.telemetry_play_time()}</th>
 								<th class="py-2 pr-2 font-bold">{m.telemetry_sessions()}</th>
