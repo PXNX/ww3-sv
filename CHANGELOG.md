@@ -88,10 +88,6 @@ Massed armies and a calmer start page
 - Perfect drops regrow the stack after a streak, and three misses end the shift
 - A shift-start beat when a new stack begins
 
-#### straitmatch
-
-- A new Strait memory match: flip cargo cards, pair the flags and beat your move count
-
 #### tug
 
 - A new frontline tug of war: pull on the drum beat, build a combo, hold the line
@@ -107,6 +103,10 @@ Massed armies and a calmer start page
 #### shootdown
 
 - Downed drones tumble to the ground as wrecks instead of vanishing
+
+#### redsquare
+
+- Columns now bring traits: a quick march, a drifting march, or a salute worth double
 
 #### pfand
 
