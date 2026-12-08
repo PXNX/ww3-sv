@@ -131,3 +131,26 @@ describe('the network and the cameras', () => {
 		}
 	});
 });
+
+describe('classified documents on the desktop', () => {
+	it('hides a few documents in the folders', () => {
+		const desktop = desk();
+		const docs = desktop.folders
+			.flatMap((folder) => folder.items)
+			.filter((item) => item.kind === 'doc');
+		expect(docs.length).toBeGreaterThanOrEqual(1);
+		expect(docs.length).toBeLessThanOrEqual(3);
+	});
+
+	it('takes a document out of a folder once', () => {
+		const desktop = desk();
+		const folderIndex = desktop.folders.findIndex((folder) =>
+			folder.items.some((item) => item.kind === 'doc')
+		);
+		const itemIndex = desktop.folders[folderIndex].items.findIndex((item) => item.kind === 'doc');
+		expect(openFolder(desktop, folderIndex)).toBe(true);
+		const item = takeItem(desktop, folderIndex, itemIndex);
+		expect(item?.kind).toBe('doc');
+		expect(takeItem(desktop, folderIndex, itemIndex)).toBeNull();
+	});
+});
