@@ -31,7 +31,6 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	pfand: 'reaction',
 	blend: 'management',
 	maginot: 'reaction',
-	straitmatch: 'puzzle',
 
 	// Run, jump, steer and fly past what is in the way
 	runcomrade: 'platformer',

@@ -541,13 +541,6 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		requirement: { kind: 'game', modes: ['dragonstack'] }
 	},
 	{
-		id: 'play-straitmatch',
-		part: 'hairColor',
-		value: '#111111',
-		// Playing straitmatch opens one more piece for the agent
-		requirement: { kind: 'game', modes: ['straitmatch'] }
-	},
-	{
 		id: 'play-tug',
 		part: 'shirtColor',
 		value: '#4fa8d8',
