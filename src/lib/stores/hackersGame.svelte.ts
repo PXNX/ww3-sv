@@ -58,6 +58,7 @@ import {
 	tryVault as tryDesktopVault,
 	type Desktop
 } from '#lib/game/hackers/desktop.js';
+import type { DocumentId } from '#lib/game/hackers/documents.js';
 import {
 	BROOM_TRACE,
 	COFFEE_MS,
@@ -205,6 +206,8 @@ export class HackersGame {
 	desktop = $state.raw<Desktop | null>(null);
 	/** The folder open on the desktop */
 	desktopFolder = $state<number | null>(null);
+	/** The classified document open in the reader, if any */
+	document = $state<DocumentId | null>(null);
 	/** Symbols typed into the vault lock */
 	vaultInput = $state.raw<number[]>([]);
 	/** The bank whose desktop is open: the contract that was just finished */
@@ -658,6 +661,10 @@ export class HackersGame {
 				this.#say(m.hackers_desk_log_coins({ amount: item.amount }));
 				this.#play('pickup', 0.8);
 				break;
+			case 'doc':
+				this.document = item.doc;
+				this.#play('pickup', 0.7);
+				break;
 		}
 		haptic().play(0.2);
 		this.#sync();
@@ -828,7 +835,13 @@ export class HackersGame {
 		this.#desktop = null;
 		this.desktop = null;
 		this.desktopFolder = null;
+		this.document = null;
 		this.vaultInput = [];
+	}
+
+	/** Closes the document reader and goes back to the folder */
+	closeDocument() {
+		this.document = null;
 	}
 
 	#showDesktop() {

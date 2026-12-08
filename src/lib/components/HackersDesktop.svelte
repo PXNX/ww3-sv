@@ -17,6 +17,7 @@
 		type CastId,
 		type ProgramKind
 	} from '#lib/game/hackers/lore.js';
+	import { DOCUMENTS } from '#lib/game/hackers/documents.js';
 	import { networkName } from '#lib/stores/hackersGame.svelte.js';
 	import { awayText, castName } from './hackersCast';
 	import { mailBody, mailSubject } from './hackersMail';
@@ -30,6 +31,7 @@
 	import IconAppWindow from '~icons/lucide/app-window';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
 	import IconCoins from '~icons/lucide/coins';
+	import IconFileText from '~icons/lucide/file-text';
 	import IconFolder from '~icons/lucide/folder';
 	import IconFolderOpen from '~icons/lucide/folder-open';
 	import IconLock from '~icons/lucide/lock';
@@ -129,6 +131,8 @@
 				return m.hackers_desk_app({ tool: TOOL_NAMES[item.app]() });
 			case 'coins':
 				return m.hackers_desk_coins({ amount: item.amount });
+			case 'doc':
+				return DOCUMENTS[item.doc].title;
 			case 'vault':
 				return m.hackers_desk_vault();
 		}
@@ -137,7 +141,7 @@
 	function action(item: DesktopItem): string {
 		return item.kind === 'app'
 			? m.hackers_desk_download()
-			: item.kind === 'note'
+			: item.kind === 'note' || item.kind === 'doc'
 				? m.hackers_desk_read()
 				: m.hackers_desk_take();
 	}
@@ -307,6 +311,33 @@
 						{desktop.linkTaken ? m.hackers_net_taken() : m.hackers_net_take()}
 					</button>
 				</div>
+			{:else if game.document}
+				{@const doc = DOCUMENTS[game.document]}
+				<button type="button" class="hk-chip mb-2" onclick={() => game.closeDocument()}>
+					<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
+					&nbsp;{m.hackers_desk_logoff()}
+				</button>
+				<article class="hk-panel flex min-h-0 flex-col gap-2 overflow-y-auto p-3" dir="ltr">
+					<header
+						class="flex items-start justify-between gap-2 border-b border-(--hk-green-dim) pb-2"
+					>
+						<div class="min-w-0">
+							<h3 class="text-sm font-bold">{doc.title}</h3>
+							<p class="text-[10px] opacity-60">{doc.code}</p>
+						</div>
+						<span
+							class="shrink-0 -rotate-6 rounded border-2 border-(--hk-red) px-1.5 py-0.5 text-[10px] font-black text-(--hk-red)"
+						>
+							{doc.stamp}
+						</span>
+					</header>
+					<div class="flex flex-col gap-1 font-mono text-[11px] leading-snug">
+						{#each doc.body as line}
+							<p class="whitespace-pre-wrap">{line}</p>
+						{/each}
+					</div>
+					<p class="mt-1 text-[10px] opacity-50">- END OF DOCUMENT -</p>
+				</article>
 			{:else if folder && game.desktopFolder !== null}
 				{@const folderIndex = game.desktopFolder}
 				<button type="button" class="hk-chip mb-2" onclick={() => game.closeFolder()}>
@@ -324,6 +355,8 @@
 									<IconAppWindow class="size-5" />
 								{:else if item.kind === 'coins'}
 									<IconCoins class="size-5 text-(--hk-amber)" />
+								{:else if item.kind === 'doc'}
+									<IconFileText class="size-5 text-(--hk-amber)" />
 								{:else}
 									<IconVault class="size-5 text-(--hk-amber)" />
 								{/if}

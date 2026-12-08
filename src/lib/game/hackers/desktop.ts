@@ -21,6 +21,7 @@ import {
 	type NetworkId,
 	type ProgramKind
 } from './lore';
+import { DOCUMENT_IDS, type DocumentId } from './documents';
 import { makeCode, scoreGuess, type Mark } from './mastermind';
 import type { Random } from '#lib/game/random.js';
 
@@ -31,6 +32,7 @@ export type DesktopItem =
 	| { kind: 'note'; slot: number; symbol: number }
 	| { kind: 'app'; app: DesktopApp }
 	| { kind: 'coins'; amount: number }
+	| { kind: 'doc'; doc: DocumentId }
 	| { kind: 'vault' };
 
 export interface Folder {
@@ -130,6 +132,10 @@ export function createDesktop(
 		items.push({ kind: 'note', slot, symbol: code[slot] });
 	}
 	items.push({ kind: 'app', app: APPS[Math.floor(random() * APPS.length)] });
+	// A couple of spicy classified documents, more of them deeper into the run
+	const docCount = 1 + Math.min(2, Math.floor(level / 2));
+	for (const doc of shuffle(random, [...DOCUMENT_IDS]).slice(0, docCount))
+		items.push({ kind: 'doc', doc });
 	const piles = 2 + Math.min(2, Math.floor(level / 3));
 	for (let pile = 0; pile < piles; pile++) {
 		items.push({ kind: 'coins', amount: 10 + Math.floor(random() * (8 + level * 4)) });
