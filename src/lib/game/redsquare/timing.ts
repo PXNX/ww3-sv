@@ -46,6 +46,16 @@ export function cueWindow(wave: number): CueWindow {
 	};
 }
 
+/** The same band squeezed around its centre, for a salute */
+export function narrowWindow(window: CueWindow, factor: number): CueWindow {
+	const share = (window.end - window.start) * factor;
+	return {
+		start: window.centre - share / 2,
+		end: window.centre + share / 2,
+		centre: window.centre
+	};
+}
+
 /** How clean a cue inside the band was, 1 in the centre and 0 at the edges */
 export function accuracyAt(position: number, window: CueWindow): number {
 	if (position < window.start || position > window.end) return 0;
