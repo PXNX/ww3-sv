@@ -353,7 +353,7 @@
 			case 'logoff':
 				say('> SESSION ENDED — LOGGED OFF');
 				say(`> Time in terminal: ${Math.round(sessionMs / 1000)}s`);
-				game.quit();
+				game.logoff();
 				break;
 			case 'time':
 				say(`> Session time: ${Math.round(sessionMs / 1000)}s`);

@@ -509,6 +509,15 @@ export class HackersGame {
 		this.status = 'ready';
 	}
 
+	/**
+	 * Logs off from the terminal: a run still going ends like a trace-out, so what it earned is
+	 * banked instead of being thrown away. From the result screen it starts the next contract.
+	 */
+	logoff() {
+		if (this.status === 'playing' || this.status === 'paused') this.#finish();
+		else this.quit();
+	}
+
 	pause() {
 		if (this.status === 'playing') this.status = 'paused';
 	}
