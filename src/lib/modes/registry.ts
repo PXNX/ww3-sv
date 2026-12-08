@@ -112,7 +112,6 @@ export type ModeId =
 	| 'firewall'
 	| 'agifoundry'
 	| 'dragonstack'
-	| 'straitmatch'
 	| 'tug'
 	| 'pfand'
 	| 'blend'
@@ -722,16 +721,6 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['xi'],
 		name: m.mode_dragonstack_name,
 		description: m.mode_dragonstack_description
-	},
-	{
-		id: 'straitmatch',
-		status: 'playable',
-		href: '/play/straitmatch',
-		icon: IconLayers,
-		tileClass: 'bg-sky',
-		leaders: ['khamenei', 'trump'],
-		name: m.mode_straitmatch_name,
-		description: m.mode_straitmatch_description
 	},
 	{
 		id: 'tug',
