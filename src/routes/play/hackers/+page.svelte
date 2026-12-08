@@ -53,6 +53,8 @@
 	onMount(() => {
 		game.loadBest();
 		game.loadProfile();
+		if (import.meta.env.DEV)
+			(window as unknown as { __ww3_hackers?: HackersGame }).__ww3_hackers = game;
 		const stopHidden = onAppHidden(() => game.pause());
 		return () => {
 			loop.pause();

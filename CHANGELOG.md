@@ -128,6 +128,10 @@ Massed armies and a calmer start page
 
 ### Fixed
 
+#### hackers
+
+- Logging off from the terminal now banks what the run earned instead of doing nothing
+
 #### app
 
 - A game that fails to load its code after a deploy now reloads once into the new build
