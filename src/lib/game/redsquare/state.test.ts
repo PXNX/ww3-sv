@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random.js';
-import { nextColumn } from './columns.js';
+import { nextColumn, traitFor } from './columns.js';
 import {
 	AIR_FIRST_WAVE,
 	AIR_POINTS,
@@ -10,13 +10,14 @@ import {
 	HITS_PER_WAVE,
 	POINTS_MAX,
 	POINTS_MIN,
+	SALUTE_WINDOW,
 	SLOT_MIN_MS,
 	STARTING_MOOD,
 	WINDOW_MIN
 } from './config.js';
 import { loadMessages } from '#lib/testing/messages.js';
 import { airProgress, createGame, cue, markerOf, shootAir, step, type AirTarget } from './state.js';
-import { cueWindow, interceptorsFor, slotMs, windowShare } from './timing.js';
+import { cueWindow, interceptorsFor, narrowWindow, slotMs, windowShare } from './timing.js';
 
 const seed = 3;
 
@@ -264,5 +265,43 @@ describe('red square columns', () => {
 			expect(english[`redsquare_column_${i}`], `redsquare_column_${i}`).toBeTruthy();
 		}
 		expect(english[`redsquare_column_${COLUMN_COUNT}`]).toBeUndefined();
+	});
+});
+
+describe('column traits', () => {
+	it('never brings a trait in the first wave', () => {
+		for (let seed = 1; seed <= 20; seed++) {
+			expect(traitFor(1, createRandom(seed))).toBe('steady');
+		}
+	});
+
+	it('can bring one later, and is deterministic for a seed', () => {
+		const traits = new Set(Array.from({ length: 30 }, (_, i) => traitFor(4, createRandom(i + 1))));
+		expect(traits.size).toBeGreaterThan(1);
+		expect(traitFor(4, createRandom(7))).toBe(traitFor(4, createRandom(7)));
+	});
+
+	it('bends the path of the marker: a quick column lags, a drifting one leads', () => {
+		const state = createGame(createRandom(1));
+		state.elapsedMs = state.slotMs / 2;
+		expect(markerOf({ ...state, trait: 'steady' })).toBeCloseTo(0.5);
+		expect(markerOf({ ...state, trait: 'quick' })).toBeLessThan(0.5);
+		expect(markerOf({ ...state, trait: 'drift' })).toBeGreaterThan(0.5);
+	});
+
+	it('gives a salute a tighter band but double points', () => {
+		const state = createGame(createRandom(1));
+		state.elapsedMs = state.window.centre * state.slotMs;
+		const steady = cue({ ...state, trait: 'steady' });
+		const salute = cue({
+			...state,
+			trait: 'salute',
+			window: narrowWindow(state.window, SALUTE_WINDOW)
+		});
+		const points = (events: ReturnType<typeof cue>) =>
+			events.find((event) => event.type === 'hit')?.type === 'hit'
+				? (events.find((event) => event.type === 'hit') as { points: number }).points
+				: 0;
+		expect(points(salute)).toBe(points(steady) * 2);
 	});
 });

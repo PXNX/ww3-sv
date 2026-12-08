@@ -57,5 +57,12 @@ export const AIR_CROSS_STEP_MS = 130;
 /** Points for shooting one down; letting it through costs a mood point instead */
 export const AIR_POINTS = 150;
 
+/** From this wave on a column can bring a trait, and how often one does */
+export const TRAIT_FIRST_WAVE = 2;
+export const TRAIT_CHANCE = 0.45;
+/** A salute's band is this share of the normal one, but it pays double */
+export const SALUTE_WINDOW = 0.6;
+export const SALUTE_MULTIPLIER = 2;
+
 /** How many columns the generator can choose from (redsquare_column_0 ... redsquare_column_7) */
 export const COLUMN_COUNT = 8;
