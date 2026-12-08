@@ -208,6 +208,9 @@ export class RedSquareGame {
 		switch (event.type) {
 			case 'round':
 				this.#play('click', 0.5);
+				if (event.trait === 'quick') this.#showToast(m.redsquare_trait_quick());
+				else if (event.trait === 'drift') this.#showToast(m.redsquare_trait_drift());
+				else if (event.trait === 'salute') this.#showToast(m.redsquare_trait_salute());
 				break;
 			case 'hit':
 				this.#showToast(

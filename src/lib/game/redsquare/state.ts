@@ -10,7 +10,7 @@
  * punchline.
  */
 import { pickOne, type Random } from '../random.js';
-import { nextColumn, type Column } from './columns.js';
+import { nextColumn, traitFor, type Column, type ColumnTrait } from './columns.js';
 import {
 	AIR_CHANCE,
 	AIR_CROSS_BASE_MS,
@@ -20,12 +20,15 @@ import {
 	AIR_POINTS,
 	FEEDBACK_MS,
 	GAME_OVER_FEEDBACK_MS,
+	SALUTE_MULTIPLIER,
+	SALUTE_WINDOW,
 	STARTING_MOOD
 } from './config.js';
 import {
 	accuracyAt,
 	cueWindow,
 	interceptorsFor,
+	narrowWindow,
 	pointsFor,
 	slotMs,
 	streakBonus,
@@ -61,6 +64,8 @@ export interface RedSquareState {
 	round: number;
 	wave: number;
 	column: Column;
+	/** What makes this crossing different from a plain march */
+	trait: ColumnTrait;
 	/** Milliseconds since the column started crossing */
 	elapsedMs: number;
 	slotMs: number;
@@ -81,7 +86,7 @@ export interface RedSquareState {
 }
 
 export type RedSquareEvent =
-	| { type: 'round'; round: number; column: Column; wave: number }
+	| { type: 'round'; round: number; column: Column; wave: number; trait: ColumnTrait }
 	| { type: 'hit'; points: number; accuracy: number; perfect: boolean; streak: number }
 	| { type: 'miss'; reason: CueMissReason }
 	| { type: 'wave'; wave: number; interceptors: number }
@@ -103,9 +108,12 @@ function sendAir(wave: number, random: Random): AirTarget | null {
 function deal(state: RedSquareState, random: Random) {
 	state.round += 1;
 	state.column = nextColumn(random, state.round === 1 ? null : state.column);
+	state.trait = traitFor(state.wave, random);
 	state.elapsedMs = 0;
 	state.slotMs = slotMs(state.wave);
 	state.window = cueWindow(state.wave);
+	// A salute has to be cued inside a much tighter band, and pays for it
+	if (state.trait === 'salute') state.window = narrowWindow(state.window, SALUTE_WINDOW);
 	state.phase = 'march';
 	state.last = null;
 	// One target at a time: a leftover from the last column keeps flying until it is dealt with
@@ -118,6 +126,7 @@ export function createGame(random: Random): RedSquareState {
 		round: 0,
 		wave: 1,
 		column: 0,
+		trait: 'steady',
 		elapsedMs: 0,
 		slotMs: slotMs(1),
 		window: cueWindow(1),
@@ -136,10 +145,16 @@ export function createGame(random: Random): RedSquareState {
 	return state;
 }
 
-/** Where the column is, 0 at the edge of the square and 1 past the tribune */
+/**
+ * Where the column is, 0 at the edge of the square and 1 past the tribune. A quick column
+ * starts slow and rushes the tribune, a drifting one rushes in and then crawls past it.
+ */
 export function markerOf(state: RedSquareState): number {
 	if (state.slotMs <= 0) return 1;
-	return Math.max(0, Math.min(1, state.elapsedMs / state.slotMs));
+	const t = Math.max(0, Math.min(1, state.elapsedMs / state.slotMs));
+	if (state.trait === 'quick') return t * t;
+	if (state.trait === 'drift') return 1 - (1 - t) * (1 - t);
+	return t;
 }
 
 /** Where the air target is, 0 entering the square and 1 gone */
@@ -193,7 +208,8 @@ export function cue(state: RedSquareState): RedSquareEvent[] {
 	if (position > state.window.end) return miss(state, 'late');
 
 	const accuracy = accuracyAt(position, state.window);
-	const points = pointsFor(accuracy) + streakBonus(state.streak);
+	const salute = state.trait === 'salute' ? SALUTE_MULTIPLIER : 1;
+	const points = (pointsFor(accuracy) + streakBonus(state.streak)) * salute;
 	state.score += points;
 	state.hits += 1;
 	state.streak += 1;
@@ -247,7 +263,13 @@ export function step(state: RedSquareState, dtMs: number, random: Random): RedSq
 		return [...events, { type: 'game-over' }];
 	}
 	deal(state, random);
-	events.push({ type: 'round', round: state.round, column: state.column, wave: state.wave });
+	events.push({
+		type: 'round',
+		round: state.round,
+		column: state.column,
+		wave: state.wave,
+		trait: state.trait
+	});
 	if (state.air) events.push({ type: 'air', kind: state.air.kind });
 	return events;
 }
