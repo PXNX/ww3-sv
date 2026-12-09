@@ -51,12 +51,8 @@ export function rarityIndex(rarity: Rarity): number {
 
 export type Weather = 'clear' | 'rain' | 'fog';
 
-export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog'];
-
 /** Where the day/night cycle is: the light changes the finds as much as the weather */
 export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
-
-export const DAY_PHASES: readonly DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
 
 export type MutationId = 'golden' | 'crystal' | 'prismatic' | 'luminous' | 'soaked' | 'misty';
 

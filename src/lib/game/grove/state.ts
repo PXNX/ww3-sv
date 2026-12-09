@@ -7,11 +7,9 @@
 import type { Random } from '../random.js';
 import {
 	CARDS,
-	RARITIES,
 	RARITY_SPECS,
 	cardById,
 	mutationById,
-	rarityIndex,
 	type CardId,
 	type MutationId
 } from './cards.js';
@@ -370,13 +368,3 @@ export function parseSave(value: unknown): GroveSave | null {
 	}
 	return save;
 }
-
-/** Rarity order of a card, for sorting the index */
-export function sortCards(cards: readonly CardId[]): CardId[] {
-	return [...cards].sort(
-		(a, b) => rarityIndex(cardById(a).rarity) - rarityIndex(cardById(b).rarity)
-	);
-}
-
-/** The rarity tiers from common up, for the index legends */
-export const RARITY_ORDER = RARITIES;
