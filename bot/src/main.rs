@@ -984,8 +984,15 @@ fn chrono_like_utc_day(ts: i64) -> String {
 async fn ep_admin_stats(state:&AppState, init_data:&Value) -> Result<Value> {
     let uid = user_id(init_data);
     if !state.cfg.admin_ids.contains(&uid) { return Err(api_err("FORBIDDEN","Admins only")); }
-    let totals = sqlx::query("SELECT (SELECT COUNT(*) FROM accounts) AS accounts, (SELECT COUNT(*) FROM purchases) AS purchases, (SELECT COALESCE(SUM(stars),0) FROM purchases) AS stars, (SELECT COUNT(*) FROM accounts WHERE pro_until > $1) AS pro")
-        .bind(now()).fetch_one(&state.db).await?;
+    let totals = sqlx::query("SELECT (SELECT COUNT(*) FROM accounts) AS accounts, (SELECT COUNT(*) FROM purchases) AS purchases, (SELECT COALESCE(SUM(stars),0) FROM purchases) AS stars, (SELECT COUNT(*) FROM accounts WHERE pro_until > $1) AS pro,
+        (SELECT COUNT(*) FROM accounts WHERE first_seen >= $2) AS accounts_7d, (SELECT COUNT(*) FROM accounts WHERE first_seen >= $3) AS accounts_30d,
+        (SELECT COALESCE(SUM(stars),0) FROM purchases WHERE created_at >= $3) AS stars_30d,
+        (SELECT COALESCE(SUM(revives),0) FROM spends WHERE created_at >= $2) AS revives_spent_7d, (SELECT COALESCE(SUM(revives),0) FROM spends WHERE created_at >= $3) AS revives_spent_30d,
+        (SELECT COUNT(*) FROM referrals) AS referrals, (SELECT COUNT(*) FROM referrals WHERE created_at >= $3) AS referrals_30d,
+        (SELECT COUNT(*) FROM streaks WHERE expires_at > $1 AND streak > 0) AS active_streaks,
+        (SELECT COUNT(DISTINCT chat_id) FROM game_sessions) AS group_chats, (SELECT COUNT(DISTINCT chat_id) FROM game_sessions WHERE created_at >= $2) AS group_chats_7d,
+        (SELECT COUNT(DISTINCT user_id) FROM game_sessions WHERE created_at >= $2) AS group_players_7d")
+        .bind(now()).bind(now() - 7*86_400).bind(now() - 30*86_400).fetch_one(&state.db).await?;
 
     let mode_rows = sqlx::query("SELECT mode, COALESCE(SUM(sessions),0)::bigint AS sessions, COALESCE(SUM(total_ms),0)::bigint AS total_ms, COUNT(DISTINCT user_id)::bigint AS users, COALESCE(MAX(last_at),0)::bigint AS last_at FROM mode_telemetry GROUP BY mode ORDER BY SUM(total_ms) DESC LIMIT 100")
         .fetch_all(&state.db).await.unwrap_or_default();
@@ -1021,19 +1028,59 @@ async fn ep_admin_stats(state:&AppState, init_data:&Value) -> Result<Value> {
     let active_players_7d = sqlx::query("SELECT COUNT(DISTINCT user_id)::bigint AS n FROM mode_telemetry WHERE last_at >= $1")
         .bind(now() - 7*86_400).fetch_one(&state.db).await.ok().and_then(|r| r.try_get::<i64,_>("n").ok()).unwrap_or(0);
 
+    let signup_rows = sqlx::query("SELECT to_char(to_timestamp(first_seen::double precision) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, COUNT(*)::bigint AS n FROM accounts WHERE first_seen >= $1 GROUP BY 1 ORDER BY 1")
+        .bind(now() - 30*86_400).fetch_all(&state.db).await.unwrap_or_default();
+    let mut signups = serde_json::Map::new();
+    for r in &signup_rows {
+        signups.insert(r.try_get::<String,_>("day").unwrap_or_default(), json!(r.try_get::<i64,_>("n").unwrap_or(0)));
+    }
+
+    let group_rows = sqlx::query("SELECT game, COUNT(DISTINCT chat_id)::bigint AS chats, COUNT(DISTINCT user_id)::bigint AS players FROM group_scores GROUP BY game ORDER BY players DESC")
+        .fetch_all(&state.db).await.unwrap_or_default();
+    let mut group_games: Vec<Value> = Vec::new();
+    for r in &group_rows {
+        group_games.push(json!({
+            "game": r.try_get::<String,_>("game").unwrap_or_default(),
+            "chats": r.try_get::<i64,_>("chats").unwrap_or(0),
+            "players": r.try_get::<i64,_>("players").unwrap_or(0),
+        }));
+    }
+
+    let gift_rows = sqlx::query("SELECT code, COUNT(*)::bigint AS redeemed, COALESCE(SUM(revives),0)::bigint AS revives FROM gifts GROUP BY code ORDER BY redeemed DESC, code LIMIT 20")
+        .fetch_all(&state.db).await.unwrap_or_default();
+    let mut gifts: Vec<Value> = Vec::new();
+    for r in &gift_rows {
+        gifts.push(json!({
+            "code": r.try_get::<String,_>("code").unwrap_or_default(),
+            "redeemed": r.try_get::<i64,_>("redeemed").unwrap_or(0),
+            "revives": r.try_get::<i64,_>("revives").unwrap_or(0),
+        }));
+    }
+
     let ww3 = json!({
         "totals": {
             "accounts": totals.try_get::<i64,_>("accounts")?,
+            "accounts_7d": totals.try_get::<i64,_>("accounts_7d")?,
+            "accounts_30d": totals.try_get::<i64,_>("accounts_30d")?,
             "purchases": totals.try_get::<i64,_>("purchases")?,
             "stars": totals.try_get::<i64,_>("stars")?,
+            "stars_30d": totals.try_get::<i64,_>("stars_30d")?,
             "pro": totals.try_get::<i64,_>("pro")?,
+            "revives_spent_7d": totals.try_get::<i64,_>("revives_spent_7d")?,
+            "revives_spent_30d": totals.try_get::<i64,_>("revives_spent_30d")?,
+            "referrals": totals.try_get::<i64,_>("referrals")?,
+            "referrals_30d": totals.try_get::<i64,_>("referrals_30d")?,
+            "active_streaks": totals.try_get::<i64,_>("active_streaks")?,
+            "group_chats": totals.try_get::<i64,_>("group_chats")?,
+            "group_chats_7d": totals.try_get::<i64,_>("group_chats_7d")?,
+            "group_players_7d": totals.try_get::<i64,_>("group_players_7d")?,
             "active_players_7d": active_players_7d,
             "play_sessions": total_sessions,
             "play_time_ms": total_play_ms,
         },
-        "signups": {},
-        "group_games": [],
-        "gifts": [],
+        "signups": signups,
+        "group_games": group_games,
+        "gifts": gifts,
         "mode_stats": mode_stats,
         "play_daily": daily,
     });
