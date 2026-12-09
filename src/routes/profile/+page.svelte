@@ -5,15 +5,11 @@
 	buying happens elsewhere.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { APP_NAME } from '#lib/config.js';
-	import { career } from '#lib/game/career/store.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
-	import { playStats, type ModePlayStat } from '#lib/services/playStats.js';
-	import { MODES } from '#lib/modes/registry.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
 	import CareerBar from '#lib/components/CareerBar.svelte';
@@ -21,14 +17,11 @@
 	import ReferralCard from '#lib/components/ReferralCard.svelte';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
 	import IconBadgeCheck from '~icons/lucide/badge-check';
-	import IconFlame from '~icons/lucide/flame';
-	import IconGamepad from '~icons/lucide/gamepad-2';
-	import IconHeartPulse from '~icons/lucide/heart-pulse';
-	import IconNewspaper from '~icons/lucide/newspaper';
+	import IconChartColumn from '~icons/lucide/chart-column';
+	import IconChevronRight from '~icons/lucide/chevron-right';
 	import IconRefresh from '~icons/lucide/refresh-cw';
 	import IconSend from '~icons/lucide/send';
 
-	const careerState = career();
 	const session = telegram();
 	const avatarState = avatar();
 
@@ -41,26 +34,6 @@
 		const until = session.proUntil ? new Date(session.proUntil) : null;
 		return until && Number.isFinite(until.getTime()) ? until.toLocaleDateString() : null;
 	});
-
-	let modes = $state<ModePlayStat[]>([]);
-	let totalPlayMs = $state(0);
-	onMount(() => {
-		modes = playStats.modes();
-		totalPlayMs = playStats.totalMs();
-	});
-
-	function formatDuration(ms: number): string {
-		const totalSec = Math.floor(ms / 1000);
-		const h = Math.floor(totalSec / 3600);
-		const min = Math.floor((totalSec % 3600) / 60);
-		if (h > 0) return `${h}h ${min}m`;
-		if (min > 0) return `${min}m`;
-		return `${totalSec}s`;
-	}
-
-	function modeName(id: string): string {
-		return MODES.find((mode) => mode.id === id)?.name() ?? id;
-	}
 </script>
 
 <svelte:head>
@@ -107,54 +80,6 @@
 	</section>
 
 	<CareerBar />
-
-	<section class="sticker flex flex-col gap-3 p-4" style:--tilt="0.35deg">
-		<div class="flex items-center justify-between gap-3">
-			<h2 class="font-display text-xl font-bold">{m.telemetry_play_stats()}</h2>
-			<a
-				href={resolve('/telemetry')}
-				class="text-sm font-bold underline decoration-2 underline-offset-2">{m.telemetry_title()}</a
-			>
-		</div>
-		{#if modes.length === 0}
-			<p class="text-sm opacity-70">{m.telemetry_no_play()}</p>
-		{:else}
-			<div class="grid grid-cols-3 gap-2 text-sm">
-				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<div class="text-xs font-bold break-words uppercase opacity-70">
-						{m.telemetry_total_play()}
-					</div>
-					<div class="font-display text-xl font-bold tabular-nums">
-						{formatDuration(totalPlayMs)}
-					</div>
-				</div>
-				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<div class="text-xs font-bold break-words uppercase opacity-70">
-						{m.telemetry_sessions()}
-					</div>
-					<div class="font-display text-xl font-bold tabular-nums">
-						{modes.reduce((s, x) => s + x.sessions, 0)}
-					</div>
-				</div>
-				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<div class="text-xs font-bold break-words uppercase opacity-70">{m.telemetry_mode()}</div>
-					<div class="font-display text-xl font-bold tabular-nums">{modes.length}</div>
-				</div>
-			</div>
-			<ul class="flex flex-col gap-1">
-				{#each modes.slice(0, 5) as mode (mode.mode)}
-					<li
-						class="flex items-center justify-between gap-3 rounded-lg border-2 border-ink/20 bg-paper/70 px-3 py-2 text-sm"
-					>
-						<span class="min-w-0 truncate font-bold">{modeName(mode.mode)}</span>
-						<span class="shrink-0 tabular-nums opacity-80"
-							>{formatDuration(mode.totalMs)} · {mode.sessions}</span
-						>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
 
 	{#if session.inTelegram}
 		<FriendsPanel />
@@ -230,17 +155,27 @@
 		<p class="text-xs opacity-70">{m.profile_local_note()}</p>
 	</section>
 
-	<section class="sticker grid grid-cols-2 gap-2 bg-sand p-4 sm:grid-cols-4" style:--tilt="0.5deg">
-		<h2 class="col-span-full font-display text-xl font-bold">{m.profile_stats()}</h2>
-		{#each [{ icon: IconGamepad, label: m.profile_runs(), value: careerState.profile.runs }, { icon: IconFlame, label: m.profile_streak(), value: careerState.profile.streak }, { icon: IconNewspaper, label: m.profile_coins(), value: careerState.profile.coins }, { icon: IconHeartPulse, label: m.profile_revives(), value: careerState.profile.revives }] as stat (stat.label)}
-			{@const Icon = stat.icon}
-			<div
-				class="flex flex-col items-center gap-0.5 rounded-[10px_5px_9px_6px] border-2 border-ink bg-paper px-2 py-2 text-center"
+	<a
+		href={resolve('/profile/stats')}
+		class="sticker flex items-center justify-between gap-3 p-4 no-underline"
+		style:--tilt="0.5deg"
+	>
+		<span class="flex min-w-0 items-center gap-3">
+			<span
+				class="flex size-11 shrink-0 -rotate-3 items-center justify-center rounded-[14px_6px_12px_8px] border-3 border-ink bg-explosion-yellow"
+				aria-hidden="true"
 			>
-				<Icon class="size-5" aria-hidden="true" />
-				<span class="font-display text-2xl leading-none font-bold tabular-nums">{stat.value}</span>
-				<span class="text-xs font-semibold opacity-70">{stat.label}</span>
-			</div>
-		{/each}
-	</section>
+				<IconChartColumn class="size-6" stroke-width="2.5" />
+			</span>
+			<span class="min-w-0">
+				<span class="block font-display text-lg leading-tight font-bold">
+					{m.profile_stats_open()}
+				</span>
+				<span class="block text-sm leading-snug opacity-70">
+					{m.profile_stats_open_body()}
+				</span>
+			</span>
+		</span>
+		<IconChevronRight class="size-6 shrink-0 rtl:rotate-180" aria-hidden="true" />
+	</a>
 </main>

@@ -5226,5 +5226,17 @@
 	"firewall_start_title": "Run the quarterly shipment",
 	"firewall_start_body": "Crates of Novideo GPUs have to reach Shanghai before the export deadline. Each round the censors sweep some tunnels: pick a clear one to ship, or wait to cool the sensors while the order ages. Two proxy chains can slip a crate through without a trace. Deliver the quota before suspicion hits 100% and the turns run out.",
 	"firewall_start_button": "Open the tunnel",
-	"gameover_revive_free": "Revive"
+	"gameover_revive_free": "Revive",
+	"stats_glance": "At a glance",
+	"stats_subtitle": "Play time, streaks, bests and every mode you have touched, in one place.",
+	"stats_favourite": "Favourite mode",
+	"stats_share": "{percent}% of your play time",
+	"stats_avg_session": "Average session",
+	"stats_streak_best": "Longest: {best}",
+	"stats_modes_tried": "Modes tried",
+	"stats_every_mode": "Every mode",
+	"stats_last_played": "Last played",
+	"stats_empty": "Nothing recorded yet. Play a round and your record fills up.",
+	"profile_stats_open": "Open your service record",
+	"profile_stats_open_body": "Play time, runs, bests and streaks"
 }
