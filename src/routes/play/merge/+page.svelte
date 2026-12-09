@@ -163,15 +163,18 @@
 
 	<div class="mx-auto flex w-full max-w-md flex-col gap-3">
 		{#if game.revived > 0}
-			{#key game.revived}
-				<div
-					class="revive-banner pointer-events-none mx-auto flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
-					dir="auto"
-				>
-					<IconCollision class="size-6" aria-hidden="true" />
-					<span>{m.gameover_revive()}!</span>
-				</div>
-			{/key}
+			<!-- Zero-height anchor: the banner floats over the page instead of pushing the board down -->
+			<div class="relative h-0">
+				{#key game.revived}
+					<div
+						class="revive-banner pointer-events-none absolute inset-x-0 top-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
+						dir="auto"
+					>
+						<IconCollision class="size-6" aria-hidden="true" />
+						<span>{m.gameover_revived_banner()}</span>
+					</div>
+				{/key}
+			</div>
 		{/if}
 		<!-- Optional goals drawn for this run, with a check as each one is paid out -->
 		<div
@@ -340,9 +343,19 @@
 			transform: translateY(-18px) scale(1);
 		}
 	}
+	@keyframes banner-fade {
+		0%,
+		60% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
+		/* Still fade out, or the banner would stay on screen for good */
 		.revive-banner {
-			animation: none;
+			animation: banner-fade 1s ease-out forwards;
 		}
 	}
 	:global(.merge-score-pop) {
@@ -366,9 +379,19 @@
 			transform: translate(-50%, -34px) scale(0.96);
 		}
 	}
+	@keyframes merge-score-fade {
+		0%,
+		50% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
+		/* A plain fade: with no animation the "+N" would stay visible once the inline opacity is cleared */
 		:global(.merge-score-pop) {
-			animation: none;
+			animation: merge-score-fade 900ms ease-out forwards;
 		}
 	}
 	.revive-hint {
