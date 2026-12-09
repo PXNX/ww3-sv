@@ -4,7 +4,14 @@
  * day/night light over it all. Everything is in world units, shifted by the camera; only the
  * weather layer works in screen space.
  */
-import { RARITY_SPECS, cardById, mutationById, regionById, type RegionId } from './cards.js';
+import {
+	RARITY_SPECS,
+	cardById,
+	mutationById,
+	regionById,
+	vramAt,
+	type RegionId
+} from './cards.js';
 import type { NpcId } from './quests.js';
 import {
 	NPC_SPOTS,
@@ -177,18 +184,18 @@ function drawRegions(
 		ctx.fillStyle = '#6a5432';
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 3;
-		ctx.fillRect(area.x - 4, signY, 8, 46);
-		ctx.strokeRect(area.x - 4, signY, 8, 46);
-		rounded(ctx, area.x - 82, signY - 34, 164, 40, 8);
+		ctx.fillRect(area.x - 5, signY, 10, 58);
+		ctx.strokeRect(area.x - 5, signY, 10, 58);
+		rounded(ctx, area.x - 100, signY - 42, 200, 50, 10);
 		ctx.fillStyle = '#e8d9a8';
 		ctx.fill();
 		ctx.stroke();
 		ctx.fillStyle = INK;
-		ctx.font = `700 17px ${DISPLAY_FONT}`;
+		ctx.font = `700 21px ${DISPLAY_FONT}`;
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
 		const name = art.regionName(area.id);
-		ctx.fillText(name.length > 20 ? `${name.slice(0, 19)}…` : name, area.x, signY - 13);
+		ctx.fillText(name.length > 20 ? `${name.slice(0, 19)}…` : name, area.x, signY - 16);
 	}
 }
 
@@ -206,42 +213,45 @@ function drawSkyline(ctx: CanvasRenderingContext2D, region: RegionId, x: number,
 	ctx.translate(x, y);
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 3;
-	const heights = [42, 62, 34];
+	const heights = [88, 128, 70];
 	for (let i = 0; i < 3; i++) {
-		const w = 40;
+		const w = 84;
 		const h = heights[i];
-		const bx = (i - 1) * 48 - w / 2;
+		const bx = (i - 1) * 100 - w / 2;
 		ctx.fillStyle = colours[region];
 		ctx.fillRect(bx, -h, w, h);
 		ctx.strokeRect(bx, -h, w, h);
 		ctx.fillStyle = '#7dd3fc';
-		for (let row = 0; row < Math.floor(h / 14); row++) {
-			ctx.fillRect(bx + 8, -h + 8 + row * 14, 8, 6);
-			ctx.fillRect(bx + 24, -h + 8 + row * 14, 8, 6);
+		for (let row = 0; row < Math.floor(h / 26); row++) {
+			ctx.fillRect(bx + 14, -h + 14 + row * 26, 18, 10);
+			ctx.fillRect(bx + 50, -h + 14 + row * 26, 18, 10);
 		}
 	}
 	ctx.restore();
 }
 
-/** One tree: a trunk and a stacked canopy, in the sticker style */
+/**
+ * One tree: a trunk and a stacked canopy, in the sticker style. Sized against the walker
+ * (about 45 units tall), so a tree is clearly taller than a person.
+ */
 function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(scale, scale);
 	ctx.strokeStyle = INK;
-	ctx.lineWidth = 2;
+	ctx.lineWidth = 3;
 	ctx.fillStyle = '#6a5432';
-	ctx.fillRect(-2.5, 4, 5, 12);
-	ctx.strokeRect(-2.5, 4, 5, 12);
+	ctx.fillRect(-7, 10, 14, 44);
+	ctx.strokeRect(-7, 10, 14, 44);
 	ctx.fillStyle = '#5a8a3a';
 	ctx.beginPath();
-	ctx.arc(0, 0, 10, 0, Math.PI * 2);
+	ctx.arc(0, -4, 34, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.stroke();
 	ctx.fillStyle = '#7ca05a';
 	ctx.beginPath();
-	ctx.arc(-4, -5, 6.5, 0, Math.PI * 2);
-	ctx.arc(5, -3, 5.5, 0, Math.PI * 2);
+	ctx.arc(-16, -16, 20, 0, Math.PI * 2);
+	ctx.arc(18, -10, 17, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
 }
@@ -274,16 +284,17 @@ function drawLake(ctx: CanvasRenderingContext2D, lake: Terrain, timeMs: number) 
 		ctx.stroke();
 	}
 
-	// A lily pad and its flower
+	// A lily pad and its flower, as big as the lake it floats on
+	const pad = Math.max(14, Math.min(36, radius * 0.1));
 	ctx.beginPath();
-	ctx.ellipse(x + radius * 0.35, y + radius * 0.25, 14, 9, -0.3, 0, Math.PI * 2);
+	ctx.ellipse(x + radius * 0.35, y + radius * 0.25, pad, pad * 0.64, -0.3, 0, Math.PI * 2);
 	ctx.fillStyle = '#5a8a3a';
 	ctx.fill();
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 2;
 	ctx.stroke();
 	ctx.beginPath();
-	ctx.arc(x + radius * 0.35, y + radius * 0.17, 4.5, 0, Math.PI * 2);
+	ctx.arc(x + radius * 0.35, y + radius * 0.17, pad * 0.32, 0, Math.PI * 2);
 	ctx.fillStyle = '#f0a0c0';
 	ctx.fill();
 	ctx.stroke();
@@ -298,7 +309,7 @@ function drawForest(ctx: CanvasRenderingContext2D, forest: Terrain) {
 	ctx.fillStyle = 'rgba(90,138,58,0.22)';
 	ctx.fill();
 	ctx.restore();
-	const count = 16;
+	const count = Math.max(8, Math.min(40, Math.round(forest.radius / 11)));
 	for (let i = 0; i < count; i++) {
 		// The golden angle spreads the trees evenly instead of clumping them
 		const angle = i * 2.399963;
@@ -307,7 +318,7 @@ function drawForest(ctx: CanvasRenderingContext2D, forest: Terrain) {
 			ctx,
 			forest.x + Math.cos(angle) * distance,
 			forest.y + Math.sin(angle) * distance,
-			0.85 + ((i * 7) % 5) * 0.08
+			0.8 + ((i * 7) % 5) * 0.1
 		);
 	}
 }
@@ -421,6 +432,13 @@ function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: num
 		ctx.beginPath();
 		ctx.arc(card.fans === 1 ? x + w / 2 : fx, y + h / 2, 3.4, 0, Math.PI * 2);
 		ctx.fill();
+	}
+	// The VRAM it has grown while it sat here: a little memory bar over the card
+	const base = RARITY_SPECS[card.rarity].vram;
+	const steps = Math.min(3, Math.round(vramAt(spawn.card, age) / base) - 1);
+	for (let i = 0; i < 3; i++) {
+		ctx.fillStyle = i < steps ? '#ffce48' : 'rgba(17,17,17,0.18)';
+		ctx.fillRect(x + w / 2 - 12 + i * 9, y - 8, 7, 3.5);
 	}
 	if (spawn.mutation) {
 		ctx.strokeStyle = mutationById(spawn.mutation).color;
@@ -655,25 +673,27 @@ function drawPortals(
 	view: { width: number; height: number }
 ) {
 	for (const portal of PORTALS) {
-		if (!onScreen(portal.x, portal.y, 70, cam, view)) continue;
+		if (!onScreen(portal.x, portal.y, 120, cam, view)) continue;
 		const open = art.portalOpen(portal.region);
-		const { x, y } = portal;
 		ctx.save();
+		ctx.translate(portal.x, portal.y);
+		// A gateway stands well over a person's head
+		ctx.scale(1.7, 1.7);
 		// The stone base
 		ctx.fillStyle = 'rgba(0,0,0,0.16)';
 		ctx.beginPath();
-		ctx.ellipse(x, y + 30, 40, 11, 0, 0, Math.PI * 2);
+		ctx.ellipse(0, 30, 40, 11, 0, 0, Math.PI * 2);
 		ctx.fill();
 		ctx.fillStyle = '#9a9488';
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 2.5;
 		ctx.beginPath();
-		ctx.ellipse(x, y + 26, 34, 9, 0, 0, Math.PI * 2);
+		ctx.ellipse(0, 26, 34, 9, 0, 0, Math.PI * 2);
 		ctx.fill();
 		ctx.stroke();
 		// The ring and the swirl inside it
 		ctx.beginPath();
-		ctx.ellipse(x, y - 4, 26, 32, 0, 0, Math.PI * 2);
+		ctx.ellipse(0, -4, 26, 32, 0, 0, Math.PI * 2);
 		ctx.fillStyle = open ? '#3b2b6e' : '#6b6b6b';
 		ctx.fill();
 		if (open) {
@@ -684,18 +704,18 @@ function drawPortals(
 			for (let i = 0; i < 3; i++) {
 				const spin = timeMs / 600 + (i * Math.PI * 2) / 3;
 				ctx.beginPath();
-				ctx.ellipse(x, y - 4, 8 + i * 6, 12 + i * 6, 0, spin, spin + Math.PI * 1.1);
+				ctx.ellipse(0, -4, 8 + i * 6, 12 + i * 6, 0, spin, spin + Math.PI * 1.1);
 				ctx.stroke();
 			}
 			ctx.restore();
 		}
 		ctx.beginPath();
-		ctx.ellipse(x, y - 4, 26, 32, 0, 0, Math.PI * 2);
+		ctx.ellipse(0, -4, 26, 32, 0, 0, Math.PI * 2);
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 3;
 		ctx.stroke();
 		ctx.beginPath();
-		ctx.ellipse(x, y - 4, 21, 27, 0, 0, Math.PI * 2);
+		ctx.ellipse(0, -4, 21, 27, 0, 0, Math.PI * 2);
 		ctx.strokeStyle = open ? '#c9a3ff' : '#9a9a9a';
 		ctx.lineWidth = 2;
 		ctx.stroke();
@@ -779,10 +799,12 @@ function drawSites(
 	view: { width: number; height: number }
 ) {
 	for (const site of SITES) {
-		if (!onScreen(site.x, site.y, 150, cam, view)) continue;
+		if (!onScreen(site.x, site.y, 240, cam, view)) continue;
 		const { x, y } = site;
 		ctx.save();
 		ctx.translate(x, y);
+		// Buildings are drawn at their real size against a person: a datacenter is not a shed
+		ctx.scale(2.6, 2.6);
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 3;
 		if (site.kind === 'shop') {
@@ -837,19 +859,24 @@ function drawSites(
 			ctx.fillRect(-14, -14, 28, 18);
 			ctx.strokeRect(-14, -14, 28, 18);
 		}
-		// The sign
-		ctx.font = `700 13px ${DISPLAY_FONT}`;
+		ctx.restore();
+
+		// The sign, at human scale under the building
+		ctx.save();
+		ctx.translate(x, y + 84);
+		ctx.font = `700 15px ${DISPLAY_FONT}`;
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
 		const label = art.siteName(site.kind);
-		const width = ctx.measureText(label).width + 14;
-		rounded(ctx, -width / 2, 26, width, 20, 6);
+		const width = ctx.measureText(label).width + 18;
+		rounded(ctx, -width / 2, -10, width, 24, 7);
 		ctx.fillStyle = '#ffffff';
+		ctx.strokeStyle = INK;
 		ctx.fill();
 		ctx.lineWidth = 2;
 		ctx.stroke();
 		ctx.fillStyle = INK;
-		ctx.fillText(label, 0, 37);
+		ctx.fillText(label, 0, 3);
 		ctx.restore();
 	}
 }
@@ -873,15 +900,22 @@ function drawWeather(
 	const py = world.player.y - cam.y;
 
 	if (phase === 'dusk' || phase === 'dawn') {
-		ctx.fillStyle = 'rgba(255,150,70,0.10)';
+		ctx.fillStyle = 'rgba(255,140,60,0.16)';
 		ctx.fillRect(0, 0, view.width, view.height);
 	}
 	if (dark > 0.01) {
-		// A lit circle around the player instead of a flat dark screen, as far as the lamp reaches
-		const light = ctx.createRadialGradient(px, py, lightRadius * 0.2, px, py, lightRadius);
-		light.addColorStop(0, `rgba(18,22,60,${dark * 0.2})`);
-		light.addColorStop(1, `rgba(18,22,60,${dark})`);
+		// The night closes in: only the lamp's circle stays readable, and it falls off fast
+		const light = ctx.createRadialGradient(px, py, lightRadius * 0.12, px, py, lightRadius);
+		light.addColorStop(0, `rgba(14,18,52,${dark * 0.05})`);
+		light.addColorStop(0.5, `rgba(14,18,52,${dark * 0.4})`);
+		light.addColorStop(1, `rgba(10,12,42,${dark})`);
 		ctx.fillStyle = light;
+		ctx.fillRect(0, 0, view.width, view.height);
+		// A warm little glow right where the lamp is
+		const warm = ctx.createRadialGradient(px, py, 0, px, py, lightRadius * 0.55);
+		warm.addColorStop(0, `rgba(255,214,140,${0.18 * Math.min(1, dark)})`);
+		warm.addColorStop(1, 'rgba(255,214,140,0)');
+		ctx.fillStyle = warm;
 		ctx.fillRect(0, 0, view.width, view.height);
 	}
 
@@ -899,11 +933,15 @@ function drawWeather(
 	}
 
 	if (world.weather === 'fog') {
-		for (let i = 0; i < 4; i++) {
-			const drift = ((timeMs / 40 + i * 260) % (view.width + 400)) - 200;
-			ctx.fillStyle = 'rgba(255,255,255,0.09)';
+		// A thick veil first, then slow banks rolling over it
+		ctx.fillStyle = 'rgba(228,236,240,0.24)';
+		ctx.fillRect(0, 0, view.width, view.height);
+		for (let i = 0; i < 7; i++) {
+			const drift = ((timeMs / 55 + i * 173) % (view.width + 560)) - 280;
+			const y = view.height * (0.08 + (i % 5) * 0.2);
+			ctx.fillStyle = `rgba(255,255,255,${0.1 + (i % 3) * 0.035})`;
 			ctx.beginPath();
-			ctx.ellipse(drift, view.height * (0.25 + i * 0.18), 260, 90, 0, 0, Math.PI * 2);
+			ctx.ellipse(drift, y, 300, 120, 0, 0, Math.PI * 2);
 			ctx.fill();
 		}
 	}
