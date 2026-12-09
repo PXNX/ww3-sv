@@ -60,6 +60,22 @@ export function cameraOf(world: WorldState, view: { width: number; height: numbe
 	return { x, y };
 }
 
+/** Whether a world point, with some padding, is on screen */
+function onScreen(
+	x: number,
+	y: number,
+	pad: number,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+): boolean {
+	return (
+		x + pad >= cam.x &&
+		x - pad <= cam.x + view.width &&
+		y + pad >= cam.y &&
+		y - pad <= cam.y + view.height
+	);
+}
+
 function rounded(
 	ctx: CanvasRenderingContext2D,
 	x: number,
@@ -79,12 +95,15 @@ function drawGround(
 	view: { width: number; height: number }
 ) {
 	// Beyond the map: a darker edge, then the map itself over it
-	ctx.fillStyle = '#7a845c';
-	ctx.fillRect(cam.x, cam.y, view.width, view.height);
 	const left = Math.max(cam.x, 0);
 	const top = Math.max(cam.y, 0);
 	const right = Math.min(cam.x + view.width, WORLD_WIDTH);
 	const bottom = Math.min(cam.y + view.height, WORLD_HEIGHT);
+	// Fully inside the map, one fill is enough
+	if (left > cam.x || top > cam.y || right < cam.x + view.width || bottom < cam.y + view.height) {
+		ctx.fillStyle = '#7a845c';
+		ctx.fillRect(cam.x, cam.y, view.width, view.height);
+	}
 	ctx.fillStyle = '#c9d29a';
 	ctx.fillRect(left, top, right - left, bottom - top);
 
@@ -330,8 +349,14 @@ function drawCave(ctx: CanvasRenderingContext2D, cave: Terrain) {
 	ctx.restore();
 }
 
-function drawTerrain(ctx: CanvasRenderingContext2D, timeMs: number) {
+function drawTerrain(
+	ctx: CanvasRenderingContext2D,
+	timeMs: number,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
 	for (const feature of TERRAIN) {
+		if (!onScreen(feature.x, feature.y, feature.radius + 30, cam, view)) continue;
 		if (feature.kind === 'lake') drawLake(ctx, feature, timeMs);
 		else if (feature.kind === 'forest') drawForest(ctx, feature);
 		else drawCave(ctx, feature);
@@ -361,13 +386,16 @@ function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: num
 	ctx.translate(spawn.x, y + h / 2);
 	ctx.scale(pop, pop);
 	ctx.translate(-spawn.x, -(y + h / 2));
-	// The rarity glow
-	ctx.shadowColor = spec.color;
-	ctx.shadowBlur = 12;
+	// The rarity glow as a flat halo: a canvas shadow per card is far too slow
+	ctx.globalAlpha = 0.22;
+	ctx.fillStyle = spec.color;
+	ctx.beginPath();
+	ctx.ellipse(spawn.x, y + h / 2, w * 0.85, h * 1.5, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.globalAlpha = 1;
 	rounded(ctx, x, y, w, h, 3);
 	ctx.fillStyle = card.shroud;
 	ctx.fill();
-	ctx.shadowBlur = 0;
 	ctx.strokeStyle = spec.color;
 	ctx.lineWidth = 2.5;
 	ctx.stroke();
@@ -517,8 +545,15 @@ function drawFriends(ctx: CanvasRenderingContext2D, timeMs: number, art: GroveAr
 }
 
 /** The store, the scrapyard and the datacenter, each with its own shape */
-function drawSites(ctx: CanvasRenderingContext2D, timeMs: number, art: GroveArt) {
+function drawSites(
+	ctx: CanvasRenderingContext2D,
+	timeMs: number,
+	art: GroveArt,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
 	for (const site of SITES) {
+		if (!onScreen(site.x, site.y, 150, cam, view)) continue;
 		const { x, y } = site;
 		ctx.save();
 		ctx.translate(x, y);
@@ -646,8 +681,32 @@ function drawWeather(
 		}
 	}
 
-	// Vignette, so the edges of the screen fall away
-	const vignette = ctx.createRadialGradient(
+	// Vignette, so the edges of the screen fall away; it only changes with the view size
+	ctx.fillStyle = vignetteOf(ctx, view);
+	ctx.fillRect(0, 0, view.width, view.height);
+}
+
+/** The vignette gradient, kept until the canvas or its size changes */
+let vignetteCache: {
+	ctx: CanvasRenderingContext2D;
+	width: number;
+	height: number;
+	gradient: CanvasGradient;
+} | null = null;
+
+function vignetteOf(
+	ctx: CanvasRenderingContext2D,
+	view: { width: number; height: number }
+): CanvasGradient {
+	if (
+		vignetteCache &&
+		vignetteCache.ctx === ctx &&
+		vignetteCache.width === view.width &&
+		vignetteCache.height === view.height
+	) {
+		return vignetteCache.gradient;
+	}
+	const gradient = ctx.createRadialGradient(
 		view.width / 2,
 		view.height / 2,
 		Math.min(view.width, view.height) * 0.35,
@@ -655,10 +714,10 @@ function drawWeather(
 		view.height / 2,
 		Math.max(view.width, view.height) * 0.75
 	);
-	vignette.addColorStop(0, 'rgba(0,0,0,0)');
-	vignette.addColorStop(1, 'rgba(0,0,0,0.22)');
-	ctx.fillStyle = vignette;
-	ctx.fillRect(0, 0, view.width, view.height);
+	gradient.addColorStop(0, 'rgba(0,0,0,0)');
+	gradient.addColorStop(1, 'rgba(0,0,0,0.22)');
+	vignetteCache = { ctx, width: view.width, height: view.height, gradient };
+	return gradient;
 }
 
 export function drawGrove(
@@ -673,9 +732,11 @@ export function drawGrove(
 	ctx.translate(-cam.x, -cam.y);
 	drawGround(ctx, cam, view);
 	drawRegions(ctx, art, cam, view);
-	drawTerrain(ctx, timeMs);
-	for (const spawn of world.spawns) drawSpawn(ctx, spawn, timeMs);
-	drawSites(ctx, timeMs, art);
+	drawTerrain(ctx, timeMs, cam, view);
+	for (const spawn of world.spawns) {
+		if (onScreen(spawn.x, spawn.y, 48, cam, view)) drawSpawn(ctx, spawn, timeMs);
+	}
+	drawSites(ctx, timeMs, art, cam, view);
 	drawJacket(ctx, world, timeMs, art);
 	drawPlayer(ctx, world, timeMs, art);
 	drawFriends(ctx, timeMs, art);
