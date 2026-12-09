@@ -53,7 +53,10 @@
 			const m = t * t * 5;
 			shakeX = (Math.random() - 0.5) * m;
 			shakeY = (Math.random() - 0.5) * m;
-		} else { shakeX = 0; shakeY = 0; }
+		} else {
+			shakeX = 0;
+			shakeY = 0;
+		}
 		const ratio = window.devicePixelRatio || 1;
 		const tx = shakeX * scale * ratio;
 		const ty = shakeY * scale * ratio;
@@ -166,7 +169,9 @@
 				<div
 					class="hurt pointer-events-none absolute inset-0 rounded-[14px_8px_16px_10px] border-8 border-tie-red"
 				></div>
-				<div class="hurt-pop pointer-events-none absolute left-1/2 top-[18%] z-20 -translate-x-1/2 rounded-full border-2 border-ink bg-tie-red px-3 py-1 font-display text-xl font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]">
+				<div
+					class="hurt-pop pointer-events-none absolute top-[18%] left-1/2 z-20 rounded-full border-2 border-ink bg-tie-red px-3 py-1 font-display text-xl font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+				>
 					-1
 				</div>
 			{/if}
@@ -203,7 +208,11 @@
 					{#if game.best !== null}
 						<p class="text-sm font-semibold">{m.whack_best_on_board({ score: game.best })}</p>
 					{/if}
-					<button type="button" class="btn-chunky start-pulse bg-tie-red text-xl" onclick={() => game.start()}>
+					<button
+						type="button"
+						class="btn-chunky start-pulse bg-tie-red text-xl"
+						onclick={() => game.start()}
+					>
 						<IconPlay class="size-5" aria-hidden="true" />
 						{m.whack_start()}
 					</button>
@@ -248,25 +257,56 @@
 		.hurt {
 			animation-duration: 1ms;
 		}
-		.hurt-pop { animation: none; }
+		/* Still say what happened, just without the jump: a short fade in place */
+		.hurt-pop {
+			animation: hurt-fade 500ms ease-out forwards;
+		}
 	}
 
 	.hurt-pop {
 		animation: hurt-pop 700ms cubic-bezier(0.2, 1.2, 0.4, 1) forwards;
 	}
+	@keyframes hurt-fade {
+		from {
+			opacity: 1;
+			transform: translateX(-50%);
+		}
+		to {
+			opacity: 0;
+			transform: translateX(-50%);
+		}
+	}
 	@keyframes hurt-pop {
-		0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
-		20% { opacity: 1; transform: translate(-50%, -8px) scale(1.15); }
-		100% { opacity: 0; transform: translate(-50%, -42px) scale(0.95); }
+		0% {
+			opacity: 0;
+			transform: translate(-50%, 10px) scale(0.7);
+		}
+		20% {
+			opacity: 1;
+			transform: translate(-50%, -8px) scale(1.15);
+		}
+		100% {
+			opacity: 0;
+			transform: translate(-50%, -42px) scale(0.95);
+		}
 	}
 	.start-pulse {
 		animation: start-pulse 1.8s ease-in-out infinite;
 	}
 	@keyframes start-pulse {
-		0%, 100% { transform: translateY(0) scale(1); box-shadow: 4px 4px 0 var(--color-ink); }
-		50% { transform: translateY(-2px) scale(1.03); box-shadow: 6px 8px 0 var(--color-ink); }
+		0%,
+		100% {
+			transform: translateY(0) scale(1);
+			box-shadow: 4px 4px 0 var(--color-ink);
+		}
+		50% {
+			transform: translateY(-2px) scale(1.03);
+			box-shadow: 6px 8px 0 var(--color-ink);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.start-pulse { animation: none; }
+		.start-pulse {
+			animation: none;
+		}
 	}
 </style>

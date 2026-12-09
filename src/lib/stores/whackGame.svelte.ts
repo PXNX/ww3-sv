@@ -359,7 +359,8 @@ export class WhackGame {
 
 	revive() {
 		if (this.status !== 'over') return;
-		this.state = { ...this.state, lives: 1 };
+		// The rules stop stepping once a run is over, so the flag has to come down with the heart
+		this.state = { ...this.state, lives: 1, over: false };
 		this.effects = [];
 		this.status = 'playing';
 		this.revived += 1;
