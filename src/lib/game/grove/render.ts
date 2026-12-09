@@ -29,11 +29,15 @@ export interface GroveLook {
 	hair: string;
 }
 
-/** A friend walking the shared grove, as the room reports them */
+/** A friend walking the shared grove: where they are drawn and where they were last seen */
 export interface GroveFriendMarker extends GroveLook {
+	id: string;
 	name: string;
 	x: number;
 	y: number;
+	targetX: number;
+	targetY: number;
+	moving: boolean;
 }
 
 export interface GroveArt {
@@ -524,26 +528,113 @@ function drawPlayer(
 	drawAgent(ctx, x, y, art.look, moving ? Math.sin(timeMs / 90) : 0);
 }
 
-/** Friends in the shared grove, with their names over their heads */
-function drawFriends(ctx: CanvasRenderingContext2D, timeMs: number, art: GroveArt) {
+/** Friends in the shared grove that are on screen */
+function drawFriends(
+	ctx: CanvasRenderingContext2D,
+	timeMs: number,
+	art: GroveArt,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
 	for (const friend of art.friends) {
-		const walk = Math.sin(timeMs / 90 + friend.x);
+		if (!onScreen(friend.x, friend.y, 40, cam, view)) continue;
+		const walk = friend.moving ? Math.sin(timeMs / 90 + friend.x * 0.01) : 0;
 		drawAgent(ctx, friend.x, friend.y, friend, walk, 0.85);
+	}
+}
+
+/** A name tag: a white chip with an ink edge, centred on a point */
+function drawTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, dot?: string) {
+	const width = ctx.measureText(text).width + (dot ? 26 : 12);
+	rounded(ctx, x - width / 2, y - 9, width, 18, 6);
+	ctx.fillStyle = 'rgba(255,255,255,0.92)';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 1.5;
+	ctx.stroke();
+	if (dot) {
+		ctx.beginPath();
+		ctx.arc(x - width / 2 + 10, y, 4.5, 0, Math.PI * 2);
+		ctx.fillStyle = dot;
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.fillStyle = INK;
+	ctx.fillText(text, x + (dot ? 7 : 0), y + 1);
+}
+
+/**
+ * Friends' names, over the light so they read at night too; a friend off screen gets a tag at
+ * the edge with an arrow pointing their way.
+ */
+function drawFriendTags(
+	ctx: CanvasRenderingContext2D,
+	art: GroveArt,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
+	if (art.friends.length === 0) return;
+	ctx.save();
+	ctx.font = `700 12px ${DISPLAY_FONT}`;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	const pad = 14;
+	for (const friend of art.friends) {
+		const sx = friend.x - cam.x;
+		const sy = friend.y - cam.y;
+		// Partly on screen still counts: the body shows, so the tag sits over it, kept inside
+		if (sx >= -24 && sx <= view.width + 24 && sy >= -8 && sy <= view.height + 40) {
+			const half = ctx.measureText(friend.name).width / 2 + 6;
+			drawTag(
+				ctx,
+				friend.name,
+				clamp(sx, half + 2, view.width - half - 2),
+				clamp(sy - 37, 12, view.height - 12)
+			);
+			continue;
+		}
+		// Off screen: an arrow at the edge, on the line from the middle towards the friend, and
+		// their name just inside it
+		const cx = view.width / 2;
+		const cy = view.height / 2;
+		const dx = sx - cx;
+		const dy = sy - cy;
+		const scale = Math.min(
+			dx === 0 ? Infinity : (cx - pad) / Math.abs(dx),
+			dy === 0 ? Infinity : (cy - pad) / Math.abs(dy)
+		);
+		const ex = cx + dx * scale;
+		const ey = cy + dy * scale;
+		const angle = Math.atan2(dy, dx);
+		const cos = Math.cos(angle);
+		const sin = Math.sin(angle);
 		ctx.save();
-		ctx.font = `700 12px ${DISPLAY_FONT}`;
-		ctx.textAlign = 'center';
-		ctx.textBaseline = 'middle';
-		const width = ctx.measureText(friend.name).width + 12;
-		rounded(ctx, friend.x - width / 2, friend.y - 46, width, 18, 6);
-		ctx.fillStyle = 'rgba(255,255,255,0.85)';
+		ctx.translate(ex, ey);
+		ctx.rotate(angle);
+		ctx.beginPath();
+		ctx.moveTo(8, 0);
+		ctx.lineTo(-6, -7);
+		ctx.lineTo(-6, 7);
+		ctx.closePath();
+		ctx.fillStyle = friend.shirt;
 		ctx.fill();
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 1.5;
 		ctx.stroke();
-		ctx.fillStyle = INK;
-		ctx.fillText(friend.name, friend.x, friend.y - 37);
 		ctx.restore();
+		const name = friend.name.length > 10 ? `${friend.name.slice(0, 9)}…` : friend.name;
+		const half = ctx.measureText(name).width / 2 + 13;
+		// Back from the arrow by the tag's own size along the way it points
+		const back = Math.abs(cos) * (half + 10) + Math.abs(sin) * 20;
+		drawTag(
+			ctx,
+			name,
+			clamp(ex - cos * back, half + 2, view.width - half - 2),
+			clamp(ey - sin * back, 12, view.height - 12),
+			friend.shirt
+		);
 	}
+	ctx.restore();
 }
 
 /** The store, the scrapyard and the datacenter, each with its own shape */
@@ -748,7 +839,8 @@ export function drawGrove(
 	drawSites(ctx, timeMs, art, cam, view);
 	drawJacket(ctx, world, timeMs, art);
 	drawPlayer(ctx, world, timeMs, art);
-	drawFriends(ctx, timeMs, art);
+	drawFriends(ctx, timeMs, art, cam, view);
 	ctx.restore();
 	drawWeather(ctx, world, view, timeMs, cam, art.lightRadius);
+	drawFriendTags(ctx, art, cam, view);
 }

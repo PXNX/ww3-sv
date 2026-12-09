@@ -587,6 +587,7 @@ async fn endpoint_handler(State(state): State<AppState>, Path(name): Path<String
         "grove_join" => ep_grove_join(&state, &data, init_data.as_ref().unwrap()).await,
         "grove_move" => ep_grove_move(&state, &data, init_data.as_ref().unwrap()).await,
         "grove_world" => ep_grove_world(&state, &data, init_data.as_ref().unwrap()).await,
+        "grove_leave" => ep_grove_leave(&state, &data, init_data.as_ref().unwrap()).await,
         "admin_stats" => ep_admin_stats(&state, init_data.as_ref().unwrap()).await,
         "telemetry_report" => ep_telemetry_report(&state, &data, init_data.as_ref().unwrap()).await,
         "beachhead_publish" | "beachhead_rivals" | "beachhead_attack" | "beachhead_result" | "beachhead_log"
@@ -942,14 +943,25 @@ fn room_of(data:&Value) -> Result<String> {
     Ok(room)
 }
 
-/// Joins a shared grove: the presence row is what friends in the room see
+/// Where a player stands and how they look, as a grove call sends it
+fn grove_spot(data:&Value) -> (f64, f64, Value) {
+    let x = data.get("x").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
+    let y = data.get("y").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
+    // Only the three colours the game draws are kept, each short enough for a colour code
+    let raw_look = data.get("look");
+    let colour = |key:&str| raw_look.and_then(|l| l.get(key)).and_then(Value::as_str).unwrap_or("").chars().take(9).collect::<String>();
+    (x, y, json!({"shirt": colour("shirt"), "skin": colour("skin"), "hair": colour("hair")}))
+}
+
+/// Joins a shared grove where the player stands: the presence row is what friends in the room see
 async fn ep_grove_join(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
     let uid = user_id(init_data);
     upsert_account(&state.db, user_of(init_data)).await?;
     let room = room_of(data)?;
-    sqlx::query("INSERT INTO grove_presence (room, user_id, x, y, look, updated_at) VALUES ($1,$2,0,0,NULL,$3)
-        ON CONFLICT (room, user_id) DO UPDATE SET updated_at=EXCLUDED.updated_at")
-        .bind(&room).bind(uid).bind(now()).execute(&state.db).await?;
+    let (x, y, look) = grove_spot(data);
+    sqlx::query("INSERT INTO grove_presence (room, user_id, x, y, look, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+        ON CONFLICT (room, user_id) DO UPDATE SET x=EXCLUDED.x, y=EXCLUDED.y, look=EXCLUDED.look, updated_at=EXCLUDED.updated_at")
+        .bind(&room).bind(uid).bind(x).bind(y).bind(look).bind(now()).execute(&state.db).await?;
     Ok(json!({"room": room}))
 }
 
@@ -957,25 +969,30 @@ async fn ep_grove_join(state:&AppState, data:&Value, init_data:&Value) -> Result
 async fn ep_grove_move(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
     let uid = user_id(init_data);
     let room = room_of(data)?;
-    let x = data.get("x").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
-    let y = data.get("y").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
-    // Only the three colours the game draws are kept, each short enough for a colour code
-    let raw_look = data.get("look");
-    let colour = |key:&str| raw_look.and_then(|l| l.get(key)).and_then(Value::as_str).unwrap_or("").chars().take(9).collect::<String>();
-    let look = json!({"shirt": colour("shirt"), "skin": colour("skin"), "hair": colour("hair")});
+    let (x, y, look) = grove_spot(data);
     sqlx::query("UPDATE grove_presence SET x=$3, y=$4, look=$5, updated_at=$6 WHERE room=$1 AND user_id=$2")
         .bind(&room).bind(uid).bind(x).bind(y).bind(look).bind(now()).execute(&state.db).await?;
     Ok(json!({}))
 }
 
-/// The other players seen in the room in the last 45 seconds
+/// Leaves a shared grove, so friends stop seeing the player at once
+async fn ep_grove_leave(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let room = room_of(data)?;
+    sqlx::query("DELETE FROM grove_presence WHERE room=$1 AND user_id=$2")
+        .bind(&room).bind(uid).execute(&state.db).await?;
+    Ok(json!({}))
+}
+
+/// The other players seen in the room lately; the game sends a heartbeat every few seconds, so a
+/// player gone quiet for 20 seconds has closed the game without leaving
 async fn ep_grove_world(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
     let uid = user_id(init_data);
     let room = room_of(data)?;
     let t = now();
     let _ = sqlx::query("DELETE FROM grove_presence WHERE updated_at < $1").bind(t - 3600).execute(&state.db).await;
-    let rows = sqlx::query("SELECT p.user_id, p.x, p.y, p.look, p.updated_at, a.first_name, a.username FROM grove_presence p LEFT JOIN accounts a ON a.user_id=p.user_id WHERE p.room=$1 AND p.updated_at >= $2 AND p.user_id <> $3 ORDER BY p.updated_at DESC LIMIT 12")
-        .bind(&room).bind(t - 45).bind(uid).fetch_all(&state.db).await?;
+    let rows = sqlx::query("SELECT p.user_id, p.x, p.y, p.look, p.updated_at, a.first_name, a.username FROM grove_presence p LEFT JOIN accounts a ON a.user_id=p.user_id WHERE p.room=$1 AND p.updated_at >= $2 AND p.user_id <> $3 AND p.look IS NOT NULL ORDER BY p.updated_at DESC LIMIT 12")
+        .bind(&room).bind(t - 20).bind(uid).fetch_all(&state.db).await?;
     let mut players = Vec::new();
     for r in rows {
         players.push(json!({

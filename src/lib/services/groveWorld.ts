@@ -1,7 +1,7 @@
 /*
  * The shared grove, client side: players in the same room walk the same map and see each other.
- * The bot's server keeps one presence row per player (see grove_join, grove_move and grove_world
- * in the bot); the game joins a room, publishes where it is and polls who else is there. Every
+ * The bot's server keeps one presence row per player (see grove_join, grove_move, grove_world
+ * and grove_leave in the bot); the game joins a room, publishes where it is and polls who else is there. Every
  * reply is validated here before a store sees it. Outside Telegram every call fails with
  * UNAVAILABLE and the grove plays alone, exactly as before.
  */
@@ -41,6 +41,25 @@ function toName(entry: Record<string, unknown>): string {
 	return '???';
 }
 
+/** Where the room joined last is kept, so the next visit (or an invite link) joins it */
+export const GROVE_ROOM_KEY = 'grove:room';
+/** Sent on the window when an invite link names a room while the grove is already open */
+export const GROVE_INVITE_EVENT = 'ww3:grove-invite';
+
+/** A link's start parameter for a room: `grove_<CODE>` opens the grove and joins it */
+const GROVE_START_PREFIX = 'grove_';
+
+export function groveStartParam(room: string): string {
+	return GROVE_START_PREFIX + room;
+}
+
+/** The room in a start parameter such as `grove_AB12CD`, or null for any other */
+export function groveRoomOf(startParam: string | null | undefined): string | null {
+	if (!startParam?.startsWith(GROVE_START_PREFIX)) return null;
+	const room = startParam.slice(GROVE_START_PREFIX.length).toUpperCase();
+	return /^[A-Z0-9]{4,12}$/.test(room) ? room : null;
+}
+
 /** Reads the players of a grove_world reply, dropping anything it cannot trust */
 export function parseWorldPlayers(value: unknown): GroveFriend[] {
 	if (!isRecord(value) || !Array.isArray(value.players)) return [];
@@ -62,13 +81,22 @@ export function parseWorldPlayers(value: unknown): GroveFriend[] {
 			hair: toColour(look.hair, '#111111')
 		});
 	}
-	return friends;
+	// A steady order, so a poll that only moved people does not reshuffle the list
+	return friends.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-/** Joins a room; false when the server is not there or the code is refused */
-export async function joinGroveWorld(room: string): Promise<boolean> {
+/**
+ * Joins a room where the player is standing, so friends see them in the right place with their
+ * look from the start; false when the server is not there or the code is refused
+ */
+export async function joinGroveWorld(
+	room: string,
+	x: number,
+	y: number,
+	look: GroveLook
+): Promise<boolean> {
 	try {
-		await call('grove_join', { room });
+		await call('grove_join', { room, x: Math.round(x), y: Math.round(y), look });
 		return true;
 	} catch {
 		return false;
@@ -91,6 +119,15 @@ export async function publishGrovePosition(
 		});
 	} catch {
 		// Alone or offline: nothing to do
+	}
+}
+
+/** Leaves a room, so friends stop seeing the player right away instead of after a while */
+export async function leaveGroveWorld(room: string): Promise<void> {
+	try {
+		await call('grove_leave', { room });
+	} catch {
+		// The presence row runs out on its own
 	}
 }
 
