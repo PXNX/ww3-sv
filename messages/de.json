@@ -5226,5 +5226,17 @@
 	"firewall_start_title": "Die Quartalslieferung fahren",
 	"firewall_start_body": "Kisten mit Novideo-GPUs müssen vor der Exportfrist in Shanghai ankommen. Jede Runde durchsuchen die Zensoren einige Tunnel: Wähle einen freien zum Verschiffen oder warte, um die Sensoren zu kühlen, während die Bestellung altert. Zwei Proxy-Ketten schmuggeln eine Kiste spurlos durch. Liefere die Quote, bevor die Skepsis 100 % erreicht und die Runden ausgehen.",
 	"firewall_start_button": "Tunnel öffnen",
-	"gameover_revive_free": "Wiederbeleben"
+	"gameover_revive_free": "Wiederbeleben",
+	"stats_glance": "Auf einen Blick",
+	"stats_subtitle": "Spielzeit, Serien, Bestwerte und jeder Modus, den du angefasst hast, an einem Ort.",
+	"stats_favourite": "Lieblingsmodus",
+	"stats_share": "{percent} % deiner Spielzeit",
+	"stats_avg_session": "Durchschnittliche Sitzung",
+	"stats_streak_best": "Längste: {best}",
+	"stats_modes_tried": "Modi ausprobiert",
+	"stats_every_mode": "Jeder Modus",
+	"stats_last_played": "Zuletzt gespielt",
+	"stats_empty": "Noch nichts erfasst. Spiele eine Runde, dann füllt sich dein Eintrag.",
+	"profile_stats_open": "Dienstakte öffnen",
+	"profile_stats_open_body": "Spielzeit, Läufe, Bestwerte und Serien"
 }
