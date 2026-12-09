@@ -22,18 +22,39 @@
 	let context: CanvasRenderingContext2D | null = null;
 	/** CSS pixels per world unit */
 	let scale = 1;
-	let shakeMs = 0; let shakeX = 0; let shakeY = 0; let prevHurt = 0; let lastFrame = 0;
+	let shakeMs = 0;
+	let shakeX = 0;
+	let shakeY = 0;
+	let prevHurt = 0;
+	let lastFrame = 0;
 
 	function draw() {
 		if (!canvas || !context) return;
 		const now = performance.now();
 		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
 		lastFrame = now;
-		if (game.hurtCount > prevHurt) { shakeMs = 260; prevHurt = game.hurtCount; }
-		else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
-		if (shakeMs > 0) { shakeMs -= dt; const m = (shakeMs / 260) * 3; shakeX = (Math.random() - 0.5) * m; shakeY = (Math.random() - 0.5) * m; } else { shakeX = 0; shakeY = 0; }
+		if (game.hurtCount > prevHurt) {
+			shakeMs = 260;
+			prevHurt = game.hurtCount;
+		} else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
+		if (shakeMs > 0) {
+			shakeMs -= dt;
+			const m = (shakeMs / 260) * 3;
+			shakeX = (Math.random() - 0.5) * m;
+			shakeY = (Math.random() - 0.5) * m;
+		} else {
+			shakeX = 0;
+			shakeY = 0;
+		}
 		const ratio = window.devicePixelRatio || 1;
-		context.setTransform(scale * ratio, 0, 0, scale * ratio, shakeX * scale * ratio, shakeY * scale * ratio);
+		context.setTransform(
+			scale * ratio,
+			0,
+			0,
+			scale * ratio,
+			shakeX * scale * ratio,
+			shakeY * scale * ratio
+		);
 		context.clearRect(-10, -10, WORLD_WIDTH + 20, WORLD_HEIGHT + 20);
 		drawScene(context, game.state, game.sceneExtras());
 	}

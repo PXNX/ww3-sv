@@ -30,17 +30,17 @@ The development server runs on <http://localhost:3021> (fixed in `vite.config.ts
 
 ## Scripts
 
-| Script                 | Purpose                                                           |
-| ---------------------- | ----------------------------------------------------------------- |
-| `bun run dev`          | Development server on port 3021                                    |
-| `bun run check`        | Compiles messages, then type-checks Svelte and TypeScript          |
-| `bun run lint`         | `bun fmt --check` and ESLint                                       |
-| `bun run format`       | Formats all files with `bun fmt`                                   |
-| `bun run test`         | Vitest unit tests (single run)                                     |
-| `bun run test:watch`   | Vitest in watch mode                                              |
-| `bun run build`        | Production build using the Vercel adapter                         |
-| `bun run preview`      | Serves the production build locally                               |
-| `bun run i18n:compile` | Regenerates `src/lib/paraglide/` from `messages/`                  |
+| Script                 | Purpose                                                   |
+| ---------------------- | --------------------------------------------------------- |
+| `bun run dev`          | Development server on port 3021                           |
+| `bun run check`        | Compiles messages, then type-checks Svelte and TypeScript |
+| `bun run lint`         | `bun fmt --check` and ESLint                              |
+| `bun run format`       | Formats all files with `bun fmt`                          |
+| `bun run test`         | Vitest unit tests (single run)                            |
+| `bun run test:watch`   | Vitest in watch mode                                      |
+| `bun run build`        | Production build using the Vercel adapter                 |
+| `bun run preview`      | Serves the production build locally                       |
+| `bun run i18n:compile` | Regenerates `src/lib/paraglide/` from `messages/`         |
 
 On a memory-constrained or shared machine run the heavy commands as
 `bun --smol run test` / `bun --smol run check` under a `timeout`.

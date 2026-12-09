@@ -549,8 +549,6 @@
 		animation: blocks-shard 520ms ease-out var(--delay) both;
 	}
 
-
-
 	@keyframes blocks-place-pop {
 		0% {
 			transform: scale(0.72);

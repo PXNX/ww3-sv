@@ -84,7 +84,9 @@ describe('the me endpoint', () => {
 			consented: true,
 			admin: false,
 			consent: null,
-			catalogue: [{ ...REVIVE, look: null, weekly: false, oneTime: false, gift: false, proDays: 0 }],
+			catalogue: [
+				{ ...REVIVE, look: null, weekly: false, oneTime: false, gift: false, proDays: 0 }
+			],
 			owned: [],
 			invite: null,
 			giftedLooks: [],

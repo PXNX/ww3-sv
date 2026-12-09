@@ -11,8 +11,11 @@ export const legalM = new Proxy(m, {
 		const message = Reflect.get(target, key, receiver);
 		if (typeof message !== 'function') return message;
 		return (inputs?: Record<string, unknown>) =>
-			(message as (inputs: Record<string, unknown>, options: { locale: 'en' }) => string)(inputs ?? {}, {
-				locale: 'en'
-			});
+			(message as (inputs: Record<string, unknown>, options: { locale: 'en' }) => string)(
+				inputs ?? {},
+				{
+					locale: 'en'
+				}
+			);
 	}
 }) as typeof m;

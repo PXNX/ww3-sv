@@ -7,7 +7,9 @@ import { MAP_IDS, type MapId } from './config';
 
 export const ROTATION_MS = 12 * 60 * 60 * 1000;
 /** Campaign map is played on demand, not in the regular rotation */
-export const ROTATION_MAPS = MAP_IDS.filter((id): id is Exclude<MapId, 'outpost'> => id !== 'outpost');
+export const ROTATION_MAPS = MAP_IDS.filter(
+	(id): id is Exclude<MapId, 'outpost'> => id !== 'outpost'
+);
 
 /** Whole days from 1970-01-01 to the calendar day of this "YYYY-MM-DD" key */
 function dayOrdinal(day: string): number {
