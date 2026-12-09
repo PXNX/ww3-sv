@@ -6,6 +6,7 @@
 import { airName } from '#lib/components/redsquareText.js';
 import { INTERCEPTORS_BASE, STARTING_MOOD } from '#lib/game/redsquare/config.js';
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
+import type { CueWindow } from '#lib/game/redsquare/timing.js';
 import {
 	airProgress,
 	createGame,
@@ -55,6 +56,8 @@ export class RedSquareGame {
 	wave = $state(1);
 	/** Where the column is on the square, 0 to 1 */
 	marker = $state(0);
+	/** The lit band of this crossing; a salute narrows it, so it is not just the wave's band */
+	cueWindow = $state.raw<CueWindow>({ start: 0, end: 0, centre: 0 });
 	mood = $state(STARTING_MOOD);
 	score = $state(0);
 	streak = $state(0);
@@ -282,6 +285,7 @@ export class RedSquareGame {
 		this.column = state.column;
 		this.wave = state.wave;
 		this.marker = markerOf(state);
+		this.cueWindow = state.window;
 		this.mood = state.mood;
 		this.score = state.score;
 		this.streak = state.streak;

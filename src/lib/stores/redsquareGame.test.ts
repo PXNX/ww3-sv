@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FEEDBACK_MS, GAME_OVER_FEEDBACK_MS, STARTING_MOOD } from '#lib/game/redsquare/config.js';
+import { elapsedFor } from '#lib/game/redsquare/state.js';
 import { slotMs } from '#lib/game/redsquare/timing.js';
 import { createHighscores } from '#lib/services/highscore.js';
 import { createStore, type KeyValueStorage } from '#lib/services/storage.js';
@@ -22,7 +23,8 @@ function newGame() {
 
 /** Puts the column in the middle of its band */
 function aim(game: RedSquareGame) {
-	game.state.elapsedMs = game.state.slotMs * game.state.window.centre;
+	// Through the trait's curve, so a quick or drifting column is met in its band too
+	game.state.elapsedMs = elapsedFor(game.state, game.state.window.centre);
 }
 
 /** Cues cleanly, then waits out the verdict so the next column is dealt */
@@ -53,6 +55,16 @@ describe('RedSquareGame', () => {
 		expect(game.hits).toBe(1);
 		expect(game.toast).not.toBeNull();
 		expect(game.phase).toBe('feedback');
+	});
+
+	it("shows the band of the crossing in play, including a salute's narrower one", () => {
+		const { game } = newGame();
+		game.start();
+		expect(game.cueWindow).toEqual(game.state.window);
+		for (let round = 0; round < 40 && game.status === 'playing'; round++) {
+			cleanHit(game);
+			expect(game.cueWindow).toEqual(game.state.window);
+		}
 	});
 
 	it('costs a mood point for a missed slot and flashes the field', () => {

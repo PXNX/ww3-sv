@@ -157,6 +157,14 @@ export function markerOf(state: RedSquareState): number {
 	return t;
 }
 
+/** The inverse of markerOf: how long into the crossing the column reaches a position */
+export function elapsedFor(state: RedSquareState, position: number): number {
+	const p = Math.max(0, Math.min(1, position));
+	const t =
+		state.trait === 'quick' ? Math.sqrt(p) : state.trait === 'drift' ? 1 - Math.sqrt(1 - p) : p;
+	return t * state.slotMs;
+}
+
 /** Where the air target is, 0 entering the square and 1 gone */
 export function airProgress(state: RedSquareState): number {
 	const air = state.air;
