@@ -24,6 +24,8 @@ export const SCREWDRIVER_LUCK = 0.06;
 /** Cards carried before having to sell, and one more per backpack level */
 export const CARRY_BASE = 5;
 export const BACKPACK_SLOTS = 3;
+/** How far each lamp reaches into the night, by light level */
+export const LIGHT_RADII = [120, 190, 270, 360, 460, 580] as const;
 
 export interface Upgrades {
 	/** Slows the marker */
@@ -34,9 +36,17 @@ export interface Upgrades {
 	backpack: number;
 	/** Cards growing at once, and how fast they come back */
 	scanner: number;
+	/** How far the lamp reaches in the dark */
+	light: number;
 }
 
-export const ZERO_UPGRADES: Upgrades = { lens: 0, screwdriver: 0, backpack: 0, scanner: 0 };
+export const ZERO_UPGRADES: Upgrades = {
+	lens: 0,
+	screwdriver: 0,
+	backpack: 0,
+	scanner: 0,
+	light: 0
+};
 
 export type UpgradeKind = keyof Upgrades;
 
@@ -45,10 +55,15 @@ export function carryCap(upgrades: Upgrades): number {
 	return CARRY_BASE + upgrades.backpack * BACKPACK_SLOTS;
 }
 
+/** How far the lamp reaches: at night and in caves the world outside it fades away */
+export function lightRadius(upgrades: Upgrades): number {
+	return LIGHT_RADII[Math.min(LIGHT_RADII.length - 1, Math.max(0, upgrades.light))]!;
+}
+
 /** What the next level of an upgrade costs, or null at the top */
 export function upgradeCost(kind: UpgradeKind, level: number): number | null {
 	if (level >= UPGRADE_MAX) return null;
-	const base = kind === 'backpack' ? 100 : kind === 'scanner' ? 120 : 80;
+	const base = kind === 'backpack' ? 100 : kind === 'scanner' ? 120 : kind === 'light' ? 60 : 80;
 	return base * 2 ** level;
 }
 
@@ -324,7 +339,7 @@ export function parseSave(value: unknown): GroveSave | null {
 		? Math.max(0, Math.floor(raw.bestSale as number))
 		: 0;
 	if (raw.upgrades && typeof raw.upgrades === 'object') {
-		for (const kind of ['lens', 'screwdriver', 'backpack', 'scanner'] as const) {
+		for (const kind of ['lens', 'screwdriver', 'backpack', 'scanner', 'light'] as const) {
 			const level = (raw.upgrades as Partial<Upgrades>)[kind];
 			save.upgrades[kind] = Number.isFinite(level)
 				? Math.min(UPGRADE_MAX, Math.max(0, Math.floor(level as number)))

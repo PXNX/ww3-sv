@@ -5327,5 +5327,8 @@
 	"grove_upgrade_screwdriver": "مفك",
 	"grove_upgrade_screwdriver_desc": "يوسّع الشريط المضيء ويميل بالاكتشافات نحو البطاقات الأندر.",
 	"grove_upgrade_backpack": "حقيبة ظهر",
-	"grove_upgrade_backpack_desc": "تحمل ثلاث بطاقات إضافية قبل أن تبيع."
+	"grove_upgrade_backpack_desc": "تحمل ثلاث بطاقات إضافية قبل أن تبيع.",
+	"grove_upgrade_light": "مصباح",
+	"grove_upgrade_light_desc": "ضوء أقوى: في الليل والكهوف تتلاشى البطاقات خارجها.",
+	"grove_light_radius": "المدى: {radius}"
 }

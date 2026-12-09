@@ -5327,5 +5327,8 @@
 	"grove_upgrade_screwdriver": "Screwdriver",
 	"grove_upgrade_screwdriver_desc": "Widens the bright band and tilts finds towards rarer cards.",
 	"grove_upgrade_backpack": "Backpack",
-	"grove_upgrade_backpack_desc": "Carries three more cards before you have to sell."
+	"grove_upgrade_backpack_desc": "Carries three more cards before you have to sell.",
+	"grove_upgrade_light": "Lamp",
+	"grove_upgrade_light_desc": "A stronger light: at night and in caves, cards outside it fade away.",
+	"grove_light_radius": "Reach: {radius}"
 }

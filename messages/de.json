@@ -5327,5 +5327,8 @@
 	"grove_upgrade_screwdriver": "Schraubendreher",
 	"grove_upgrade_screwdriver_desc": "Verbreitert das helle Band und neigt Funde zu seltenen Karten.",
 	"grove_upgrade_backpack": "Rucksack",
-	"grove_upgrade_backpack_desc": "Trägt drei Karten mehr, bevor du verkaufen musst."
+	"grove_upgrade_backpack_desc": "Trägt drei Karten mehr, bevor du verkaufen musst.",
+	"grove_upgrade_light": "Lampe",
+	"grove_upgrade_light_desc": "Ein stärkeres Licht: nachts und in Höhlen verblassen Karten außerhalb.",
+	"grove_light_radius": "Reichweite: {radius}"
 }
