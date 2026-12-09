@@ -52,7 +52,9 @@ function validLog(value: unknown): PlayLog {
 	for (const [mode, raw] of Object.entries(log.modes as Record<string, unknown>)) {
 		if (!/^[a-z0-9_-]{1,40}$/.test(mode) || !raw || typeof raw !== 'object') continue;
 		const r = raw as Partial<ModePlayStat>;
-		const sessions = Number.isFinite(r.sessions) ? Math.max(0, Math.floor(r.sessions as number)) : 0;
+		const sessions = Number.isFinite(r.sessions)
+			? Math.max(0, Math.floor(r.sessions as number))
+			: 0;
 		const totalMs = Number.isFinite(r.totalMs) ? Math.max(0, Math.floor(r.totalMs as number)) : 0;
 		const lastAt = Number.isFinite(r.lastAt) ? Math.max(0, Math.floor(r.lastAt as number)) : 0;
 		if (sessions === 0 && totalMs === 0) continue;
@@ -137,7 +139,9 @@ export function createPlayStats({
 			};
 		},
 		modes() {
-			return Object.values(read().modes).sort((a, b) => b.totalMs - a.totalMs || b.lastAt - a.lastAt);
+			return Object.values(read().modes).sort(
+				(a, b) => b.totalMs - a.totalMs || b.lastAt - a.lastAt
+			);
 		},
 		totalMs() {
 			return Object.values(read().modes).reduce((sum, m) => sum + m.totalMs, 0);

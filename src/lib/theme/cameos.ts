@@ -184,7 +184,15 @@ export function cameoPortrait(id: CameoId): string {
 
 /** Guests that appear inside a mode or on the start screen rather than on the game-over roster */
 export type GuestId =
-	'vance' | 'kim' | 'maduro' | 'zuckerberg' | 'huang' | 'altman' | 'musk' | 'amodei' | 'alice-huang';
+	| 'vance'
+	| 'kim'
+	| 'maduro'
+	| 'zuckerberg'
+	| 'huang'
+	| 'altman'
+	| 'musk'
+	| 'amodei'
+	| 'alice-huang';
 
 /** Add a guest here once its portrait is in static/assets/cameos/<id>.svg */
 const SUPPLIED_GUESTS: readonly GuestId[] = [

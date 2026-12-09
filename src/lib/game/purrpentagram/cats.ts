@@ -95,7 +95,10 @@ export function generateCats(random: Random): CatProfile[] {
 export function makeLookalikes(cats: CatProfile[], random: Random): Lookalike {
 	if (random() >= 0.4) return null;
 	const kind = random() < 0.5 ? 'coat' : 'quirk';
-	const [first, second] = shuffle(random, cats.map((cat) => cat.id));
+	const [first, second] = shuffle(
+		random,
+		cats.map((cat) => cat.id)
+	);
 	const donor = cats[first];
 	const other = cats[second];
 	if (!donor || !other) return null;

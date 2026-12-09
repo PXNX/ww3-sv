@@ -40,7 +40,11 @@
 	let context: CanvasRenderingContext2D | null = null;
 	/** CSS pixels per tile */
 	let scale = 1;
-	let shakeMs = 0; let shakeX = 0; let shakeY = 0; let prevHurt = 0; let lastFrame = 0;
+	let shakeMs = 0;
+	let shakeX = 0;
+	let shakeY = 0;
+	let prevHurt = 0;
+	let lastFrame = 0;
 
 	const BOOSTS: readonly TimedBoost[] = ['turbo', 'boots', 'star'];
 	const boostLabels: Record<TimedBoost, () => string> = {
@@ -54,11 +58,28 @@
 		const now = performance.now();
 		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
 		lastFrame = now;
-		if (game.hurtCount > prevHurt) { shakeMs = 260; prevHurt = game.hurtCount; }
-		else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
-		if (shakeMs > 0) { shakeMs -= dt; const m = (shakeMs / 260) * 3; shakeX = (Math.random() - 0.5) * m; shakeY = (Math.random() - 0.5) * m; } else { shakeX = 0; shakeY = 0; }
+		if (game.hurtCount > prevHurt) {
+			shakeMs = 260;
+			prevHurt = game.hurtCount;
+		} else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
+		if (shakeMs > 0) {
+			shakeMs -= dt;
+			const m = (shakeMs / 260) * 3;
+			shakeX = (Math.random() - 0.5) * m;
+			shakeY = (Math.random() - 0.5) * m;
+		} else {
+			shakeX = 0;
+			shakeY = 0;
+		}
 		const ratio = window.devicePixelRatio || 1;
-		context.setTransform(scale * ratio, 0, 0, scale * ratio, shakeX * scale * ratio, shakeY * scale * ratio);
+		context.setTransform(
+			scale * ratio,
+			0,
+			0,
+			scale * ratio,
+			shakeX * scale * ratio,
+			shakeY * scale * ratio
+		);
 		context.clearRect(-20, -20, 2000, 2000);
 		drawScene(context, game.world, game.sceneExtras());
 	}

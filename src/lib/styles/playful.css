@@ -78,7 +78,9 @@
 	}
 
 	.btn-chunky.bg-explosion-yellow:hover {
-		box-shadow: 5px 6px 0 var(--color-ink), 0 0 0 3px color-mix(in srgb, var(--color-mustard) 35%, transparent);
+		box-shadow:
+			5px 6px 0 var(--color-ink),
+			0 0 0 3px color-mix(in srgb, var(--color-mustard) 35%, transparent);
 	}
 
 	[data-theme='dark'] .btn-chunky:hover {
@@ -131,8 +133,13 @@
 
 	/* A tiny square of hazard tape, used as a bullet in front of section titles */
 	@keyframes hazard-sway {
-		0%, 100% { rotate: -8deg; }
-		50% { rotate: -4deg; }
+		0%,
+		100% {
+			rotate: -8deg;
+		}
+		50% {
+			rotate: -4deg;
+		}
 	}
 
 	.hazard-dot {
