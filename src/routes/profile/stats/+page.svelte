@@ -13,7 +13,6 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { MODES } from '#lib/modes/registry.js';
 	import { playStats, type ModePlayStat } from '#lib/services/playStats.js';
-	import CareerBar from '#lib/components/CareerBar.svelte';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
 	import IconChartColumn from '~icons/lucide/chart-column';
 	import IconClock from '~icons/lucide/clock';
@@ -124,8 +123,6 @@
 	>
 		{m.profile_stats()}
 	</h1>
-
-	<CareerBar />
 
 	<section class="sticker flex flex-col gap-3 p-4" style:--tilt="-0.3deg">
 		<h2 class="flex items-center gap-2 font-display text-xl font-bold">
