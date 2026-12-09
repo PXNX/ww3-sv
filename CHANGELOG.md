@@ -98,6 +98,9 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 - A free revive is not called a purchase
 - Size the revive button to its label
 
+#### bot
+- Keep the grove look payload small and index the presence sweep
+
 ## 2026-12-07
 
 Massed armies and a calmer start page
