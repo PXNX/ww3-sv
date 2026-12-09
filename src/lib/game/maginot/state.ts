@@ -80,6 +80,21 @@ function buildWall(level: number, nextId: number): Brick[] {
 	return bricks;
 }
 
+/**
+ * Gets the government a second wind after the surrender timer hit zero: half the clock back, the
+ * ball waiting on the line, and the wall as it stood.
+ */
+export function reviveMaginot(state: MaginotState): MaginotState {
+	if (state.status !== 'over') return state;
+	return {
+		...state,
+		status: 'playing',
+		surrenderMs: SURRENDER_MS / 2,
+		launched: false,
+		ball: { x: state.paddle, y: PADDLE_Y - BALL_RADIUS - 1, vx: 1, vy: 0 }
+	};
+}
+
 export function createMaginot(random: Random): MaginotState {
 	const state: MaginotState = {
 		paddle: FIELD_WIDTH / 2,

@@ -7,10 +7,12 @@ import {
 	LIGHT,
 	START_PATIENCE,
 	TANK_BONUS,
+	TANK_QUOTA,
 	adjustPump,
 	blendQuality,
 	createBlend,
 	offSpec,
+	reviveBlend,
 	stepBlend,
 	type BlendEvent,
 	type BlendState
@@ -169,5 +171,29 @@ describe('a whole shift', () => {
 			expect(state.patience).toBeGreaterThanOrEqual(0);
 			expect(state.patience).toBeLessThanOrEqual(1);
 		}
+	});
+});
+
+describe('the end of the order', () => {
+	it('finishes the contract once the quota is filled, even for a clean player', () => {
+		const state = onTarget();
+		state.tanks = TANK_QUOTA - 1;
+		state.filled = 0.999;
+		const events = stepBlend(state, 100, createRandom(5));
+		expect(events.find((event) => event.type === 'over')).toEqual({ type: 'over', won: true });
+		expect(state.status).toBe('won');
+	});
+
+	it('revives a walkout but not a finished contract', () => {
+		const lost = onTarget();
+		lost.patience = 0;
+		lost.status = 'over';
+		const revived = reviveBlend(lost);
+		expect(revived.status).toBe('playing');
+		expect(revived.patience).toBeGreaterThan(0);
+
+		const won = onTarget();
+		won.status = 'won';
+		expect(reviveBlend(won)).toBe(won);
 	});
 });
