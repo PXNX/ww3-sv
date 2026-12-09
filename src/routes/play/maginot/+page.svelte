@@ -10,6 +10,8 @@
 	import {
 		FIELD_HEIGHT,
 		FIELD_WIDTH,
+		PADDLE_HEIGHT,
+		PADDLE_WIDTH,
 		PADDLE_Y,
 		SURRENDER_MS,
 		createMaginot,
@@ -38,6 +40,8 @@
 	let showResult = $state(false);
 	let canvas = $state<HTMLCanvasElement>();
 	let context: CanvasRenderingContext2D | null = null;
+	/** The sky only depends on the context, so it is built once instead of every frame */
+	let sky: CanvasGradient | null = null;
 	/** Where the ball has been, for its short trail */
 	const trail: { x: number; y: number }[] = [];
 	let random = createRandom(randomSeed());
@@ -78,7 +82,8 @@
 
 	function resize() {
 		if (!canvas || !context) return;
-		const ratio = window.devicePixelRatio || 1;
+		// Capped at 2: sharper is not visible on a phone, but costs fill rate every frame
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		const width = canvas.clientWidth;
 		canvas.width = Math.round(width * ratio);
 		canvas.height = Math.round(((width * FIELD_HEIGHT) / FIELD_WIDTH) * ratio);
@@ -88,15 +93,16 @@
 	function draw() {
 		if (!canvas || !context) return;
 		const ctx = context;
-		const ratio = window.devicePixelRatio || 1;
-		const scale = canvas.width / ratio / FIELD_WIDTH;
-		ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
+		const scale = canvas.width / FIELD_WIDTH;
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
 		// A dusk sky over the fortifications
-		const sky = ctx.createLinearGradient(0, 0, 0, FIELD_HEIGHT);
-		sky.addColorStop(0, '#26343f');
-		sky.addColorStop(0.55, '#8c9a7e');
-		sky.addColorStop(1, '#e8e1bc');
+		if (!sky) {
+			sky = ctx.createLinearGradient(0, 0, 0, FIELD_HEIGHT);
+			sky.addColorStop(0, '#26343f');
+			sky.addColorStop(0.55, '#8c9a7e');
+			sky.addColorStop(1, '#e8e1bc');
+		}
 		ctx.fillStyle = sky;
 		ctx.fillRect(0, 0, FIELD_WIDTH, FIELD_HEIGHT);
 
@@ -136,12 +142,12 @@
 		ctx.stroke();
 
 		// The line: a fortification bar with its flag
-		const left = game.paddle - 12;
+		const left = game.paddle - PADDLE_WIDTH / 2;
 		ctx.fillStyle = '#5b6770';
-		ctx.fillRect(left, PADDLE_Y, 24, 4);
+		ctx.fillRect(left, PADDLE_Y, PADDLE_WIDTH, PADDLE_HEIGHT);
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 0.8;
-		ctx.strokeRect(left, PADDLE_Y, 24, 4);
+		ctx.strokeRect(left, PADDLE_Y, PADDLE_WIDTH, PADDLE_HEIGHT);
 		ctx.fillStyle = '#ddb93c';
 		for (let i = 0; i < 12; i++) ctx.fillRect(left + 0.8 + i * 2, PADDLE_Y + 0.8, 1, 1);
 		ctx.fillStyle = INK;
@@ -197,7 +203,11 @@
 	}
 
 	function onKey(event: KeyboardEvent) {
+		if (game.status !== 'playing') return;
 		if (event.key === ' ' || event.key === 'Enter') {
+			// Other controls (the back link, header actions) keep their own Enter and Space
+			const target = event.target as HTMLElement | null;
+			if (target?.closest('button, a, input, textarea, select')) return;
 			event.preventDefault();
 			serve();
 			return;
@@ -231,7 +241,7 @@
 
 		<canvas
 			bind:this={canvas}
-			class="aspect-5/6 block w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"
+			class="block aspect-5/6 w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"
 			aria-label={m.maginot_field_label()}
 			onpointermove={point}
 			onpointerdown={(event) => {

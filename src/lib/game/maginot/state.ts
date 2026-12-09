@@ -10,6 +10,7 @@ export const FIELD_WIDTH = 100;
 export const FIELD_HEIGHT = 120;
 export const PADDLE_Y = 110;
 export const PADDLE_WIDTH = 24;
+export const PADDLE_HEIGHT = 4;
 export const BALL_RADIUS = 1.6;
 /** Ball speed in field units per second, and how much each wall adds */
 export const BALL_SPEED = 42;
@@ -133,8 +134,17 @@ function hitBrick(ball: MaginotState['ball'], brick: Brick): { x: number; y: num
 		Math.min(Math.abs(ball.x - brick.x), Math.abs(brick.x + brick.w - ball.x)) + BALL_RADIUS;
 	const overlapY =
 		Math.min(Math.abs(ball.y - brick.y), Math.abs(brick.y + brick.h - ball.y)) + BALL_RADIUS;
-	if (overlapX < overlapY) ball.vx = -ball.vx;
-	else ball.vy = -ball.vy;
+	// Point the ball away from the brick rather than flipping it, so a ball still touching the
+	// brick on the next sub-step cannot flip back into it; a top or bottom hit also moves it clear
+	if (overlapX < overlapY) {
+		ball.vx = ball.x < brick.x + brick.w / 2 ? -Math.abs(ball.vx) : Math.abs(ball.vx);
+	} else if (ball.y < brick.y + brick.h / 2) {
+		ball.vy = -Math.abs(ball.vy);
+		ball.y = Math.min(ball.y, brick.y - BALL_RADIUS);
+	} else {
+		ball.vy = Math.abs(ball.vy);
+		ball.y = Math.max(ball.y, brick.y + brick.h + BALL_RADIUS);
+	}
 	return { x: nearestX, y: nearestY };
 }
 
@@ -170,6 +180,8 @@ export function stepMaginot(state: MaginotState, dtMs: number): MaginotEvent[] {
 			if (
 				ball.vy > 0 &&
 				ball.y + BALL_RADIUS >= PADDLE_Y &&
+				// Only from above: a ball already past the line is lost, not scooped back up
+				ball.y - BALL_RADIUS <= PADDLE_Y + PADDLE_HEIGHT &&
 				Math.abs(ball.x - state.paddle) <= PADDLE_WIDTH / 2 + BALL_RADIUS
 			) {
 				ball.y = PADDLE_Y - BALL_RADIUS;
@@ -181,7 +193,7 @@ export function stepMaginot(state: MaginotState, dtMs: number): MaginotEvent[] {
 				events.push({ type: 'paddle' });
 			}
 			// Bricks
-			for (const brick of [...state.bricks]) {
+			for (const brick of state.bricks) {
 				const contact = hitBrick(ball, brick);
 				if (!contact) continue;
 				brick.hp -= 1;

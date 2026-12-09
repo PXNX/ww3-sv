@@ -112,6 +112,18 @@ describe('bricks', () => {
 		expect(state.bricks).toContain(brick);
 	});
 
+	it('wears a tough brick only once per touch and sends the ball away from it', () => {
+		const { state, brick } = withBrick({ hp: 2 });
+		// A slow ball barely moves out between sub-steps
+		state.ball.vy = -5;
+		state.ball.y = brick.y + brick.h + BALL_RADIUS - 0.01;
+		stepMaginot(state, 50);
+		stepMaginot(state, 50);
+		expect(brick.hp).toBe(1);
+		expect(state.ball.vy).toBeGreaterThan(0);
+		expect(state.ball.y - BALL_RADIUS).toBeGreaterThanOrEqual(brick.y + brick.h);
+	});
+
 	it('crumbles a brick on its last hit', () => {
 		const { state, brick } = withBrick();
 		stepMaginot(state, 50);
@@ -144,6 +156,16 @@ describe('the surrender timer', () => {
 		run(state, 1000);
 		expect(state.surrenderMs).toBeLessThan(SURRENDER_MS);
 		expect(state.surrenderMs).toBeGreaterThanOrEqual(SURRENDER_MS - 1100);
+	});
+
+	it('does not scoop up a ball that is already past the line', () => {
+		const state = createMaginot(createRandom(1));
+		state.launched = true;
+		state.ball = { x: 50, y: PADDLE_Y + 8, vx: 0, vy: 30 };
+		state.paddle = 50;
+		stepMaginot(state, STEP);
+		expect(state.ball.vy).toBeGreaterThan(0);
+		expect(state.ball.y).toBeGreaterThan(PADDLE_Y + 8);
 	});
 
 	it('costs time for a lost ball', () => {
