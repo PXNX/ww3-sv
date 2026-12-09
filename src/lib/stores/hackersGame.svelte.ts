@@ -647,7 +647,12 @@ export class HackersGame {
 		const desktop = this.#desktop;
 		if (!desktop || this.status !== 'playing') return;
 		const item = takeDesktopItem(desktop, folderIndex, itemIndex);
-		if (!item) return;
+		if (!item) {
+			// A document already taken can still be read again
+			const again = desktop.folders[folderIndex]?.items[itemIndex];
+			if (again?.kind === 'doc') this.document = again.doc;
+			return;
+		}
 		switch (item.kind) {
 			case 'note':
 				this.#say(m.hackers_desk_log_note({ slot: item.slot + 1, glyph: GLYPHS[item.symbol] }));
