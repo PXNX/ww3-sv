@@ -26,6 +26,9 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 - One service record page for career and play stats
 - Service record without the career card, titled as the player's own
 
+#### grove
+- Silicon Grove, a foraging mode for graphics cards
+
 ### Fixed
 #### minefield
 - Restore the game page lost to the lobby redirect loop
