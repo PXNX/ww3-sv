@@ -5,7 +5,12 @@ export function tutorialSteps(): TutorialStep[] {
 	const title = m.agifoundry_tutorial_title();
 	return [
 		{ title, text: m.agifoundry_tutorial_gpu() },
-		{ title, text: m.agifoundry_tutorial_build(), target: '[data-tutorial="palette"]', action: 'tap' },
+		{
+			title,
+			text: m.agifoundry_tutorial_build(),
+			target: '[data-tutorial="palette"]',
+			action: 'tap'
+		},
 		{ title, text: m.agifoundry_tutorial_defend(), target: '[data-tutorial="field"]' },
 		{
 			title,
