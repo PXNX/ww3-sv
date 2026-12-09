@@ -33,26 +33,33 @@ import {
 	stepWorld,
 	takeSpawn,
 	type Site,
+	PLAYER_SPEED,
 	type WorldEvent,
 	type WorldSpawn,
 	type WorldState
 } from '#lib/game/grove/world.js';
 import {
+	GROVE_ROOM_KEY,
 	groveWorldPlayers,
 	joinGroveWorld,
+	leaveGroveWorld,
 	publishGrovePosition,
 	type GroveFriend,
 	type GroveLook
 } from '#lib/services/groveWorld.js';
+import type { GroveFriendMarker } from '#lib/game/grove/render.js';
 import { localStore, type Store } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import { haptic } from '#lib/haptic/haptic.svelte.js';
 
 export const GROVE_SAVE_KEY = 'grove:save:v1';
-export const GROVE_ROOM_KEY = 'grove:room';
-/** How often the position goes out and the room is asked who is in it */
-const PING_MS = 2000;
-const POLL_MS = 3000;
+/** How often the position goes out while walking, and at the latest while standing still */
+const PING_MS = 1000;
+const HEARTBEAT_MS = 6000;
+/** How often the room is asked who is in it */
+const POLL_MS = 1500;
+/** A friend further than this from where they were drawn is moved there at once */
+const SNAP_DISTANCE = 480;
 
 export interface GroveOptions {
 	storage?: Store;
@@ -81,6 +88,8 @@ export class GroveGame {
 	/** The shared world joined, if any, and who else is in it */
 	room = $state<string | null>(null);
 	friends = $state.raw<GroveFriend[]>([]);
+	/** Where each friend is drawn: walks smoothly to the last reported spot between two polls */
+	markers: GroveFriendMarker[] = [];
 
 	/** The walking world; plain data the page draws every frame */
 	world: WorldState;
@@ -94,6 +103,8 @@ export class GroveGame {
 	#pingMs = 0;
 	#pollMs = 0;
 	#polling = false;
+	/** The position last published, so standing still only sends a heartbeat */
+	#sent = { x: -1, y: -1 };
 
 	constructor({ storage = localStore(), seed = randomSeed }: GroveOptions = {}) {
 		this.#storage = storage;
@@ -121,13 +132,15 @@ export class GroveGame {
 	/** One frame: the cutting marker while a harvest is open, the world otherwise */
 	step(dtMs: number) {
 		this.#updateRoom(dtMs);
+		this.#walkFriends(dtMs);
 		if (this.harvest) {
 			this.harvest = stepHarvest(this.harvest, dtMs);
 			return;
 		}
 		if (this.found) return;
 		movePlayer(this.world, this.#move.x, this.#move.y, dtMs);
-		for (const event of stepWorld(this.world, dtMs, this.#random, this.save.upgrades)) {
+		const sky = this.room ? { room: this.room, nowMs: Date.now() } : null;
+		for (const event of stepWorld(this.world, dtMs, this.#random, this.save.upgrades, sky)) {
 			this.#react(event);
 		}
 		this.#sync();
@@ -202,18 +215,38 @@ export class GroveGame {
 		const room = code.trim().toUpperCase();
 		if (!/^[A-Z0-9]{4,12}$/.test(room)) return false;
 		this.#look = look;
-		if (!(await joinGroveWorld(room))) return false;
+		const { x, y } = this.world.player;
+		if (!(await joinGroveWorld(room, x, y, look))) return false;
+		if (this.room && this.room !== room) void leaveGroveWorld(this.room);
 		this.room = room;
+		this.friends = [];
+		this.markers = [];
 		this.#storage.write(GROVE_ROOM_KEY, room);
-		this.#pingMs = PING_MS;
+		this.#sent = { x, y };
+		this.#pingMs = 0;
+		// Ask who is there on the very next frame
 		this.#pollMs = POLL_MS;
 		return true;
 	}
 
+	/** The look friends see; a change goes out with the next position */
+	setLook(look: GroveLook) {
+		this.#look = look;
+		this.#sent = { x: -1, y: -1 };
+	}
+
+	/** Leaves the room for good: friends stop seeing the player and the next visit plays alone */
 	leaveRoom() {
+		this.disconnect();
+		this.#storage.remove(GROVE_ROOM_KEY);
+	}
+
+	/** Steps out of the room for now (the page closes); the next visit joins it again */
+	disconnect() {
+		if (this.room) void leaveGroveWorld(this.room);
 		this.room = null;
 		this.friends = [];
-		this.#storage.remove(GROVE_ROOM_KEY);
+		this.markers = [];
 	}
 
 	/** Publishes the position and asks who else is in the room, on their own clocks */
@@ -221,9 +254,12 @@ export class GroveGame {
 		const room = this.room;
 		if (!room) return;
 		this.#pingMs += dtMs;
-		if (this.#pingMs >= PING_MS) {
+		const { x, y } = this.world.player;
+		const moved = Math.hypot(x - this.#sent.x, y - this.#sent.y) >= 2;
+		if ((moved && this.#pingMs >= PING_MS) || this.#pingMs >= HEARTBEAT_MS) {
 			this.#pingMs = 0;
-			void publishGrovePosition(room, this.world.player.x, this.world.player.y, this.#look);
+			this.#sent = { x, y };
+			void publishGrovePosition(room, x, y, this.#look);
 		}
 		this.#pollMs += dtMs;
 		if (this.#pollMs >= POLL_MS && !this.#polling) {
@@ -231,11 +267,47 @@ export class GroveGame {
 			this.#polling = true;
 			void groveWorldPlayers(room)
 				.then((players) => {
-					if (this.room === room) this.friends = players;
+					if (this.room !== room) return;
+					this.#placeFriends(players);
+					// The panel and the badge only re-render when who is there changes
+					if (!sameFriends(this.friends, players)) this.friends = players;
 				})
 				.finally(() => {
 					this.#polling = false;
 				});
+		}
+	}
+
+	/** Lines the drawn friends up with a fresh poll: new ones appear where they are */
+	#placeFriends(players: GroveFriend[]) {
+		const drawn = new Map(this.markers.map((marker) => [marker.id, marker]));
+		this.markers = players.map((player) => {
+			const marker = drawn.get(player.id);
+			if (!marker || Math.hypot(player.x - marker.x, player.y - marker.y) > SNAP_DISTANCE) {
+				return { ...player, targetX: player.x, targetY: player.y, moving: false };
+			}
+			marker.targetX = player.x;
+			marker.targetY = player.y;
+			marker.name = player.name;
+			marker.shirt = player.shirt;
+			marker.skin = player.skin;
+			marker.hair = player.hair;
+			return marker;
+		});
+	}
+
+	/** Walks every drawn friend towards where they were last seen, a little faster than walking */
+	#walkFriends(dtMs: number) {
+		const step = (PLAYER_SPEED * 1.25 * Math.min(dtMs, 50)) / 1000;
+		for (const marker of this.markers) {
+			const dx = marker.targetX - marker.x;
+			const dy = marker.targetY - marker.y;
+			const distance = Math.hypot(dx, dy);
+			marker.moving = distance > 1;
+			if (!marker.moving) continue;
+			const share = Math.min(1, step / distance);
+			marker.x += dx * share;
+			marker.y += dy * share;
 		}
 	}
 
@@ -264,4 +336,19 @@ export class GroveGame {
 		this.near = nearSpawn(this.world);
 		this.site = nearSite(this.world.player.x, this.world.player.y);
 	}
+}
+
+/** Whether two polls list the same friends with the same names and looks */
+function sameFriends(a: readonly GroveFriend[], b: readonly GroveFriend[]): boolean {
+	if (a.length !== b.length) return false;
+	return a.every((friend, i) => {
+		const other = b[i]!;
+		return (
+			friend.id === other.id &&
+			friend.name === other.name &&
+			friend.shirt === other.shirt &&
+			friend.skin === other.skin &&
+			friend.hair === other.hair
+		);
+	});
 }
