@@ -21,6 +21,9 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 #### modes
 - Start screens, shared result sheets and revives for the newest modes
 
+#### profile
+- One service record page for career and play stats
+
 ### Fixed
 #### minefield
 - Restore the game page lost to the lobby redirect loop
