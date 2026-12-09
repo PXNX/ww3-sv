@@ -62,6 +62,8 @@
 
 	onMount(() => {
 		game.loadBest();
+		// A shift left earlier comes back paused, behind the pause overlay
+		game.restore();
 		showTutorial = firstPlay('agifoundry');
 		if (import.meta.env.DEV)
 			(window as unknown as { __ww3_agifoundry?: AgiFoundryGame }).__ww3_agifoundry = game;
@@ -78,8 +80,17 @@
 		// The lab sign is painted once; repaint it when the display font arrives
 		void document.fonts?.ready.then(() => renderer?.invalidate());
 		raf = requestAnimationFrame(drawLoop);
+		// Leaving the page, hiding the tab or closing it keeps the shift for next time
+		const saveRun = () => game.save();
+		const onHidden = () => {
+			if (document.visibilityState === 'hidden') saveRun();
+		};
+		window.addEventListener('pagehide', saveRun);
+		document.addEventListener('visibilitychange', onHidden);
 		return () => {
 			motion.removeEventListener('change', onMotion);
+			window.removeEventListener('pagehide', saveRun);
+			document.removeEventListener('visibilitychange', onHidden);
 			if (raf !== null) cancelAnimationFrame(raf);
 		};
 	});
@@ -240,13 +251,7 @@
 	}}
 />
 
-<GameShell
-	title={modeName}
-	score={game.score}
-	best={game.best}
-	confirmLeave={running}
-	onQuit={() => game.forfeit()}
->
+<GameShell title={modeName} score={game.score} best={game.best} confirmLeave={running}>
 	{#snippet actions()}
 		<button
 			type="button"
