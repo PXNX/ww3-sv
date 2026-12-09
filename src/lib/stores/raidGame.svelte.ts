@@ -1230,8 +1230,10 @@ export class RaidGame {
 				? defense.wave
 				: Math.max(0, defense.wave - 1)
 			: 0;
-		// A boss fight earns a star for every 20 seconds left on the clock
-		const stars = bossStars(state.won, state.timeLimitMs - state.timeMs);
+		// A boss fight earns a star for every 20 seconds left on the clock; a finished campaign is
+		// also "won" but is no boss fight, so it neither earns stars nor sets a boss clear time
+		const bossFight = state.mode === 'boss';
+		const stars = bossFight ? bossStars(state.won, state.timeLimitMs - state.timeMs) : 0;
 		const today = dateAt(this.#now());
 		const before = withToday(this.profile, today);
 		const banked = bankHaul(
@@ -1247,7 +1249,7 @@ export class RaidGame {
 				loadout: state.loadout,
 				stats: this.#questStats(),
 				mode: state.mode,
-				bossClearMs: state.won ? state.timeMs : undefined,
+				bossClearMs: bossFight && state.won ? state.timeMs : undefined,
 				defenseWave: defense ? wavesHeld : undefined,
 				bossStars: stars,
 				starWeapon: state.loadout[state.player.held].kind
