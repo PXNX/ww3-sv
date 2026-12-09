@@ -331,6 +331,8 @@ export class BlocksGame {
 		this.revived += 1;
 		soundManager().play('chime-big');
 		haptic().play(0.2);
+		// A fresh tray is weighted to fit, but if nothing does the run must not hang without an end
+		if (isGameOver(this.board, this.tray)) this.#end();
 	}
 
 	#end() {

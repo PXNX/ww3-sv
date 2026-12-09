@@ -48,6 +48,23 @@
 	});
 
 	let gridRef: Grid | undefined = $state();
+	let boardWrap: HTMLDivElement | undefined = $state();
+
+	// A placement that clears nothing settles the board; a clear gets the Grid's own jolt instead.
+	// Played with the Web Animations API so the Grid is not re-created (and focus lost) per move.
+	$effect(() => {
+		const placed = game.placement;
+		if (!placed || game.feedback || reducedMotion || !boardWrap) return;
+		boardWrap.animate(
+			[
+				{ transform: 'translateY(0) scale(1)' },
+				{ transform: 'translateY(2px) scale(0.995, 0.985)', offset: 0.35 },
+				{ transform: 'translateY(-2px) scale(1.003, 1.01)', offset: 0.65 },
+				{ transform: 'translateY(0) scale(1)' }
+			],
+			{ duration: 220, easing: 'cubic-bezier(0.2, 0.9, 0.35, 1.2)' }
+		);
+	});
 	let aim = $state<{ row: number; col: number } | null>(null);
 	/** A short hint after a tap that did nothing; the id replays the pop-in */
 	let notice = $state<{ text: string; id: number } | null>(null);
@@ -261,8 +278,8 @@
 			text: outcome === 'blocked' ? m.blocks_does_not_fit() : m.blocks_pick_first(),
 			id: ++noticeId
 		};
-		// A refused placement shakes the notice and buzzes
-		soundManager().play('ui-error');
+		// A refused placement shakes the notice and buzzes; the store already sounds a blocked spot
+		if (outcome === 'no-selection') soundManager().play('ui-error');
 		haptic().play(0.2);
 	}
 
@@ -444,7 +461,7 @@
 						dir="auto"
 					>
 						<IconCollision class="size-6" aria-hidden="true" />
-						<span>{m.gameover_revive()}!</span>
+						<span>{m.gameover_revived_banner()}</span>
 					</div>
 				{/key}
 			{/if}
@@ -472,27 +489,19 @@
 						{m.blocks_ready()}
 					</span>
 				</div>
-				{#key game.placement ? `${game.placement.id}-${game.lastLines}-${game.cascade}` : 'idle'}
-					<div
-						class="relative {game.placement && game.lastLines > 0
-							? 'board-shake'
-							: game.placement
-								? 'board-settle'
-								: ''}"
-					>
-						<Grid
-							bind:this={gridRef}
-							board={game.board}
-							{preview}
-							feedback={game.feedback}
-							placement={game.placement}
-							danger={game.fits.filter(Boolean).length === 1 && !game.over}
-							{reducedMotion}
-							onaim={(cell) => (aim = cell)}
-							onplace={place}
-						/>
-					</div>
-				{/key}
+				<div class="relative" bind:this={boardWrap}>
+					<Grid
+						bind:this={gridRef}
+						board={game.board}
+						{preview}
+						feedback={game.feedback}
+						placement={game.placement}
+						danger={game.fits.filter(Boolean).length === 1 && !game.over}
+						{reducedMotion}
+						onaim={(cell) => (aim = cell)}
+						onplace={place}
+					/>
+				</div>
 			</div>
 		{/key}
 	</div>
@@ -709,32 +718,6 @@
 			display: none;
 		}
 	}
-	:global(.board-shake) {
-		animation: board-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
-	}
-	@keyframes board-shake {
-		0%,
-		100% {
-			transform: translate(0, 0) rotate(0deg);
-		}
-		20% {
-			transform: translate(-4px, 1px) rotate(-0.6deg);
-		}
-		40% {
-			transform: translate(4px, -1px) rotate(0.6deg);
-		}
-		60% {
-			transform: translate(-3px, 1px) rotate(-0.35deg);
-		}
-		80% {
-			transform: translate(2px, 0) rotate(0.2deg);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		:global(.board-shake) {
-			animation: none;
-		}
-	}
 	.perfect-burst {
 		animation: perfect-burst 950ms cubic-bezier(0.2, 1.2, 0.35, 1) forwards;
 	}
@@ -756,31 +739,20 @@
 			transform: translateY(-14px) scale(0.98);
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		.perfect-burst {
-			animation: none;
-		}
-	}
-	:global(.board-settle) {
-		animation: board-settle 220ms cubic-bezier(0.2, 0.9, 0.35, 1.2);
-	}
-	@keyframes board-settle {
-		0% {
-			transform: translateY(0) scale(1);
-		}
-		35% {
-			transform: translateY(2px) scale(0.995, 0.985);
-		}
-		65% {
-			transform: translateY(-2px) scale(1.003, 1.01);
+	@keyframes banner-fade {
+		0%,
+		60% {
+			opacity: 1;
 		}
 		100% {
-			transform: translateY(0) scale(1);
+			opacity: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		:global(.board-settle) {
-			animation: none;
+		/* Still fade the banners out, or they would stay over the board for good */
+		.perfect-burst,
+		.revive-banner {
+			animation: banner-fade 1s ease-out forwards;
 		}
 	}
 	.cascade-lit {
