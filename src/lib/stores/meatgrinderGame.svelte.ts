@@ -19,6 +19,9 @@ export type MeatGrinderStatus = 'ready' | 'playing' | 'paused' | 'over';
 
 export const SCORE_KEY = ['meatgrinder', 'score'] as const;
 
+/** Minimum gap between two kill cues (sound and haptic) */
+const KILL_CUE_MS = 120;
+
 export interface MeatGrinderOptions {
 	reducedMotion?: boolean;
 	scores?: () => Highscores;
@@ -38,8 +41,9 @@ export class MeatGrinderGame {
 	strikeCharge = $state(0);
 	/** Combo heat, 0 to 1 */
 	heat = $state(0);
-	gates = $state<MeatGrinderState['gates']>([]);
-	units = $state<MeatGrinderState['units']>([]);
+	// Raw: the engine hands over fresh arrays every frame, so deep proxies would only cost time
+	gates = $state.raw<MeatGrinderState['gates']>([]);
+	units = $state.raw<MeatGrinderState['units']>([]);
 
 	readonly reducedMotion: boolean;
 	#state: MeatGrinderState;
@@ -48,6 +52,8 @@ export class MeatGrinderGame {
 	#seed: () => number;
 	#raf: number | null = null;
 	#last = 0;
+	/** When the last kill pop played; a grind kills every frame, so the cue is throttled */
+	#lastPopAt = -Infinity;
 
 	constructor({
 		reducedMotion = false,
@@ -128,7 +134,8 @@ export class MeatGrinderGame {
 		const prevKills = this.#state.kills;
 		const prevWave = this.#state.wave;
 		this.#state = tick(this.#state, dt, this.#random);
-		if (this.#state.kills > prevKills) {
+		if (this.#state.kills > prevKills && now - this.#lastPopAt >= KILL_CUE_MS) {
+			this.#lastPopAt = now;
 			soundManager().play('pop');
 			haptic().play(0.04);
 		}

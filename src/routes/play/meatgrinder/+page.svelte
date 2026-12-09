@@ -4,56 +4,58 @@
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import {
 		BASE_HP,
-		BASE_Y,
-		CONTACT_DIST,
-		FIELD_HEIGHT,
-		GATE_Y,
 		LANES,
-		UNIT_STATS,
-		isPositiveGate,
-		type Gate
+		MAX_READY,
+		applyGate,
+		heatMultiplier,
+		isPositiveGate
 	} from '#lib/game/meatgrinder/engine.js';
+	import {
+		DIVIDER,
+		FIELD_PAD,
+		MeatGrinderRenderer,
+		compactCount,
+		gateText
+	} from '#lib/game/meatgrinder/render.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { MeatGrinderGame } from '#lib/stores/meatgrinderGame.svelte.js';
+	import IconArrowUp from '~icons/lucide/arrow-up';
+	import IconFlag from '~icons/lucide/flag';
+	import IconFlame from '~icons/lucide/flame';
+	import IconHeart from '~icons/lucide/heart';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
+	import IconPlane from '~icons/lucide/plane';
 	import IconPlay from '~icons/lucide/play';
 	import IconRotate from '~icons/lucide/rotate-ccw';
+	import IconUsers from '~icons/lucide/users';
 	import { tutorialSteps } from './tutorial.js';
 
-	const game = new MeatGrinderGame();
+	const reducedMotion =
+		typeof window !== 'undefined' &&
+		window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+	const game = new MeatGrinderGame({ reducedMotion });
+	const renderer = new MeatGrinderRenderer(reducedMotion);
 	const modeName = m.mode_meatgrinder_name();
+	// Phones need every pixel of height for the field: the slim banner there, the full one elsewhere
+	const narrow = new MediaQuery('max-width: 639px', false);
+	const waveLabel = (number: number) => m.meatgrinder_wave_label({ number });
 	onDestroy(() => game.destroy());
 
 	let showTutorial = $state(false);
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let wrap: HTMLDivElement | undefined = $state();
 	let raf: number | null = null;
-	let particles: {
-		x: number;
-		y: number;
-		vx: number;
-		vy: number;
-		life: number;
-		max: number;
-		color: string;
-		r: number;
-	}[] = [];
-	let shakeMs = 0;
-	let shakeX = 0;
-	let shakeY = 0;
-	let prevKills = 0;
 	let prevBaseHp = BASE_HP;
 	let prevWave = 1;
-	let waveBannerMs = 0;
-	let lastFrame = 0;
 	let hurtCount = $state(0);
 	let scorePop = $state<{ text: string; key: number } | null>(null);
 	let scorePopKey = 0;
@@ -61,6 +63,8 @@
 	onMount(() => {
 		game.loadBest();
 		showTutorial = firstPlay('meatgrinder');
+		if (import.meta.env.DEV)
+			(window as unknown as { __ww3_meatgrinder?: MeatGrinderGame }).__ww3_meatgrinder = game;
 		raf = requestAnimationFrame(drawLoop);
 		return () => {
 			if (raf !== null) cancelAnimationFrame(raf);
@@ -84,51 +88,27 @@
 	}
 
 	const running = $derived(game.status === 'playing' || game.status === 'paused');
+	const canSend = $derived(game.status === 'playing' && game.ready > 0);
+	const strikePct = $derived(Math.floor(game.strikeCharge * 100));
+	const strikeReady = $derived(game.status === 'playing' && game.strikeCharge >= 1);
+	const hpRatio = $derived(Math.max(0, game.baseHp / BASE_HP));
+	// Lines the send buttons up under the lanes: same padding as the field, a trench-wide gap
+	const laneGrid = `padding-inline: ${FIELD_PAD + DIVIDER / 2}px; column-gap: ${DIVIDER}px;`;
 
 	function openHelp() {
 		game.pause();
 		showTutorial = true;
 	}
 
-	function compact(n: number): string {
-		if (n < 1000) return String(n);
-		return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
-	}
-
-	function gateText(g: Gate): string {
-		return g.kind === 'add'
-			? `+${g.amount}`
-			: g.kind === 'subtract'
-				? `-${g.amount}`
-				: g.kind === 'multiply'
-					? `×${g.amount}`
-					: `÷${g.amount}`;
-	}
-
 	function sendLane(lane: number) {
-		if (game.status !== 'playing' || game.ready <= 0) return;
-		const w = wrap;
-		if (w) {
-			const cssW = w.clientWidth;
-			const cssH = w.clientHeight;
-			const pad = 10;
-			const laneW = (cssW - pad * 2) / LANES;
-			const x = pad + lane * laneW + laneW / 2;
-			const y = (GATE_Y / FIELD_HEIGHT) * cssH;
-			for (let i = 0; i < 14; i++) {
-				particles.push({
-					x,
-					y,
-					vx: (Math.random() - 0.5) * 90,
-					vy: -30 - Math.random() * 80,
-					life: 350 + Math.random() * 250,
-					max: 350 + Math.random() * 250,
-					color: Math.random() < 0.5 ? '#4fa8d8' : '#f5f1e6',
-					r: 1.5 + Math.random() * 2.5
-				});
-			}
-		}
+		if (!canSend) return;
 		game.sendLane(lane);
+	}
+
+	function callAirstrike() {
+		if (!strikeReady) return;
+		game.airstrike();
+		renderer.airstrike();
 	}
 
 	function onKeyDown(event: KeyboardEvent) {
@@ -168,329 +148,45 @@
 		const c = canvas;
 		const w = wrap;
 		if (!c || !w) return;
-		const dpr = Math.min(2, window.devicePixelRatio || 1);
-		const cssW = w.clientWidth;
-		const cssH = w.clientHeight;
-		if (c.width !== Math.floor(cssW * dpr) || c.height !== Math.floor(cssH * dpr)) {
-			c.width = Math.floor(cssW * dpr);
-			c.height = Math.floor(cssH * dpr);
-		}
 		const ctx = c.getContext('2d');
 		if (!ctx) return;
-		const now = performance.now();
-		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
-		lastFrame = now;
 
-		// juice: detect state changes
 		if (game.status === 'ready') {
-			prevKills = game.kills;
 			prevBaseHp = game.baseHp;
 			prevWave = game.wave;
-			particles = [];
-			shakeMs = 0;
-			waveBannerMs = 0;
-		}
-		if (game.kills > prevKills) {
-			const gained = Math.min(12, game.kills - prevKills);
-			for (let i = 0; i < gained * 2; i++) {
-				const lane = Math.floor(Math.random() * LANES);
-				const pad = 10;
-				const laneW = (cssW - pad * 2) / LANES;
-				particles.push({
-					x: pad + lane * laneW + laneW / 2 + (Math.random() - 0.5) * laneW * 0.6,
-					y: cssH * (0.25 + Math.random() * 0.45),
-					vx: (Math.random() - 0.5) * 90,
-					vy: (Math.random() - 0.8) * 90,
-					life: 450 + Math.random() * 350,
-					max: 450 + Math.random() * 350,
-					color: Math.random() < 0.5 ? '#f5c83a' : '#ff7a5a',
-					r: 1.5 + Math.random() * 2.5
-				});
-			}
 		}
 		if (game.baseHp < prevBaseHp) {
-			shakeMs = 320;
 			hurtCount += 1;
 			haptic().play(0.3);
-			for (let i = 0; i < 18; i++) {
-				particles.push({
-					x: cssW * (0.2 + Math.random() * 0.6),
-					y: cssH * 0.93,
-					vx: (Math.random() - 0.5) * 120,
-					vy: -40 - Math.random() * 120,
-					life: 500 + Math.random() * 300,
-					max: 500 + Math.random() * 300,
-					color: Math.random() < 0.5 ? '#d94f4f' : '#f5c83a',
-					r: 2 + Math.random() * 3
-				});
-			}
 		}
 		if (game.wave > prevWave && game.status === 'playing') {
-			waveBannerMs = 1400;
 			scorePopKey += 1;
 			const k = scorePopKey;
-			scorePop = { text: `+${game.wave * 50}`, key: k };
+			// Same bonus as the engine's wave clear, heat multiplier included
+			scorePop = { text: `+${Math.round(game.wave * 50 * heatMultiplier(game.heat))}`, key: k };
 			setTimeout(() => {
 				if (scorePop?.key === k) scorePop = null;
 			}, 1100);
 		}
-		prevKills = game.kills;
 		prevBaseHp = game.baseHp;
 		prevWave = game.wave;
 
-		if (shakeMs > 0) {
-			shakeMs -= dt;
-			const m = (shakeMs / 320) * 4;
-			shakeX = (Math.random() - 0.5) * m;
-			shakeY = (Math.random() - 0.5) * m;
-		} else {
-			shakeX = 0;
-			shakeY = 0;
-		}
-		if (waveBannerMs > 0) waveBannerMs -= dt;
-		particles = particles.filter((p) => {
-			p.life -= dt;
-			p.x += (p.vx * dt) / 1000;
-			p.y += (p.vy * dt) / 1000;
-			p.vy += (120 * dt) / 1000;
-			return p.life > 0;
-		});
-
-		ctx.setTransform(dpr, 0, 0, dpr, shakeX * dpr, shakeY * dpr);
-		ctx.clearRect(-10, -10, cssW + 20, cssH + 20);
-
-		// background overlay (image is on container)
-		ctx.fillStyle = 'rgba(20, 18, 12, 0.35)';
-		ctx.fillRect(-10, -10, cssW + 20, cssH + 20);
-
-		const pad = 10;
-		const laneW = (cssW - pad * 2) / LANES;
-		const toY = (y: number) => (y / FIELD_HEIGHT) * cssH;
-		const laneX = (lane: number) => pad + lane * laneW;
-
-		// lanes
-		for (let i = 0; i < LANES; i++) {
-			ctx.fillStyle = i % 2 === 0 ? 'rgba(35, 40, 27, 0.52)' : 'rgba(31, 36, 24, 0.45)';
-			ctx.fillRect(laneX(i), 0, laneW, cssH);
-			if (i > 0) {
-				ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-				ctx.lineWidth = 1;
-				ctx.beginPath();
-				ctx.moveTo(laneX(i), 0);
-				ctx.lineTo(laneX(i), cssH);
-				ctx.stroke();
-			}
-		}
-
-		// gate line
-		const gy = toY(GATE_Y);
-		ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-		ctx.lineWidth = 2;
-		ctx.setLineDash([6, 6]);
-		ctx.beginPath();
-		ctx.moveTo(0, gy);
-		ctx.lineTo(cssW, gy);
-		ctx.stroke();
-		ctx.setLineDash([]);
-
-		// base line
-		const by = toY(BASE_Y);
-		ctx.strokeStyle = '#e8c35a';
-		ctx.lineWidth = 3;
-		ctx.beginPath();
-		ctx.moveTo(0, by);
-		ctx.lineTo(cssW, by);
-		ctx.stroke();
-
-		// gates
-		for (const g of game.gates) {
-			const x = laneX(g.lane) + laneW / 2;
-			const positive = isPositiveGate(g);
-			const w2 = Math.min(laneW - 12, 90);
-			const h2 = 34;
-			ctx.fillStyle = positive ? '#2d6cdf' : '#c0392b';
-			ctx.strokeStyle = '#f5f1e6';
-			ctx.lineWidth = 2;
-			roundRect(ctx, x - w2 / 2, gy - h2 / 2, w2, h2, 8);
-			ctx.fill();
-			ctx.stroke();
-			ctx.fillStyle = '#f5f1e6';
-			ctx.font = 'bold 18px system-ui, sans-serif';
-			ctx.textAlign = 'center';
-			ctx.textBaseline = 'middle';
-			ctx.fillText(gateText(g), x, gy + 1);
-		}
-
-		// tracers where the two lines grind against each other
-		for (let lane = 0; lane < LANES; lane++) {
-			const friendlies = game.units.filter(
-				(u) => u.side === 'friendly' && u.lane === lane && u.count > 0
-			);
-			const soviets = game.units.filter(
-				(u) => u.side === 'soviet' && u.lane === lane && u.count > 0
-			);
-			for (const f of friendlies) {
-				for (const sv of soviets) {
-					if (Math.abs(f.y - sv.y) > CONTACT_DIST) continue;
-					const fx = laneX(lane) + laneW / 2;
-					const fy = toY(f.y);
-					const sy = toY(sv.y);
-					for (let i = 0; i < 3; i++) {
-						const flicker = Math.sin(now / 45 + f.id * 3 + sv.id * 7 + i * 2.1);
-						if (flicker < 0) continue;
-						ctx.strokeStyle = i === 0 ? 'rgba(255, 214, 90, 0.85)' : 'rgba(255, 150, 80, 0.6)';
-						ctx.lineWidth = 1.2;
-						ctx.beginPath();
-						ctx.moveTo(fx - 8 + i * 8, fy + (i - 1) * 3);
-						ctx.lineTo(fx - 8 + i * 8 + (Math.random() - 0.5) * 4, sy + (i - 1) * 2);
-						ctx.stroke();
-					}
-					ctx.fillStyle = 'rgba(255, 230, 120, 0.9)';
-					ctx.beginPath();
-					ctx.arc(fx, (fy + sy) / 2, 1.6, 0, Math.PI * 2);
-					ctx.fill();
-				}
-			}
-		}
-
-		// units - each crowd is a formation of soldiers, capped so a horde still draws fast
-		for (const u of game.units) {
-			const cx = laneX(u.lane) + laneW / 2;
-			const cy = toY(u.y);
-			const friendly = u.side === 'friendly';
-			const color = friendly
-				? u.kind === 'armor'
-					? '#5ee0a0'
-					: u.kind === 'mg'
-						? '#63c8ff'
-						: '#4fa8d8'
-				: u.kind === 'tank'
-					? '#8a2f2f'
-					: u.kind === 'elite'
-						? '#e0602f'
-						: '#d94f4f';
-			const dark = friendly ? '#2b6f96' : '#9f2f2f';
-			const bulk = UNIT_STATS[u.kind].toughness >= 3 ? 1.25 : 1;
-			const vis = Math.max(1, Math.min(Math.round(u.count / bulk), friendly ? 36 : 48));
-			const cols = vis <= 3 ? vis : vis <= 6 ? 3 : vis <= 12 ? 4 : vis <= 20 ? 5 : 6;
-			const rows = Math.ceil(vis / cols);
-			const spacingX = 8;
-			const spacingY = Math.max(5, Math.min(9, 38 / rows));
-			const bob = Math.sin(now / 180 + u.id) * 0.8;
-			const startX = cx - ((cols - 1) * spacingX) / 2;
-			const startY = cy - ((rows - 1) * spacingY) / 2 + bob;
-
-			// a shadow under the formation sells the mass
-			ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-			ctx.beginPath();
-			ctx.ellipse(
-				cx,
-				startY + (rows - 1) * spacingY + 4,
-				cols * spacingX * 0.55,
-				3,
-				0,
-				0,
-				Math.PI * 2
-			);
-			ctx.fill();
-
-			for (let i = 0; i < vis; i++) {
-				const row = Math.floor(i / cols);
-				const col = i % cols;
-				const inRow = row === rows - 1 ? vis - row * cols : cols;
-				const rowOffset = ((cols - inRow) * spacingX) / 2;
-				const sx = startX + col * spacingX + rowOffset;
-				const sy = startY + row * spacingY;
-				// body
-				ctx.fillStyle = color;
-				roundRect(ctx, sx - 2.6, sy - 1, 5.2, 6.2, 1.5);
-				ctx.fill();
-				// head
-				ctx.beginPath();
-				ctx.arc(sx, sy - 3.2, 2.5, 0, Math.PI * 2);
-				ctx.fillStyle = '#f2d6b3';
-				ctx.fill();
-				// helmet
-				ctx.beginPath();
-				ctx.arc(sx, sy - 3.5, 2.7, Math.PI, 0);
-				ctx.fillStyle = dark;
-				ctx.fill();
-			}
-
-			// count badge, compact so a horde of thousands still reads
-			const label = compact(u.count);
-			ctx.font = 'bold 10px system-ui, sans-serif';
-			const tw = ctx.measureText(label).width;
-			const bw = tw + 8;
-			const bh = 14;
-			const bx = cx - bw / 2;
-			const by2 = startY - 14;
-			ctx.fillStyle = 'rgba(20,20,20,0.72)';
-			roundRect(ctx, bx, by2, bw, bh, 5);
-			ctx.fill();
-			ctx.strokeStyle = color;
-			ctx.lineWidth = 1;
-			ctx.stroke();
-			ctx.fillStyle = '#f5f1e6';
-			ctx.textAlign = 'center';
-			ctx.textBaseline = 'middle';
-			ctx.fillText(label, cx, by2 + bh / 2 + 0.5);
-		}
-
-		// particles
-		for (const p of particles) {
-			ctx.globalAlpha = Math.max(0, p.life / p.max);
-			ctx.fillStyle = p.color;
-			ctx.beginPath();
-			ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-			ctx.fill();
-		}
-		ctx.globalAlpha = 1;
-
-		// wave banner
-		if (waveBannerMs > 0) {
-			const t = waveBannerMs / 1400;
-			const a = t > 0.7 ? (1 - t) / 0.3 : t < 0.15 ? t / 0.15 : 1;
-			const pop = t > 0.85 ? 1 + ((t - 0.85) / 0.15) * 0.18 : 1;
-			ctx.save();
-			ctx.globalAlpha = Math.max(0, Math.min(1, a)) * 0.95;
-			ctx.translate(cssW / 2, cssH * 0.28);
-			ctx.scale(pop, pop);
-			ctx.fillStyle = '#f5c83a';
-			ctx.strokeStyle = '#1b1b1b';
-			ctx.lineWidth = 4;
-			ctx.font = 'bold 34px system-ui, sans-serif';
-			ctx.textAlign = 'center';
-			ctx.textBaseline = 'middle';
-			const txt = `WAVE ${game.wave}`;
-			ctx.strokeText(txt, 0, 0);
-			ctx.fillText(txt, 0, 0);
-			ctx.restore();
-		}
-
-		// base HP
-		ctx.fillStyle = '#e8c35a';
-		ctx.font = 'bold 12px system-ui, sans-serif';
-		ctx.textAlign = 'left';
-		ctx.textBaseline = 'bottom';
-		ctx.fillText(`BASE ${game.baseHp}/${BASE_HP}`, 8, cssH - 6);
-	}
-
-	function roundRect(
-		ctx: CanvasRenderingContext2D,
-		x: number,
-		y: number,
-		w: number,
-		h: number,
-		r: number
-	) {
-		ctx.beginPath();
-		ctx.moveTo(x + r, y);
-		ctx.arcTo(x + w, y, x + w, y + h, r);
-		ctx.arcTo(x + w, y + h, x, y + h, r);
-		ctx.arcTo(x, y + h, x, y, r);
-		ctx.arcTo(x, y, x + w, y, r);
-		ctx.closePath();
+		renderer.frame(
+			c,
+			ctx,
+			w.clientWidth,
+			w.clientHeight,
+			{
+				status: game.status,
+				units: game.units,
+				gates: game.gates,
+				baseHp: game.baseHp,
+				maxHp: BASE_HP,
+				wave: game.wave,
+				waveLabel
+			},
+			performance.now()
+		);
 	}
 </script>
 
@@ -502,6 +198,7 @@
 	best={game.best}
 	confirmLeave={running}
 	onQuit={() => game.forfeit()}
+	compact={narrow.current}
 >
 	{#snippet actions()}
 		<button
@@ -541,38 +238,70 @@
 		</button>
 	{/snippet}
 
-	<div class="mx-auto flex w-full max-w-md flex-col gap-2">
-		<div
-			data-tutorial="hud"
-			class="flex w-full items-center justify-between gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 font-display text-sm font-bold shadow-[3px_3px_0_var(--color-ink)]"
-		>
-			{#key game.wave}<span dir="auto" class="pop-in"
-					>{m.meatgrinder_wave_label({ number: game.wave })}</span
-				>{/key}
-			<span dir="auto"
-				>{m.meatgrinder_soldiers()}: <span class="tabular-nums">{game.ready}</span></span
+	<div class="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-2 pb-1 lg:max-w-lg">
+		<!-- HUD: wave, troops ready to send, base HP -->
+		<div data-tutorial="hud" class="flex items-stretch gap-1.5 font-display font-bold">
+			<div
+				class="hud-chip"
+				title={m.meatgrinder_wave_label({ number: game.wave })}
+				aria-label={m.meatgrinder_wave_label({ number: game.wave })}
+				role="group"
 			>
-			{#key game.baseHp}<span dir="auto" class="pop-in"
-					>HP <span class="tabular-nums">{game.baseHp}</span></span
-				>{/key}
+				<IconFlag class="size-4 shrink-0 text-tie-red" aria-hidden="true" />
+				{#key game.wave}<span class="pop-in tabular-nums" aria-hidden="true">{game.wave}</span
+					>{/key}
+			</div>
+			<div
+				class="hud-chip"
+				title={m.meatgrinder_soldiers()}
+				aria-label="{m.meatgrinder_soldiers()}: {game.ready}"
+				role="group"
+			>
+				<IconUsers class="size-4 shrink-0 text-flag-blue" aria-hidden="true" />
+				<span class="relative flex flex-col leading-none" aria-hidden="true">
+					<span class="tabular-nums">{game.ready}</span>
+					<span class="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-ink/15">
+						<span
+							class="block h-full bg-flag-blue"
+							style:width="{Math.round((game.ready / MAX_READY) * 100)}%"
+						></span>
+					</span>
+				</span>
+			</div>
+			<div
+				class="hud-chip min-w-0 flex-1"
+				role="meter"
+				aria-label={m.meatgrinder_base_hp({ hp: game.baseHp })}
+				aria-valuemin={0}
+				aria-valuemax={BASE_HP}
+				aria-valuenow={game.baseHp}
+			>
+				<IconHeart class="size-4 shrink-0 fill-tie-red text-ink" aria-hidden="true" />
+				<span
+					class="relative h-4 min-w-0 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
+				>
+					<span
+						class="hp-fill absolute inset-y-0 start-0 {hpRatio > 0.5
+							? 'bg-[#3f9d55]'
+							: hpRatio > 0.25
+								? 'bg-explosion-yellow'
+								: 'bg-tie-red'}"
+						style:width="{Math.round(hpRatio * 100)}%"
+					></span>
+				</span>
+				{#key game.baseHp}<span class="pop-in w-7 text-end tabular-nums" aria-hidden="true"
+						>{game.baseHp}</span
+					>{/key}
+			</div>
 		</div>
 
-		{#if game.status === 'ready'}
+		<!-- The field and its lane controls, one sticker card; lanes are spatial, so always LTR -->
+		<div
+			data-playfield
+			class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-[#8b7a52] shadow-[3px_3px_0_var(--color-ink)]"
+		>
 			<div
-				class="flex flex-col items-center justify-center gap-4 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-8 text-center"
-			>
-				<h2 class="text-xl font-bold">{m.meatgrinder_start_title()}</h2>
-				<p class="text-sm leading-relaxed opacity-80">{m.meatgrinder_start_body()}</p>
-				<button
-					type="button"
-					class="btn-chunky bg-explosion-yellow px-6 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
-					onclick={() => game.start()}>{m.meatgrinder_start_button()}</button
-				>
-			</div>
-		{:else}
-			<div
-				class="relative overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)]"
-				style="height: min(62vh, 520px); background-image: url('/assets/backgrounds/meatgrinder.svg'); background-size: cover; background-position: center;"
+				class="relative min-h-64 flex-1 bg-[url(/assets/backgrounds/meatgrinder.svg)] bg-size-[100%_100%]"
 				bind:this={wrap}
 				data-tutorial="field"
 			>
@@ -589,72 +318,123 @@
 				{#if scorePop}
 					{#key scorePop.key}
 						<div
-							class="score-pop pointer-events-none absolute top-[22%] left-1/2 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]"
+							class="score-pop pointer-events-none absolute top-[calc(30%+34px)] left-1/2 z-20 -translate-x-1/2 font-display text-3xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]"
 						>
 							{scorePop.text}
 						</div>
 					{/key}
 				{/if}
-				{#if game.status === 'paused'}
+				{#if game.status === 'ready'}
+					<div class="absolute inset-0 flex items-center justify-center bg-[#1a1208]/35 p-4">
+						<div
+							class="sticker pop-in flex max-w-xs flex-col items-center gap-3 bg-paper p-5 text-center text-ink"
+							style="--tilt: -1.5deg"
+						>
+							<h2 class="font-display text-2xl leading-tight font-bold">
+								{m.meatgrinder_start_title()}
+							</h2>
+							<p class="text-sm leading-relaxed opacity-80">{m.meatgrinder_start_body()}</p>
+							<button
+								type="button"
+								class="btn-chunky bg-explosion-yellow px-6 py-2 font-display text-lg font-bold"
+								onclick={() => game.start()}>{m.meatgrinder_start_button()}</button
+							>
+						</div>
+					</div>
+				{:else if game.status === 'paused'}
 					<div
-						class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/55 text-paper"
+						class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#1a1208]/55 text-[#fffdf4]"
 					>
 						<p class="font-display text-2xl font-bold">{m.game_paused()}</p>
 						<button
 							type="button"
-							class="btn-chunky bg-explosion-yellow px-6 py-2 font-display font-bold text-ink"
+							class="btn-chunky bg-explosion-yellow px-6 py-2 font-display font-bold"
 							onclick={() => game.resume()}>{m.game_resume()}</button
 						>
 					</div>
 				{/if}
 			</div>
 
-			<div data-tutorial="gates" class="grid grid-cols-3 gap-2">
-				{#each { length: LANES } as _, lane (lane)}
+			<!-- One send button under each lane: what the gate turns the ready troops into -->
+			<div
+				data-tutorial="gates"
+				class="grid grid-cols-3 border-t-3 border-[#111] bg-[#3a2e1f] pt-2 pb-2.5"
+				style={laneGrid}
+			>
+				{#each { length: LANES }, lane}
 					{@const g = game.gates[lane]}
+					{@const positive = g ? isPositiveGate(g) : true}
+					{@const result = g ? applyGate(game.ready, g) : game.ready}
 					<button
 						type="button"
-						class="btn-chunky flex flex-col items-center justify-center gap-0.5 px-2 py-2 text-paper disabled:opacity-50 {g &&
-						isPositiveGate(g)
+						class="send-btn btn-chunky relative flex min-w-0 flex-col items-center gap-0 px-1 py-1 leading-none {positive
 							? 'bg-flag-blue'
 							: 'bg-tie-red'}"
-						disabled={game.status !== 'playing' || game.ready <= 0}
+						disabled={!canSend}
+						aria-label="{m.meatgrinder_send_lane({ lane: lane + 1 })}: {g
+							? gateText(g)
+							: ''} → {result}"
 						onclick={() => sendLane(lane)}
 					>
-						<span class="font-display text-xl font-bold">{g ? gateText(g) : ''}</span>
-						<span class="text-[10px] font-bold opacity-90"
-							>{m.meatgrinder_send_lane({ lane: lane + 1 })}</span
+						<span
+							class="absolute start-1 -top-1.5 rounded-[4px] border-2 border-[#111] bg-[#fffdf4] px-1 font-display text-[10px] leading-3 font-bold text-[#111]"
+							aria-hidden="true">{lane + 1}</span
+						>
+						<span
+							class="flex items-center gap-0.5 font-display text-2xl font-bold"
+							aria-hidden="true"
+						>
+							<IconArrowUp class="size-4 shrink-0" />
+							<span class="tabular-nums">{compactCount(result)}</span>
+						</span>
+						<span
+							class="font-display text-xs font-bold tabular-nums opacity-90"
+							dir="ltr"
+							aria-hidden="true">{compactCount(game.ready)} {g ? gateText(g) : ''}</span
 						>
 					</button>
 				{/each}
 			</div>
-			<div class="flex items-center gap-2">
-				<div
-					class="h-4 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
-					role="meter"
-					aria-label={m.meatgrinder_heat()}
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={Math.round(game.heat * 100)}
+		</div>
+
+		<!-- Grind multiplier and the airstrike charge -->
+		<div class="flex items-stretch gap-2">
+			<div
+				class="hud-chip"
+				role="meter"
+				aria-label={m.meatgrinder_heat()}
+				title={m.meatgrinder_heat()}
+				aria-valuemin={0}
+				aria-valuemax={100}
+				aria-valuenow={Math.round(game.heat * 100)}
+			>
+				<IconFlame
+					class="size-5 shrink-0 {game.heat > 0.5 ? 'text-tie-red' : 'text-mustard'}"
+					aria-hidden="true"
+				/>
+				<span class="tabular-nums" dir="ltr" aria-hidden="true"
+					>×{heatMultiplier(game.heat).toFixed(1)}</span
 				>
-					<div
-						class="heat-fill h-full bg-explosion-yellow"
-						style:width="{Math.round(game.heat * 100)}%"
-					></div>
-				</div>
-				<button
-					type="button"
-					class="btn-chunky px-3 py-1 text-sm"
-					class:bg-explosion-yellow={game.strikeCharge >= 1}
-					class:strike-ready={game.strikeCharge >= 1}
-					disabled={game.status !== 'playing' || game.strikeCharge < 1}
-					onclick={() => game.airstrike()}
-				>
-					{m.meatgrinder_airstrike()}
-					{Math.floor(game.strikeCharge * 100)}%
-				</button>
 			</div>
-		{/if}
+			<button
+				type="button"
+				class="strike-btn btn-chunky relative flex-1 justify-between overflow-hidden px-3 py-1.5"
+				class:strike-ready={strikeReady}
+				disabled={!strikeReady}
+				onclick={callAirstrike}
+			>
+				<span
+					class="strike-fill absolute inset-y-0 start-0 bg-explosion-yellow"
+					style:width="{strikePct}%"
+					aria-hidden="true"
+				></span>
+				<span class="relative flex items-center gap-2 font-display font-bold">
+					<IconPlane class="size-5 shrink-0 -rotate-45 rtl:rotate-[-135deg]" aria-hidden="true" />
+					{m.meatgrinder_airstrike()}
+				</span>
+				<span class="relative font-display font-bold tabular-nums">{strikePct}%</span>
+			</button>
+		</div>
 	</div>
 </GameShell>
 
@@ -692,15 +472,47 @@
 />
 
 <style>
-	.heat-fill {
+	.hud-chip {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		padding: 0.25rem 0.6rem;
+		border: 3px solid var(--color-ink);
+		border-radius: 10px 6px 12px 8px;
+		background: var(--color-paper);
+		box-shadow: 3px 3px 0 var(--color-ink);
+		font-size: 0.95rem;
+		line-height: 1;
+	}
+	.hp-fill,
+	.strike-fill {
 		transition: width 200ms ease-out;
+	}
+	/* The lane buttons sit on the dark trench strip, so their ink stays ink in both themes */
+	.send-btn {
+		color: #fffdf4;
+		border-color: #111;
+		box-shadow: 3px 3px 0 #111;
+		text-shadow: 1px 1px 0 #111;
+	}
+	.send-btn:disabled {
+		filter: saturate(0.35) brightness(0.85);
+		box-shadow: 1px 1px 0 #111;
+		translate: 1px 1px;
+		cursor: not-allowed;
+	}
+	.strike-btn:disabled {
+		cursor: not-allowed;
+	}
+	.strike-btn:disabled .strike-fill {
+		opacity: 0.55;
 	}
 	.strike-ready {
 		animation: strike-ready 900ms ease-in-out infinite;
 	}
 	@keyframes strike-ready {
 		50% {
-			transform: scale(1.05) rotate(-1deg);
+			transform: scale(1.03) rotate(-0.6deg);
 		}
 	}
 	.hurt {
