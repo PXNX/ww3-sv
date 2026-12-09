@@ -14,6 +14,7 @@ import {
 	cartTop,
 	createPfand,
 	nudgeCart,
+	revivePfand,
 	stepPfand,
 	type Bottle,
 	type PfandState
@@ -208,5 +209,23 @@ describe('bottle ids', () => {
 		const ids = state.bottles.map((drop) => drop.id);
 		expect(ids).toHaveLength(5);
 		expect(new Set(ids).size).toBe(5);
+	});
+});
+
+describe('reviving', () => {
+	it('gives the cart its lives back and keeps the deposit', () => {
+		const state = quiet();
+		state.score = 420;
+		state.lives = 0;
+		state.status = 'over';
+		const revived = revivePfand(state);
+		expect(revived.status).toBe('playing');
+		expect(revived.lives).toBe(START_LIVES - 1);
+		expect(revived.score).toBe(420);
+	});
+
+	it('does nothing to a run that is still going', () => {
+		const state = quiet();
+		expect(revivePfand(state)).toBe(state);
 	});
 });

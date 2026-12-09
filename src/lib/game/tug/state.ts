@@ -51,6 +51,23 @@ export interface TugState {
 	beats: number;
 }
 
+/**
+ * Gets a lost run going again: the rope back to the middle and the surge rhythm reset, while the
+ * score, round and drum speed stay as they were.
+ */
+export function reviveTug(state: TugState): TugState {
+	if (state.status !== 'over') return state;
+	return {
+		...state,
+		status: 'playing',
+		line: 0,
+		velocity: 0,
+		beatMs: 0,
+		surgeBeats: SURGE_EVERY,
+		surging: false
+	};
+}
+
 export function createTug(): TugState {
 	return {
 		line: 0,

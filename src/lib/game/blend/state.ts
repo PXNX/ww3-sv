@@ -24,6 +24,8 @@ export const TANK_BONUS = 150;
 export const PATIENCE_DRAIN = 0.08;
 export const PATIENCE_RECOVER = 0.06;
 export const START_PATIENCE = 1;
+/** Tanks in one order: finishing them all completes the contract, so a clean run still ends */
+export const TANK_QUOTA = 6;
 /** Steps between new targets, tightening the band a little each time */
 const TOLERANCE_PER_TANK = 0.15;
 const MIN_BAND_HALF = 1.2;
@@ -47,7 +49,8 @@ export interface BlendState {
 	/** Whether the mix was inside the band at the last step */
 	inBand: boolean;
 	score: number;
-	status: 'playing' | 'over';
+	/** `won` when the order is complete, `over` when the customer walked away */
+	status: 'playing' | 'won' | 'over';
 }
 
 /** The API gravity of a mix of the two streams; 0 when nothing flows */
@@ -68,6 +71,15 @@ export function offSpec(state: BlendState): number {
  */
 function newTarget(quality: number, random: Random): number {
 	return Math.min(TARGET_MAX, Math.max(TARGET_MIN, quality + (random() - 0.5) * 10));
+}
+
+/**
+ * Wins the customer back after they walked away: some patience returns and the pumps stay where
+ * they were, so the mix can be brought back into the band.
+ */
+export function reviveBlend(state: BlendState): BlendState {
+	if (state.status !== 'over') return state;
+	return { ...state, status: 'playing', patience: 0.6 };
 }
 
 export function createBlend(random: Random): BlendState {
@@ -102,7 +114,7 @@ export type BlendEvent =
 	| { type: 'tank'; tanks: number; bonus: number }
 	| { type: 'out-of-spec' }
 	| { type: 'back-in-spec' }
-	| { type: 'over' };
+	| { type: 'over'; won: boolean };
 
 /** One fixed step: the blend settles, the tank fills and the customer's patience follows it */
 export function stepBlend(state: BlendState, dtMs: number, random: Random): BlendEvent[] {
@@ -138,10 +150,16 @@ export function stepBlend(state: BlendState, dtMs: number, random: Random): Blen
 		state.bandHalf = Math.max(MIN_BAND_HALF, state.bandHalf - TOLERANCE_PER_TANK);
 	}
 
+	if (state.tanks >= TANK_QUOTA) {
+		state.status = 'won';
+		events.push({ type: 'over', won: true });
+		return events;
+	}
+
 	if (state.patience <= 0) {
 		state.patience = 0;
 		state.status = 'over';
-		events.push({ type: 'over' });
+		events.push({ type: 'over', won: false });
 	}
 	return events;
 }

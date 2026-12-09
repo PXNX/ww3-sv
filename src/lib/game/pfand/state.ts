@@ -78,6 +78,15 @@ export function paceOf(state: PfandState): number {
 	return Math.min(PACE_MAX, 1 + state.caught * PACE_PER_CATCH);
 }
 
+/**
+ * Gets a run going again after the last bottle was dropped: the cart refills with lives, and the
+ * bottles still falling stay where they are so the pace of the run is unchanged.
+ */
+export function revivePfand(state: PfandState): PfandState {
+	if (state.status !== 'over') return state;
+	return { ...state, status: 'playing', lives: START_LIVES - 1 };
+}
+
 export function createPfand(random: Random): PfandState {
 	return {
 		cart: FIELD_WIDTH / 2,
