@@ -104,6 +104,25 @@ function nextSwept(turn: number, random: Random, bonus = 0): number[] {
 	).slice(0, count);
 }
 
+/**
+ * Gets a busted run going again: suspicion back to a manageable level, a few turns put back on
+ * the clock, and a fresh order to move. A run that already met the quota is not revived.
+ */
+export function reviveFirewall(state: FirewallState, random: Random): FirewallState {
+	if (state.status !== 'lost') return state;
+	const turn = Math.max(0, state.turn - 4);
+	const crate = nextCrate(random, state.mode);
+	return {
+		...state,
+		status: 'playing',
+		suspicion: 45,
+		turn,
+		crate,
+		swept: nextSwept(turn, random, crate.kind === 'winnie' ? 1 : 0),
+		last: null
+	};
+}
+
 export function createFirewall(random: Random, mode: FirewallMode = 'gfw'): FirewallState {
 	const crate = nextCrate(random, mode);
 	return {

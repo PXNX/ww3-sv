@@ -6,7 +6,9 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
+	import StartCard from '#lib/components/StartCard.svelte';
 	import {
 		FIELD_HEIGHT,
 		FIELD_WIDTH,
@@ -17,6 +19,7 @@
 		createMaginot,
 		launch,
 		movePaddle,
+		reviveMaginot,
 		stepMaginot,
 		type MaginotState
 	} from '#lib/game/maginot/state.js';
@@ -34,6 +37,8 @@
 	const BRICK_COLORS = ['#e5484d', '#ddb93c', '#7c8c5c', '#4fa8d8', '#aeb4be', '#e08a3c'];
 
 	let game = $state.raw<MaginotState>(createMaginot(createRandom(randomSeed())));
+	/** The start card shows until the player begins the first run */
+	let started = $state(false);
 	let hud = $state({ surrender: 1, score: 0, level: 1 });
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
@@ -60,7 +65,7 @@
 		let frame = requestAnimationFrame(function loop(now: number) {
 			carry = Math.min(200, carry + (now - last));
 			last = now;
-			while (carry >= STEP_MS && game.status === 'playing') {
+			while (carry >= STEP_MS && started && game.status === 'playing') {
 				handle(stepMaginot(game, STEP_MS));
 				carry -= STEP_MS;
 				sync();
@@ -179,7 +184,13 @@
 		best = result.best;
 		isNewBest = result.isNewBest;
 		showResult = true;
-		soundManager().play('game-over');
+	}
+
+	/** Continues a lost run where it broke off; the running loop picks it up again */
+	function revive() {
+		game = reviveMaginot(game);
+		showResult = false;
+		sync();
 	}
 
 	function restart() {
@@ -192,13 +203,13 @@
 	}
 
 	function point(event: PointerEvent) {
-		if (!canvas || game.status !== 'playing') return;
+		if (!canvas || !started || game.status !== 'playing') return;
 		const rect = canvas.getBoundingClientRect();
 		game = movePaddle(game, ((event.clientX - rect.left) / rect.width) * FIELD_WIDTH);
 	}
 
 	function serve() {
-		if (game.status !== 'playing') return;
+		if (!started || game.status !== 'playing') return;
 		game = launch(game);
 	}
 
@@ -239,38 +250,50 @@
 			</span>
 		</div>
 
-		<canvas
-			bind:this={canvas}
-			class="block aspect-5/6 w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"
-			aria-label={m.maginot_field_label()}
-			onpointermove={point}
-			onpointerdown={(event) => {
-				point(event);
-				serve();
-			}}
-		></canvas>
+		<div class="relative">
+			<canvas
+				bind:this={canvas}
+				class="block aspect-5/6 w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"
+				aria-label={m.maginot_field_label()}
+				onpointermove={point}
+				onpointerdown={(event) => {
+					point(event);
+					serve();
+				}}
+			></canvas>
+			{#if !started}
+				<div
+					class="absolute inset-0 z-20 flex items-center justify-center rounded-[18px_10px_16px_8px] bg-paper/70 p-3 backdrop-blur-[2px]"
+				>
+					<StartCard
+						title={m.maginot_start_title()}
+						body={m.maginot_start_body()}
+						button={m.maginot_start_button()}
+						onstart={() => (started = true)}
+					/>
+				</div>
+			{/if}
+		</div>
 
-		{#if showResult}
-			<div
-				class="pop-in sticker flex flex-col items-center gap-2 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-4 text-center shadow-(--shadow-hard)"
-			>
-				<h2 class="font-display text-2xl leading-tight font-bold" dir="auto">
-					{m.maginot_over_title()}
-				</h2>
-				<p class="text-sm font-bold" dir="auto">
-					{m.maginot_over_line({ score: game.score, level: game.level })}
-				</p>
-				{#if isNewBest}
-					<p class="text-sm font-bold text-khaki" dir="auto">{m.game_best()}: {best}</p>
-				{/if}
-				<button type="button" class="btn-chunky bg-explosion-yellow px-4 py-2" onclick={restart}>
-					{m.maginot_restart()}
-				</button>
-			</div>
-		{:else}
+		{#if !showResult}
 			<p class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
 				{m.maginot_hint()}
 			</p>
 		{/if}
 	</section>
+
+	<GameOverModal
+		open={showResult}
+		score={game.score}
+		mode="maginot"
+		{modeName}
+		{isNewBest}
+		title={m.maginot_over_title()}
+		onRetry={restart}
+		onRevive={revive}
+	>
+		<p class="text-sm font-bold" dir="auto">
+			{m.maginot_over_line({ score: game.score, level: game.level })}
+		</p>
+	</GameOverModal>
 </GameShell>

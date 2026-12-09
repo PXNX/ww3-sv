@@ -12,6 +12,7 @@ import {
 	enemyForce,
 	gradeOf,
 	pull,
+	reviveTug,
 	stepTug,
 	type PullResult,
 	type TugEvent,
@@ -186,5 +187,23 @@ describe('a whole duel', () => {
 	it('a player who never taps loses', () => {
 		const { state } = run(createTug(), 60_000);
 		expect(state.status).toBe('over');
+	});
+});
+
+describe('reviving', () => {
+	it('puts the rope back in the middle and keeps the score and round', () => {
+		const lost = run(createTug(), 60_000).state;
+		expect(lost.status).toBe('over');
+		const revived = reviveTug(lost);
+		expect(revived.status).toBe('playing');
+		expect(revived.line).toBe(0);
+		expect(revived.velocity).toBe(0);
+		expect(revived.score).toBe(lost.score);
+		expect(revived.round).toBe(lost.round);
+	});
+
+	it('does nothing to a run that is still going', () => {
+		const playing = createTug();
+		expect(reviveTug(playing)).toBe(playing);
 	});
 });

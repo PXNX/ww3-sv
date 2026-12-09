@@ -13,6 +13,7 @@ import {
 	PROXY_CHAINS,
 	proxy,
 	QUOTA,
+	reviveFirewall,
 	SEIZED_SUSPICION,
 	send,
 	wait
@@ -175,5 +176,27 @@ describe('great firewall', () => {
 			if (s.status !== 'playing') s = createFirewall(createRandom(i + 100), 'silicon');
 		}
 		expect([...kinds].every((k) => ['a100', 'gaming', 'h100', 'blackwell'].includes(k))).toBe(true);
+	});
+});
+
+describe('reviving', () => {
+	it('cools the sensors, gives turns back and deals a new order', () => {
+		const state = createFirewall(random());
+		state.status = 'lost';
+		state.suspicion = MAX_SUSPICION;
+		state.turn = MAX_TURNS;
+		state.crate = null;
+		const revived = reviveFirewall(state, random());
+		expect(revived.status).toBe('playing');
+		expect(revived.suspicion).toBeLessThan(MAX_SUSPICION / 2);
+		expect(revived.turn).toBe(MAX_TURNS - 4);
+		expect(revived.crate).not.toBeNull();
+		expect(revived.swept.length).toBeGreaterThan(0);
+	});
+
+	it('leaves a won run alone', () => {
+		const state = createFirewall(random());
+		state.status = 'won';
+		expect(reviveFirewall(state, random())).toBe(state);
 	});
 });

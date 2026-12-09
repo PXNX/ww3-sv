@@ -5209,5 +5209,21 @@
 	"maginot_hint": "Schieb die Linie unter den Ball; tippen oder Leertaste zum Aufschlag. Steine bringen Zeit.",
 	"redsquare_trait_quick": "Schnellmarsch!",
 	"redsquare_trait_drift": "Driftmarsch!",
-	"redsquare_trait_salute": "Salut! Doppelte Punkte"
+	"redsquare_trait_salute": "Salut! Doppelte Punkte",
+	"tug_start_title": "Haltet die Linie",
+	"tug_start_body": "Der Feind zieht das Seil ständig zu sich. Tippe auf das Feld oder drücke Leertaste im Takt der Trommel: genau auf dem Schlag zieht es am stärksten, und eine Serie zieht noch stärker. Dränge den Knoten bis zu seinem Ende, um die Runde zu gewinnen; verlierst du ihn, endet der Lauf.",
+	"tug_start_button": "Seil greifen",
+	"pfand_start_title": "An die Rückgabe-Maschine",
+	"pfand_start_body": "Flaschen fallen aus dem Schacht und prallen von den Glaswänden ab: Fang sie mit dem Wagen. Jede Flasche bringt ihr Pfand, eine auf dem Boden kostet ein Leben. Bewege den Wagen mit dem Zeiger oder den Pfeiltasten.",
+	"pfand_start_button": "Maschine öffnen",
+	"maginot_start_title": "Haltet die Linie",
+	"maginot_start_body": "Der Ball ist der Gegenstoß: Halte ihn mit der Linie im Spiel, dann bricht er die Mauer Stein für Stein. Die Kapitulationsuhr läuft immer - Steine bringen Sekunden, ein verlorener Ball kostet einen Batzen. Bewege dich mit Zeiger oder Pfeiltasten, tippe oder drücke Leertaste zum Aufschlag.",
+	"maginot_start_button": "An die Linie",
+	"blend_start_title": "Das Terminal fahren",
+	"blend_start_body": "Mische Verdünner in das schwere Öl, damit die Mischung im Band des Kunden bleibt. Trimme die beiden Pumpen mit den Tasten oder den Pfeiltasten. Ungeduld sinkt außerhalb des Bands und beendet den Lauf bei null; schließe die ganze Tank-Bestellung ab, um sie zu erfüllen.",
+	"blend_start_button": "Pumpen öffnen",
+	"blend_won_title": "Bestellung erfüllt",
+	"firewall_start_title": "Die Quartalslieferung fahren",
+	"firewall_start_body": "Kisten mit Novideo-GPUs müssen vor der Exportfrist in Shanghai ankommen. Jede Runde durchsuchen die Zensoren einige Tunnel: Wähle einen freien zum Verschiffen oder warte, um die Sensoren zu kühlen, während die Bestellung altert. Zwei Proxy-Ketten schmuggeln eine Kiste spurlos durch. Liefere die Quote, bevor die Skepsis 100 % erreicht und die Runden ausgehen.",
+	"firewall_start_button": "Tunnel öffnen"
 }

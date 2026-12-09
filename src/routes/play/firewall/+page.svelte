@@ -7,8 +7,10 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
+	import StartCard from '#lib/components/StartCard.svelte';
 	import {
 		createFirewall,
 		FIREWALL_MODES,
@@ -18,6 +20,7 @@
 		MAX_TURNS,
 		proxy,
 		QUOTA,
+		reviveFirewall,
 		send,
 		wait,
 		type FirewallMode,
@@ -44,6 +47,9 @@
 	);
 
 	let game = $state(createFirewall(createRandom(randomSeed()), 'gfw'));
+	/** The start card shows until the player begins the first run */
+	let started = $state(false);
+	let showResult = $state(false);
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
 	let showTutorial = $state(false);
@@ -254,26 +260,39 @@
 			const result = highscores().submit(KEY, next.score);
 			best = result.best;
 			isNewBest = result.isNewBest;
+			showResult = true;
 			if (next.status === 'won') sayJensen(m.firewall_jensen_win());
 			else sayAlice(m.firewall_alice_lost());
 		}
 	}
 
 	function choose(lane: number) {
-		if (game.status !== 'playing') return;
+		if (!started || game.status !== 'playing') return;
 		finish(send(game, lane, createRandom(randomSeed())));
 	}
 	function waitTurn() {
-		if (game.status !== 'playing') return;
+		if (!started || game.status !== 'playing') return;
 		finish(wait(game, createRandom(randomSeed())));
 	}
 	function useProxy() {
-		if (game.status !== 'playing') return;
+		if (!started || game.status !== 'playing') return;
 		finish(proxy(game, createRandom(randomSeed())));
 	}
+	function startRun() {
+		started = true;
+	}
+
+	/** Gets a busted run going again with a cooled-down sensor */
+	function revive() {
+		game = reviveFirewall(game, createRandom(randomSeed()));
+		showResult = false;
+		sayAlice(m.firewall_alice_intro());
+	}
+
 	function restart() {
 		game = createFirewall(createRandom(randomSeed()), mode);
 		isNewBest = false;
+		showResult = false;
 		catchStreak = 0;
 		jacket.possessed = false;
 		floatJacket();
@@ -286,6 +305,7 @@
 		mode = next;
 		game = createFirewall(createRandom(randomSeed()), mode);
 		isNewBest = false;
+		showResult = false;
 		catchStreak = 0;
 		jacket.possessed = false;
 		floatJacket();
@@ -463,219 +483,233 @@
 			{m.firewall_goal({ quota: QUOTA, turns: MAX_TURNS })}
 		</p>
 
-		<div
-			data-tutorial="hud"
-			class="flex flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-3 shadow-[3px_3px_0_var(--color-ink)]"
-		>
-			<div
-				class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums"
-			>
-				<span dir="auto"
-					>{m.firewall_round({ round: Math.min(game.turn + 1, MAX_TURNS), total: MAX_TURNS })}</span
-				>
-				{#key game.delivered}
-					<span
-						dir="auto"
-						class="pop-in delivered-pop {game.delivered >= QUOTA ? 'quota-met' : ''}"
-						style:color={game.delivered >= QUOTA ? '#1f9d55' : undefined}
-						>{m.firewall_delivered({ count: game.delivered, quota: QUOTA })}</span
-					>
-				{/key}
-				{#key game.proxies}
-					<span dir="auto" class="pop-in proxies-pop"
-						>{m.firewall_proxies({ count: game.proxies })}</span
-					>
-				{/key}
-			</div>
-			<div
-				class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums"
-			>
-				<span dir="auto">{m.firewall_suspicion({ value: Math.round(game.suspicion) })}</span>
-				<span>{MAX_SUSPICION}%</span>
-			</div>
-			<div
-				class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
-				role="meter"
-				aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })}
-				aria-valuemin={0}
-				aria-valuemax={MAX_SUSPICION}
-				aria-valuenow={Math.round(game.suspicion)}
-			>
-				<div
-					class="h-full transition-[width] {game.suspicion >= 70
-						? 'bg-tie-red'
-						: 'bg-[#39d98a]'} {game.suspicion > 70 && game.suspicion < 85
-						? 'motion-safe:animate-pulse'
-						: ''}"
-					class:danger-glow={game.suspicion >= 85}
-					style:width="{game.suspicion}%"
-				></div>
-			</div>
-		</div>
-
-		{#if game.status === 'playing' && game.crate}
-			{#key game.crate}
-				<div
-					class="sticker pop-in rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard) {game
-						.crate.heat >= 12
-						? 'crate-hot'
-						: ''}"
-				>
-					<p class="text-lg leading-snug font-bold" dir="auto">
-						{m.firewall_crate({
-							kind: kindText[game.crate.kind](),
-							count: game.crate.size,
-							value: game.crate.points,
-							heat: game.crate.heat
-						})}
-					</p>
-					<p class="text-sm font-bold text-tie-red" dir="auto">
-						{m.firewall_ttl({ count: game.crate.ttl })}
-					</p>
-					{#if game.crate.kind === 'winnie'}
-						<div
-							class="mt-2 flex items-center gap-2 rounded-[10px_6px_12px_8px] border-2 border-tie-red bg-tie-red/10 p-2"
-						>
-							<img
-								src={cameoPortrait('xi')}
-								alt={m.firewall_xi_name()}
-								class="size-10 rounded-full border-2 border-ink object-cover"
-								width="40"
-								height="40"
-							/>
-							<p class="text-xs font-bold text-tie-red" dir="auto">🐻 {m.firewall_xi_winnie()}</p>
-						</div>
-					{:else if game.crate.kind === 'tiktok'}
-						<div
-							class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-black px-2 py-1.5 text-xs font-bold text-white"
-							dir="auto"
-						>
-							♪ {m.firewall_tiktok_hint()}
-						</div>
-					{:else if game.crate.kind === 'temu'}
-						<div
-							class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-[#f97316]/20 px-2 py-1.5 text-xs font-bold text-ink"
-							dir="auto"
-						>
-							🛒 {m.firewall_temu_hint()}
-						</div>
-					{/if}
-				</div>
-			{/key}
-
-			<div data-tutorial="tunnels" class="grid grid-cols-4 gap-2">
-				{#each LANE_TIERS as tier, lane (lane)}
-					{@const swept = game.swept.includes(lane)}
-					<button
-						type="button"
-						class="btn-chunky flex min-h-24 flex-col items-center justify-center gap-1 px-1 py-2 text-center {swept
-							? 'bg-tie-red text-paper motion-safe:animate-pulse'
-							: 'bg-paper'}"
-						aria-label={m.firewall_gate({
-							number: lane + 1,
-							tier,
-							heat: deliveryHeat(tier, game.crate)
-						})}
-						onclick={() => choose(lane)}
-					>
-						<span class="font-display text-lg font-bold">{lane + 1}</span>
-						<span class="text-xs">{m.firewall_tier({ tier })}</span>
-						<span class="text-xs">+{deliveryHeat(tier, game.crate)}</span>
-						{#if swept}<span class="rounded border border-current px-1 text-[10px] font-bold"
-								>{m.firewall_scan()}</span
-							>{/if}
-					</button>
-				{/each}
-			</div>
-
-			<div class="grid grid-cols-2 gap-2">
-				<button
-					type="button"
-					data-tutorial="wait"
-					class="btn-chunky bg-khaki px-2 py-2 text-xs"
-					class:wait-pulse={game.suspicion >= 70}
-					onclick={waitTurn}>{m.firewall_wait()}</button
-				>
-				<button
-					type="button"
-					data-tutorial="proxy"
-					class="btn-chunky bg-sky px-2 py-2 text-xs"
-					class:proxy-ready={game.proxies > 0 && game.suspicion >= 70}
-					disabled={game.proxies <= 0}
-					onclick={useProxy}>{m.firewall_proxy({ count: game.proxies })}</button
-				>
-			</div>
-
-			{#if game.last}
-				<p
-					class="rounded-[10px_6px_12px_8px] border-2 border-ink px-3 py-2 text-center text-sm font-bold {game
-						.last.outcome === 'seized' || game.last.outcome === 'expired'
-						? 'bg-tie-red/15 text-tie-red'
-						: game.last.outcome === 'delivered'
-							? 'bg-[#86efac]/40 text-ink'
-							: game.last.outcome === 'proxy'
-								? 'bg-sky/60 text-ink'
-								: 'bg-sand text-ink'}"
-					dir="auto"
-					aria-live="polite"
-				>
-					{#if game.last.outcome === 'delivered'}
-						{m.firewall_last_delivered({
-							lane: game.last.lane + 1,
-							points: game.last.points,
-							heat: game.last.heat
-						})}
-					{:else if game.last.outcome === 'seized'}
-						{m.firewall_last_seized({ lane: game.last.lane + 1 })}
-					{:else if game.last.outcome === 'expired'}
-						{m.firewall_last_expired()}
-					{:else if game.last.outcome === 'proxy'}
-						{m.firewall_last_proxy({ lane: game.last.lane + 1, points: game.last.points })}
-					{:else}
-						{m.firewall_last_wait()}
-					{/if}
-				</p>
-			{/if}
-			{#if floatText}
-				{#key floatText.key}
-					<div
-						class="float-score pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 font-display text-4xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]"
-					>
-						{floatText.text}
-					</div>
-				{/key}
-			{/if}
-			{#if catchStreak >= 2 && game.status === 'playing'}
-				{#key catchStreak}
-					<div
-						class="streak-pop pointer-events-none absolute top-[38%] left-1/2 z-30 -translate-x-1/2 rounded-full border-2 border-ink px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)] {catchStreak >=
-						5
-							? 'streak-hot bg-tie-red text-paper'
-							: 'bg-explosion-yellow'}"
-						dir="auto"
-					>
-						{m.firewall_streak({ count: catchStreak })}
-					</div>
-				{/key}
-			{/if}
+		{#if !started}
+			<StartCard
+				title={m.firewall_start_title()}
+				body={m.firewall_start_body()}
+				button={m.firewall_start_button()}
+				onstart={startRun}
+			/>
 		{:else}
 			<div
-				class="sticker flex flex-col gap-3 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-5 shadow-(--shadow-hard)"
+				data-tutorial="hud"
+				class="flex flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-3 shadow-[3px_3px_0_var(--color-ink)]"
 			>
-				<h2 class="font-display text-2xl font-bold" dir="auto">
-					{game.status === 'won'
-						? m.firewall_result_win({ quota: QUOTA })
-						: m.firewall_result_lose()}
-				</h2>
-				{#if isNewBest}
-					<p class="text-sm font-bold text-khaki" dir="auto">{m.game_best()}: {best}</p>
-				{/if}
-				<button type="button" class="btn-chunky bg-explosion-yellow px-4 py-2" onclick={restart}
-					>{m.firewall_restart()}</button
+				<div
+					class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums"
 				>
+					<span dir="auto"
+						>{m.firewall_round({
+							round: Math.min(game.turn + 1, MAX_TURNS),
+							total: MAX_TURNS
+						})}</span
+					>
+					{#key game.delivered}
+						<span
+							dir="auto"
+							class="pop-in delivered-pop {game.delivered >= QUOTA ? 'quota-met' : ''}"
+							style:color={game.delivered >= QUOTA ? '#1f9d55' : undefined}
+							>{m.firewall_delivered({ count: game.delivered, quota: QUOTA })}</span
+						>
+					{/key}
+					{#key game.proxies}
+						<span dir="auto" class="pop-in proxies-pop"
+							>{m.firewall_proxies({ count: game.proxies })}</span
+						>
+					{/key}
+				</div>
+				<div
+					class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums"
+				>
+					<span dir="auto">{m.firewall_suspicion({ value: Math.round(game.suspicion) })}</span>
+					<span>{MAX_SUSPICION}%</span>
+				</div>
+				<div
+					class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
+					role="meter"
+					aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })}
+					aria-valuemin={0}
+					aria-valuemax={MAX_SUSPICION}
+					aria-valuenow={Math.round(game.suspicion)}
+				>
+					<div
+						class="h-full transition-[width] {game.suspicion >= 70
+							? 'bg-tie-red'
+							: 'bg-[#39d98a]'} {game.suspicion > 70 && game.suspicion < 85
+							? 'motion-safe:animate-pulse'
+							: ''}"
+						class:danger-glow={game.suspicion >= 85}
+						style:width="{game.suspicion}%"
+					></div>
+				</div>
 			</div>
+
+			{#if game.status === 'playing' && game.crate}
+				{#key game.crate}
+					<div
+						class="sticker pop-in rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard) {game
+							.crate.heat >= 12
+							? 'crate-hot'
+							: ''}"
+					>
+						<p class="text-lg leading-snug font-bold" dir="auto">
+							{m.firewall_crate({
+								kind: kindText[game.crate.kind](),
+								count: game.crate.size,
+								value: game.crate.points,
+								heat: game.crate.heat
+							})}
+						</p>
+						<p class="text-sm font-bold text-tie-red" dir="auto">
+							{m.firewall_ttl({ count: game.crate.ttl })}
+						</p>
+						{#if game.crate.kind === 'winnie'}
+							<div
+								class="mt-2 flex items-center gap-2 rounded-[10px_6px_12px_8px] border-2 border-tie-red bg-tie-red/10 p-2"
+							>
+								<img
+									src={cameoPortrait('xi')}
+									alt={m.firewall_xi_name()}
+									class="size-10 rounded-full border-2 border-ink object-cover"
+									width="40"
+									height="40"
+								/>
+								<p class="text-xs font-bold text-tie-red" dir="auto">🐻 {m.firewall_xi_winnie()}</p>
+							</div>
+						{:else if game.crate.kind === 'tiktok'}
+							<div
+								class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-black px-2 py-1.5 text-xs font-bold text-white"
+								dir="auto"
+							>
+								♪ {m.firewall_tiktok_hint()}
+							</div>
+						{:else if game.crate.kind === 'temu'}
+							<div
+								class="mt-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-[#f97316]/20 px-2 py-1.5 text-xs font-bold text-ink"
+								dir="auto"
+							>
+								🛒 {m.firewall_temu_hint()}
+							</div>
+						{/if}
+					</div>
+				{/key}
+
+				<div data-tutorial="tunnels" class="grid grid-cols-4 gap-2">
+					{#each LANE_TIERS as tier, lane (lane)}
+						{@const swept = game.swept.includes(lane)}
+						<button
+							type="button"
+							class="btn-chunky flex min-h-24 flex-col items-center justify-center gap-1 px-1 py-2 text-center {swept
+								? 'bg-tie-red text-paper motion-safe:animate-pulse'
+								: 'bg-paper'}"
+							aria-label={m.firewall_gate({
+								number: lane + 1,
+								tier,
+								heat: deliveryHeat(tier, game.crate)
+							})}
+							onclick={() => choose(lane)}
+						>
+							<span class="font-display text-lg font-bold">{lane + 1}</span>
+							<span class="text-xs">{m.firewall_tier({ tier })}</span>
+							<span class="text-xs">+{deliveryHeat(tier, game.crate)}</span>
+							{#if swept}<span class="rounded border border-current px-1 text-[10px] font-bold"
+									>{m.firewall_scan()}</span
+								>{/if}
+						</button>
+					{/each}
+				</div>
+
+				<div class="grid grid-cols-2 gap-2">
+					<button
+						type="button"
+						data-tutorial="wait"
+						class="btn-chunky bg-khaki px-2 py-2 text-xs"
+						class:wait-pulse={game.suspicion >= 70}
+						onclick={waitTurn}>{m.firewall_wait()}</button
+					>
+					<button
+						type="button"
+						data-tutorial="proxy"
+						class="btn-chunky bg-sky px-2 py-2 text-xs"
+						class:proxy-ready={game.proxies > 0 && game.suspicion >= 70}
+						disabled={game.proxies <= 0}
+						onclick={useProxy}>{m.firewall_proxy({ count: game.proxies })}</button
+					>
+				</div>
+
+				{#if game.last}
+					<p
+						class="rounded-[10px_6px_12px_8px] border-2 border-ink px-3 py-2 text-center text-sm font-bold {game
+							.last.outcome === 'seized' || game.last.outcome === 'expired'
+							? 'bg-tie-red/15 text-tie-red'
+							: game.last.outcome === 'delivered'
+								? 'bg-[#86efac]/40 text-ink'
+								: game.last.outcome === 'proxy'
+									? 'bg-sky/60 text-ink'
+									: 'bg-sand text-ink'}"
+						dir="auto"
+						aria-live="polite"
+					>
+						{#if game.last.outcome === 'delivered'}
+							{m.firewall_last_delivered({
+								lane: game.last.lane + 1,
+								points: game.last.points,
+								heat: game.last.heat
+							})}
+						{:else if game.last.outcome === 'seized'}
+							{m.firewall_last_seized({ lane: game.last.lane + 1 })}
+						{:else if game.last.outcome === 'expired'}
+							{m.firewall_last_expired()}
+						{:else if game.last.outcome === 'proxy'}
+							{m.firewall_last_proxy({ lane: game.last.lane + 1, points: game.last.points })}
+						{:else}
+							{m.firewall_last_wait()}
+						{/if}
+					</p>
+				{/if}
+				{#if floatText}
+					{#key floatText.key}
+						<div
+							class="float-score pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 font-display text-4xl font-bold text-explosion-yellow drop-shadow-[2px_2px_0_#111]"
+						>
+							{floatText.text}
+						</div>
+					{/key}
+				{/if}
+				{#if catchStreak >= 2 && game.status === 'playing'}
+					{#key catchStreak}
+						<div
+							class="streak-pop pointer-events-none absolute top-[38%] left-1/2 z-30 -translate-x-1/2 rounded-full border-2 border-ink px-3 py-1 font-display text-sm font-bold shadow-[2px_2px_0_var(--color-ink)] {catchStreak >=
+							5
+								? 'streak-hot bg-tie-red text-paper'
+								: 'bg-explosion-yellow'}"
+							dir="auto"
+						>
+							{m.firewall_streak({ count: catchStreak })}
+						</div>
+					{/key}
+				{/if}
+			{/if}
 		{/if}
 	</section>
+
+	<GameOverModal
+		open={showResult}
+		score={game.score}
+		mode="firewall"
+		{modeName}
+		outcome={game.status === 'won' ? 'won' : 'lost'}
+		{isNewBest}
+		title={game.status === 'won'
+			? m.firewall_result_win({ quota: QUOTA })
+			: m.firewall_result_lose()}
+		onRetry={restart}
+		onRevive={game.status === 'lost' ? revive : undefined}
+	>
+		<p class="text-sm font-bold" dir="auto">
+			{m.firewall_delivered({ count: game.delivered, quota: QUOTA })}
+		</p>
+	</GameOverModal>
 </GameShell>
 
 <InteractiveTutorial

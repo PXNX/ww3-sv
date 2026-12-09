@@ -14,6 +14,7 @@ import {
 	createMaginot,
 	launch,
 	movePaddle,
+	reviveMaginot,
 	stepMaginot,
 	type Brick,
 	type MaginotState
@@ -202,5 +203,24 @@ describe('a whole siege', () => {
 			expect(current.ball.x).toBeLessThanOrEqual(FIELD_WIDTH - BALL_RADIUS + 1e-9);
 			if (!current.launched) current = launch(current);
 		}
+	});
+});
+
+describe('reviving', () => {
+	it('gives the government half the clock back and serves again', () => {
+		const state = createMaginot(createRandom(1));
+		state.surrenderMs = 0;
+		state.status = 'over';
+		state.launched = true;
+		const revived = reviveMaginot(state);
+		expect(revived.status).toBe('playing');
+		expect(revived.surrenderMs).toBe(SURRENDER_MS / 2);
+		expect(revived.launched).toBe(false);
+		expect(revived.ball.y).toBeLessThan(PADDLE_Y);
+	});
+
+	it('does nothing to a run that is still going', () => {
+		const state = createMaginot(createRandom(1));
+		expect(reviveMaginot(state)).toBe(state);
 	});
 });

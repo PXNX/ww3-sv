@@ -5,19 +5,30 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
+	import StartCard from '#lib/components/StartCard.svelte';
 	import { juice } from '#lib/game/juice.svelte.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
-	import { createTug, pull, stepTug, type PullGrade, type TugState } from '#lib/game/tug/state.js';
+	import {
+		createTug,
+		pull,
+		reviveTug,
+		stepTug,
+		type PullGrade,
+		type TugState
+	} from '#lib/game/tug/state.js';
 	import IconDrum from '~icons/lucide/drum';
 
 	const KEY = ['tug', 'score'] as const;
 	const modeName = m.mode_tug_name();
 
 	let game = $state.raw<TugState>(createTug());
+	/** The start card shows until the player begins the first run */
+	let started = $state(false);
 	let score = $state(0);
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
@@ -64,12 +75,16 @@
 
 	onMount(() => {
 		best = highscores().get(KEY);
-		startLoop();
 		return () => cancelAnimationFrame(frame);
 	});
 
+	function startRun() {
+		started = true;
+		startLoop();
+	}
+
 	function tap() {
-		if (game.status !== 'playing') return;
+		if (!started || game.status !== 'playing') return;
 		const result = pull(game);
 		game = result.state;
 		score = game.score;
@@ -98,7 +113,13 @@
 		best = result.best;
 		isNewBest = result.isNewBest;
 		showResult = true;
-		soundManager().play('game-over');
+	}
+
+	/** Continues a lost run where it broke off */
+	function revive() {
+		game = reviveTug(game);
+		showResult = false;
+		startLoop();
 	}
 
 	function restart() {
@@ -127,103 +148,113 @@
 
 <GameShell title={modeName} {score} {best} compact>
 	<section class="mx-auto flex w-full max-w-xl flex-col gap-2">
-		<div
-			class="flex items-center justify-between gap-2 rounded-lg border-3 border-ink bg-paper px-3 py-1.5 font-display text-sm font-bold tabular-nums"
-		>
-			<span dir="auto">{m.tug_round({ round: game.round })}</span>
-			{#if game.combo > 0}
-				<span class="rounded-full border-2 border-ink bg-explosion-yellow px-2 text-xs">
-					{m.tug_combo({ count: game.combo })}
-				</span>
-			{/if}
-			<span dir="auto">{m.tug_beat({ bpm: Math.round(60000 / game.beatLength) })}</span>
-		</div>
-
-		<button
-			bind:this={field}
-			type="button"
-			class="relative block w-full touch-manipulation overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand text-start shadow-(--shadow-hard)"
-			aria-label={m.tug_pull()}
-			onclick={tap}
-		>
-			<div class="tug-field relative h-64 w-full sm:h-72" data-playfield>
-				<!-- the two sides of the frontline -->
-				<div class="tug-side tug-enemy absolute inset-y-0 left-0 w-1/2" class:surge={game.surging}>
-					<span class="tug-blocks">
-						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
-							<span class="tug-block block-enemy" style:--i={i}></span>
-						{/each}
-					</span>
-				</div>
-				<div class="tug-side absolute inset-y-0 right-0 w-1/2">
-					<span class="tug-blocks tug-blocks-own">
-						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
-							{#key pullKey}
-								<span class="tug-block block-own pull-pop" style:--i={i}></span>
-							{/key}
-						{/each}
-					</span>
-				</div>
-
-				<!-- the beat -->
-				{#key beatKey}
-					<span class="beat-ring" style:animation-duration="{game.beatLength}ms"></span>
-				{/key}
-				<span
-					class="absolute top-3 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink bg-paper/90 px-2 py-0.5 font-display text-[0.65rem] font-black tracking-wide uppercase"
-				>
-					<IconDrum class="inline size-3.5" aria-hidden="true" />
-					{m.tug_beat({ bpm: Math.round(60000 / game.beatLength) })}
-				</span>
-
-				<!-- the rope and the knot -->
-				<span class="tug-rope" aria-hidden="true"></span>
-				<span class="tug-knot" style:left="{50 + game.line * 45}%" aria-hidden="true">
-					<span class="tug-flag"></span>
-				</span>
-
-				{#if lastGrade}
-					{#key pullKey}
-						<span
-							class="tug-grade absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink px-3 py-0.5 font-display text-sm font-black uppercase {lastGrade ===
-							'perfect'
-								? 'bg-explosion-yellow'
-								: lastGrade === 'good'
-									? 'bg-paper'
-									: 'bg-tie-red text-paper'}"
-						>
-							{lastGrade === 'perfect'
-								? m.tug_grade_perfect()
-								: lastGrade === 'good'
-									? m.tug_grade_good()
-									: m.tug_grade_weak()}
-						</span>
-					{/key}
-				{/if}
-			</div>
-		</button>
-
-		{#if showResult}
-			<div
-				class="pop-in sticker flex flex-col items-center gap-2 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-4 text-center shadow-(--shadow-hard)"
-			>
-				<h2 class="font-display text-2xl leading-tight font-bold" dir="auto">
-					{m.tug_over_title()}
-				</h2>
-				<p class="text-sm font-bold" dir="auto">{m.tug_over_line({ score, round: game.round })}</p>
-				{#if isNewBest}
-					<p class="text-sm font-bold text-khaki" dir="auto">{m.game_best()}: {best}</p>
-				{/if}
-				<button type="button" class="btn-chunky bg-explosion-yellow px-4 py-2" onclick={restart}>
-					{m.tug_restart()}
-				</button>
-			</div>
+		{#if !started}
+			<StartCard
+				title={m.tug_start_title()}
+				body={m.tug_start_body()}
+				button={m.tug_start_button()}
+				onstart={startRun}
+			/>
 		{:else}
-			<p class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
-				{m.tug_hint()}
-			</p>
+			<div
+				class="flex items-center justify-between gap-2 rounded-lg border-3 border-ink bg-paper px-3 py-1.5 font-display text-sm font-bold tabular-nums"
+			>
+				<span dir="auto">{m.tug_round({ round: game.round })}</span>
+				{#if game.combo > 0}
+					<span class="rounded-full border-2 border-ink bg-explosion-yellow px-2 text-xs">
+						{m.tug_combo({ count: game.combo })}
+					</span>
+				{/if}
+				<span dir="auto">{m.tug_beat({ bpm: Math.round(60000 / game.beatLength) })}</span>
+			</div>
+
+			<button
+				bind:this={field}
+				type="button"
+				class="relative block w-full touch-manipulation overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand text-start shadow-(--shadow-hard)"
+				aria-label={m.tug_pull()}
+				onclick={tap}
+			>
+				<div class="tug-field relative h-64 w-full sm:h-72" data-playfield>
+					<!-- the two sides of the frontline -->
+					<div
+						class="tug-side tug-enemy absolute inset-y-0 left-0 w-1/2"
+						class:surge={game.surging}
+					>
+						<span class="tug-blocks">
+							{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
+								<span class="tug-block block-enemy" style:--i={i}></span>
+							{/each}
+						</span>
+					</div>
+					<div class="tug-side absolute inset-y-0 right-0 w-1/2">
+						<span class="tug-blocks tug-blocks-own">
+							{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
+								{#key pullKey}
+									<span class="tug-block block-own pull-pop" style:--i={i}></span>
+								{/key}
+							{/each}
+						</span>
+					</div>
+
+					<!-- the beat -->
+					{#key beatKey}
+						<span class="beat-ring" style:animation-duration="{game.beatLength}ms"></span>
+					{/key}
+					<span
+						class="absolute top-3 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink bg-paper/90 px-2 py-0.5 font-display text-[0.65rem] font-black tracking-wide uppercase"
+					>
+						<IconDrum class="inline size-3.5" aria-hidden="true" />
+						{m.tug_beat({ bpm: Math.round(60000 / game.beatLength) })}
+					</span>
+
+					<!-- the rope and the knot -->
+					<span class="tug-rope" aria-hidden="true"></span>
+					<span class="tug-knot" style:left="{50 + game.line * 45}%" aria-hidden="true">
+						<span class="tug-flag"></span>
+					</span>
+
+					{#if lastGrade}
+						{#key pullKey}
+							<span
+								class="tug-grade absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink px-3 py-0.5 font-display text-sm font-black uppercase {lastGrade ===
+								'perfect'
+									? 'bg-explosion-yellow'
+									: lastGrade === 'good'
+										? 'bg-paper'
+										: 'bg-tie-red text-paper'}"
+							>
+								{lastGrade === 'perfect'
+									? m.tug_grade_perfect()
+									: lastGrade === 'good'
+										? m.tug_grade_good()
+										: m.tug_grade_weak()}
+							</span>
+						{/key}
+					{/if}
+				</div>
+			</button>
+
+			{#if !showResult}
+				<p class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
+					{m.tug_hint()}
+				</p>
+			{/if}
 		{/if}
 	</section>
+
+	<GameOverModal
+		open={showResult}
+		{score}
+		mode="tug"
+		{modeName}
+		{isNewBest}
+		title={m.tug_over_title()}
+		onRetry={restart}
+		onRevive={revive}
+	>
+		<p class="text-sm font-bold" dir="auto">{m.tug_over_line({ score, round: game.round })}</p>
+	</GameOverModal>
 </GameShell>
 
 <style>

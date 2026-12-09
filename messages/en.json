@@ -5209,5 +5209,21 @@
 	"maginot_hint": "Slide the line under the ball; tap or press Space to serve. Bricks buy time.",
 	"redsquare_trait_quick": "Quick march!",
 	"redsquare_trait_drift": "Drifting march!",
-	"redsquare_trait_salute": "Salute! Double points"
+	"redsquare_trait_salute": "Salute! Double points",
+	"tug_start_title": "Hold the line",
+	"tug_start_body": "The enemy pulls the rope their way all the time. Tap the yard or press Space on the drum beat: right on the beat pulls hardest, and a combo pulls harder. Push the knot to their end to win the round; lose it and the run ends.",
+	"tug_start_button": "Take the rope",
+	"pfand_start_title": "Man the return machine",
+	"pfand_start_body": "Bottles drop from the chute and bounce off the glass walls: land them in the cart. Every bottle pays its deposit, a bottle on the floor costs a life. Move the cart with the pointer or the arrow keys.",
+	"pfand_start_button": "Open the machine",
+	"maginot_start_title": "Hold the line",
+	"maginot_start_body": "The ball is the counterattack: keep it going with the line and it breaks the wall brick by brick. The surrender timer never stops - bricks buy seconds, a lost ball costs a chunk. Move with the pointer or arrow keys, tap or press Space to serve.",
+	"maginot_start_button": "Man the line",
+	"blend_start_title": "Run the loading terminal",
+	"blend_start_body": "Blend diluent into the heavy crude so the mix stays inside the customer’s band. Trim the two pumps with the buttons or the arrow keys. Patience drains off spec and ends the run at zero; finish the whole order of tanks to complete it.",
+	"blend_start_button": "Open the pumps",
+	"blend_won_title": "Order complete",
+	"firewall_start_title": "Run the quarterly shipment",
+	"firewall_start_body": "Crates of Novideo GPUs have to reach Shanghai before the export deadline. Each round the censors sweep some tunnels: pick a clear one to ship, or wait to cool the sensors while the order ages. Two proxy chains can slip a crate through without a trace. Deliver the quota before suspicion hits 100% and the turns run out.",
+	"firewall_start_button": "Open the tunnel"
 }
