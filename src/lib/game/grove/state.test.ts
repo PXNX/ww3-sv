@@ -148,6 +148,11 @@ describe('the save', () => {
 		expect(save.coins).toBe(0);
 		expect(save.mutations).toEqual(['golden']);
 		expect(save.harvested).toBe(2);
+		// The biggest VRAM ever collected on one card is kept
+		expect(save.bestVram).toBe(0);
+		recordFind(save, { card: 'voodoo', mutation: null, grade: 'good', coins: 90, vramGb: 18 });
+		recordFind(save, { card: 'voodoo', mutation: null, grade: 'good', coins: 40, vramGb: 9 });
+		expect(save.bestVram).toBe(18);
 	});
 
 	it('keeps the best grade when a worse cut comes later', () => {

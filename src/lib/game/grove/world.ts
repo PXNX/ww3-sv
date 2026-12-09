@@ -243,6 +243,67 @@ export function inLake(x: number, y: number): boolean {
 	return terrainAt(x, y, 'lake') !== null;
 }
 
+// ---------------------------------------------------------------------------------------------
+// The wilds
+
+export type NatureKind = 'pine' | 'oak' | 'bush' | 'rock' | 'flower' | 'mushroom' | 'grass';
+
+/** One plant or stone of the open map */
+export interface NatureProp {
+	kind: NatureKind;
+	x: number;
+	y: number;
+	/** 0.7 to 1.4, how big it is drawn */
+	size: number;
+	/** Keeps a species' little details the same from frame to frame */
+	seed: number;
+}
+
+/** Side of one scatter cell: every cell holds a few props, always the same ones */
+export const NATURE_CELL = 280;
+
+/**
+ * A stable number from 0 to 1 for a cell and a purpose, so the scattered nature is the same
+ * for every player and every visit without storing anything.
+ */
+function hashCell(cx: number, cy: number, salt: number): number {
+	let h = Math.imul(cx, 374761393) + Math.imul(cy, 668265263) + Math.imul(salt, 2246822519);
+	h = Math.imul(h ^ (h >>> 13), 1274126177);
+	return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+const NATURE_KINDS: readonly NatureKind[] = [
+	'grass',
+	'grass',
+	'bush',
+	'flower',
+	'flower',
+	'mushroom',
+	'rock',
+	'oak',
+	'pine'
+];
+
+/** The nature in one cell of the map: a few props, never in a lake */
+export function natureInCell(cx: number, cy: number): NatureProp[] {
+	const count = 2 + Math.floor(hashCell(cx, cy, 1) * 3);
+	const props: NatureProp[] = [];
+	for (let i = 0; i < count; i++) {
+		const x = cx * NATURE_CELL + hashCell(cx, cy, 10 + i) * NATURE_CELL;
+		const y = cy * NATURE_CELL + hashCell(cx, cy, 20 + i) * NATURE_CELL;
+		if (inLake(x, y)) continue;
+		const kind = NATURE_KINDS[Math.floor(hashCell(cx, cy, 30 + i) * NATURE_KINDS.length)]!;
+		props.push({
+			kind,
+			x,
+			y,
+			size: 0.7 + hashCell(cx, cy, 40 + i) * 0.7,
+			seed: Math.floor(hashCell(cx, cy, 50 + i) * 1000)
+		});
+	}
+	return props;
+}
+
 /** The region a point is in, or null between them */
 export function regionAt(x: number, y: number): RegionId | null {
 	for (const area of REGION_AREAS) {
