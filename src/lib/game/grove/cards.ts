@@ -1,0 +1,483 @@
+/*
+ * Silicon Grove's catalogue: the graphics cards that grow in the world's chip regions, their
+ * rarities, the mutations a card can carry and the regions themselves. Names are in-universe
+ * product names (proper nouns, so they stay as they are in every language); everything the UI
+ * says around them is a message key.
+ */
+import type { Random } from '../random.js';
+
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
+
+/** From the one on every shelf to the one nobody has ever held */
+export const RARITIES: readonly Rarity[] = [
+	'common',
+	'uncommon',
+	'rare',
+	'epic',
+	'legendary',
+	'mythic'
+];
+
+export interface RaritySpec {
+	/** Share of a region's finds at this rarity before weather and upgrades */
+	weight: number;
+	/** Clean cuts the harvest needs */
+	cuts: number;
+	/** Marker speed, as a share of the bar per second */
+	speed: number;
+	/** Share of the bar that counts as the sweet spot */
+	zone: number;
+	/** Base deposit value, in coins */
+	value: number;
+	/** The badge and glow colour */
+	color: string;
+}
+
+export const RARITY_SPECS: Record<Rarity, RaritySpec> = {
+	common: { weight: 100, cuts: 1, speed: 0.55, zone: 0.3, value: 12, color: '#8d9a62' },
+	uncommon: { weight: 55, cuts: 1, speed: 0.65, zone: 0.26, value: 30, color: '#4fa8d8' },
+	rare: { weight: 24, cuts: 2, speed: 0.75, zone: 0.22, value: 75, color: '#7c5cd8' },
+	epic: { weight: 10, cuts: 2, speed: 0.85, zone: 0.19, value: 160, color: '#d84f9e' },
+	legendary: { weight: 4, cuts: 3, speed: 0.95, zone: 0.16, value: 340, color: '#e0a93c' },
+	mythic: { weight: 1.2, cuts: 3, speed: 1.05, zone: 0.14, value: 700, color: '#e5484d' }
+};
+
+export function rarityIndex(rarity: Rarity): number {
+	return RARITIES.indexOf(rarity);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mutations
+
+export type Weather = 'clear' | 'rain' | 'fog' | 'night';
+
+export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog', 'night'];
+
+export type MutationId = 'golden' | 'crystal' | 'prismatic' | 'luminous' | 'soaked' | 'misty';
+
+export interface Mutation {
+	id: MutationId;
+	/** Price multiplier */
+	multiplier: number;
+	/** Only in this weather, when set */
+	weather?: Weather;
+	/** Share of mutated finds carrying it */
+	weight: number;
+	color: string;
+}
+
+export const MUTATIONS: readonly Mutation[] = [
+	{ id: 'golden', multiplier: 3, weight: 5, color: '#ffce48' },
+	{ id: 'crystal', multiplier: 4, weight: 2.4, color: '#8cf0ff' },
+	{ id: 'prismatic', multiplier: 8, weight: 0.6, color: '#ff78f0' },
+	{ id: 'luminous', multiplier: 1.8, weight: 5, weather: 'night', color: '#96ffaa' },
+	{ id: 'soaked', multiplier: 1.3, weight: 5, weather: 'rain', color: '#608cc4' },
+	{ id: 'misty', multiplier: 1.5, weight: 5, weather: 'fog', color: '#d0dce0' }
+];
+
+/** Share of finds that carry a mutation */
+export const MUTATION_CHANCE = 0.1;
+
+export function mutationById(id: MutationId): Mutation {
+	return MUTATIONS.find((mutation) => mutation.id === id)!;
+}
+
+/** Picks a mutation for a find in this weather, or null; the weather ones only in their weather */
+export function rollMutation(random: Random, weather: Weather): MutationId | null {
+	if (random() >= MUTATION_CHANCE) return null;
+	const pool = MUTATIONS.filter((mutation) => !mutation.weather || mutation.weather === weather);
+	const total = pool.reduce((sum, mutation) => sum + mutation.weight, 0);
+	let roll = random() * total;
+	for (const mutation of pool) {
+		roll -= mutation.weight;
+		if (roll <= 0) return mutation.id;
+	}
+	return pool[pool.length - 1]?.id ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Regions
+
+export type RegionId = 'valley' | 'strait' | 'market' | 'dresden' | 'orinoco' | 'groom';
+
+export interface Region {
+	id: RegionId;
+	/** Distinct cards that must be in the collection before the grove opens */
+	unlock: number;
+	/** Plots in one trip before the scanner adds more */
+	plots: number;
+	/** How likely a plot holds a card at all */
+	fill: number;
+	/** The weathers one trip here can bring */
+	weathers: readonly Weather[];
+	/** Paper colour of the region's scene */
+	tint: string;
+}
+
+export const REGIONS: readonly Region[] = [
+	{
+		id: 'valley',
+		unlock: 0,
+		plots: 6,
+		fill: 0.8,
+		weathers: ['clear', 'clear', 'rain', 'night'],
+		tint: '#e8d9a8'
+	},
+	{
+		id: 'strait',
+		unlock: 3,
+		plots: 6,
+		fill: 0.78,
+		weathers: ['clear', 'rain', 'fog', 'night'],
+		tint: '#b8d8d0'
+	},
+	{
+		id: 'market',
+		unlock: 7,
+		plots: 6,
+		fill: 0.76,
+		weathers: ['clear', 'fog', 'rain', 'night'],
+		tint: '#e8c8a0'
+	},
+	{
+		id: 'dresden',
+		unlock: 12,
+		plots: 6,
+		fill: 0.74,
+		weathers: ['clear', 'fog', 'night', 'rain'],
+		tint: '#c8c8d8'
+	},
+	{
+		id: 'orinoco',
+		unlock: 17,
+		plots: 6,
+		fill: 0.72,
+		weathers: ['clear', 'night', 'rain', 'fog'],
+		tint: '#e8cf98'
+	},
+	{
+		id: 'groom',
+		unlock: 22,
+		plots: 6,
+		fill: 0.7,
+		weathers: ['clear', 'night', 'night', 'fog'],
+		tint: '#c8b8e0'
+	}
+];
+
+export function regionById(id: RegionId): Region {
+	return REGIONS.find((region) => region.id === id)!;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cards
+
+export type CardId = string;
+
+export interface CardType {
+	id: CardId;
+	/** In-universe product name, the same in every language */
+	name: string;
+	vendor: string;
+	rarity: Rarity;
+	region: RegionId;
+	/** Shroud colour of the drawn card */
+	shroud: string;
+	fans: 1 | 2 | 3;
+}
+
+/** The card list, region by region and cheapest first inside a region */
+export const CARDS: readonly CardType[] = [
+	// Silicon Valley: the starter grove
+	{
+		id: 'gtx-480',
+		name: 'Novidia GTX 480 Space Heater',
+		vendor: 'Novidia',
+		rarity: 'common',
+		region: 'valley',
+		shroud: '#3a4a3a',
+		fans: 2
+	},
+	{
+		id: 'integrated',
+		name: 'Intl Integrated Whatever',
+		vendor: 'Intl',
+		rarity: 'common',
+		region: 'valley',
+		shroud: '#3a5a7a',
+		fans: 1
+	},
+	{
+		id: 'rage-fury',
+		name: 'AMeD Rage Fury',
+		vendor: 'AMeD',
+		rarity: 'common',
+		region: 'valley',
+		shroud: '#7a3a3a',
+		fans: 2
+	},
+	{
+		id: 'voodoo',
+		name: '3dlux Voodoo',
+		vendor: '3dlux',
+		rarity: 'uncommon',
+		region: 'valley',
+		shroud: '#4a3a6a',
+		fans: 2
+	},
+	{
+		id: 'titan-garage',
+		name: 'Novidia Titan of the Garage',
+		vendor: 'Novidia',
+		rarity: 'uncommon',
+		region: 'valley',
+		shroud: '#2a3a2a',
+		fans: 3
+	},
+
+	// Taiwan Strait: the foundry coast
+	{
+		id: 'mx-440',
+		name: 'Novidia MX 440',
+		vendor: 'Novidia',
+		rarity: 'common',
+		region: 'strait',
+		shroud: '#2a4a3a',
+		fans: 1
+	},
+	{
+		id: 'intl-trio',
+		name: 'Intl Trio',
+		vendor: 'Intl',
+		rarity: 'common',
+		region: 'strait',
+		shroud: '#2a4a6a',
+		fans: 2
+	},
+	{
+		id: 'hd-3870',
+		name: 'AMeD HD 3870',
+		vendor: 'AMeD',
+		rarity: 'uncommon',
+		region: 'strait',
+		shroud: '#6a2a3a',
+		fans: 2
+	},
+	{
+		id: 'ti-4200',
+		name: 'Novidia Ti 4200',
+		vendor: 'Novidia',
+		rarity: 'uncommon',
+		region: 'strait',
+		shroud: '#2a5a3a',
+		fans: 2
+	},
+	{
+		id: 'foundry-sample',
+		name: 'Novidia Foundry Sample',
+		vendor: 'Novidia',
+		rarity: 'rare',
+		region: 'strait',
+		shroud: '#1a3a2a',
+		fans: 3
+	},
+
+	// Shenzhen market: the stalls
+	{
+		id: 'rx-580',
+		name: 'AMeD RX 580 Rebadge',
+		vendor: 'AMeD',
+		rarity: 'uncommon',
+		region: 'market',
+		shroud: '#8a3a3a',
+		fans: 2
+	},
+	{
+		id: 'gt-1030',
+		name: 'Novidia GT 1030 Spreadsheet Edition',
+		vendor: 'Novidia',
+		rarity: 'rare',
+		region: 'market',
+		shroud: '#3a5a2a',
+		fans: 1
+	},
+	{
+		id: 'arc-zero',
+		name: 'Intl Arc Zero',
+		vendor: 'Intl',
+		rarity: 'rare',
+		region: 'market',
+		shroud: '#2a4a8a',
+		fans: 3
+	},
+	{
+		id: 'fury-nano',
+		name: 'AMeD Fury Nano',
+		vendor: 'AMeD',
+		rarity: 'epic',
+		region: 'market',
+		shroud: '#9a2a3a',
+		fans: 2
+	},
+	{
+		id: 'not-a-scam',
+		name: 'Novidia "Not a Scam" 5090',
+		vendor: 'Novidia',
+		rarity: 'epic',
+		region: 'market',
+		shroud: '#4a6a2a',
+		fans: 3
+	},
+
+	// Dresden: the fab belt
+	{
+		id: 'vega-supernova',
+		name: 'AMeD Vega Supernova',
+		vendor: 'AMeD',
+		rarity: 'rare',
+		region: 'dresden',
+		shroud: '#a83a3a',
+		fans: 3
+	},
+	{
+		id: 'core-ultra-gpu',
+		name: 'Intl Core Ultra GPU',
+		vendor: 'Intl',
+		rarity: 'rare',
+		region: 'dresden',
+		shroud: '#3a5a9a',
+		fans: 2
+	},
+	{
+		id: 'quadro-funeral',
+		name: 'Novidia Quadro Funeral',
+		vendor: 'Novidia',
+		rarity: 'epic',
+		region: 'dresden',
+		shroud: '#2a2a3a',
+		fans: 2
+	},
+	{
+		id: 'instinct',
+		name: 'AMeD Instinct',
+		vendor: 'AMeD',
+		rarity: 'epic',
+		region: 'dresden',
+		shroud: '#6a2a2a',
+		fans: 3
+	},
+	{
+		id: 'h100-export',
+		name: 'Novidia H100 Export Controlled',
+		vendor: 'Novidia',
+		rarity: 'legendary',
+		region: 'dresden',
+		shroud: '#1a3a1a',
+		fans: 3
+	},
+
+	// Orinoco belt: the oil-cooled rigs
+	{
+		id: 'radeon-oil',
+		name: 'AMeD Radeon Oil-Cooled',
+		vendor: 'AMeD',
+		rarity: 'epic',
+		region: 'orinoco',
+		shroud: '#8a4a2a',
+		fans: 3
+	},
+	{
+		id: 'a100-uncrated',
+		name: 'Novidia A100 Uncrated',
+		vendor: 'Novidia',
+		rarity: 'legendary',
+		region: 'orinoco',
+		shroud: '#2a4a2a',
+		fans: 2
+	},
+	{
+		id: 'mi300-sump',
+		name: 'AMeD MI300 Sump',
+		vendor: 'AMeD',
+		rarity: 'legendary',
+		region: 'orinoco',
+		shroud: '#5a2a2a',
+		fans: 3
+	},
+	{
+		id: 'blackwell-one',
+		name: 'Novidia Blackwell One Per Customer',
+		vendor: 'Novidia',
+		rarity: 'mythic',
+		region: 'orinoco',
+		shroud: '#1a2a1a',
+		fans: 3
+	},
+	{
+		id: 'mining-surplus',
+		name: 'AMeD Radeon Pro Mining Surplus',
+		vendor: 'AMeD',
+		rarity: 'mythic',
+		region: 'orinoco',
+		shroud: '#7a2a2a',
+		fans: 3
+	},
+
+	// Groom Lake: the hangar
+	{
+		id: 'b200-flight',
+		name: 'Novidia B200 Flight Test',
+		vendor: 'Novidia',
+		rarity: 'epic',
+		region: 'groom',
+		shroud: '#2a3a4a',
+		fans: 2
+	},
+	{
+		id: 'quantum-something',
+		name: 'Intl Quantum Something',
+		vendor: 'Intl',
+		rarity: 'legendary',
+		region: 'groom',
+		shroud: '#3a3a8a',
+		fans: 3
+	},
+	{
+		id: 'rtx-9090',
+		name: 'Novidia RTX 9090 Ti Super',
+		vendor: 'Novidia',
+		rarity: 'legendary',
+		region: 'groom',
+		shroud: '#1a4a2a',
+		fans: 3
+	},
+	{
+		id: 'x-infinity',
+		name: 'AMeD Radeon X Infinity',
+		vendor: 'AMeD',
+		rarity: 'mythic',
+		region: 'groom',
+		shroud: '#8a1a2a',
+		fans: 3
+	},
+	{
+		id: 'engineering-sample',
+		name: 'Novidia Engineering Sample',
+		vendor: 'Novidia',
+		rarity: 'mythic',
+		region: 'groom',
+		shroud: '#3a3a3a',
+		fans: 2
+	}
+];
+
+export const CARD_IDS: readonly CardId[] = CARDS.map((card) => card.id);
+
+export function cardById(id: CardId): CardType {
+	return CARDS.find((card) => card.id === id)!;
+}
+
+/** The cards that grow in a region */
+export function cardsOf(region: RegionId): readonly CardType[] {
+	return CARDS.filter((card) => card.region === region);
+}

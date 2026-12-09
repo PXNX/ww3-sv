@@ -93,5 +93,6 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	modelhearing: 'riddle',
 	meatgrinder: 'tactics',
 	firewall: 'tactics',
-	agifoundry: 'management'
+	agifoundry: 'management',
+	grove: 'management'
 };
