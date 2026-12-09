@@ -3,7 +3,9 @@ import { createRandom } from '#lib/game/random.js';
 import {
 	COOL_PER_TURN,
 	createFirewall,
+	deliveryHeat,
 	EXPIRED_SUSPICION,
+	LANE_TIERS,
 	LANES,
 	MAX_SUSPICION,
 	MAX_TURNS,
@@ -138,6 +140,9 @@ describe('great firewall', () => {
 		const next = send(state, clearLane(state.swept), random());
 		expect(next.last?.outcome).toBe('delivered');
 		expect(next.last?.heat).toBeLessThan(8);
+		// The tunnel buttons preview the same heat the delivery leaves
+		const lane = clearLane(state.swept);
+		expect(next.last?.heat).toBe(deliveryHeat(LANE_TIERS[lane]!, state.crate!));
 	});
 
 	it('temu delivery grants an extra proxy', () => {

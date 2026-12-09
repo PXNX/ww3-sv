@@ -98,7 +98,10 @@ function sweepCount(turn: number): number {
 
 function nextSwept(turn: number, random: Random, bonus = 0): number[] {
 	const count = Math.min(LANES - 1, sweepCount(turn) + bonus);
-	return shuffle(random, LANE_TIERS.map((_, index) => index)).slice(0, count);
+	return shuffle(
+		random,
+		LANE_TIERS.map((_, index) => index)
+	).slice(0, count);
 }
 
 export function createFirewall(random: Random, mode: FirewallMode = 'gfw'): FirewallState {
@@ -126,6 +129,15 @@ export function lanePoints(tier: number, points: number): number {
 	return points + (tier - 1) * 4;
 }
 
+/** TikTok servers distract the censors: a delivery leaves this much less heat */
+export const TIKTOK_COOL = 6;
+
+/** The heat a clear delivery of this crate through a tier really leaves, contraband included */
+export function deliveryHeat(tier: number, crate: Pick<Crate, 'kind' | 'heat'>): number {
+	const heat = laneHeat(tier, crate.heat);
+	return crate.kind === 'tiktok' ? Math.max(-10, heat - TIKTOK_COOL) : heat;
+}
+
 interface Advance {
 	heat: number;
 	points: number;
@@ -151,7 +163,8 @@ function advance(state: FirewallState, change: Advance): FirewallState {
 					: 'playing';
 	// A clean finish keeps the heat the player ended on: the quieter the run, the bigger the bonus
 	const stealth = status === 'won' ? Math.round((MAX_SUSPICION - raw) * 2) : 0;
-	const crate = status === 'playing' ? (change.crate ?? nextCrate(change.random, state.mode)) : null;
+	const crate =
+		status === 'playing' ? (change.crate ?? nextCrate(change.random, state.mode)) : null;
 	const winnieBonus = crate?.kind === 'winnie' ? 1 : 0;
 	return {
 		...state,
@@ -188,11 +201,10 @@ export function send(state: FirewallState, lane: number, random: Random): Firewa
 		});
 	}
 	const tier = LANE_TIERS[lane]!;
-	let points = lanePoints(tier, crate.points);
-	let heat = laneHeat(tier, crate.heat);
+	const points = lanePoints(tier, crate.points);
+	const heat = deliveryHeat(tier, crate);
 	let base = state;
-	// Special contraband: TikTok distracts censors, Temu slips in an extra proxy.
-	if (crate.kind === 'tiktok') heat = Math.max(-10, heat - 6);
+	// Special contraband: TikTok distracts censors (see deliveryHeat), Temu slips in an extra proxy.
 	if (crate.kind === 'temu') base = { ...state, proxies: Math.min(3, state.proxies + 1) };
 	return advance(base, {
 		heat,
