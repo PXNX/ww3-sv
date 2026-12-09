@@ -1588,7 +1588,7 @@ export function dismissCampaignDialog(
 		} else {
 			c.complete = true;
 			c.dialog = {
-				speaker: 'Commander',
+				speaker: m.raid_campaign_speaker_commander(),
 				title: m.raid_campaign_all_complete(),
 				text: m.raid_campaign_all_complete()
 			};
@@ -1645,7 +1645,7 @@ function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
 			} else {
 				c.complete = true;
 				c.dialog = {
-					speaker: 'Commander',
+					speaker: m.raid_campaign_speaker_commander(),
 					title: m.raid_campaign_all_complete(),
 					text: m.raid_campaign_all_complete()
 				};

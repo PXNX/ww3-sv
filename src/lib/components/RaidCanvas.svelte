@@ -37,6 +37,7 @@
 		WEAPON_NAMES
 	} from './raidText';
 	import { leaderById } from '#lib/theme/leaders.js';
+	import { juice } from '#lib/game/juice.svelte.js';
 
 	const campaignSpeakerPortrait = (speaker: string) => {
 		const id = speaker.toLowerCase();
@@ -75,7 +76,8 @@
 		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
 		lastFrame = now;
 		if (game.hurtCount > prevHurt) {
-			shakeMs = 260;
+			// The whole field jolts, so it follows the shared reduced-motion setting like juice.shake
+			if (!juice.reduced) shakeMs = 260;
 			prevHurt = game.hurtCount;
 		} else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
 		if (shakeMs > 0) {
@@ -450,9 +452,9 @@
 					<div
 						class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.65rem] font-bold text-[#f0c44c]"
 					>
-						<span>+{camp.reward.xp} XP</span>
-						<span>{camp.reward.gold} gold</span>
-						<span>{camp.reward.scrap} scrap</span>
+						<span>{m.raid_quest_reward_xp({ xp: camp.reward.xp })}</span>
+						<span>{m.raid_lobby_gold({ gold: camp.reward.gold })}</span>
+						<span>{m.raid_lobby_scrap({ scrap: camp.reward.scrap })}</span>
 					</div>
 				</div>
 			{/if}
@@ -739,20 +741,20 @@
 					<span
 						class="shrink-0 rounded-full border-2 border-ink bg-paper px-2 py-0.5 text-xs font-bold tabular-nums"
 					>
-						{game.campaign.index + 1}/{game.campaign.total}
+						{Math.min(game.campaign.index + 1, game.campaign.total)}/{game.campaign.total}
 					</span>
 				</div>
 				<p class="px-4 py-3 text-sm leading-relaxed">{d.text}</p>
 				{#if d.done}
 					<div class="flex flex-wrap gap-1.5 px-4 pb-3 text-xs font-bold">
 						<span class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5">
-							+{game.campaign.reward.xp} XP
+							{m.raid_quest_reward_xp({ xp: game.campaign.reward.xp })}
 						</span>
 						<span class="rounded-full border-2 border-ink bg-mustard px-2 py-0.5">
-							{game.campaign.reward.gold} gold
+							{m.raid_lobby_gold({ gold: game.campaign.reward.gold })}
 						</span>
 						<span class="rounded-full border-2 border-ink bg-sand px-2 py-0.5">
-							{game.campaign.reward.scrap} scrap
+							{m.raid_lobby_scrap({ scrap: game.campaign.reward.scrap })}
 						</span>
 					</div>
 				{/if}
