@@ -141,8 +141,9 @@ describe('releaseContainer', () => {
 		expect(result.state.tries).toBe(0);
 		expect(result.state.status).toBe('lost');
 		expect(result.state.layers).toEqual(crane.layers);
-		crane = { ...crane, tries: 2 };
+		crane = { ...crane, tries: 2, streak: 3 };
 		expect(releaseContainer(crane).state.tries).toBe(1);
+		expect(releaseContainer(crane).state.streak).toBe(0);
 		expect(releaseContainer(crane).state.status).toBe('playing');
 	});
 
