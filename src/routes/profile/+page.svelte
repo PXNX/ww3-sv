@@ -121,19 +121,23 @@
 		{:else}
 			<div class="grid grid-cols-3 gap-2 text-sm">
 				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_total_play()}</div>
+					<div class="text-xs font-bold break-words uppercase opacity-70">
+						{m.telemetry_total_play()}
+					</div>
 					<div class="font-display text-xl font-bold tabular-nums">
 						{formatDuration(totalPlayMs)}
 					</div>
 				</div>
 				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_sessions()}</div>
+					<div class="text-xs font-bold break-words uppercase opacity-70">
+						{m.telemetry_sessions()}
+					</div>
 					<div class="font-display text-xl font-bold tabular-nums">
 						{modes.reduce((s, x) => s + x.sessions, 0)}
 					</div>
 				</div>
 				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_mode()}</div>
+					<div class="text-xs font-bold break-words uppercase opacity-70">{m.telemetry_mode()}</div>
 					<div class="font-display text-xl font-bold tabular-nums">{modes.length}</div>
 				</div>
 			</div>

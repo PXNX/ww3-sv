@@ -40,10 +40,20 @@
 	const RELOAD_KEY = 'update:lastAutoReload';
 	$effect(() => {
 		if (phase !== 'ready') return;
-		const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+		// Storage can be blocked (private mode, some webviews): then the restart button remains
+		let last = 0;
+		try {
+			last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0) || 0;
+		} catch {
+			return;
+		}
 		if (Date.now() - last < 60_000) return;
 		const timer = setTimeout(() => {
-			sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+			try {
+				sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+			} catch {
+				return;
+			}
 			location.reload();
 		}, 1600);
 		return () => clearTimeout(timer);
