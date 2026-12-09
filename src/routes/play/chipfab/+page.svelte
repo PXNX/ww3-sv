@@ -13,7 +13,6 @@
 	import RunModifierBadge from '#lib/components/RunModifierBadge.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
-	import { STARTING_LIVES } from '#lib/game/chipfab/config.js';
 	import {
 		CHEER_TIER,
 		SULK_SHORTAGE,
@@ -167,7 +166,12 @@
 						<p dir="auto" class="font-display text-base font-bold sm:text-lg">
 							{m.chipfab_hud_level({ level: game.level })}
 						</p>
-						<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
+						<!-- The daily twist can change the starting hearts and subsidy cards add more -->
+						<LivesBar
+							lives={game.lives}
+							max={Math.max(game.twist.tries, game.lives)}
+							class="shrink-0 text-xl"
+						/>
 					</div>
 					<div class="flex flex-wrap items-center gap-1">
 						<span
