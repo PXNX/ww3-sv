@@ -8,6 +8,7 @@
  * mega ones a red one. Drones are drawn above the cover they fly over, with their shadow far below
  * them. In a defense the command post stands in the middle with its own health bar.
  */
+import { m } from '#lib/paraglide/messages.js';
 import {
 	ALLY_CRATE_MS,
 	ALLY_RADIUS,
@@ -381,7 +382,11 @@ function drawTornado(context: CanvasRenderingContext2D, tornado: Tornado, time: 
 	context.restore();
 }
 
-function drawCampaignObjectives(context: CanvasRenderingContext2D, campaign: CampaignState, time: number) {
+function drawCampaignObjectives(
+	context: CanvasRenderingContext2D,
+	campaign: CampaignState,
+	time: number
+) {
 	const mission = campaign.missions[campaign.index];
 	if (!mission) return;
 	for (const obj of mission.objectives) {
@@ -395,13 +400,15 @@ function drawCampaignObjectives(context: CanvasRenderingContext2D, campaign: Cam
 			context.fillRect(-16, -12, 32, 24);
 			context.strokeRect(-16, -12, 32, 24);
 			context.beginPath();
-			context.moveTo(-16, -2); context.lineTo(16, -2);
-			context.moveTo(0, -12); context.lineTo(0, 12);
+			context.moveTo(-16, -2);
+			context.lineTo(16, -2);
+			context.moveTo(0, -12);
+			context.lineTo(0, 12);
 			context.stroke();
 			context.fillStyle = PAPER;
 			context.font = 'bold 11px system-ui, sans-serif';
 			context.textAlign = 'center';
-			context.fillText('SUPPLY', 0, -20);
+			context.fillText(m.raid_campaign_marker_supply(), 0, -20);
 			context.restore();
 		} else if (obj.kind === 'clear') {
 			context.save();
@@ -437,12 +444,18 @@ function drawCampaignObjectives(context: CanvasRenderingContext2D, campaign: Cam
 			context.fillRect(-12, -18, 24, 12);
 			context.strokeStyle = INK;
 			context.lineWidth = 3;
-			context.beginPath(); context.moveTo(0, 6); context.lineTo(0, 26); context.stroke();
-			context.beginPath(); context.moveTo(-14, 26); context.lineTo(14, 26); context.stroke();
+			context.beginPath();
+			context.moveTo(0, 6);
+			context.lineTo(0, 26);
+			context.stroke();
+			context.beginPath();
+			context.moveTo(-14, 26);
+			context.lineTo(14, 26);
+			context.stroke();
 			context.fillStyle = PAPER;
 			context.font = 'bold 11px system-ui, sans-serif';
 			context.textAlign = 'center';
-			context.fillText('STARLINK', 0, -34);
+			context.fillText(m.raid_campaign_marker_terminal(), 0, -34);
 			context.restore();
 		}
 	}
@@ -1673,7 +1686,11 @@ function drawCast(context: CanvasRenderingContext2D, enemy: Enemy, mapId: MapId,
 			eyes(context, x, y - r * 0.1, facing, r * 0.2, r * 0.11);
 			break;
 		default: {
-			const base = isElite(enemy.archetype) ? ELITE : enemy.archetype === 'heavy' ? '#6b7280' : '#7a8a5a';
+			const base = isElite(enemy.archetype)
+				? ELITE
+				: enemy.archetype === 'heavy'
+					? '#6b7280'
+					: '#7a8a5a';
 			circle(context, x, y, r, tint(flash, base));
 			context.fillStyle = tint(flash, '#4b5563');
 			context.beginPath();
