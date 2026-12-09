@@ -125,7 +125,21 @@ export class MergeGame {
 		const saved = localStore().read<MergeState | null>(SAVE_KEY, null, resumable);
 		this.state = $state.raw(saved ?? createGame(this.random, size));
 		this.objectives = drawObjectives(this.random);
+		// Goals are not saved: a resumed run counts the ones it already meets as paid, so a reload
+		// cannot cash the same bonus again
+		if (saved) {
+			this.awarded = newlyCompleted(this.objectives, this.#stats(), []).map((goal) => goal.id);
+		}
 		this.save();
+	}
+
+	#stats() {
+		return {
+			highestTier: this.state.highestTier,
+			minesDestroyed: this.state.minesDestroyed,
+			triples: this.triples,
+			score: this.state.score
+		};
 	}
 
 	move(direction: Direction): boolean {
