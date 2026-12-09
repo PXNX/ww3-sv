@@ -1,40 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random.js';
-import {
-	CARDS,
-	MUTATIONS,
-	RARITIES,
-	RARITY_SPECS,
-	REGIONS,
-	cardById,
-	cardsOf,
-	mutationById,
-	regionById,
-	rollMutation
-} from './cards.js';
+import { CARDS, RARITIES, RARITY_SPECS, REGIONS, cardById, cardsOf } from './cards.js';
 import {
 	GRADE_MULTIPLIER,
-	PLOT_BASE,
 	UPGRADE_MAX,
 	ZERO_UPGRADES,
 	beginHarvest,
 	buyUpgrade,
 	collect,
-	createTrip,
 	cut,
 	cutAccuracy,
-	distinctCards,
 	gradeOf,
 	harvestCoins,
 	harvestRecord,
 	newSave,
 	parseSave,
-	plotsFor,
-	regionUnlocked,
 	stepHarvest,
-	tripDone,
-	tripHaul,
-	unlockedRegions,
 	upgradeCost,
 	type Harvest
 } from './state.js';
@@ -69,65 +50,6 @@ describe('the catalogue', () => {
 		expect(RARITIES[0]).toBe('common');
 		expect(RARITIES.at(-1)).toBe('mythic');
 		for (const rarity of RARITIES) expect(RARITY_SPECS[rarity].value).toBeGreaterThan(0);
-	});
-
-	it('opens later regions only as the collection grows', () => {
-		const save = newSave();
-		expect(unlockedRegions(save)).toEqual(['valley']);
-		for (const card of CARDS.slice(0, 22)) save.collection[card.id] = { count: 1, best: 'good' };
-		expect(regionUnlocked(save, 'groom')).toBe(true);
-		expect(regionUnlocked(save, 'strait')).toBe(true);
-		expect(distinctCards(save)).toBe(22);
-	});
-});
-
-describe('a trip', () => {
-	it('deals the base field plus what the scanner opens', () => {
-		expect(plotsFor(ZERO_UPGRADES)).toBe(PLOT_BASE);
-		expect(plotsFor({ ...ZERO_UPGRADES, scanner: 3 })).toBe(PLOT_BASE + 3);
-		const trip = createTrip('valley', random(), ZERO_UPGRADES);
-		expect(trip.plots).toHaveLength(PLOT_BASE);
-	});
-
-	it('only grows cards of its own region', () => {
-		for (const region of REGIONS) {
-			for (let seed = 1; seed <= 10; seed++) {
-				const trip = createTrip(region.id, createRandom(seed), { ...ZERO_UPGRADES, scanner: 3 });
-				for (const plot of trip.plots) {
-					if (plot) expect(cardById(plot.card).region).toBe(region.id);
-				}
-			}
-		}
-	});
-
-	it('takes the weather from the region', () => {
-		for (const region of REGIONS) {
-			for (let seed = 1; seed <= 8; seed++) {
-				const trip = createTrip(region.id, createRandom(seed), ZERO_UPGRADES);
-				expect(regionById(region.id).weathers).toContain(trip.weather);
-			}
-		}
-	});
-
-	it('keeps the weather mutations inside their weather', () => {
-		for (const mutation of MUTATIONS) {
-			if (!mutation.weather) continue;
-			// The chance passes and the weighted pick lands on the last of the pool
-			const always = () => 0;
-			let calls = 0;
-			const random = () => (calls++ === 0 ? always() : 0.999);
-			const rolled = rollMutation(random, mutation.weather);
-			expect(rolled).not.toBeNull();
-			expect(mutationById(rolled!).weather).toBe(mutation.weather);
-		}
-	});
-
-	it('is done once every plot is harvested', () => {
-		const trip = createTrip('valley', random(), ZERO_UPGRADES);
-		expect(tripDone(trip)).toBe(false);
-		trip.plots = trip.plots.map(() => null);
-		expect(tripDone(trip)).toBe(true);
-		expect(tripHaul(trip)).toBe(0);
 	});
 });
 

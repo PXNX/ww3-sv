@@ -1,27 +1,36 @@
 /*
- * Silicon Grove store: keeps the save (coins, collection, mutations, upgrades), runs a trip and the
- * cutting minigame, and persists everything to this device after each change.
+ * Silicon Grove store: keeps the save (coins, collection, mutations, upgrades), runs the open
+ * world and the cutting minigame, and persists everything to this device after each change.
+ * The page owns the frame loop and calls step(); the world itself is plain data, and only what
+ * the HUD shows is mirrored into reactive state.
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
-import type { RegionId } from '#lib/game/grove/cards.js';
+import type { DayPhase, RegionId, Weather } from '#lib/game/grove/cards.js';
 import {
 	beginHarvest,
 	buyUpgrade,
 	collect,
-	createTrip,
 	cut,
 	harvestRecord,
 	newSave,
 	parseSave,
 	stepHarvest,
-	tripDone,
-	tripHaul,
 	type GroveSave,
 	type Harvest,
 	type HarvestRecord,
-	type Trip,
 	type UpgradeKind
 } from '#lib/game/grove/state.js';
+import {
+	createWorld,
+	nearSpawn,
+	phaseOf,
+	movePlayer,
+	stepWorld,
+	takeSpawn,
+	type WorldEvent,
+	type WorldSpawn,
+	type WorldState
+} from '#lib/game/grove/world.js';
 import { localStore, type Store } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import { haptic } from '#lib/haptic/haptic.svelte.js';
@@ -34,27 +43,38 @@ export interface GroveOptions {
 }
 
 export class GroveGame {
-	/** The bank: everything the player keeps between trips */
+	/** The bank: everything the player keeps between visits */
 	save = $state<GroveSave>(newSave());
-	trip = $state.raw<Trip | null>(null);
 	/** The harvest being cut, or null */
 	harvest = $state.raw<Harvest | null>(null);
-	/** The plot the harvest came from */
-	harvestPlot = $state<number | null>(null);
 	/** The finished find, waiting to be collected */
 	found = $state.raw<HarvestRecord | null>(null);
 	/** The find was a kind the collection had never seen */
 	foundIsNew = $state(false);
 
+	// What the HUD reads, mirrored from the world once per frame
+	weather = $state<Weather>('clear');
+	phase = $state<DayPhase>('day');
+	buffMs = $state(0);
+	jacketHere = $state(false);
+	/** The closest card in reach, ready to harvest */
+	near = $state.raw<WorldSpawn | null>(null);
+
+	/** The walking world; plain data the page draws every frame */
+	world: WorldState;
+
 	#storage: Store;
 	#random: Random;
-	#raf: number | null = null;
-	#last = 0;
+	#move = { x: 0, y: 0 };
+	/** The card the open harvest came from */
+	#spawnId: number | null = null;
 
 	constructor({ storage = localStore(), seed = randomSeed }: GroveOptions = {}) {
 		this.#storage = storage;
 		this.#random = createRandom(seed());
 		this.load();
+		this.world = createWorld(this.#random);
+		this.#sync();
 	}
 
 	load() {
@@ -67,32 +87,33 @@ export class GroveGame {
 		this.#storage.write(GROVE_SAVE_KEY, this.save);
 	}
 
-	/** Starts a trip into a region the collection has opened */
-	startTrip(region: RegionId) {
-		this.trip = createTrip(region, this.#random, this.save.upgrades);
-		this.save.trips += 1;
-		this.persist();
+	/** The walking direction, from the stick or the keys; x and y from -1 to 1 */
+	move(x: number, y: number) {
+		this.#move = { x, y };
 	}
 
-	/**
-	 * Taps a plot: an empty one is simply gone, a growing card starts its harvest. Does nothing
-	 * while a harvest or a find is on screen.
-	 */
-	tapPlot(index: number) {
-		const trip = this.trip;
-		if (!trip || this.harvest || this.found) return;
-		const spawn = trip.plots[index];
-		if (spawn === undefined) return;
-		if (spawn === null) {
-			// Raw state does not see a deep change, so the field is replaced
-			const plots = [...trip.plots];
-			plots[index] = null;
-			this.trip = { ...trip, plots };
+	/** One frame: the cutting marker while a harvest is open, the world otherwise */
+	step(dtMs: number) {
+		if (this.harvest) {
+			this.harvest = stepHarvest(this.harvest, dtMs);
 			return;
 		}
-		this.harvestPlot = index;
-		this.harvest = beginHarvest(spawn, this.#random, this.save.upgrades);
-		this.#startLoop();
+		if (this.found) return;
+		movePlayer(this.world, this.#move.x, this.#move.y, dtMs);
+		for (const event of stepWorld(this.world, dtMs, this.#random, this.save.upgrades)) {
+			this.#react(event);
+		}
+		this.#sync();
+	}
+
+	/** Starts the harvest of the closest card in reach */
+	harvestNearby() {
+		if (this.harvest || this.found) return;
+		const spawn = nearSpawn(this.world);
+		if (!spawn) return;
+		this.#spawnId = spawn.id;
+		this.#move = { x: 0, y: 0 };
+		this.harvest = beginHarvest(spawn, this.#random, this.save.upgrades, this.world.buffMs > 0);
 		soundManager().play('pickup', 0.5);
 	}
 
@@ -107,46 +128,21 @@ export class GroveGame {
 			soundManager().play('blocks-place', 0.5);
 			return;
 		}
-		this.#stopLoop();
 		this.harvest = null;
 		this.found = harvestRecord(next);
 		this.foundIsNew = !(this.found.card in this.save.collection);
 		soundManager().play(this.foundIsNew || this.found.grade === 'perfect' ? 'chime-big' : 'chime');
 	}
 
-	/** Banks the find in the collection and clears its plot */
+	/** Banks the find in the collection and clears its card from the field */
 	collectFound() {
 		const found = this.found;
-		if (!found || !this.trip) return;
+		if (!found) return;
 		this.foundIsNew = collect(this.save, found);
-		const trip = this.trip;
-		const plots = [...trip.plots];
-		if (this.harvestPlot !== null) plots[this.harvestPlot] = null;
-		this.trip = { ...trip, plots, records: [...trip.records, found] };
-		this.harvestPlot = null;
+		if (this.#spawnId !== null) takeSpawn(this.world, this.#spawnId);
+		this.#spawnId = null;
 		this.found = null;
 		this.persist();
-	}
-
-	/** Ends the trip and keeps the best haul on record */
-	leaveTrip() {
-		if (!this.trip) return;
-		this.save.bestHaul = Math.max(this.save.bestHaul, tripHaul(this.trip));
-		this.trip = null;
-		this.harvest = null;
-		this.found = null;
-		this.harvestPlot = null;
-		this.#stopLoop();
-		this.persist();
-	}
-
-	/** Whether every plot of the trip is harvested */
-	tripFinished(): boolean {
-		return this.trip ? tripDone(this.trip) : false;
-	}
-
-	haul(): number {
-		return this.trip ? tripHaul(this.trip) : 0;
 	}
 
 	buy(kind: UpgradeKind): boolean {
@@ -158,29 +154,19 @@ export class GroveGame {
 		return bought;
 	}
 
-	destroy() {
-		this.#stopLoop();
-	}
-
-	#startLoop() {
-		this.#stopLoop();
-		this.#last = performance.now();
-		this.#raf = requestAnimationFrame(this.#loop);
-	}
-
-	#loop = () => {
-		if (!this.harvest) return;
-		const now = performance.now();
-		const dt = Math.min(50, now - this.#last);
-		this.#last = now;
-		this.harvest = stepHarvest(this.harvest, dt);
-		this.#raf = requestAnimationFrame(this.#loop);
-	};
-
-	#stopLoop() {
-		if (this.#raf !== null) {
-			cancelAnimationFrame(this.#raf);
-			this.#raf = null;
+	#react(event: WorldEvent) {
+		if (event === 'jacket-appeared') soundManager().play('war-escalate', 0.5);
+		else if (event === 'jacket-claimed') {
+			soundManager().play('chime-big');
+			haptic().play(0.3);
 		}
+	}
+
+	#sync() {
+		this.weather = this.world.weather;
+		this.phase = phaseOf(this.world.clockMs);
+		this.buffMs = this.world.buffMs;
+		this.jacketHere = this.world.jacket !== null;
+		this.near = nearSpawn(this.world);
 	}
 }
