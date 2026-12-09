@@ -6,7 +6,7 @@
  * stepGame only changes the state object it is given and draws every random decision from the
  * Random it is passed, so a seeded Random makes a whole game reproducible in tests.
  */
-import { pickOne, type Random } from '#lib/game/random.js';
+import { createRandom, pickOne, type Random } from '#lib/game/random.js';
 import { waveDefinition, type WaveDefinition } from './waves';
 
 // World units: the playfield is always drawn into this portrait rectangle, then scaled to fit
@@ -559,8 +559,12 @@ function stepMissiles(
 const WRECK_GRAVITY = 900;
 const WRECK_LIFE_MS = 1400;
 
-/** A tumbling wreck thrown off the hit drone */
-function wreckFrom(x: number, y: number, random: Random, mega = false): Wreck {
+/**
+ * A tumbling wreck thrown off the hit drone. It is only for show, so it rolls its own dice from
+ * where it was hit: drawing from the game's random would change every dive and shot after a kill.
+ */
+function wreckFrom(x: number, y: number, mega = false): Wreck {
+	const random = createRandom((Math.round(x) * 7919 + Math.round(y) * 131 + (mega ? 1 : 0)) >>> 0);
 	return {
 		x,
 		y,
@@ -604,9 +608,7 @@ function firstHit(
 			bottom: rect.bottom,
 			apply: () => {
 				drone.alive = false;
-				state.wrecks.push(
-					wreckFrom((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2, random)
-				);
+				state.wrecks.push(wreckFrom((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2));
 				const points = registerHit(state, dronePoints(drone.row, formation.rows, false));
 				events.push({
 					type: 'drone-destroyed',
@@ -626,7 +628,7 @@ function firstHit(
 			bottom: rect.bottom,
 			apply: () => {
 				state.divers = state.divers.filter((other) => other !== diver);
-				state.wrecks.push(wreckFrom(diver.x, diver.y, random));
+				state.wrecks.push(wreckFrom(diver.x, diver.y));
 				const points = registerHit(state, dronePoints(diver.row, formation.rows, true));
 				events.push({ type: 'drone-destroyed', x: diver.x, y: diver.y, points, diving: true });
 			}
@@ -645,7 +647,7 @@ function firstHit(
 					const y = boss.y + BOSS_HEIGHT / 2;
 					if (boss.hitPoints <= 0) {
 						state.boss = null;
-						state.wrecks.push(wreckFrom(x, y, random, true));
+						state.wrecks.push(wreckFrom(x, y, true));
 						const points = registerHit(state, BOSS_DESTROYED_SCORE * Math.ceil(state.wave / 5));
 						events.push({ type: 'boss-destroyed', x, y, points });
 					} else {
