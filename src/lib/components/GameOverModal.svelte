@@ -574,7 +574,7 @@
 							{#if isCareerMode(mode)}
 								{m.gameover_revive_left({ count: revivesLeft })}
 							{:else}
-								{m.gameover_revive()}
+								{m.gameover_revive_free()}
 							{/if}
 						</button>
 					{:else}

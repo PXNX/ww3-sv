@@ -5225,5 +5225,6 @@
 	"blend_won_title": "Order complete",
 	"firewall_start_title": "Run the quarterly shipment",
 	"firewall_start_body": "Crates of Novideo GPUs have to reach Shanghai before the export deadline. Each round the censors sweep some tunnels: pick a clear one to ship, or wait to cool the sensors while the order ages. Two proxy chains can slip a crate through without a trace. Deliver the quota before suspicion hits 100% and the turns run out.",
-	"firewall_start_button": "Open the tunnel"
+	"firewall_start_button": "Open the tunnel",
+	"gameover_revive_free": "Revive"
 }
