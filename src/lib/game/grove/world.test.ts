@@ -4,6 +4,7 @@ import { ZERO_UPGRADES } from './state.js';
 import {
 	DAY_MS,
 	JACKET_BUFF_MS,
+	TERRAIN,
 	MIDNIGHT_SHARE,
 	NOON_SHARE,
 	PLAYER_SPEED,
@@ -15,13 +16,15 @@ import {
 	createWorld,
 	darknessOf,
 	movePlayer,
+	inLake,
 	nearSpawn,
 	phaseOf,
 	pointInRegion,
 	regionAt,
 	spawnInterval,
 	stepWorld,
-	takeSpawn
+	takeSpawn,
+	terrainAt
 } from './world.js';
 
 const random = () => createRandom(5);
@@ -133,10 +136,10 @@ describe('growing cards', () => {
 	});
 
 	it('lets the scanner raise the caps and grow cards sooner', () => {
-		expect(areaCap('valley', { lens: 0, tweezers: 0, scanner: 2 })).toBe(
+		expect(areaCap('valley', { ...ZERO_UPGRADES, scanner: 2 })).toBe(
 			areaCap('valley', ZERO_UPGRADES) + 2
 		);
-		expect(spawnInterval({ lens: 0, tweezers: 0, scanner: 2 })).toBeLessThan(
+		expect(spawnInterval({ ...ZERO_UPGRADES, scanner: 2 })).toBeLessThan(
 			spawnInterval(ZERO_UPGRADES)
 		);
 	});
@@ -179,5 +182,34 @@ describe("Jensen's jacket", () => {
 		world.buffMs = 100;
 		stepWorld(world, 50, random(), ZERO_UPGRADES);
 		expect(world.buffMs).toBe(50);
+	});
+});
+
+describe('the land', () => {
+	it('knows what a point is in', () => {
+		const lake = TERRAIN.find((feature) => feature.kind === 'lake')!;
+		const forest = TERRAIN.find((feature) => feature.kind === 'forest')!;
+		expect(terrainAt(lake.x, lake.y, 'lake')).not.toBeNull();
+		expect(terrainAt(forest.x, forest.y, 'forest')).not.toBeNull();
+		expect(terrainAt(lake.x, lake.y, 'forest')).toBeNull();
+		expect(inLake(lake.x, lake.y)).toBe(true);
+	});
+
+	it('never walks into a lake', () => {
+		const world = createWorld(random());
+		const lake = TERRAIN.find((feature) => feature.kind === 'lake')!;
+		world.player.x = lake.x + lake.radius + 60;
+		world.player.y = lake.y;
+		for (let i = 0; i < 300; i++) movePlayer(world, -1, 0, 50);
+		expect(Math.hypot(world.player.x - lake.x, world.player.y - lake.y)).toBeGreaterThanOrEqual(
+			lake.radius
+		);
+	});
+
+	it('grows every card on dry land', () => {
+		const world = createWorld(random());
+		const r = createRandom(21);
+		for (let i = 0; i < 4000; i++) stepWorld(world, 50, r, ZERO_UPGRADES);
+		for (const spawn of world.spawns) expect(inLake(spawn.x, spawn.y)).toBe(false);
 	});
 });

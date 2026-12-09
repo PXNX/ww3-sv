@@ -17,13 +17,15 @@
 		cardById,
 		cardsOf,
 		mutationById,
+		rarityIndex,
 		type DayPhase,
 		type RegionId,
 		type Weather
 	} from '#lib/game/grove/cards.js';
 	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
-	import { regionAt } from '#lib/game/grove/world.js';
-	import { upgradeCost, type Grade, type UpgradeKind } from '#lib/game/grove/state.js';
+	import { regionAt, type SiteKind } from '#lib/game/grove/world.js';
+	import { carryCap, upgradeCost, type Grade, type UpgradeKind } from '#lib/game/grove/state.js';
+	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { GroveGame } from '#lib/stores/groveGame.svelte.js';
 	import IconCloudFog from '~icons/lucide/cloud-fog';
@@ -33,17 +35,26 @@
 	import IconSun from '~icons/lucide/sun';
 	import IconSunrise from '~icons/lucide/sunrise';
 	import IconSunset from '~icons/lucide/sunset';
+	import IconUsers from '~icons/lucide/users';
 	import IconX from '~icons/lucide/x';
 
 	const game = new GroveGame();
 	const avatarState = avatar();
+	const account = telegram();
 
 	let canvas = $state<HTMLCanvasElement>();
 	let context: CanvasRenderingContext2D | null = null;
 	let jacket: HTMLImageElement | null = null;
 	let view = { width: 0, height: 0 };
 	let showIndex = $state(false);
-	let showUpgrades = $state(false);
+	/** The site panel open: the store, the scrapyard, the datacenter or the shared world */
+	let panel = $state<SiteKind | 'friends' | null>(null);
+	/** The room code being typed, and what the last join said */
+	let roomCode = $state('');
+	let joining = $state(false);
+	let joinFailed = $state(false);
+	/** The coins of the last sale, shown in the scrapyard and datacenter */
+	let lastSale = $state<number | null>(null);
 	/** The region the player just walked into, shown as a banner for a moment */
 	let regionBanner = $state<string | null>(null);
 	let regionHere: RegionId | null = null;
@@ -118,11 +129,29 @@
 
 	const UPGRADES: { kind: UpgradeKind; name: () => string; desc: () => string }[] = [
 		{ kind: 'lens', name: m.grove_upgrade_lens, desc: m.grove_upgrade_lens_desc },
-		{ kind: 'tweezers', name: m.grove_upgrade_tweezers, desc: m.grove_upgrade_tweezers_desc },
+		{
+			kind: 'screwdriver',
+			name: m.grove_upgrade_screwdriver,
+			desc: m.grove_upgrade_screwdriver_desc
+		},
+		{ kind: 'backpack', name: m.grove_upgrade_backpack, desc: m.grove_upgrade_backpack_desc },
 		{ kind: 'scanner', name: m.grove_upgrade_scanner, desc: m.grove_upgrade_scanner_desc }
 	];
 
+	const SITE_LABEL = {
+		shop: m.grove_site_shop,
+		scraper: m.grove_site_scraper,
+		datacenter: m.grove_site_datacenter
+	};
+	const siteLabel = (kind: SiteKind) => SITE_LABEL[kind]();
+	/** What a buyer pays for a carried find */
+	const SELL_RATE = 1;
+	const DATACENTER_RATE = 1.5;
+	/** The datacenter only takes cards worth its racks */
+	const datacenterTakes = (record: { card: string }) =>
+		rarityIndex(cardById(record.card).rarity) >= 2;
 	const save = $derived(game.save);
+	const cap = $derived(carryCap(save.upgrades));
 	const distinct = $derived(Object.keys(save.collection).length);
 	const harvest = $derived(game.harvest);
 	const harvestCard = $derived(harvest ? cardById(harvest.card) : null);
@@ -137,10 +166,41 @@
 			return jacket;
 		},
 		regionName,
+		siteName: siteLabel,
 		get look() {
 			return { shirt: look.shirtColor, skin: look.skin, hair: look.hairColor };
+		},
+		get friends() {
+			return game.friends;
 		}
 	};
+
+	async function joinRoom(code: string) {
+		joining = true;
+		joinFailed = false;
+		const ok = await game.joinRoom(code, {
+			shirt: look.shirtColor,
+			skin: look.skin,
+			hair: look.hairColor
+		});
+		joining = false;
+		joinFailed = !ok;
+		if (ok) panel = null;
+	}
+
+	function openPanel(next: SiteKind | 'friends') {
+		lastSale = null;
+		panel = next;
+	}
+
+	function createRoom() {
+		const code = Array.from(
+			{ length: 6 },
+			() => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]
+		).join('');
+		roomCode = code;
+		void joinRoom(code);
+	}
 
 	// --- Canvas ---------------------------------------------------------------------------------
 
@@ -165,6 +225,9 @@
 		if (import.meta.env.DEV) {
 			(window as unknown as { __ww3_grove?: GroveGame }).__ww3_grove = game;
 		}
+		// Back into the world joined last time, when the app can reach the bot
+		const saved = game.savedRoom();
+		if (saved && account.inTelegram) void joinRoom(saved);
 		context = canvas?.getContext('2d') ?? null;
 		jacket = new Image();
 		jacket.src = '/assets/cameos/leather-jacket.svg';
@@ -266,12 +329,12 @@
 
 	function onKeyDown(event: KeyboardEvent) {
 		if (event.key === 'e' || event.key === 'E') {
-			if (!showIndex && !showUpgrades) game.harvestNearby();
+			if (!showIndex && !panel) game.harvestNearby();
 			return;
 		}
 		if (event.key === 'Escape') {
 			showIndex = false;
-			showUpgrades = false;
+			panel = null;
 			return;
 		}
 		const direction = directionOf(event.key);
@@ -293,7 +356,7 @@
 
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} />
 
-<GameShell title={m.mode_grove_name()} score={save.coins} best={save.bestHaul || null} wide>
+<GameShell title={m.mode_grove_name()} score={save.coins} best={save.bestSale || null} wide>
 	{#snippet actions()}
 		<button
 			type="button"
@@ -306,10 +369,13 @@
 		<button
 			type="button"
 			class="btn-chunky px-2 py-1 text-sm"
-			aria-label={m.grove_upgrades()}
-			onclick={() => (showUpgrades = true)}
+			aria-label={m.grove_friends()}
+			onclick={() => openPanel('friends')}
 		>
-			{m.grove_upgrades()}
+			<IconUsers class="size-4" aria-hidden="true" />
+			{#if game.friends.length}
+				<span class="tabular-nums">{game.friends.length}</span>
+			{/if}
 		</button>
 	{/snippet}
 
@@ -343,6 +409,14 @@
 					{m.grove_jacket_here()}
 				</span>
 			{/if}
+			<span
+				class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-khaki px-2 py-0.5 tabular-nums {save
+					.carry.length >= cap
+					? 'text-tie-red'
+					: ''}"
+			>
+				{m.grove_backpack({ carried: save.carry.length, cap })}
+			</span>
 			<span
 				class="ms-auto inline-flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 tabular-nums"
 			>
@@ -394,14 +468,26 @@
 		</div>
 
 		<!-- What is in reach, and the hint when nothing is -->
-		{#if game.near && nearCard && !harvest && !game.found}
+		{#if game.site && !harvest && !game.found}
 			<button
 				type="button"
-				class="btn-chunky harvest-pulse w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
-				onclick={() => game.harvestNearby()}
+				class="btn-chunky w-full bg-flag-blue px-4 py-2 font-display text-base font-bold text-paper"
+				onclick={() => openPanel(game.site!.kind)}
 			>
-				{m.grove_harvest_near({ card: nearCard.name })}
+				{m.grove_site_open({ site: siteLabel(game.site.kind) })}
 			</button>
+		{:else if game.near && nearCard && !harvest && !game.found}
+			{#if save.carry.length >= cap}
+				<p class="text-center text-sm font-bold text-tie-red">{m.grove_backpack_full()}</p>
+			{:else}
+				<button
+					type="button"
+					class="btn-chunky harvest-pulse w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
+					onclick={() => game.harvestNearby()}
+				>
+					{m.grove_harvest_near({ card: nearCard.name })}
+				</button>
+			{/if}
 		{:else}
 			<p class="text-center text-xs leading-snug font-bold opacity-70">
 				{m.grove_controls_hint()}
@@ -577,56 +663,197 @@
 		</div>
 	{/if}
 
-	<!-- The upgrades -->
-	{#if showUpgrades}
+	<!-- The panel of whichever place the player is standing at -->
+	{#if panel}
 		<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3 sm:items-center">
 			<div
 				class="sticker flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto p-4"
 				style:--tilt="-0.4deg"
 			>
 				<div class="flex items-center justify-between gap-2">
-					<h2 class="font-display text-xl font-bold">{m.grove_upgrades_title()}</h2>
+					<h2 class="font-display text-xl font-bold">
+						{panel === 'friends' ? m.grove_world_title() : siteLabel(panel)}
+					</h2>
 					<button
 						type="button"
 						class="btn-chunky px-2 py-1 text-sm"
 						aria-label={m.grove_close()}
-						onclick={() => (showUpgrades = false)}
+						onclick={() => (panel = null)}
 					>
 						<IconX class="size-4" aria-hidden="true" />
 					</button>
 				</div>
-				<p class="text-sm font-bold tabular-nums">{m.grove_bank({ coins: save.coins })}</p>
-				{#each UPGRADES as upgrade (upgrade.kind)}
-					{@const level = save.upgrades[upgrade.kind]}
-					{@const cost = upgradeCost(upgrade.kind, level)}
-					<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
-						<div class="min-w-0 flex-1">
-							<p class="text-sm font-bold">{upgrade.name()}</p>
-							<p class="text-xs leading-snug opacity-70">{upgrade.desc()}</p>
-							<div class="mt-1 flex gap-1" aria-hidden="true">
-								{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
-									<span
-										class="h-1.5 w-4 rounded-full border border-ink {i < level
-											? 'bg-khaki'
-											: 'bg-sand'}"
-									></span>
-								{/each}
+
+				{#if panel === 'shop'}
+					<p class="text-sm font-bold tabular-nums">{m.grove_bank({ coins: save.coins })}</p>
+					{#each UPGRADES as upgrade (upgrade.kind)}
+						{@const level = save.upgrades[upgrade.kind]}
+						{@const cost = upgradeCost(upgrade.kind, level)}
+						<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
+							<div class="min-w-0 flex-1">
+								<p class="text-sm font-bold">{upgrade.name()}</p>
+								<p class="text-xs leading-snug opacity-70">{upgrade.desc()}</p>
+								<div class="mt-1 flex gap-1" aria-hidden="true">
+									{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
+										<span
+											class="h-1.5 w-4 rounded-full border border-ink {i < level
+												? 'bg-khaki'
+												: 'bg-sand'}"
+										></span>
+									{/each}
+								</div>
 							</div>
+							{#if cost === null}
+								<span class="shrink-0 text-xs font-bold opacity-60">{m.grove_upgrade_max()}</span>
+							{:else}
+								<button
+									type="button"
+									class="btn-chunky shrink-0 bg-explosion-yellow px-2 py-1 text-xs"
+									disabled={save.coins < cost}
+									onclick={() => game.buy(upgrade.kind)}
+								>
+									{m.grove_upgrade_buy({ cost })}
+								</button>
+							{/if}
 						</div>
-						{#if cost === null}
-							<span class="shrink-0 text-xs font-bold opacity-60">{m.grove_upgrade_max()}</span>
-						{:else}
+					{/each}
+				{:else if panel === 'friends'}
+					{#if !account.inTelegram}
+						<p class="text-sm leading-relaxed opacity-80">{m.grove_world_telegram()}</p>
+					{:else if game.room}
+						<p class="text-center font-display text-3xl font-bold tracking-[0.3em]">
+							{game.room}
+						</p>
+						<p class="text-center text-sm opacity-70">
+							{m.grove_world_joined({ code: game.room })}
+						</p>
+						<ul class="flex flex-col gap-1">
+							{#each game.friends as friend (friend.id)}
+								<li
+									class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper px-3 py-1.5 text-sm font-bold"
+								>
+									<span
+										class="size-4 shrink-0 rounded-full border-2 border-ink"
+										style:background={friend.shirt}
+										aria-hidden="true"
+									></span>
+									{friend.name}
+								</li>
+							{/each}
+							{#if game.friends.length === 0}
+								<li
+									class="rounded-lg border-2 border-dashed border-ink/40 p-3 text-center text-sm opacity-70"
+								>
+									{m.grove_world_empty()}
+								</li>
+							{/if}
+						</ul>
+						<button
+							type="button"
+							class="btn-chunky bg-tie-red px-4 py-1.5 text-sm text-paper"
+							onclick={() => game.leaveRoom()}
+						>
+							{m.grove_world_leave()}
+						</button>
+					{:else}
+						<p class="text-sm leading-relaxed opacity-80">{m.grove_world_body()}</p>
+						<label class="flex flex-col gap-1 text-xs font-bold uppercase opacity-70">
+							{m.grove_world_code()}
+							<input
+								class="rounded-lg border-2 border-ink bg-paper px-3 py-2 font-display text-lg font-bold tracking-widest uppercase opacity-100"
+								bind:value={roomCode}
+								maxlength="12"
+								autocomplete="off"
+								spellcheck="false"
+							/>
+						</label>
+						<div class="flex flex-wrap gap-2">
 							<button
 								type="button"
-								class="btn-chunky shrink-0 bg-explosion-yellow px-2 py-1 text-xs"
-								disabled={save.coins < cost}
-								onclick={() => game.buy(upgrade.kind)}
+								class="btn-chunky bg-explosion-yellow px-4 py-1.5 text-sm"
+								disabled={joining || roomCode.trim().length < 4}
+								onclick={() => joinRoom(roomCode)}
 							>
-								{m.grove_upgrade_buy({ cost })}
+								{m.grove_world_join()}
 							</button>
+							<button
+								type="button"
+								class="btn-chunky bg-khaki px-4 py-1.5 text-sm"
+								disabled={joining}
+								onclick={createRoom}
+							>
+								{m.grove_world_create()}
+							</button>
+						</div>
+						{#if joinFailed}
+							<p class="text-sm font-bold text-tie-red">{m.grove_world_failed()}</p>
 						{/if}
-					</div>
-				{/each}
+					{/if}
+				{:else}
+					<!-- The scrapyard and the datacenter buy what the backpack carries -->
+					<p class="text-sm font-bold tabular-nums">
+						{m.grove_backpack({ carried: save.carry.length, cap })}
+					</p>
+					<p class="-mt-1 text-xs leading-snug opacity-70">
+						{panel === 'datacenter' ? m.grove_datacenter_rule() : m.grove_scraper_rule()}
+					</p>
+					{#if lastSale !== null}
+						<p class="text-sm font-bold text-khaki" role="status">
+							{m.grove_sold({ coins: lastSale })}
+						</p>
+					{/if}
+					{#if save.carry.length === 0}
+						<p
+							class="rounded-xl border-3 border-dashed border-ink/40 p-6 text-center text-sm opacity-70"
+						>
+							{m.grove_nothing_to_sell()}
+						</p>
+					{:else}
+						{#each save.carry as record, index (index)}
+							{@const type = cardById(record.card)}
+							{@const rate = panel === 'datacenter' ? DATACENTER_RATE : SELL_RATE}
+							{@const takes = panel !== 'datacenter' || datacenterTakes(record)}
+							<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
+								<GpuCard card={type} mutation={record.mutation} size={62} />
+								<div class="min-w-0 flex-1">
+									<p class="truncate text-sm font-bold">{type.name}</p>
+									<p class="text-xs opacity-70">
+										{GRADE_LABEL[record.grade]()} · {m.grove_card_worth({
+											coins: Math.round(record.coins * rate)
+										})}
+									</p>
+									<p class="text-[0.65rem] font-bold" style:color={RARITY_SPECS[type.rarity].color}>
+										{RARITY_LABEL[type.rarity]()}
+									</p>
+								</div>
+								<button
+									type="button"
+									class="btn-chunky shrink-0 bg-explosion-yellow px-2 py-1 text-xs"
+									disabled={!takes}
+									onclick={() => {
+										const sold = game.sell(index, rate);
+										if (sold) lastSale = sold.coins;
+									}}
+								>
+									{m.grove_sell({ coins: Math.round(record.coins * rate) })}
+								</button>
+							</div>
+						{/each}
+						<button
+							type="button"
+							class="btn-chunky bg-khaki px-4 py-1.5 text-sm"
+							onclick={() => {
+								const paid =
+									panel === 'datacenter'
+										? game.sellAll(DATACENTER_RATE, datacenterTakes)
+										: game.sellAll(SELL_RATE);
+								if (paid > 0) lastSale = paid;
+							}}
+						>
+							{m.grove_sell_all()}
+						</button>
+					{/if}
+				{/if}
 			</div>
 		</div>
 	{/if}

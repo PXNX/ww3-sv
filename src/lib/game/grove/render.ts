@@ -7,10 +7,15 @@
 import { RARITY_SPECS, cardById, mutationById, regionById, type RegionId } from './cards.js';
 import {
 	REGION_AREAS,
+	SITES,
+	TERRAIN,
 	WORLD_HEIGHT,
 	WORLD_WIDTH,
 	darknessOf,
 	phaseOf,
+	terrainAt,
+	type SiteKind,
+	type Terrain,
 	type WorldSpawn,
 	type WorldState
 } from './world.js';
@@ -24,11 +29,20 @@ export interface GroveLook {
 	hair: string;
 }
 
+/** A friend walking the shared grove, as the room reports them */
+export interface GroveFriendMarker extends GroveLook {
+	name: string;
+	x: number;
+	y: number;
+}
+
 export interface GroveArt {
 	/** Jensen's floating jacket, once loaded */
 	jacket: CanvasImageSource | null;
 	regionName: (region: RegionId) => string;
+	siteName: (kind: SiteKind) => string;
 	look: GroveLook;
+	friends: readonly GroveFriendMarker[];
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -175,6 +189,155 @@ function drawSkyline(ctx: CanvasRenderingContext2D, region: RegionId, x: number,
 	ctx.restore();
 }
 
+/** One tree: a trunk and a stacked canopy, in the sticker style */
+function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.fillStyle = '#6a5432';
+	ctx.fillRect(-2.5, 4, 5, 12);
+	ctx.strokeRect(-2.5, 4, 5, 12);
+	ctx.fillStyle = '#5a8a3a';
+	ctx.beginPath();
+	ctx.arc(0, 0, 10, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#7ca05a';
+	ctx.beginPath();
+	ctx.arc(-4, -5, 6.5, 0, Math.PI * 2);
+	ctx.arc(5, -3, 5.5, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+
+/** A lake: a sandy shore, blue water, ripples and a lily pad */
+function drawLake(ctx: CanvasRenderingContext2D, lake: Terrain, timeMs: number) {
+	const { x, y, radius } = lake;
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(x, y, radius + 10, 0, Math.PI * 2);
+	ctx.fillStyle = '#d8c890';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	ctx.stroke();
+
+	ctx.beginPath();
+	ctx.arc(x, y, radius, 0, Math.PI * 2);
+	ctx.fillStyle = '#6ab0d8';
+	ctx.fill();
+	ctx.stroke();
+
+	// The water's own rings, drifting with the time
+	ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+	ctx.lineWidth = 2;
+	for (let i = 0; i < 3; i++) {
+		const ring = radius * (0.32 + i * 0.2) + Math.sin(timeMs / 900 + i) * 4;
+		ctx.beginPath();
+		ctx.arc(x - radius * 0.1, y - radius * 0.08, ring, Math.PI * 0.15, Math.PI * 0.75);
+		ctx.stroke();
+	}
+
+	// A lily pad and its flower
+	ctx.beginPath();
+	ctx.ellipse(x + radius * 0.35, y + radius * 0.25, 14, 9, -0.3, 0, Math.PI * 2);
+	ctx.fillStyle = '#5a8a3a';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(x + radius * 0.35, y + radius * 0.17, 4.5, 0, Math.PI * 2);
+	ctx.fillStyle = '#f0a0c0';
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
+
+/** A forest: trees packed around the middle of the clearing */
+function drawForest(ctx: CanvasRenderingContext2D, forest: Terrain) {
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(forest.x, forest.y, forest.radius, 0, Math.PI * 2);
+	ctx.fillStyle = 'rgba(90,138,58,0.22)';
+	ctx.fill();
+	ctx.restore();
+	const count = 16;
+	for (let i = 0; i < count; i++) {
+		// The golden angle spreads the trees evenly instead of clumping them
+		const angle = i * 2.399963;
+		const distance = Math.sqrt((i + 0.5) / count) * (forest.radius - 26);
+		drawTree(
+			ctx,
+			forest.x + Math.cos(angle) * distance,
+			forest.y + Math.sin(angle) * distance,
+			0.85 + ((i * 7) % 5) * 0.08
+		);
+	}
+}
+
+/** A cave: a rocky mound with a black mouth and a few boulders */
+function drawCave(ctx: CanvasRenderingContext2D, cave: Terrain) {
+	const { x, y, radius } = cave;
+	ctx.save();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	// The mound
+	ctx.beginPath();
+	ctx.ellipse(x, y, radius, radius * 0.8, 0, Math.PI, 0);
+	ctx.closePath();
+	ctx.fillStyle = '#8a8a90';
+	ctx.fill();
+	ctx.stroke();
+	// The mouth
+	ctx.beginPath();
+	ctx.ellipse(x, y + 6, radius * 0.42, radius * 0.58, 0, Math.PI, 0);
+	ctx.closePath();
+	ctx.fillStyle = '#16161e';
+	ctx.fill();
+	ctx.stroke();
+	// Stalactites
+	ctx.fillStyle = '#8a8a90';
+	for (let i = -1; i <= 1; i++) {
+		ctx.beginPath();
+		ctx.moveTo(x + i * radius * 0.22 - 6, y - radius * 0.1);
+		ctx.lineTo(x + i * radius * 0.22 + 6, y - radius * 0.1);
+		ctx.lineTo(x + i * radius * 0.22, y + radius * 0.16);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
+	// Two eyes in the dark
+	ctx.fillStyle = '#f0c44c';
+	ctx.beginPath();
+	ctx.arc(x - 10, y + radius * 0.2, 3, 0, Math.PI * 2);
+	ctx.arc(x + 10, y + radius * 0.2, 3, 0, Math.PI * 2);
+	ctx.fill();
+	// Boulders
+	ctx.fillStyle = '#a0a0a8';
+	for (const [dx, dy, r] of [
+		[-radius * 1.05, radius * 0.35, 14],
+		[radius * 1.1, radius * 0.3, 11],
+		[radius * 0.7, radius * 0.75, 9]
+	] as const) {
+		ctx.beginPath();
+		ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+function drawTerrain(ctx: CanvasRenderingContext2D, timeMs: number) {
+	for (const feature of TERRAIN) {
+		if (feature.kind === 'lake') drawLake(ctx, feature, timeMs);
+		else if (feature.kind === 'forest') drawForest(ctx, feature);
+		else drawCave(ctx, feature);
+	}
+}
+
 /** A growing card: a mini graphics card on a little stem */
 function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: number) {
 	const card = cardById(spawn.card);
@@ -259,15 +422,16 @@ function drawJacket(
 }
 
 /** The player: the agent, walking, with a basket for the finds */
-function drawPlayer(
+function drawAgent(
 	ctx: CanvasRenderingContext2D,
-	world: WorldState,
-	timeMs: number,
-	art: GroveArt
+	x: number,
+	y: number,
+	look: GroveLook,
+	walk: number,
+	alpha = 1
 ) {
-	const { x, y, facing, moving } = world.player;
-	const walk = moving ? Math.sin(timeMs / 90) : 0;
 	ctx.save();
+	ctx.globalAlpha = alpha;
 	ctx.translate(x, y);
 
 	// Shadow
@@ -287,7 +451,7 @@ function drawPlayer(
 
 	// Body
 	rounded(ctx, -10, -10, 20, 20, 5);
-	ctx.fillStyle = art.look.shirt;
+	ctx.fillStyle = look.shirt;
 	ctx.fill();
 	ctx.stroke();
 
@@ -300,24 +464,133 @@ function drawPlayer(
 	// Head
 	ctx.beginPath();
 	ctx.arc(0, -18, 9, 0, Math.PI * 2);
-	ctx.fillStyle = art.look.skin;
+	ctx.fillStyle = look.skin;
 	ctx.fill();
 	ctx.stroke();
 	// Hair as a cap
 	ctx.beginPath();
 	ctx.arc(0, -20, 9, Math.PI, 0);
-	ctx.fillStyle = art.look.hair;
+	ctx.fillStyle = look.hair;
 	ctx.fill();
 	ctx.stroke();
 
-	// Eyes looking the way the player walks
-	const eye = facing >= 0 ? 2.5 : -2.5;
+	// Eyes
 	ctx.fillStyle = INK;
 	ctx.beginPath();
-	ctx.arc(-3 + eye * 0.4, -18, 1.4, 0, Math.PI * 2);
-	ctx.arc(3 + eye * 0.4, -18, 1.4, 0, Math.PI * 2);
+	ctx.arc(-2.5, -18, 1.4, 0, Math.PI * 2);
+	ctx.arc(2.5, -18, 1.4, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
+}
+
+/** The player: the agent, walking, with a basket for the finds */
+function drawPlayer(
+	ctx: CanvasRenderingContext2D,
+	world: WorldState,
+	timeMs: number,
+	art: GroveArt
+) {
+	const { x, y, moving } = world.player;
+	drawAgent(ctx, x, y, art.look, moving ? Math.sin(timeMs / 90) : 0);
+}
+
+/** Friends in the shared grove, with their names over their heads */
+function drawFriends(ctx: CanvasRenderingContext2D, timeMs: number, art: GroveArt) {
+	for (const friend of art.friends) {
+		const walk = Math.sin(timeMs / 90 + friend.x);
+		drawAgent(ctx, friend.x, friend.y, friend, walk, 0.85);
+		ctx.save();
+		ctx.font = `700 12px ${DISPLAY_FONT}`;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		const width = ctx.measureText(friend.name).width + 12;
+		rounded(ctx, friend.x - width / 2, friend.y - 46, width, 18, 6);
+		ctx.fillStyle = 'rgba(255,255,255,0.85)';
+		ctx.fill();
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 1.5;
+		ctx.stroke();
+		ctx.fillStyle = INK;
+		ctx.fillText(friend.name, friend.x, friend.y - 37);
+		ctx.restore();
+	}
+}
+
+/** The store, the scrapyard and the datacenter, each with its own shape */
+function drawSites(ctx: CanvasRenderingContext2D, timeMs: number, art: GroveArt) {
+	for (const site of SITES) {
+		const { x, y } = site;
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 3;
+		if (site.kind === 'shop') {
+			// A kiosk with a striped awning
+			rounded(ctx, -34, -26, 68, 46, 5);
+			ctx.fillStyle = '#e8d9a8';
+			ctx.fill();
+			ctx.stroke();
+			for (let i = 0; i < 5; i++) {
+				ctx.fillStyle = i % 2 === 0 ? '#e5484d' : '#ffffff';
+				ctx.fillRect(-34 + i * 13.6, -34, 13.6, 10);
+			}
+			ctx.strokeRect(-34, -34, 68, 10);
+			ctx.fillStyle = '#7dd3fc';
+			ctx.fillRect(-24, -14, 18, 16);
+			ctx.strokeRect(-24, -14, 18, 16);
+			ctx.fillStyle = '#6a5432';
+			ctx.fillRect(8, -8, 18, 28);
+			ctx.strokeRect(8, -8, 18, 28);
+		} else if (site.kind === 'scraper') {
+			// A crane over a pile of dead cards
+			ctx.fillStyle = '#9aa3aa';
+			ctx.fillRect(-30, -70, 8, 88);
+			ctx.strokeRect(-30, -70, 8, 88);
+			ctx.fillRect(-30, -70, 54, 7);
+			ctx.strokeRect(-30, -70, 54, 7);
+			ctx.fillRect(16, -63, 4, 26);
+			ctx.strokeRect(16, -63, 4, 26);
+			for (let i = 0; i < 4; i++) {
+				rounded(ctx, -46 + i * 9, 6 - i * 3, 34, 13, 3);
+				ctx.fillStyle = ['#3a4a3a', '#7a3a3a', '#2a3a4a', '#4a3a6a'][i];
+				ctx.fill();
+				ctx.stroke();
+			}
+			ctx.fillStyle = '#e0a93c';
+			ctx.fillRect(-8, -46, 14, 10);
+			ctx.strokeRect(-8, -46, 14, 10);
+		} else {
+			// A long hall with roof units and blinking lights
+			rounded(ctx, -52, -30, 104, 48, 5);
+			ctx.fillStyle = '#c8c8d8';
+			ctx.fill();
+			ctx.stroke();
+			for (let i = 0; i < 4; i++) {
+				ctx.fillStyle = '#9aa3aa';
+				ctx.fillRect(-44 + i * 24, -40, 16, 10);
+				ctx.strokeRect(-44 + i * 24, -40, 16, 10);
+				ctx.fillStyle = (Math.floor(timeMs / 400) + i) % 2 === 0 ? '#7ff0a0' : '#3a5a3a';
+				ctx.fillRect(-40 + i * 24, -22, 5, 5);
+			}
+			ctx.fillStyle = '#7dd3fc';
+			ctx.fillRect(-14, -14, 28, 18);
+			ctx.strokeRect(-14, -14, 28, 18);
+		}
+		// The sign
+		ctx.font = `700 13px ${DISPLAY_FONT}`;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		const label = art.siteName(site.kind);
+		const width = ctx.measureText(label).width + 14;
+		rounded(ctx, -width / 2, 26, width, 20, 6);
+		ctx.fillStyle = '#ffffff';
+		ctx.fill();
+		ctx.lineWidth = 2;
+		ctx.stroke();
+		ctx.fillStyle = INK;
+		ctx.fillText(label, 0, 37);
+		ctx.restore();
+	}
 }
 
 /** Night, rain and fog over the finished scene, in screen space */
@@ -329,7 +602,11 @@ function drawWeather(
 	cam: { x: number; y: number }
 ) {
 	const phase = phaseOf(world.clockMs);
-	const dark = darknessOf(world.clockMs);
+	// A cave is dark whatever the hour
+	const dark = Math.max(
+		darknessOf(world.clockMs),
+		terrainAt(world.player.x, world.player.y, 'cave') ? 0.5 : 0
+	);
 	const px = world.player.x - cam.x;
 	const py = world.player.y - cam.y;
 
@@ -396,9 +673,12 @@ export function drawGrove(
 	ctx.translate(-cam.x, -cam.y);
 	drawGround(ctx, cam, view);
 	drawRegions(ctx, art, cam, view);
+	drawTerrain(ctx, timeMs);
 	for (const spawn of world.spawns) drawSpawn(ctx, spawn, timeMs);
+	drawSites(ctx, timeMs, art);
 	drawJacket(ctx, world, timeMs, art);
 	drawPlayer(ctx, world, timeMs, art);
+	drawFriends(ctx, timeMs, art);
 	ctx.restore();
 	drawWeather(ctx, world, view, timeMs, cam);
 }
