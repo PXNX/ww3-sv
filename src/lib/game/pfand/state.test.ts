@@ -5,6 +5,7 @@ import {
 	CART_HALF,
 	FIELD_HEIGHT,
 	FIELD_WIDTH,
+	PACE_MAX,
 	PACE_PER_CATCH,
 	paceOf,
 	SPAWN_MS_MIN,
@@ -87,6 +88,12 @@ describe('the bottle chute', () => {
 		state.nextSpawnMs = 1;
 		stepPfand(state, STEP, createRandom(1));
 		expect(state.nextSpawnMs).toBe(SPAWN_MS_MIN);
+	});
+
+	it('caps the pace, so a long run stays catchable', () => {
+		const state = quiet();
+		state.caught = 500;
+		expect(paceOf(state)).toBe(PACE_MAX);
 	});
 });
 

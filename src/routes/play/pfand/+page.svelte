@@ -129,6 +129,7 @@
 			bind:this={field}
 			class="relative aspect-5/6 w-full touch-none overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand shadow-(--shadow-hard)"
 			role="application"
+			data-playfield
 			aria-label={m.pfand_field_label()}
 			onpointermove={point}
 			onpointerdown={point}
