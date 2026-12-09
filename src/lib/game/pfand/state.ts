@@ -67,10 +67,15 @@ export const SPAWN_MS_MIN = 380;
 export const FALL_SPEED_START = 30;
 /** How much faster things get per returned bottle */
 export const PACE_PER_CATCH = 0.05;
+/**
+ * The fastest the bottles get. Past it a bottle at the far wall would land before the cart could
+ * cross the machine, so an uncapped pace would turn a long run into a sure loss.
+ */
+export const PACE_MAX = 3;
 
 /** Speed multiplier for the bottles, from the number already returned */
 export function paceOf(state: PfandState): number {
-	return 1 + state.caught * PACE_PER_CATCH;
+	return Math.min(PACE_MAX, 1 + state.caught * PACE_PER_CATCH);
 }
 
 export function createPfand(random: Random): PfandState {
