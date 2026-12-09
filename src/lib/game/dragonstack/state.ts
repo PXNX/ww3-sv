@@ -197,7 +197,8 @@ export function releaseContainer(state: CraneState): ReleaseResult {
 	if (result.layer === null) {
 		const tries = state.tries - 1;
 		return {
-			state: { ...state, tries, status: tries <= 0 ? 'lost' : 'playing' },
+			// A miss breaks the perfect streak just like a trim does
+			state: { ...state, tries, streak: 0, status: tries <= 0 ? 'lost' : 'playing' },
 			kind: 'miss',
 			cut: result.cut,
 			points: 0,
