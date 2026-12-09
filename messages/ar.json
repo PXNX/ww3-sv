@@ -5226,5 +5226,17 @@
 	"firewall_start_title": "شغّل الشحنة الفصلية",
 	"firewall_start_body": "على صناديق معالجات Novideo الوصول إلى شنغهاي قبل موعد التصدير. في كل جولة تمسح الرقابة بعض الأنفاق: اختر نفقًا خاليًا للشحن أو انتظر ليبرد المستشعرون بينما يتقادم الطلب. سلسلتا وكيل يمكنهما تمرير صندوق دون أثر. سلّم الحصة قبل أن تبلغ الشبهة 100٪ وتنفد الجولات.",
 	"firewall_start_button": "افتح النفق",
-	"gameover_revive_free": "أعد الإحياء"
+	"gameover_revive_free": "أعد الإحياء",
+	"stats_glance": "نظرة سريعة",
+	"stats_subtitle": "وقت اللعب والسلاسل والأفضل وكل نمط جربته في مكان واحد.",
+	"stats_favourite": "النمط المفضل",
+	"stats_share": "{percent}٪ من وقت لعبك",
+	"stats_avg_session": "متوسط الجلسة",
+	"stats_streak_best": "الأطول: {best}",
+	"stats_modes_tried": "الأنماط المجربة",
+	"stats_every_mode": "كل نمط",
+	"stats_last_played": "آخر لعب",
+	"stats_empty": "لا شيء مسجل بعد. العب جولة يمتلئ سجلك.",
+	"profile_stats_open": "افتح سجل خدمتك",
+	"profile_stats_open_body": "وقت اللعب والجولات والأفضل والسلاسل"
 }
