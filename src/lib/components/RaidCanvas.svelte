@@ -14,6 +14,7 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { message } from '#lib/i18n.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import { RARITY_COLOR } from '#lib/game/raid/config.js';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
@@ -421,7 +422,9 @@
 							{Math.min(camp.index + 1, camp.total)}/{camp.total}
 						</span>
 					</div>
-					<span dir="auto" class="block text-sm leading-tight font-bold">{camp.title}</span>
+					<span dir="auto" class="block text-sm leading-tight font-bold"
+						>{message(camp.titleKey)}</span
+					>
 					<div class="mt-1 flex flex-col gap-1">
 						{#each camp.objectives as obj (obj.id)}
 							<span class="flex items-center gap-1.5 text-[0.7rem] font-bold">
@@ -724,7 +727,7 @@
 					{#if portrait}
 						<img
 							src={portrait}
-							alt={d.speaker}
+							alt={d.speakerKey ? message(d.speakerKey) : d.speaker}
 							class="size-12 shrink-0 rounded-full border-3 border-ink object-cover"
 							width="48"
 							height="48"
@@ -732,10 +735,10 @@
 					{/if}
 					<div class="min-w-0 flex-1">
 						<p class="font-display text-[0.65rem] font-bold tracking-wide uppercase opacity-60">
-							{d.speaker}
+							{d.speakerKey ? message(d.speakerKey) : d.speaker}
 						</p>
 						<h2 id="campaign-dialog-title" class="truncate text-lg leading-tight font-bold">
-							{d.title}
+							{message(d.titleKey)}
 						</h2>
 					</div>
 					<span
@@ -744,7 +747,7 @@
 						{Math.min(game.campaign.index + 1, game.campaign.total)}/{game.campaign.total}
 					</span>
 				</div>
-				<p class="px-4 py-3 text-sm leading-relaxed">{d.text}</p>
+				<p class="px-4 py-3 text-sm leading-relaxed">{message(d.textKey)}</p>
 				{#if d.done}
 					<div class="flex flex-wrap gap-1.5 px-4 pb-3 text-xs font-bold">
 						<span class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5">

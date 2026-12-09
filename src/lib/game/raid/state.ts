@@ -10,7 +10,6 @@
  * (double XP, an elite surge, rapid skills or a gold rush) can be switched on from outside. Each
  * step returns events for sounds and effects.
  */
-import { m } from '#lib/paraglide/messages.js';
 import { pickWeighted, randomInt, type Random, createRandom } from '#lib/game/random.js';
 import { updateSandstorms, type Flung, type Tornado } from './sandstorm';
 import {
@@ -531,12 +530,13 @@ export interface CampaignEnemyGroup {
 
 export interface CampaignMission {
 	id: string;
-	title: string;
+	/** Message keys, resolved when shown so a language change reaches the text */
+	titleKey: string;
 	speaker: string;
 	/** Dialog shown when the mission becomes active */
-	dialog: string;
+	dialogKey: string;
 	/** Dialog shown when the mission is completed, before advancing */
-	doneDialog?: string;
+	doneDialogKey?: string;
 	objectives: CampaignObjective[];
 	enemyGroups: CampaignEnemyGroup[];
 	reward: { xp: number; gold: number; scrap: number };
@@ -546,8 +546,17 @@ export interface CampaignState {
 	missions: CampaignMission[];
 	index: number;
 	/** Dialog currently shown; null when dismissed. `done` marks a mission-completion dialog. */
-	dialog: { speaker: string; text: string; title: string; done?: boolean } | null;
+	dialog: CampaignDialog | null;
 	complete: boolean;
+}
+
+export interface CampaignDialog {
+	/** Speaker id for the portrait, and an optional message key for the shown name */
+	speaker: string;
+	speakerKey?: string;
+	titleKey: string;
+	textKey: string;
+	done?: boolean;
 }
 
 export interface RaidState {
@@ -721,16 +730,16 @@ function createCampaign(map: RaidMap): CampaignState {
 		complete: false,
 		dialog: {
 			speaker: 'Zelensky',
-			title: m.raid_campaign_start_title(),
-			text: m.raid_campaign_intro()
+			titleKey: 'raid_campaign_start_title',
+			textKey: 'raid_campaign_intro'
 		},
 		missions: [
 			{
 				id: 'swarm',
-				title: m.raid_campaign_mission_swarm_title(),
+				titleKey: 'raid_campaign_mission_swarm_title',
 				speaker: 'Zelensky',
-				dialog: m.story_swarm_briefing(),
-				doneDialog: m.story_swarm_right(),
+				dialogKey: 'story_swarm_briefing',
+				doneDialogKey: 'story_swarm_right',
 				reward: { xp: 80, gold: 60, scrap: 20 },
 				objectives: [
 					{
@@ -760,10 +769,10 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'convoy',
-				title: m.raid_campaign_mission_convoy_title(),
+				titleKey: 'raid_campaign_mission_convoy_title',
 				speaker: 'Zelensky',
-				dialog: m.story_convoy_briefing(),
-				doneDialog: m.story_convoy_right(),
+				dialogKey: 'story_convoy_briefing',
+				doneDialogKey: 'story_convoy_right',
 				reward: { xp: 100, gold: 75, scrap: 25 },
 				objectives: [
 					{
@@ -807,10 +816,10 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'ledger',
-				title: m.raid_campaign_mission_ledger_title(),
+				titleKey: 'raid_campaign_mission_ledger_title',
 				speaker: 'Merz',
-				dialog: m.story_ledger_briefing(),
-				doneDialog: m.story_ledger_right(),
+				dialogKey: 'story_ledger_briefing',
+				doneDialogKey: 'story_ledger_right',
 				reward: { xp: 110, gold: 80, scrap: 30 },
 				objectives: [
 					{
@@ -847,10 +856,10 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'prices',
-				title: m.raid_campaign_mission_prices_title(),
+				titleKey: 'raid_campaign_mission_prices_title',
 				speaker: 'Merz',
-				dialog: m.story_prices_briefing(),
-				doneDialog: m.story_prices_right(),
+				dialogKey: 'story_prices_briefing',
+				doneDialogKey: 'story_prices_right',
 				reward: { xp: 130, gold: 95, scrap: 35 },
 				objectives: [
 					{
@@ -877,10 +886,10 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'uplink',
-				title: m.raid_campaign_mission_uplink_title(),
+				titleKey: 'raid_campaign_mission_uplink_title',
 				speaker: 'Musk',
-				dialog: m.story_uplink_briefing(),
-				doneDialog: m.story_uplink_right(),
+				dialogKey: 'story_uplink_briefing',
+				doneDialogKey: 'story_uplink_right',
 				reward: { xp: 150, gold: 110, scrap: 40 },
 				objectives: [
 					{
@@ -906,10 +915,10 @@ function createCampaign(map: RaidMap): CampaignState {
 			},
 			{
 				id: 'target',
-				title: m.raid_campaign_mission_target_title(),
+				titleKey: 'raid_campaign_mission_target_title',
 				speaker: 'Musk',
-				dialog: m.story_target_briefing(),
-				doneDialog: m.story_target_right(),
+				dialogKey: 'story_target_briefing',
+				doneDialogKey: 'story_target_right',
 				reward: { xp: 200, gold: 150, scrap: 60 },
 				objectives: [
 					{
@@ -1584,13 +1593,14 @@ export function dismissCampaignDialog(
 		c.index += 1;
 		const next = currentCampaignMission(c);
 		if (next) {
-			c.dialog = { speaker: next.speaker, title: next.title, text: next.dialog };
+			c.dialog = { speaker: next.speaker, titleKey: next.titleKey, textKey: next.dialogKey };
 		} else {
 			c.complete = true;
 			c.dialog = {
-				speaker: m.raid_campaign_speaker_commander(),
-				title: m.raid_campaign_all_complete(),
-				text: m.raid_campaign_all_complete()
+				speaker: '',
+				speakerKey: 'raid_campaign_speaker_commander',
+				titleKey: 'raid_campaign_all_complete',
+				textKey: 'raid_campaign_all_complete'
 			};
 		}
 		return;
@@ -1630,24 +1640,25 @@ function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
 		state.xp += mission.reward.xp;
 		state.gold += mission.reward.gold;
 		state.scrap += mission.reward.scrap;
-		if (mission.doneDialog) {
+		if (mission.doneDialogKey) {
 			c.dialog = {
 				speaker: mission.speaker,
-				title: mission.title,
-				text: mission.doneDialog,
+				titleKey: mission.titleKey,
+				textKey: mission.doneDialogKey ?? mission.dialogKey,
 				done: true
 			};
 		} else {
 			c.index += 1;
 			const next = currentCampaignMission(c);
 			if (next) {
-				c.dialog = { speaker: next.speaker, title: next.title, text: next.dialog };
+				c.dialog = { speaker: next.speaker, titleKey: next.titleKey, textKey: next.dialogKey };
 			} else {
 				c.complete = true;
 				c.dialog = {
-					speaker: m.raid_campaign_speaker_commander(),
-					title: m.raid_campaign_all_complete(),
-					text: m.raid_campaign_all_complete()
+					speaker: '',
+					speakerKey: 'raid_campaign_speaker_commander',
+					titleKey: 'raid_campaign_all_complete',
+					textKey: 'raid_campaign_all_complete'
 				};
 			}
 		}
