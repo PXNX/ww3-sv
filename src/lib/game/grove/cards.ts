@@ -29,18 +29,43 @@ export interface RaritySpec {
 	zone: number;
 	/** Base deposit value, in coins */
 	value: number;
+	/** Graphics memory a fresh card of this rarity has, in GB */
+	vram: number;
 	/** The badge and glow colour */
 	color: string;
 }
 
 export const RARITY_SPECS: Record<Rarity, RaritySpec> = {
-	common: { weight: 100, cuts: 1, speed: 0.55, zone: 0.3, value: 12, color: '#8d9a62' },
-	uncommon: { weight: 55, cuts: 1, speed: 0.65, zone: 0.26, value: 30, color: '#4fa8d8' },
-	rare: { weight: 24, cuts: 2, speed: 0.75, zone: 0.22, value: 75, color: '#7c5cd8' },
-	epic: { weight: 10, cuts: 2, speed: 0.85, zone: 0.19, value: 160, color: '#d84f9e' },
-	legendary: { weight: 4, cuts: 3, speed: 0.95, zone: 0.16, value: 340, color: '#e0a93c' },
-	mythic: { weight: 1.2, cuts: 3, speed: 1.05, zone: 0.14, value: 700, color: '#e5484d' }
+	common: { weight: 100, cuts: 1, speed: 0.55, zone: 0.3, value: 12, vram: 4, color: '#8d9a62' },
+	uncommon: { weight: 55, cuts: 1, speed: 0.65, zone: 0.26, value: 30, vram: 6, color: '#4fa8d8' },
+	rare: { weight: 24, cuts: 2, speed: 0.75, zone: 0.22, value: 75, vram: 8, color: '#7c5cd8' },
+	epic: { weight: 10, cuts: 2, speed: 0.85, zone: 0.19, value: 160, vram: 12, color: '#d84f9e' },
+	legendary: {
+		weight: 4,
+		cuts: 3,
+		speed: 0.95,
+		zone: 0.16,
+		value: 340,
+		vram: 16,
+		color: '#e0a93c'
+	},
+	mythic: { weight: 1.2, cuts: 3, speed: 1.05, zone: 0.14, value: 700, vram: 24, color: '#e5484d' }
 };
+
+/** How long a growing card takes to gain one more GB of VRAM */
+export const VRAM_GROW_MS = 8000;
+/** A card left growing tops out at this multiple of its starting VRAM */
+export const VRAM_MAX_MULTIPLIER = 4;
+
+/**
+ * The VRAM a card has after growing for a while: every card gains memory over time, so an
+ * old card is worth much more than a fresh one.
+ */
+export function vramAt(card: CardId, ageMs: number): number {
+	const base = RARITY_SPECS[cardById(card).rarity].vram;
+	const grown = Math.floor(Math.max(0, ageMs) / VRAM_GROW_MS);
+	return Math.min(base * VRAM_MAX_MULTIPLIER, base + grown);
+}
 
 export function rarityIndex(rarity: Rarity): number {
 	return RARITIES.indexOf(rarity);
@@ -172,32 +197,32 @@ export interface Region {
 export const REGIONS: readonly Region[] = [
 	{
 		id: 'valley',
-		cap: 7,
+		cap: 12,
 		tint: '#e8d9a8'
 	},
 	{
 		id: 'strait',
-		cap: 7,
+		cap: 12,
 		tint: '#b8d8d0'
 	},
 	{
 		id: 'market',
-		cap: 7,
+		cap: 12,
 		tint: '#e8c8a0'
 	},
 	{
 		id: 'dresden',
-		cap: 8,
+		cap: 14,
 		tint: '#c8c8d8'
 	},
 	{
 		id: 'orinoco',
-		cap: 8,
+		cap: 14,
 		tint: '#e8cf98'
 	},
 	{
 		id: 'groom',
-		cap: 8,
+		cap: 14,
 		tint: '#c8b8e0'
 	}
 ];

@@ -9,6 +9,7 @@ import {
 	CARDS,
 	RARITY_SPECS,
 	REGIONS,
+	VRAM_MAX_MULTIPLIER,
 	cardById,
 	mutationById,
 	type CardId,
@@ -83,11 +84,15 @@ export interface HarvestRecord {
 	mutation: MutationId | null;
 	grade: Grade;
 	coins: number;
+	/** The card's VRAM when it was cut, for the value it was worth */
+	vramGb?: number;
 }
 
 export interface Find {
 	card: CardId;
 	mutation: MutationId | null;
+	/** The VRAM it has grown by harvest time */
+	vramGb?: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -109,6 +114,8 @@ export interface Harvest {
 	zone: { start: number; end: number };
 	/** How centred each taken cut was, 0 to 1 */
 	accuracy: number[];
+	/** The card's VRAM when it was cut: more memory means a more valuable find */
+	vramGb: number;
 }
 
 /** The bright zone of a round: random on the bar, always fully visible */
@@ -137,7 +144,8 @@ export function beginHarvest(
 		dir: 1,
 		speed: spec.speed * (1 - upgrades.lens * LENS_SLOW) * (buffed ? 0.8 : 1),
 		zone: rollZone(width, random),
-		accuracy: []
+		accuracy: [],
+		vramGb: Math.max(spec.vram, spawn.vramGb ?? spec.vram)
 	};
 }
 
@@ -202,9 +210,12 @@ export const GRADE_MULTIPLIER: Record<Grade, number> = { rough: 0.55, good: 1.2,
 /** What the finished harvest pays: the card's value, its mutation and the cut */
 export function harvestCoins(harvest: Harvest): number {
 	const card = cardById(harvest.card);
+	const spec = RARITY_SPECS[card.rarity];
 	const mutation = harvest.mutation ? mutationById(harvest.mutation).multiplier : 1;
 	const grade = GRADE_MULTIPLIER[gradeOf(harvest)];
-	return Math.max(1, Math.round(RARITY_SPECS[card.rarity].value * mutation * grade));
+	// A card left growing has more VRAM, and pays for it
+	const memory = Math.max(1, harvest.vramGb / spec.vram);
+	return Math.max(1, Math.round(spec.value * mutation * grade * memory));
 }
 
 export function harvestRecord(harvest: Harvest): HarvestRecord {
@@ -212,7 +223,8 @@ export function harvestRecord(harvest: Harvest): HarvestRecord {
 		card: harvest.card,
 		mutation: harvest.mutation,
 		grade: gradeOf(harvest),
-		coins: harvestCoins(harvest)
+		coins: harvestCoins(harvest),
+		vramGb: harvest.vramGb
 	};
 }
 
@@ -399,11 +411,16 @@ export function parseSave(value: unknown): GroveSave | null {
 				typeof item.mutation === 'string' && mutationById(item.mutation as MutationId)
 					? (item.mutation as MutationId)
 					: null;
+			const base = RARITY_SPECS[cardById(item.card).rarity].vram;
+			const vramGb = Number.isFinite(item.vramGb)
+				? Math.min(base * VRAM_MAX_MULTIPLIER, Math.max(base, Math.floor(item.vramGb as number)))
+				: base;
 			save.carry.push({
 				card: item.card,
 				mutation,
 				grade,
-				coins: Number.isFinite(item.coins) ? Math.max(1, Math.floor(item.coins as number)) : 1
+				coins: Number.isFinite(item.coins) ? Math.max(1, Math.floor(item.coins as number)) : 1,
+				vramGb
 			});
 		}
 	}

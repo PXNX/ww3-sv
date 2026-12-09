@@ -19,10 +19,10 @@ import {
 import { SCREWDRIVER_LUCK, type Upgrades } from './state.js';
 import { NPCS, type Npc } from './quests.js';
 
-export const WORLD_WIDTH = 2400;
-export const WORLD_HEIGHT = 1600;
+export const WORLD_WIDTH = 4800;
+export const WORLD_HEIGHT = 3200;
 /** How close a site has to be to use it */
-export const SITE_REACH = 76;
+export const SITE_REACH = 110;
 
 /** Walking speed, in world units per second */
 export const PLAYER_SPEED = 320;
@@ -30,7 +30,7 @@ export const PLAYER_RADIUS = 20;
 /** How close a card has to be to harvest it */
 export const HARVEST_RADIUS = 64;
 /** Milliseconds between two cards growing somewhere */
-export const SPAWN_MS = 2400;
+export const SPAWN_MS = 2000;
 /** A full day and night, in milliseconds */
 export const DAY_MS = 240_000;
 /** Weather changes within this range */
@@ -55,12 +55,12 @@ export interface RegionArea {
 
 /** Where the regions sit on the map: spread out, the valley where the player starts */
 export const REGION_AREAS: readonly RegionArea[] = [
-	{ id: 'valley', x: 480, y: 920, radius: 330 },
-	{ id: 'strait', x: 1020, y: 400, radius: 300 },
-	{ id: 'market', x: 1100, y: 1200, radius: 320 },
-	{ id: 'dresden', x: 1620, y: 760, radius: 300 },
-	{ id: 'orinoco', x: 1990, y: 1230, radius: 320 },
-	{ id: 'groom', x: 1980, y: 350, radius: 300 }
+	{ id: 'valley', x: 960, y: 1840, radius: 520 },
+	{ id: 'strait', x: 2040, y: 800, radius: 480 },
+	{ id: 'market', x: 2200, y: 2400, radius: 500 },
+	{ id: 'dresden', x: 3240, y: 1520, radius: 480 },
+	{ id: 'orinoco', x: 3980, y: 2460, radius: 500 },
+	{ id: 'groom', x: 3960, y: 700, radius: 480 }
 ];
 
 export function areaOf(region: RegionId): RegionArea {
@@ -78,12 +78,12 @@ export interface Site {
 
 /** The places on the map that do something: the store, the scrapyard and the datacenter */
 export const SITES: readonly Site[] = [
-	{ kind: 'shop', x: areaOf('valley').x + 130, y: areaOf('valley').y + 120, region: 'valley' },
-	{ kind: 'scraper', x: areaOf('valley').x - 160, y: areaOf('valley').y + 40, region: 'valley' },
+	{ kind: 'shop', x: areaOf('valley').x + 260, y: areaOf('valley').y + 240, region: 'valley' },
+	{ kind: 'scraper', x: areaOf('valley').x - 320, y: areaOf('valley').y + 80, region: 'valley' },
 	{
 		kind: 'datacenter',
-		x: areaOf('dresden').x - 40,
-		y: areaOf('dresden').y + 150,
+		x: areaOf('dresden').x - 80,
+		y: areaOf('dresden').y + 300,
 		region: 'dresden'
 	}
 ];
@@ -111,8 +111,8 @@ export interface Portal {
 
 export const PORTALS: readonly Portal[] = REGION_AREAS.map((area) => ({
 	region: area.id,
-	x: area.x - 150,
-	y: area.y - 150
+	x: area.x - 300,
+	y: area.y - 300
 }));
 
 export function portalOf(region: RegionId): Portal {
@@ -136,12 +136,12 @@ export interface NpcSpot {
 
 /** Beside the skyline by default; the valley is crowded with the shops and its lake */
 const NPC_OFFSET: Partial<Record<RegionId, { x: number; y: number }>> = {
-	valley: { x: 40, y: -250 }
+	valley: { x: 80, y: -500 }
 };
 
 export const NPC_SPOTS: readonly NpcSpot[] = NPCS.map((npc) => {
 	const area = areaOf(npc.region);
-	const offset = NPC_OFFSET[npc.region] ?? { x: 150, y: -40 };
+	const offset = NPC_OFFSET[npc.region] ?? { x: 300, y: -80 };
 	return { npc, x: area.x + offset.x, y: area.y + offset.y };
 });
 
@@ -175,17 +175,17 @@ export interface Terrain {
  * lakes block the way, forests are thick with growth and caves are dark and rich.
  */
 export const TERRAIN: readonly Terrain[] = [
-	{ kind: 'lake', x: 760, y: 730, radius: 150 },
-	{ kind: 'lake', x: 1560, y: 1270, radius: 130 },
-	{ kind: 'lake', x: 2050, y: 620, radius: 110 },
-	{ kind: 'forest', x: 640, y: 420, radius: 170 },
-	{ kind: 'forest', x: 1350, y: 610, radius: 160 },
-	{ kind: 'forest', x: 830, y: 1310, radius: 170 },
-	{ kind: 'forest', x: 1760, y: 420, radius: 150 },
-	{ kind: 'forest', x: 2180, y: 900, radius: 160 },
-	{ kind: 'cave', x: 1180, y: 250, radius: 90 },
-	{ kind: 'cave', x: 1420, y: 1460, radius: 90 },
-	{ kind: 'cave', x: 2230, y: 1420, radius: 90 }
+	{ kind: 'lake', x: 1520, y: 1460, radius: 240 },
+	{ kind: 'lake', x: 3120, y: 2540, radius: 208 },
+	{ kind: 'lake', x: 4100, y: 1240, radius: 176 },
+	{ kind: 'forest', x: 1280, y: 840, radius: 272 },
+	{ kind: 'forest', x: 2700, y: 1220, radius: 256 },
+	{ kind: 'forest', x: 1660, y: 2620, radius: 272 },
+	{ kind: 'forest', x: 3520, y: 840, radius: 240 },
+	{ kind: 'forest', x: 4360, y: 1800, radius: 256 },
+	{ kind: 'cave', x: 2360, y: 500, radius: 144 },
+	{ kind: 'cave', x: 2840, y: 2920, radius: 144 },
+	{ kind: 'cave', x: 4460, y: 2840, radius: 144 }
 ];
 
 /** The feature of this kind a point is in, or null */
@@ -226,12 +226,12 @@ export function phaseOf(clockMs: number): DayPhase {
 export const NOON_SHARE = 0.29;
 export const MIDNIGHT_SHARE = 0.79;
 
-/** How dark the scene is drawn: 0 around noon, 0.62 in the middle of the night */
+/** How dark the scene is drawn: 0 around noon, 0.86 in the middle of the night */
 export function darknessOf(clockMs: number): number {
 	const share = (((clockMs % DAY_MS) + DAY_MS) % DAY_MS) / DAY_MS;
 	// A smooth wave with its low at midday and its high at midnight
 	const wave = (1 - Math.cos((share - NOON_SHARE) * Math.PI * 2)) / 2;
-	return wave * 0.62;
+	return wave * 0.86;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -329,7 +329,7 @@ export function createWorld(random: Random): WorldState {
 	};
 	// A starting field: a few cards already growing in every region
 	for (const area of REGION_AREAS) {
-		for (let i = 0; i < 4; i++) growSpawn(world, area.id, random);
+		for (let i = 0; i < 6; i++) growSpawn(world, area.id, random);
 	}
 	return world;
 }

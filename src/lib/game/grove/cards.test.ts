@@ -5,11 +5,14 @@ import {
 	RARITIES,
 	RARITY_SPECS,
 	REGIONS,
+	VRAM_GROW_MS,
+	VRAM_MAX_MULTIPLIER,
 	cardById,
 	cardsOf,
 	rarityBoost,
 	rollCard,
-	rollMutation
+	rollMutation,
+	vramAt
 } from './cards.js';
 
 describe('the card catalogue', () => {
@@ -55,5 +58,24 @@ describe('the card catalogue', () => {
 		expect(rollMutation(last, 'clear', 'day', 1)).toBe('prismatic');
 		expect(rollMutation(last, 'clear', 'day', 0)).toBeNull();
 		expect(MUTATIONS.every((mutation) => mutation.multiplier > 1)).toBe(true);
+	});
+});
+
+describe('growing VRAM', () => {
+	it('starts at the rarity base and gains memory the longer it grows', () => {
+		const card = cardsOf('valley')[0].id;
+		const base = RARITY_SPECS[cardById(card).rarity].vram;
+		expect(vramAt(card, 0)).toBe(base);
+		expect(vramAt(card, VRAM_GROW_MS - 1)).toBe(base);
+		expect(vramAt(card, VRAM_GROW_MS)).toBe(base + 1);
+		expect(vramAt(card, VRAM_GROW_MS * 2)).toBe(base + 2);
+	});
+
+	it('tops out at the maximum multiple, never past it', () => {
+		const card = cardsOf('strait')[0].id;
+		const base = RARITY_SPECS[cardById(card).rarity].vram;
+		expect(vramAt(card, VRAM_GROW_MS * 1000)).toBe(base * VRAM_MAX_MULTIPLIER);
+		// Garbage ages never take memory away
+		expect(vramAt(card, -500)).toBe(base);
 	});
 });
