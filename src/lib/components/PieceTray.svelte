@@ -124,17 +124,6 @@
 			transform: rotate(2deg);
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		.selected-bob {
-			animation: none;
-		}
-		.no-room-badge {
-			animation: none;
-		}
-		.tray-drop {
-			animation: none;
-		}
-	}
 	.tray-drop {
 		animation: tray-drop 360ms cubic-bezier(0.2, 1.25, 0.45, 1) both;
 	}
@@ -150,6 +139,14 @@
 		100% {
 			opacity: 1;
 			transform: translateY(0) scale(1) rotate(0deg);
+		}
+	}
+	/* Last and as specific as the rules above, so it actually wins under reduced motion */
+	@media (prefers-reduced-motion: reduce) {
+		.tray-drop,
+		.tray-drop.selected-bob,
+		.no-room-badge {
+			animation: none;
 		}
 	}
 </style>
