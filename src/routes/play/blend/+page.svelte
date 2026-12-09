@@ -172,16 +172,18 @@
 						<div class="flex w-full gap-1">
 							<button
 								type="button"
-								class="btn-chunky flex-1 justify-center px-1 py-0.5"
+								class="btn-chunky flex-1 justify-center px-1 py-0.5 disabled:opacity-50"
 								aria-label="{entry.title} −"
+								disabled={game.status !== 'playing' || entry.value <= 0}
 								onclick={() => trim(entry.pump, -0.1)}
 							>
 								<IconMinus class="size-4" aria-hidden="true" />
 							</button>
 							<button
 								type="button"
-								class="btn-chunky flex-1 justify-center px-1 py-0.5"
+								class="btn-chunky flex-1 justify-center px-1 py-0.5 disabled:opacity-50"
 								aria-label="{entry.title} +"
+								disabled={game.status !== 'playing' || entry.value >= 1}
 								onclick={() => trim(entry.pump, 0.1)}
 							>
 								<IconPlus class="size-4" aria-hidden="true" />
