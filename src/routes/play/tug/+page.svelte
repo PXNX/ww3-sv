@@ -28,27 +28,43 @@
 	let lastGrade = $state<PullGrade | null>(null);
 	let field = $state<HTMLButtonElement>();
 
-	onMount(() => {
-		best = highscores().get(KEY);
+	let frame = 0;
+
+	/** Drives the duel until the run ends; restart starts it again */
+	function startLoop() {
+		cancelAnimationFrame(frame);
 		let last = performance.now();
-		let frame = requestAnimationFrame(function loop(now: number) {
+		frame = requestAnimationFrame(function loop(now: number) {
+			const before = game.score;
 			const result = stepTug(game, now - last);
 			last = now;
 			game = result.state;
 			for (const event of result.events) {
-				if (event.type === 'beat') beatKey += 1;
-				else if (event.type === 'surge') soundManager().play('war-escalate', 0.7);
+				if (event.type === 'beat') {
+					// The drum is heard as well as seen, so the beat can be played by ear
+					beatKey += 1;
+					soundManager().play('thud', 0.35);
+				} else if (event.type === 'surge') soundManager().play('war-escalate', 0.7);
 				else if (event.type === 'round') {
 					score = game.score;
 					soundManager().play('chime-big');
 					if (field) {
 						const rect = field.getBoundingClientRect();
-						juice.celebrate(rect.left + rect.width / 2, rect.top + rect.height / 2, `+${100}`);
+						juice.celebrate(
+							rect.left + rect.width / 2,
+							rect.top + rect.height / 2,
+							`+${game.score - before}`
+						);
 					}
 				} else if (event.type === 'over') finish();
 			}
 			if (game.status === 'playing') frame = requestAnimationFrame(loop);
 		});
+	}
+
+	onMount(() => {
+		best = highscores().get(KEY);
+		startLoop();
 		return () => cancelAnimationFrame(frame);
 	});
 
@@ -91,11 +107,18 @@
 		lastGrade = null;
 		isNewBest = false;
 		showResult = false;
+		startLoop();
 	}
 
 	function onKey(event: KeyboardEvent) {
 		if (event.key !== ' ' && event.key !== 'Enter') return;
+		if (game.status !== 'playing') return;
+		// Other controls (the back link, header actions) keep their own Enter and Space
+		const target = event.target as HTMLElement | null;
+		if (target !== field && target?.closest('button, a, input, textarea, select')) return;
 		event.preventDefault();
+		// Holding the key down must not auto-fire pulls
+		if (event.repeat) return;
 		tap();
 	}
 </script>
@@ -119,11 +142,11 @@
 		<button
 			bind:this={field}
 			type="button"
-			class="relative block w-full overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand text-start shadow-(--shadow-hard)"
+			class="relative block w-full touch-manipulation overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand text-start shadow-(--shadow-hard)"
 			aria-label={m.tug_pull()}
 			onclick={tap}
 		>
-			<div class="tug-field relative h-64 w-full sm:h-72">
+			<div class="tug-field relative h-64 w-full sm:h-72" data-playfield>
 				<!-- the two sides of the frontline -->
 				<div class="tug-side tug-enemy absolute inset-y-0 left-0 w-1/2" class:surge={game.surging}>
 					<span class="tug-blocks">
@@ -338,6 +361,15 @@
 			opacity: 0;
 		}
 	}
+	@keyframes beat-flash {
+		0% {
+			opacity: 0.55;
+		}
+		30%,
+		100% {
+			opacity: 0;
+		}
+	}
 	.tug-grade {
 		animation: grade-pop 320ms cubic-bezier(0.2, 1.4, 0.4, 1);
 	}
@@ -354,9 +386,12 @@
 	@media (prefers-reduced-motion: reduce) {
 		.block-enemy,
 		.pull-pop,
-		.beat-ring,
 		.tug-grade {
 			animation: none;
+		}
+		/* The beat is the game's timing cue: keep it as a plain flash instead of a growing ring */
+		.beat-ring {
+			animation-name: beat-flash;
 		}
 		.tug-knot {
 			transition: none;
