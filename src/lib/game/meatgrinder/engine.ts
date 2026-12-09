@@ -98,10 +98,6 @@ export interface MeatGrinderState {
 	overReason: 'base' | null;
 }
 
-function randomIntRange(min: number, max: number): number {
-	return min + Math.floor((max - min + 1) * 0.5);
-}
-
 function rollAmount(kind: GateKind, wave: number, random: Random): number {
 	if (kind === 'add') return randomInt(random, 6 + wave * 2, 12 + wave * 4);
 	if (kind === 'subtract') return randomInt(random, 3, Math.max(4, 6 + Math.floor(wave / 2)));
