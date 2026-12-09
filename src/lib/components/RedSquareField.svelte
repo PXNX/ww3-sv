@@ -8,7 +8,6 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { cueWindow, windowShare } from '#lib/game/redsquare/timing.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { RedSquareGame } from '#lib/stores/redsquareGame.svelte.js';
@@ -54,8 +53,9 @@
 		);
 	});
 
-	const window = $derived(cueWindow(game.wave));
-	const share = $derived(windowShare(game.wave));
+	// The band of the crossing in play, which a salute narrows below the wave's own band
+	const window = $derived(game.cueWindow);
+	const share = $derived(window.end - window.start);
 
 	function onKey(event: KeyboardEvent) {
 		if (game.status === 'over' || event.ctrlKey || event.metaKey || event.altKey) return;
