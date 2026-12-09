@@ -14,6 +14,7 @@ import {
 	gradeOf,
 	harvestCoins,
 	harvestRecord,
+	lightRadius,
 	newSave,
 	parseSave,
 	recordFind,
@@ -125,10 +126,9 @@ describe('the cutting minigame', () => {
 	it('lets the screwdriver widen the zone and the lens slow the marker', () => {
 		const plain = beginHarvest(spawn, random(), ZERO_UPGRADES);
 		const helped = beginHarvest(spawn, random(), {
+			...ZERO_UPGRADES,
 			lens: 3,
-			screwdriver: 3,
-			backpack: 0,
-			scanner: 0
+			screwdriver: 3
 		});
 		expect(helped.speed).toBeLessThan(plain.speed);
 		expect(helped.zone.end - helped.zone.start).toBeGreaterThan(plain.zone.end - plain.zone.start);
@@ -230,5 +230,18 @@ describe('the save', () => {
 		expect(parseSave('nope')).toBeNull();
 		expect(parseSave({ v: 2, coins: 5 })).toBeNull();
 		expect(parseSave({ v: 1 })).toMatchObject({ coins: 0, collection: {} });
+	});
+});
+
+describe('the lamp', () => {
+	it('reaches farther with every level and stops at the last', () => {
+		let previous = lightRadius(ZERO_UPGRADES);
+		expect(previous).toBeGreaterThan(0);
+		for (let level = 1; level < 6; level++) {
+			const radius = lightRadius({ ...ZERO_UPGRADES, light: level });
+			expect(radius).toBeGreaterThan(previous);
+			previous = radius;
+		}
+		expect(lightRadius({ ...ZERO_UPGRADES, light: 99 })).toBe(previous);
 	});
 });

@@ -24,7 +24,13 @@
 	} from '#lib/game/grove/cards.js';
 	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
 	import { regionAt, type SiteKind } from '#lib/game/grove/world.js';
-	import { carryCap, upgradeCost, type Grade, type UpgradeKind } from '#lib/game/grove/state.js';
+	import {
+		carryCap,
+		lightRadius,
+		upgradeCost,
+		type Grade,
+		type UpgradeKind
+	} from '#lib/game/grove/state.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { GroveGame } from '#lib/stores/groveGame.svelte.js';
@@ -135,7 +141,8 @@
 			desc: m.grove_upgrade_screwdriver_desc
 		},
 		{ kind: 'backpack', name: m.grove_upgrade_backpack, desc: m.grove_upgrade_backpack_desc },
-		{ kind: 'scanner', name: m.grove_upgrade_scanner, desc: m.grove_upgrade_scanner_desc }
+		{ kind: 'scanner', name: m.grove_upgrade_scanner, desc: m.grove_upgrade_scanner_desc },
+		{ kind: 'light', name: m.grove_upgrade_light, desc: m.grove_upgrade_light_desc }
 	];
 
 	const SITE_LABEL = {
@@ -172,6 +179,9 @@
 		},
 		get friends() {
 			return game.friends;
+		},
+		get lightRadius() {
+			return lightRadius(save.upgrades);
 		}
 	};
 
@@ -693,6 +703,11 @@
 							<div class="min-w-0 flex-1">
 								<p class="text-sm font-bold">{upgrade.name()}</p>
 								<p class="text-xs leading-snug opacity-70">{upgrade.desc()}</p>
+								{#if upgrade.kind === 'light'}
+									<p class="text-xs font-bold tabular-nums">
+										{m.grove_light_radius({ radius: lightRadius(save.upgrades) })}
+									</p>
+								{/if}
 								<div class="mt-1 flex gap-1" aria-hidden="true">
 									{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
 										<span

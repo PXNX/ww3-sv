@@ -43,6 +43,8 @@ export interface GroveArt {
 	siteName: (kind: SiteKind) => string;
 	look: GroveLook;
 	friends: readonly GroveFriendMarker[];
+	/** How far the player's lamp reaches, so the dark matches what can be found */
+	lightRadius: number;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -364,7 +366,7 @@ function drawTerrain(
 }
 
 /** A growing card: a mini graphics card on a little stem */
-function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: number) {
+function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: number, alpha = 1) {
 	const card = cardById(spawn.card);
 	const spec = RARITY_SPECS[card.rarity];
 	const age = Math.max(0, timeMs - spawn.bornMs);
@@ -387,12 +389,12 @@ function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: num
 	ctx.scale(pop, pop);
 	ctx.translate(-spawn.x, -(y + h / 2));
 	// The rarity glow as a flat halo: a canvas shadow per card is far too slow
-	ctx.globalAlpha = 0.22;
+	ctx.globalAlpha = alpha * 0.22;
 	ctx.fillStyle = spec.color;
 	ctx.beginPath();
 	ctx.ellipse(spawn.x, y + h / 2, w * 0.85, h * 1.5, 0, 0, Math.PI * 2);
 	ctx.fill();
-	ctx.globalAlpha = 1;
+	ctx.globalAlpha = alpha;
 	rounded(ctx, x, y, w, h, 3);
 	ctx.fillStyle = card.shroud;
 	ctx.fill();
@@ -634,7 +636,8 @@ function drawWeather(
 	world: WorldState,
 	view: { width: number; height: number },
 	timeMs: number,
-	cam: { x: number; y: number }
+	cam: { x: number; y: number },
+	lightRadius: number
 ) {
 	const phase = phaseOf(world.clockMs);
 	// A cave is dark whatever the hour
@@ -650,8 +653,8 @@ function drawWeather(
 		ctx.fillRect(0, 0, view.width, view.height);
 	}
 	if (dark > 0.01) {
-		// A lit circle around the player instead of a flat dark screen
-		const light = ctx.createRadialGradient(px, py, 60, px, py, 300);
+		// A lit circle around the player instead of a flat dark screen, as far as the lamp reaches
+		const light = ctx.createRadialGradient(px, py, lightRadius * 0.2, px, py, lightRadius);
 		light.addColorStop(0, `rgba(18,22,60,${dark * 0.2})`);
 		light.addColorStop(1, `rgba(18,22,60,${dark})`);
 		ctx.fillStyle = light;
@@ -728,18 +731,24 @@ export function drawGrove(
 ): void {
 	const timeMs = world.elapsedMs;
 	const cam = cameraOf(world, view);
+	// In the dark, a card outside the lamp is only a hint of a shape
+	const dark =
+		darknessOf(world.clockMs) > 0.15 || terrainAt(world.player.x, world.player.y, 'cave') !== null;
 	ctx.save();
 	ctx.translate(-cam.x, -cam.y);
 	drawGround(ctx, cam, view);
 	drawRegions(ctx, art, cam, view);
 	drawTerrain(ctx, timeMs, cam, view);
 	for (const spawn of world.spawns) {
-		if (onScreen(spawn.x, spawn.y, 48, cam, view)) drawSpawn(ctx, spawn, timeMs);
+		if (!onScreen(spawn.x, spawn.y, 48, cam, view)) continue;
+		const lit =
+			!dark || Math.hypot(spawn.x - world.player.x, spawn.y - world.player.y) <= art.lightRadius;
+		drawSpawn(ctx, spawn, timeMs, lit ? 1 : 0.12);
 	}
 	drawSites(ctx, timeMs, art, cam, view);
 	drawJacket(ctx, world, timeMs, art);
 	drawPlayer(ctx, world, timeMs, art);
 	drawFriends(ctx, timeMs, art);
 	ctx.restore();
-	drawWeather(ctx, world, view, timeMs, cam);
+	drawWeather(ctx, world, view, timeMs, cam, art.lightRadius);
 }
