@@ -315,7 +315,8 @@
 				{@const doc = DOCUMENTS[game.document]}
 				<button type="button" class="hk-chip mb-2" onclick={() => game.closeDocument()}>
 					<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
-					&nbsp;{m.hackers_desk_logoff()}
+					<!-- Back to the folder the document came from (not "log off") -->
+					&nbsp;{folder ? FOLDER_NAMES[folder.name]() : m.hackers_desk_read()}
 				</button>
 				<article class="hk-panel flex min-h-0 flex-col gap-2 overflow-y-auto p-3" dir="ltr">
 					<header
@@ -366,10 +367,10 @@
 								<button
 									type="button"
 									class="hk-btn hk-btn-sm shrink-0"
-									disabled={taken}
+									disabled={taken && item.kind !== 'doc'}
 									onclick={() => game.takeItem(folderIndex, index)}
 								>
-									{taken ? '✓' : action(item)}
+									{taken && item.kind !== 'doc' ? '✓' : action(item)}
 								</button>
 							{/if}
 						</li>
