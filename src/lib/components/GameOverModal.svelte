@@ -564,7 +564,7 @@
 					{#if !isCareerMode(mode) || revivesLeft > 0}
 						<button
 							type="button"
-							class="btn-chunky revive-pulse w-full text-base {nearBest
+							class="btn-chunky revive-pulse px-6 text-base {nearBest
 								? 'bg-explosion-yellow'
 								: 'bg-khaki'}"
 							disabled={reviving}
