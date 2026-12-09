@@ -92,6 +92,7 @@ export class AgiFoundryGame {
 
 	resume() {
 		if (this.status !== 'paused') return;
+		this.celebrating = false;
 		this.status = 'playing';
 		this.#last = performance.now();
 		this.#loop();
@@ -117,7 +118,6 @@ export class AgiFoundryGame {
 		this.state = pointAt(this.state, x, y);
 	}
 
-	/** Places one building; false when the tile or the GPUs do not allow it */
 	/** Swings at the nearest saboteur in reach */
 	attack() {
 		if (!this.state || this.status !== 'playing') return;
@@ -126,14 +126,18 @@ export class AgiFoundryGame {
 		this.pending.push(...next.events);
 		this.state = next;
 		this.#sync();
+		this.#react(next.events);
 	}
 
+	/** Places one building; false when the tile or the GPUs do not allow it */
 	build(kind: BuildKind, x: number, y: number): boolean {
-		if (!this.state) return false;
+		if (!this.state || this.status !== 'playing') return false;
 		const next = placeBuilding(this.state, kind, { x, y });
 		if (next === this.state) return false;
+		this.pending.push(...next.events);
 		this.state = next;
 		this.#sync();
+		this.#react(next.events);
 		return true;
 	}
 
@@ -144,8 +148,10 @@ export class AgiFoundryGame {
 		soundManager().play('ui-toggle');
 	}
 
+	/** Closes the AGI celebration and picks the run up where it stopped */
 	dismissCelebration() {
 		this.celebrating = false;
+		this.resume();
 	}
 
 	forfeit() {
@@ -169,6 +175,11 @@ export class AgiFoundryGame {
 		this.#react(next.events);
 		if (next.status === 'over') {
 			this.#finish();
+			return;
+		}
+		// The celebration covers the field and its controls, so the run waits behind it
+		if (this.celebrating) {
+			this.pause();
 			return;
 		}
 		this.#raf = requestAnimationFrame(this.#loop);
