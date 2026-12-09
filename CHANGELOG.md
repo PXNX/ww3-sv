@@ -29,6 +29,10 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 #### grove
 - Silicon Grove, a foraging mode for graphics cards
 - Walk one big map of the chip regions with weather and day and night
+- Stores, selling, backpack gear, natural terrain and shared worlds
+
+#### bot
+- Grove presence rooms for friends walking together
 
 ### Fixed
 #### minefield
