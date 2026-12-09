@@ -332,6 +332,16 @@ CREATE TABLE IF NOT EXISTS beachhead_attacks (
     created_at bigint NOT NULL,
     settled_at bigint
 );
+CREATE TABLE IF NOT EXISTS grove_presence (
+    room text NOT NULL,
+    user_id bigint NOT NULL,
+    x double precision NOT NULL DEFAULT 0,
+    y double precision NOT NULL DEFAULT 0,
+    look jsonb,
+    updated_at bigint NOT NULL,
+    PRIMARY KEY (room, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_grove_presence_room_time ON grove_presence (room, updated_at);
 CREATE TABLE IF NOT EXISTS hacker_rigs (
     user_id bigint PRIMARY KEY,
     ip text NOT NULL UNIQUE,
@@ -573,6 +583,9 @@ async fn endpoint_handler(State(state): State<AppState>, Path(name): Path<String
         "adevent" => ep_adevent(&state, &data).await,
         "friends" => ep_friends(&state, init_data.as_ref().unwrap()).await,
         "presence" => ep_presence(&state, &data, init_data.as_ref().unwrap()).await,
+        "grove_join" => ep_grove_join(&state, &data, init_data.as_ref().unwrap()).await,
+        "grove_move" => ep_grove_move(&state, &data, init_data.as_ref().unwrap()).await,
+        "grove_world" => ep_grove_world(&state, &data, init_data.as_ref().unwrap()).await,
         "admin_stats" => ep_admin_stats(&state, init_data.as_ref().unwrap()).await,
         "telemetry_report" => ep_telemetry_report(&state, &data, init_data.as_ref().unwrap()).await,
         "beachhead_publish" | "beachhead_rivals" | "beachhead_attack" | "beachhead_result" | "beachhead_log"
@@ -914,6 +927,64 @@ async fn ep_friends(state:&AppState, init_data:&Value) -> Result<Value> {
 
 async fn ep_presence(_state:&AppState, _data:&Value, _init_data:&Value) -> Result<Value> {
     Ok(json!({}))
+}
+
+/// A room code is short and plain, so it can be read out over a call
+fn valid_room(s:&str) -> bool {
+    let b = s.as_bytes();
+    (4..=12).contains(&b.len()) && b.iter().all(|c| c.is_ascii_alphanumeric())
+}
+
+fn room_of(data:&Value) -> Result<String> {
+    let room = data.get("room").and_then(Value::as_str).unwrap_or("").to_ascii_uppercase();
+    if !valid_room(&room) { return Err(api_err("INVALID_INPUT","Invalid input")); }
+    Ok(room)
+}
+
+/// Joins a shared grove: the presence row is what friends in the room see
+async fn ep_grove_join(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    upsert_account(&state.db, user_of(init_data)).await?;
+    let room = room_of(data)?;
+    sqlx::query("INSERT INTO grove_presence (room, user_id, x, y, look, updated_at) VALUES ($1,$2,0,0,NULL,$3)
+        ON CONFLICT (room, user_id) DO UPDATE SET updated_at=EXCLUDED.updated_at")
+        .bind(&room).bind(uid).bind(now()).execute(&state.db).await?;
+    Ok(json!({"room": room}))
+}
+
+/// Publishes where the player is in the shared grove
+async fn ep_grove_move(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let room = room_of(data)?;
+    let x = data.get("x").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
+    let y = data.get("y").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
+    let look = data.get("look").cloned().unwrap_or(Value::Null);
+    sqlx::query("UPDATE grove_presence SET x=$3, y=$4, look=$5, updated_at=$6 WHERE room=$1 AND user_id=$2")
+        .bind(&room).bind(uid).bind(x).bind(y).bind(look).bind(now()).execute(&state.db).await?;
+    Ok(json!({}))
+}
+
+/// The other players seen in the room in the last 45 seconds
+async fn ep_grove_world(state:&AppState, data:&Value, init_data:&Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let room = room_of(data)?;
+    let t = now();
+    let _ = sqlx::query("DELETE FROM grove_presence WHERE updated_at < $1").bind(t - 3600).execute(&state.db).await;
+    let rows = sqlx::query("SELECT p.user_id, p.x, p.y, p.look, p.updated_at, a.first_name, a.username FROM grove_presence p LEFT JOIN accounts a ON a.user_id=p.user_id WHERE p.room=$1 AND p.updated_at >= $2 AND p.user_id <> $3 ORDER BY p.updated_at DESC LIMIT 12")
+        .bind(&room).bind(t - 45).bind(uid).fetch_all(&state.db).await?;
+    let mut players = Vec::new();
+    for r in rows {
+        players.push(json!({
+            "id": r.try_get::<i64,_>("user_id")?,
+            "first_name": r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(),
+            "username": r.try_get::<Option<String>,_>("username")?,
+            "x": r.try_get::<f64,_>("x")?,
+            "y": r.try_get::<f64,_>("y")?,
+            "look": r.try_get::<Option<Value>,_>("look")?,
+            "updated_at": r.try_get::<i64,_>("updated_at")?
+        }));
+    }
+    Ok(json!({"players": players}))
 }
 
 fn valid_mode_name(s:&str) -> bool {
