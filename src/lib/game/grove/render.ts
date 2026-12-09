@@ -12,7 +12,9 @@ import {
 	vramAt,
 	type RegionId
 } from './cards.js';
+import { HIDDEN_GLIMMER, HIDDEN_REACH, HIDDEN_THINGS, type HiddenId } from './hidden.js';
 import type { NpcId } from './quests.js';
+import type { UpgradeKind } from './state.js';
 import {
 	NPC_SPOTS,
 	PORTALS,
@@ -22,6 +24,7 @@ import {
 	WORLD_HEIGHT,
 	WORLD_WIDTH,
 	darknessOf,
+	gearOf,
 	phaseOf,
 	terrainAt,
 	type SiteKind,
@@ -65,6 +68,8 @@ export interface GroveArt {
 	npcImage: (id: NpcId) => CanvasImageSource | null;
 	npcName: (id: NpcId) => string;
 	npcMark: (id: NpcId) => 'offer' | 'ready' | null;
+	/** Lost things already picked up, which stay hidden */
+	found: readonly HiddenId[];
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -790,7 +795,80 @@ function drawNpcs(
 	}
 }
 
-/** The store, the scrapyard and the datacenter, each with its own shape */
+/** The colour each shop flies over its stall */
+const GEAR_COLOURS: Record<UpgradeKind, string> = {
+	lens: '#7c5cd8',
+	screwdriver: '#e0a93c',
+	backpack: '#4fa8d8',
+	scanner: '#5fbf5f',
+	light: '#f5c518'
+};
+
+/** A small badge with a hint of what a shop sells */
+function drawGearGlyph(ctx: CanvasRenderingContext2D, gear: UpgradeKind, x: number, y: number) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.fillStyle = GEAR_COLOURS[gear];
+	ctx.beginPath();
+	ctx.arc(0, 0, 12, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#ffffff';
+	if (gear === 'lens') {
+		ctx.beginPath();
+		ctx.arc(-2, -2, 4.5, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.moveTo(2, 2);
+		ctx.lineTo(6, 6);
+		ctx.lineWidth = 3;
+		ctx.stroke();
+	} else if (gear === 'screwdriver') {
+		ctx.fillRect(-2, -7, 4, 8);
+		ctx.strokeRect(-2, -7, 4, 8);
+		ctx.beginPath();
+		ctx.moveTo(-1, 1);
+		ctx.lineTo(1, 1);
+		ctx.lineTo(0.5, 7);
+		ctx.lineTo(-0.5, 7);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	} else if (gear === 'backpack') {
+		rounded(ctx, -4.5, -4, 9, 10, 2.5);
+		ctx.fill();
+		ctx.stroke();
+		rounded(ctx, -2.5, -7.5, 5, 4, 1.5);
+		ctx.fill();
+		ctx.stroke();
+	} else if (gear === 'scanner') {
+		for (let i = 1; i <= 3; i++) {
+			ctx.beginPath();
+			ctx.arc(0, 5, i * 3.5, Math.PI, 0);
+			ctx.stroke();
+		}
+		ctx.beginPath();
+		ctx.arc(0, 5, 1.5, 0, Math.PI * 2);
+		ctx.fill();
+	} else {
+		ctx.beginPath();
+		ctx.arc(0, -2, 4.5, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillRect(-2.5, 2.5, 5, 3);
+		ctx.strokeRect(-2.5, 2.5, 5, 3);
+		ctx.beginPath();
+		ctx.moveTo(-4.5, 8);
+		ctx.lineTo(4.5, 8);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** The stores, the scrapyard and the datacenter, each with its own shape */
 function drawSites(
 	ctx: CanvasRenderingContext2D,
 	timeMs: number,
@@ -807,14 +885,15 @@ function drawSites(
 		ctx.scale(2.6, 2.6);
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 3;
-		if (site.kind === 'shop') {
-			// A kiosk with a striped awning
+		const gear = gearOf(site.kind);
+		if (gear) {
+			// A kiosk with a striped awning in the shop's own colour
 			rounded(ctx, -34, -26, 68, 46, 5);
 			ctx.fillStyle = '#e8d9a8';
 			ctx.fill();
 			ctx.stroke();
 			for (let i = 0; i < 5; i++) {
-				ctx.fillStyle = i % 2 === 0 ? '#e5484d' : '#ffffff';
+				ctx.fillStyle = i % 2 === 0 ? GEAR_COLOURS[gear] : '#ffffff';
 				ctx.fillRect(-34 + i * 13.6, -34, 13.6, 10);
 			}
 			ctx.strokeRect(-34, -34, 68, 10);
@@ -824,6 +903,8 @@ function drawSites(
 			ctx.fillStyle = '#6a5432';
 			ctx.fillRect(8, -8, 18, 28);
 			ctx.strokeRect(8, -8, 18, 28);
+			// What the shop sells hangs over the door
+			drawGearGlyph(ctx, gear, 17, -48);
 		} else if (site.kind === 'scraper') {
 			// A crane over a pile of dead cards
 			ctx.fillStyle = '#9aa3aa';
@@ -877,6 +958,85 @@ function drawSites(
 		ctx.stroke();
 		ctx.fillStyle = INK;
 		ctx.fillText(label, 0, 3);
+		ctx.restore();
+	}
+}
+
+/** The lost things: a glimmer grows as the player comes close, and the thing shows near */
+function drawHidden(
+	ctx: CanvasRenderingContext2D,
+	world: WorldState,
+	timeMs: number,
+	art: GroveArt,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
+	for (const thing of HIDDEN_THINGS) {
+		if (art.found.includes(thing.id)) continue;
+		const distance = Math.hypot(thing.x - world.player.x, thing.y - world.player.y);
+		if (distance > HIDDEN_GLIMMER || !onScreen(thing.x, thing.y, 40, cam, view)) continue;
+		const near = 1 - Math.max(0, distance - HIDDEN_REACH) / (HIDDEN_GLIMMER - HIDDEN_REACH);
+		const pulse = 0.65 + Math.sin(timeMs / 220) * 0.2;
+		ctx.save();
+		ctx.translate(thing.x, thing.y);
+		// The glimmer first, then the thing itself once it is near
+		ctx.globalAlpha = Math.max(0.12, near * pulse);
+		const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
+		glow.addColorStop(0, thing.tint);
+		glow.addColorStop(1, 'rgba(255,255,255,0)');
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(0, 0, 28, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.globalAlpha = Math.max(0.55, near);
+		ctx.fillStyle = '#fffdf5';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		if (thing.id === 'drawing') {
+			rounded(ctx, -12, -9, 24, 18, 2);
+			ctx.fill();
+			ctx.stroke();
+			ctx.strokeStyle = '#e07090';
+			ctx.beginPath();
+			ctx.arc(-5, -3, 2.5, 0, Math.PI * 2);
+			ctx.moveTo(-10, 6);
+			ctx.lineTo(-5, 1);
+			ctx.lineTo(0, 6);
+			ctx.moveTo(2, 6);
+			ctx.lineTo(6, 0);
+			ctx.lineTo(10, 6);
+			ctx.stroke();
+		} else if (thing.id === 'card') {
+			rounded(ctx, -12, -7, 24, 14, 2);
+			ctx.fill();
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(-4, 0, 3.5, 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.fillStyle = '#7dd3fc';
+			ctx.fillRect(3, -3, 6, 6);
+		} else if (thing.id === 'letter') {
+			rounded(ctx, -12, -8, 24, 16, 2);
+			ctx.fill();
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.moveTo(-12, -8);
+			ctx.lineTo(0, 2);
+			ctx.lineTo(12, -8);
+			ctx.stroke();
+		} else {
+			// A folded poem, a few lines showing
+			rounded(ctx, -10, -12, 20, 24, 2);
+			ctx.fill();
+			ctx.stroke();
+			ctx.strokeStyle = '#b08040';
+			for (let i = 0; i < 4; i++) {
+				ctx.beginPath();
+				ctx.moveTo(-6, -7 + i * 4.5);
+				ctx.lineTo(i === 3 ? 1 : 6, -7 + i * 4.5);
+				ctx.stroke();
+			}
+		}
 		ctx.restore();
 	}
 }
@@ -1011,6 +1171,7 @@ export function drawGrove(
 	drawPortals(ctx, timeMs, art, cam, view);
 	drawNpcs(ctx, timeMs, art, cam, view);
 	drawJacket(ctx, world, timeMs, art);
+	drawHidden(ctx, world, timeMs, art, cam, view);
 	drawPlayer(ctx, world, timeMs, art);
 	drawFriends(ctx, timeMs, art, cam, view);
 	ctx.restore();

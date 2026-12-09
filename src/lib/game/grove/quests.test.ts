@@ -36,8 +36,11 @@ describe('the quest list', () => {
 		}
 	});
 
-	it('only gates gear behind quests that exist', () => {
-		for (const gate of UPGRADE_GATES) expect(questById(gate.quest)).toBeDefined();
+	it('gates gear behind quests that exist, a career level, or both', () => {
+		for (const gate of UPGRADE_GATES) {
+			expect(gate.quest !== undefined || gate.playerLevel !== undefined).toBe(true);
+			if (gate.quest) expect(questById(gate.quest)).toBeDefined();
+		}
 	});
 });
 
@@ -54,7 +57,7 @@ describe('taking and handing in a quest', () => {
 		expect(turnInQuest(save, 'altman-first')).toBe(true);
 		expect(save.coins).toBe(coins + questById('altman-first').coins);
 		// The next one in the chain is up
-		expect(questOf(save, 'altman')?.id).toBe('altman-scale');
+		expect(questOf(save, 'altman')?.id).toBe('altman-drawing');
 		expect(turnInQuest(save, 'altman-first')).toBe(false);
 	});
 
@@ -123,7 +126,7 @@ describe('gear behind quests', () => {
 	it('keeps the scanner off the shelf until the quest is done', () => {
 		const save = newSave();
 		save.coins = 10_000;
-		expect(upgradeLock(save, 'scanner')).toBe('altman-scale');
+		expect(upgradeLock(save, 'scanner')?.quest).toBe('altman-scale');
 		expect(buyUpgrade(save, 'scanner')).toBe(false);
 		save.quests['altman-scale'] = { progress: 2, done: true };
 		expect(upgradeLock(save, 'scanner')).toBeNull();
@@ -136,7 +139,21 @@ describe('gear behind quests', () => {
 		expect(buyUpgrade(save, 'light')).toBe(true);
 		expect(buyUpgrade(save, 'light')).toBe(true);
 		expect(buyUpgrade(save, 'light')).toBe(false);
-		expect(upgradeLock(save, 'light')).toBe('huang-night');
+		expect(upgradeLock(save, 'light')?.quest).toBe('huang-night');
+	});
+
+	it('opens a gated level with the career level instead of the quest', () => {
+		const save = newSave();
+		save.coins = 10_000;
+		const gate = upgradeLock(save, 'scanner', 1)!;
+		expect(gate.quest).toBe('altman-scale');
+		expect(upgradeLock(save, 'scanner', gate.playerLevel!)).toBeNull();
+		expect(buyUpgrade(save, 'scanner', gate.playerLevel!)).toBe(true);
+		// Another gate waits for its own level, and opens with the career level too
+		expect(buyUpgrade(save, 'light')).toBe(true);
+		expect(buyUpgrade(save, 'light')).toBe(true);
+		expect(upgradeLock(save, 'light', gate.playerLevel!)?.quest).toBe('huang-night');
+		expect(upgradeLock(save, 'light', 10)).toBeNull();
 	});
 });
 
