@@ -148,7 +148,11 @@ export function stepTug(state: TugState, dtMs: number): StepResult {
 			events.push({ type: 'beat' });
 			if (surging) {
 				surgeBeats -= 1;
-				if (surgeBeats <= 0) surging = false;
+				if (surgeBeats <= 0) {
+					// The surge is over: the quiet stretch before the next one starts again
+					surging = false;
+					surgeBeats = SURGE_EVERY;
+				}
 			} else {
 				surgeBeats -= 1;
 				if (surgeBeats <= 0) {

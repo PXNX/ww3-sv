@@ -6,6 +6,8 @@ import {
 	LINE_LIMIT,
 	PERFECT_MS,
 	ROUND_BONUS,
+	SURGE_BEATS,
+	SURGE_EVERY,
 	createTug,
 	enemyForce,
 	gradeOf,
@@ -125,6 +127,20 @@ describe('stepTug', () => {
 		const quiet = enemyForce({ ...state, surging: false });
 		const surging = enemyForce({ ...state, surging: true });
 		expect(surging).toBeGreaterThan(quiet);
+	});
+
+	it('leaves a quiet stretch of SURGE_EVERY beats between surges', () => {
+		let state = createTug();
+		const surgeAt: number[] = [];
+		let guard = 0;
+		while (surgeAt.length < 2 && guard++ < 20_000) {
+			// Keep the line in the middle so the run does not end while counting beats
+			const result = stepTug({ ...state, line: 0, velocity: 0 }, 16);
+			state = result.state;
+			if (result.events.some((event) => event.type === 'surge')) surgeAt.push(state.beats);
+		}
+		expect(surgeAt).toHaveLength(2);
+		expect(surgeAt[1] - surgeAt[0]).toBe(SURGE_BEATS + SURGE_EVERY);
 	});
 
 	it('ends the run when the enemy wins the line', () => {
