@@ -9,7 +9,7 @@
  * Everything here is pure: functions take a state and return a new one, and all randomness comes
  * from a seeded Random so a run is reproducible in tests.
  */
-import { pickOne, pickWeighted, randomInt, type Random } from '#lib/game/random.js';
+import { pickWeighted, randomInt, type Random } from '#lib/game/random.js';
 
 /** The arena is SIZE by SIZE tiles; x is the column, y the row (0 at the top) */
 export const SIZE = 9;
@@ -107,7 +107,7 @@ export type FoundryEvent =
 	| { kind: 'build'; building: BuildingKind }
 	| { kind: 'crate' }
 	| { kind: 'shot'; from: Point; to: Point }
-	| { kind: 'kill' }
+	| { kind: 'kill'; x: number; y: number }
 	| { kind: 'wall-hit' }
 	| { kind: 'wall-broken' }
 	| { kind: 'agi'; level: number }
@@ -275,8 +275,15 @@ export function canBuild(state: FoundryState, kind: BuildKind, tile: Point): boo
 	if (state.status !== 'playing') return false;
 	if (!inBounds(tile) || insideLab(tile)) return false;
 	if (buildingAt(state, tile) || crateAt(state, tile)) return false;
-	const player = tileOf(state.player);
-	if (player.x === tile.x && player.y === tile.y) return false;
+	// Not on any tile the player's body overlaps, or a wall would trap them where they stand
+	const { x, y } = state.player;
+	if (
+		x + PLAYER_RADIUS > tile.x &&
+		x - PLAYER_RADIUS < tile.x + 1 &&
+		y + PLAYER_RADIUS > tile.y &&
+		y - PLAYER_RADIUS < tile.y + 1
+	)
+		return false;
 	return state.gpu >= COSTS[kind];
 }
 
@@ -290,7 +297,8 @@ export function build(state: FoundryState, kind: BuildKind, tile: Point): Foundr
 		gpu: state.gpu - COSTS[kind],
 		buildings: [...state.buildings, building],
 		nextId: state.nextId + 1,
-		events: [...state.events, { kind: 'build', building: kind }]
+		// Only this action's event, like attack(): the store replays these for sounds
+		events: [{ kind: 'build', building: kind }]
 	};
 }
 
@@ -338,17 +346,28 @@ export function attack(state: FoundryState): FoundryState {
 	if (!target)
 		return { ...state, player: { ...state.player, swingMs: 120 }, events: [{ kind: 'miss' }] };
 	const hit = { ...target, hp: target.hp - MELEE_DAMAGE };
-	const enemies =
-		hit.hp > 0
-			? state.enemies.map((enemy) => (enemy.id === hit.id ? hit : enemy))
-			: state.enemies.filter((enemy) => enemy.id !== hit.id);
+	const swingEvent: FoundryEvent = { kind: 'swing', x: target.x, y: target.y };
+	const player = { ...state.player, swingMs: MELEE_COOLDOWN_MS };
+	if (hit.hp > 0) {
+		return {
+			...state,
+			enemies: state.enemies.map((enemy) => (enemy.id === hit.id ? hit : enemy)),
+			player,
+			events: [swingEvent]
+		};
+	}
+	// A kill by hand pays like a turret kill, the Regulator's bounty included
+	const boss = hit.kind === 'regulator';
+	const events: FoundryEvent[] = [swingEvent, { kind: 'kill', x: hit.x, y: hit.y }];
+	if (boss) events.push({ kind: 'boss-down' });
 	return {
 		...state,
-		enemies,
-		kills: hit.hp > 0 ? state.kills : state.kills + 1,
-		score: hit.hp > 0 ? state.score : state.score + 20,
-		player: { ...state.player, swingMs: MELEE_COOLDOWN_MS },
-		events: [{ kind: 'swing', x: target.x, y: target.y }]
+		enemies: state.enemies.filter((enemy) => enemy.id !== hit.id),
+		kills: state.kills + 1,
+		score: state.score + 20 + (boss ? BOSS_SCORE : 0),
+		gpu: state.gpu + (boss ? BOSS_GPU : 0),
+		player,
+		events
 	};
 }
 
@@ -480,7 +499,7 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 
 	// --- enemies march on the lab, chewing through whatever blocks the way ---
 	const labCenter = { x: (LAB.x0 + LAB.x1 + 1) / 2, y: (LAB.y0 + LAB.y1 + 1) / 2 };
-	const reached: number[] = [];
+	const reached: Enemy[] = [];
 	for (const enemy of s.enemies) {
 		const dx = labCenter.x - enemy.x;
 		const dy = labCenter.y - enemy.y;
@@ -506,18 +525,18 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 			enemy.x = next.x;
 			enemy.y = next.y;
 		}
-		if (insideLab(enemy)) reached.push(enemy.id);
+		if (insideLab(enemy)) reached.push(enemy);
 	}
-	for (const id of reached) {
-		s.enemies = s.enemies.filter((enemy) => enemy.id !== id);
-		const breach = s.enemies.find((enemy) => reached.includes(enemy.id));
-		s.integrity = Math.max(
-			0,
-			s.integrity - Math.round(ENEMY_LAB_DAMAGE * (breach ? ENEMY_KINDS[breach.kind].attack : 1))
-		);
-		s.gpu = Math.max(0, s.gpu - ENEMY_GPU_STEAL);
-		s.player.hurtMs = 500;
-		s.events.push({ kind: 'hurt', amount: ENEMY_LAB_DAMAGE });
+	if (reached.length > 0) {
+		s.enemies = s.enemies.filter((enemy) => !reached.includes(enemy));
+		for (const breach of reached) {
+			// Each intruder hits as hard as its kind: a brute or the Regulator costs more
+			const damage = Math.round(ENEMY_LAB_DAMAGE * ENEMY_KINDS[breach.kind].attack);
+			s.integrity = Math.max(0, s.integrity - damage);
+			s.gpu = Math.max(0, s.gpu - ENEMY_GPU_STEAL);
+			s.player.hurtMs = 500;
+			s.events.push({ kind: 'hurt', amount: damage });
+		}
 	}
 
 	// --- turrets shoot the nearest saboteur in range ---
@@ -529,6 +548,8 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		let target: Enemy | null = null;
 		let best = TURRET_RANGE;
 		for (const enemy of s.enemies) {
+			// Skip the ones another turret already finished this tick
+			if (enemy.hp <= 0) continue;
 			const distance = Math.hypot(enemy.x - (turret.x + 0.5), enemy.y - (turret.y + 0.5));
 			if (distance <= best) {
 				best = distance;
@@ -546,11 +567,15 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		if (target.hp <= 0) killed.add(target.id);
 	}
 	if (killed.size > 0) {
-		const bossDown = s.enemies.some((enemy) => killed.has(enemy.id) && enemy.kind === 'regulator');
+		let bossDown = false;
+		for (const enemy of s.enemies) {
+			if (!killed.has(enemy.id)) continue;
+			if (enemy.kind === 'regulator') bossDown = true;
+			s.events.push({ kind: 'kill', x: enemy.x, y: enemy.y });
+		}
 		s.enemies = s.enemies.filter((enemy) => !killed.has(enemy.id));
 		s.kills += killed.size;
 		s.score += killed.size * 20;
-		s.events.push({ kind: 'kill' });
 		if (bossDown) {
 			s.gpu += BOSS_GPU;
 			s.score += BOSS_SCORE;
@@ -563,14 +588,4 @@ export function tick(state: FoundryState, dtMs: number, random: Random): Foundry
 		s.status = 'over';
 	}
 	return s;
-}
-
-/** A compact description for the HUD, for example "3 (max 5)" */
-export function owned(state: FoundryState, kind: BuildingKind): number {
-	return state.buildings.filter((building) => building.kind === kind).length;
-}
-
-export function crateNear(state: FoundryState, random: Random): Point | null {
-	const crate = state.crates.length > 0 ? pickOne(random, state.crates) : null;
-	return crate ? { x: crate.x, y: crate.y } : null;
 }

@@ -3,6 +3,8 @@ import { createRandom } from '#lib/game/random.js';
 import {
 	BOSS_GPU,
 	DATACENTER_COMPUTE,
+	ENEMY_KINDS,
+	ENEMY_LAB_DAMAGE,
 	MELEE_COOLDOWN_MS,
 	MELEE_DAMAGE,
 	agiCost,
@@ -109,6 +111,16 @@ describe('agi foundry', () => {
 		expect(build(broke, 'datacenter', { x: 2, y: 0 })).toBe(broke);
 	});
 
+	it('never builds on a tile the player overlaps, so a wall cannot trap them', () => {
+		// The player stands in tile (4, 4) but reaches into tile (5, 4)
+		const state = quiet({
+			gpu: 20,
+			player: { x: 4.85, y: 4.5, carrying: 0, hurtMs: 0, swingMs: 0 }
+		});
+		expect(canBuild(state, 'wall', { x: 5, y: 4 })).toBe(false);
+		expect(canBuild(state, 'wall', { x: 6, y: 4 })).toBe(true);
+	});
+
 	it('datacenters make compute, and training turns it into AGI levels', () => {
 		let state = quiet({
 			buildings: [{ id: 1, kind: 'datacenter', x: 0, y: 0, hp: 40, cooldownMs: 0 }],
@@ -183,6 +195,22 @@ describe('agi foundry', () => {
 		);
 		expect(over.status).toBe('over');
 		expect(over.integrity).toBe(0);
+	});
+
+	it('a breaching brute hits the lab harder than a saboteur', () => {
+		const breach = (kind: 'saboteur' | 'brute') =>
+			tick(
+				quiet({
+					integrity: 100,
+					enemies: [{ id: 2, kind, x: 4.5, y: 8, hp: 100, maxHp: 100, attacking: null }]
+				}),
+				16,
+				r()
+			);
+		expect(breach('saboteur').integrity).toBe(100 - ENEMY_LAB_DAMAGE);
+		expect(breach('brute').integrity).toBe(
+			100 - Math.round(ENEMY_LAB_DAMAGE * ENEMY_KINDS.brute.attack)
+		);
 	});
 
 	it('sends a growing wave after the opening break', () => {
@@ -269,6 +297,27 @@ describe('the Regulator boss', () => {
 		const next = tick(state, 100, r());
 		expect(next.enemies).toHaveLength(0);
 		expect(next.gpu).toBe(gpu + BOSS_GPU);
+		expect(next.events.some((event) => event.kind === 'boss-down')).toBe(true);
+	});
+
+	it('pays the same bounty when the player finishes it by hand', () => {
+		const boss = {
+			id: 2,
+			kind: 'regulator' as const,
+			x: 5,
+			y: 4.5,
+			hp: 1,
+			maxHp: 1,
+			attacking: null
+		};
+		const state = quiet({
+			gpu: 3,
+			player: { x: 4.5, y: 4.5, carrying: 0, hurtMs: 0, swingMs: 0 },
+			enemies: [boss]
+		});
+		const next = attack(state);
+		expect(next.enemies).toHaveLength(0);
+		expect(next.gpu).toBe(3 + BOSS_GPU);
 		expect(next.events.some((event) => event.kind === 'boss-down')).toBe(true);
 	});
 });
