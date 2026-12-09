@@ -8,6 +8,14 @@ import {
 	SHARED_WEATHER_MS,
 	TERRAIN,
 	MIDNIGHT_SHARE,
+	NPC_SPOTS,
+	PORTALS,
+	SITES,
+	SITE_REACH,
+	nearNpc,
+	nearPortal,
+	portalOf,
+	teleport,
 	NOON_SHARE,
 	PLAYER_SPEED,
 	REGION_AREAS,
@@ -271,5 +279,55 @@ describe('the shared sky', () => {
 		const again = stepWorld(world, 16, random(), ZERO_UPGRADES, { room: 'ROOM1', nowMs: t + 500 });
 		expect(again).not.toContain('jacket-claimed');
 		expect(world.jacket).toBeNull();
+	});
+});
+
+describe('portals and techbros', () => {
+	const spots = [
+		...PORTALS.map((portal) => ({ what: `portal ${portal.region}`, ...portal })),
+		...NPC_SPOTS.map((spot) => ({ what: `npc ${spot.npc.id}`, x: spot.x, y: spot.y })),
+		...SITES.map((site) => ({ what: site.kind, x: site.x, y: site.y }))
+	];
+
+	it('puts one portal in every town, on dry land inside it', () => {
+		expect(PORTALS).toHaveLength(REGION_AREAS.length);
+		for (const portal of PORTALS) {
+			expect(regionAt(portal.x, portal.y)).toBe(portal.region);
+			expect(inLake(portal.x, portal.y)).toBe(false);
+		}
+	});
+
+	it('stands every techbro on dry land in their own town', () => {
+		for (const spot of NPC_SPOTS) {
+			expect(regionAt(spot.x, spot.y)).toBe(spot.npc.region);
+			expect(inLake(spot.x, spot.y)).toBe(false);
+		}
+	});
+
+	it('keeps every place far enough apart that only one is in reach at a time', () => {
+		for (const [i, a] of spots.entries()) {
+			for (const b of spots.slice(i + 1)) {
+				expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.what} / ${b.what}`).toBeGreaterThan(
+					SITE_REACH * 2
+				);
+			}
+		}
+	});
+
+	it('finds the portal and the techbro in reach', () => {
+		const portal = PORTALS[2]!;
+		expect(nearPortal(portal.x + 10, portal.y)).toBe(portal);
+		expect(nearPortal(portal.x + 200, portal.y)).toBeNull();
+		const spot = NPC_SPOTS[0]!;
+		expect(nearNpc(spot.x, spot.y + 20)).toBe(spot);
+	});
+
+	it('steps out next to the destination portal, still in reach of it', () => {
+		const world = createWorld(random());
+		teleport(world, 'groom');
+		const portal = portalOf('groom');
+		expect(nearPortal(world.player.x, world.player.y)).toBe(portal);
+		expect(regionAt(world.player.x, world.player.y)).toBe('groom');
+		expect(inLake(world.player.x, world.player.y)).toBe(false);
 	});
 });

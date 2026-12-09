@@ -5,7 +5,10 @@
  * weather layer works in screen space.
  */
 import { RARITY_SPECS, cardById, mutationById, regionById, type RegionId } from './cards.js';
+import type { NpcId } from './quests.js';
 import {
+	NPC_SPOTS,
+	PORTALS,
 	REGION_AREAS,
 	SITES,
 	TERRAIN,
@@ -49,6 +52,12 @@ export interface GroveArt {
 	friends: readonly GroveFriendMarker[];
 	/** How far the player's lamp reaches, so the dark matches what can be found */
 	lightRadius: number;
+	/** Whether a town's portal is open to travel to */
+	portalOpen: (region: RegionId) => boolean;
+	/** A techbro's portrait once loaded, their name, and what hangs over their head */
+	npcImage: (id: NpcId) => CanvasImageSource | null;
+	npcName: (id: NpcId) => string;
+	npcMark: (id: NpcId) => 'offer' | 'ready' | null;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -637,6 +646,130 @@ function drawFriendTags(
 	ctx.restore();
 }
 
+/** The portals: a swirling ring, lit once the town is open and grey until then */
+function drawPortals(
+	ctx: CanvasRenderingContext2D,
+	timeMs: number,
+	art: GroveArt,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
+	for (const portal of PORTALS) {
+		if (!onScreen(portal.x, portal.y, 70, cam, view)) continue;
+		const open = art.portalOpen(portal.region);
+		const { x, y } = portal;
+		ctx.save();
+		// The stone base
+		ctx.fillStyle = 'rgba(0,0,0,0.16)';
+		ctx.beginPath();
+		ctx.ellipse(x, y + 30, 40, 11, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = '#9a9488';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2.5;
+		ctx.beginPath();
+		ctx.ellipse(x, y + 26, 34, 9, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+		// The ring and the swirl inside it
+		ctx.beginPath();
+		ctx.ellipse(x, y - 4, 26, 32, 0, 0, Math.PI * 2);
+		ctx.fillStyle = open ? '#3b2b6e' : '#6b6b6b';
+		ctx.fill();
+		if (open) {
+			ctx.save();
+			ctx.clip();
+			ctx.strokeStyle = '#7ee0d0';
+			ctx.lineWidth = 3;
+			for (let i = 0; i < 3; i++) {
+				const spin = timeMs / 600 + (i * Math.PI * 2) / 3;
+				ctx.beginPath();
+				ctx.ellipse(x, y - 4, 8 + i * 6, 12 + i * 6, 0, spin, spin + Math.PI * 1.1);
+				ctx.stroke();
+			}
+			ctx.restore();
+		}
+		ctx.beginPath();
+		ctx.ellipse(x, y - 4, 26, 32, 0, 0, Math.PI * 2);
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 3;
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.ellipse(x, y - 4, 21, 27, 0, 0, Math.PI * 2);
+		ctx.strokeStyle = open ? '#c9a3ff' : '#9a9a9a';
+		ctx.lineWidth = 2;
+		ctx.stroke();
+		ctx.restore();
+	}
+}
+
+/** The techbros, each a portrait on a little stand, with a mark when they have work */
+function drawNpcs(
+	ctx: CanvasRenderingContext2D,
+	timeMs: number,
+	art: GroveArt,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
+	for (const spot of NPC_SPOTS) {
+		if (!onScreen(spot.x, spot.y, 70, cam, view)) continue;
+		const { x, y } = spot;
+		const id = spot.npc.id;
+		ctx.save();
+		ctx.fillStyle = 'rgba(0,0,0,0.18)';
+		ctx.beginPath();
+		ctx.ellipse(x, y + 24, 22, 7, 0, 0, Math.PI * 2);
+		ctx.fill();
+		// The body: a hoodie, the uniform of the trade
+		ctx.fillStyle = '#4a4f5a';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2.5;
+		rounded(ctx, x - 15, y - 2, 30, 26, 9);
+		ctx.fill();
+		ctx.stroke();
+		// The head: the portrait in a ring
+		const r = 19;
+		const hy = y - 20;
+		ctx.beginPath();
+		ctx.arc(x, hy, r, 0, Math.PI * 2);
+		ctx.fillStyle = '#f2ead8';
+		ctx.fill();
+		const image = art.npcImage(id);
+		if (image) {
+			ctx.save();
+			ctx.clip();
+			ctx.drawImage(image, x - r, hy - r, r * 2, r * 2);
+			ctx.restore();
+		}
+		ctx.beginPath();
+		ctx.arc(x, hy, r, 0, Math.PI * 2);
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2.5;
+		ctx.stroke();
+		// The mark: ! for a job to give, ? for one to hand in
+		const mark = art.npcMark(id);
+		if (mark) {
+			const bob = Math.sin(timeMs / 260) * 3;
+			const my = hy - r - 16 + bob;
+			ctx.beginPath();
+			ctx.arc(x, my, 11, 0, Math.PI * 2);
+			ctx.fillStyle = mark === 'offer' ? '#f5c518' : '#5fbf5f';
+			ctx.fill();
+			ctx.stroke();
+			ctx.fillStyle = INK;
+			ctx.font = `800 15px ${DISPLAY_FONT}`;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(mark === 'offer' ? '!' : '?', x, my + 1);
+		}
+		ctx.font = `700 11px ${DISPLAY_FONT}`;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		drawTag(ctx, art.npcName(id), x, y + 38);
+		ctx.restore();
+	}
+}
+
 /** The store, the scrapyard and the datacenter, each with its own shape */
 function drawSites(
 	ctx: CanvasRenderingContext2D,
@@ -837,6 +970,8 @@ export function drawGrove(
 		drawSpawn(ctx, spawn, timeMs, lit ? 1 : 0.12);
 	}
 	drawSites(ctx, timeMs, art, cam, view);
+	drawPortals(ctx, timeMs, art, cam, view);
+	drawNpcs(ctx, timeMs, art, cam, view);
 	drawJacket(ctx, world, timeMs, art);
 	drawPlayer(ctx, world, timeMs, art);
 	drawFriends(ctx, timeMs, art, cam, view);

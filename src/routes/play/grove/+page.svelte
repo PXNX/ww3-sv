@@ -23,7 +23,24 @@
 		type Weather
 	} from '#lib/game/grove/cards.js';
 	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
-	import { regionAt, type SiteKind } from '#lib/game/grove/world.js';
+	import { PORTALS, regionAt, type SiteKind } from '#lib/game/grove/world.js';
+	import {
+		NPCS,
+		QUESTS,
+		UPGRADE_GATES,
+		isActive,
+		isReady,
+		npcById,
+		npcMark,
+		questById,
+		questOf,
+		questProgress,
+		questTarget,
+		upgradeLock,
+		type NpcId,
+		type Quest,
+		type QuestId
+	} from '#lib/game/grove/quests.js';
 	import {
 		carryCap,
 		lightRadius,
@@ -45,6 +62,8 @@
 	import IconSunset from '~icons/lucide/sunset';
 	import IconUsers from '~icons/lucide/users';
 	import IconX from '~icons/lucide/x';
+	import IconScroll from '~icons/lucide/scroll-text';
+	import IconLock from '~icons/lucide/lock';
 
 	const game = new GroveGame();
 	const avatarState = avatar();
@@ -55,8 +74,14 @@
 	let jacket: HTMLImageElement | null = null;
 	let view = { width: 0, height: 0 };
 	let showIndex = $state(false);
-	/** The site panel open: the store, the scrapyard, the datacenter or the shared world */
-	let panel = $state<SiteKind | 'friends' | null>(null);
+	/**
+	 * The panel open: a site (store, scrapyard, datacenter), the shared world, the portal network,
+	 * a techbro's talk or the quest log
+	 */
+	let panel = $state<SiteKind | 'friends' | 'portal' | 'npc' | 'quests' | null>(null);
+	/** The techbro being talked to, and the errands that talk just settled */
+	let talkingTo = $state<NpcId | null>(null);
+	let delivered = $state(false);
 	/** The room code being typed, and what the last join said */
 	let roomCode = $state('');
 	let joining = $state(false);
@@ -64,8 +89,7 @@
 	/** The coins of the last sale, shown in the scrapyard and datacenter */
 	let lastSale = $state<number | null>(null);
 	/** The region the player just walked into, shown as a banner for a moment */
-	let regionBanner = $state<string | null>(null);
-	let regionHere: RegionId | null = null;
+	let regionBanner = $state<{ name: string; opened: boolean } | null>(null);
 	let bannerTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const look = $derived(avatarState.shown);
@@ -112,6 +136,99 @@
 			orinoco: m.grove_region_orinoco_desc,
 			groom: m.grove_region_groom_desc
 		})[region]();
+
+	// --- The techbros and their quests ------------------------------------------------------------
+
+	const NPC_NAME: Record<NpcId, () => string> = {
+		altman: m.leader_altman_name,
+		huang: m.leader_huang_name,
+		alice: m.firewall_alice_name,
+		amodei: m.leader_amodei_name,
+		zuckerberg: m.leader_zuckerberg_name,
+		musk: m.leader_musk_name
+	};
+	const npcName = (id: NpcId) => NPC_NAME[id]();
+	const NPC_HELLO: Record<NpcId, () => string> = {
+		altman: m.grove_npc_altman_hello,
+		huang: m.grove_npc_huang_hello,
+		alice: m.grove_npc_alice_hello,
+		amodei: m.grove_npc_amodei_hello,
+		zuckerberg: m.grove_npc_zuckerberg_hello,
+		musk: m.grove_npc_musk_hello
+	};
+	const QUEST_TEXT: Record<QuestId, { title: () => string; ask: () => string }> = {
+		'altman-first': {
+			title: m.grove_quest_altman_first_title,
+			ask: m.grove_quest_altman_first_ask
+		},
+		'altman-scale': {
+			title: m.grove_quest_altman_scale_title,
+			ask: m.grove_quest_altman_scale_ask
+		},
+		'huang-night': { title: m.grove_quest_huang_night_title, ask: m.grove_quest_huang_night_ask },
+		'huang-perfect': {
+			title: m.grove_quest_huang_perfect_title,
+			ask: m.grove_quest_huang_perfect_ask
+		},
+		'alice-errand': {
+			title: m.grove_quest_alice_errand_title,
+			ask: m.grove_quest_alice_errand_ask
+		},
+		'alice-mutant': {
+			title: m.grove_quest_alice_mutant_title,
+			ask: m.grove_quest_alice_mutant_ask
+		},
+		'amodei-safety': {
+			title: m.grove_quest_amodei_safety_title,
+			ask: m.grove_quest_amodei_safety_ask
+		},
+		'zuck-tour': { title: m.grove_quest_zuck_tour_title, ask: m.grove_quest_zuck_tour_ask },
+		'musk-rare': { title: m.grove_quest_musk_rare_title, ask: m.grove_quest_musk_rare_ask },
+		'altman-agi': { title: m.grove_quest_altman_agi_title, ask: m.grove_quest_altman_agi_ask }
+	};
+	const questTitle = (id: QuestId) => QUEST_TEXT[id].title();
+	/** The gear a quest opens in the shop, if any */
+	const questUnlocks = (id: QuestId) => {
+		const gate = UPGRADE_GATES.find((entry) => entry.quest === id);
+		return gate ? UPGRADES.find((upgrade) => upgrade.kind === gate.kind)!.name() : null;
+	};
+	/** Quests taken and not handed in yet, the ones ready to hand in first */
+	const runningQuests = $derived(
+		QUESTS.filter((quest) => isActive(save, quest.id)).sort(
+			(a, b) => Number(isReady(save, b)) - Number(isReady(save, a))
+		)
+	);
+	const readyCount = $derived(runningQuests.filter((quest) => isReady(save, quest)).length);
+	/** Each techbro's portrait, drawn on the map once loaded */
+	const portraits = new Map<NpcId, HTMLImageElement>();
+
+	function talkTo(id: NpcId) {
+		talkingTo = id;
+		delivered = game.talk(id).length > 0;
+		openPanel('npc');
+	}
+
+	/** Opens whatever is in reach: a site, a techbro, a portal, or the harvest of a card */
+	function useNearby() {
+		if (harvest || game.found) return;
+		if (game.site) openPanel(game.site.kind);
+		else if (game.npc) talkTo(game.npc.npc.id);
+		else if (game.portal) openPanel('portal');
+		else game.harvestNearby();
+	}
+
+	function travel(region: RegionId) {
+		if (game.travel(region)) panel = null;
+	}
+
+	// The banner of a town walked into, and the news when that opened its portal
+	$effect(() => {
+		const entered = game.entered;
+		if (!entered) return;
+		regionBanner = { name: regionName(entered.region), opened: entered.opened };
+		clearTimeout(bannerTimer);
+		bannerTimer = setTimeout(() => (regionBanner = null), entered.opened ? 3200 : 2200);
+	});
 
 	const GRADE_LABEL: Record<Grade, () => string> = {
 		rough: m.grove_grade_rough,
@@ -184,7 +301,14 @@
 		},
 		get lightRadius() {
 			return lightRadius(save.upgrades);
-		}
+		},
+		portalOpen: (region) => save.visited.includes(region),
+		npcImage: (id) => {
+			const image = portraits.get(id);
+			return image?.complete && image.naturalWidth > 0 ? image : null;
+		},
+		npcName,
+		npcMark: (id) => npcMark(save, id)
 	};
 
 	async function joinRoom(code: string) {
@@ -221,7 +345,7 @@
 		);
 	}
 
-	function openPanel(next: SiteKind | 'friends') {
+	function openPanel(next: NonNullable<typeof panel>) {
 		lastSale = null;
 		panel = next;
 	}
@@ -276,6 +400,11 @@
 		context = canvas?.getContext('2d') ?? null;
 		jacket = new Image();
 		jacket.src = '/assets/cameos/leather-jacket.svg';
+		for (const npc of NPCS) {
+			const image = new Image();
+			image.src = `/assets/cameos/${npc.portrait}`;
+			portraits.set(npc.id, image);
+		}
 		const observer = new ResizeObserver(resize);
 		if (canvas) observer.observe(canvas);
 		resize();
@@ -284,15 +413,6 @@
 			const dt = now - last;
 			last = now;
 			game.step(dt);
-			const here = regionAt(game.world.player.x, game.world.player.y);
-			if (here !== regionHere) {
-				regionHere = here;
-				if (here) {
-					regionBanner = regionName(here);
-					clearTimeout(bannerTimer);
-					bannerTimer = setTimeout(() => (regionBanner = null), 2200);
-				}
-			}
 			draw();
 			frame = requestAnimationFrame(loop);
 		});
@@ -377,7 +497,7 @@
 
 	function onKeyDown(event: KeyboardEvent) {
 		if (event.key === 'e' || event.key === 'E') {
-			if (!showIndex && !panel) game.harvestNearby();
+			if (!showIndex && !panel) useNearby();
 			return;
 		}
 		if (event.key === 'Escape') {
@@ -404,6 +524,44 @@
 
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} />
 
+<!-- A quest: what it asks, who gave it, how far along it is and what it pays -->
+{#snippet questCard(quest: Quest, withGiver = false)}
+	{@const done = questProgress(save, quest)}
+	{@const target = questTarget(quest)}
+	{@const ready = isReady(save, quest)}
+	{@const unlocks = questUnlocks(quest.id)}
+	<div
+		class="flex flex-col gap-1 rounded-lg border-2 border-ink p-2.5 {ready
+			? 'bg-khaki/30'
+			: 'bg-paper'}"
+	>
+		<p class="font-display leading-tight font-bold">{questTitle(quest.id)}</p>
+		<p class="text-xs leading-snug opacity-80">{QUEST_TEXT[quest.id].ask()}</p>
+		{#if withGiver}
+			<p class="text-xs font-bold opacity-60">
+				{ready
+					? m.grove_quest_ready({ name: npcName(quest.giver) })
+					: m.grove_quest_from({
+							name: npcName(quest.giver),
+							town: regionName(npcById(quest.giver).region)
+						})}
+			</p>
+		{/if}
+		{#if isActive(save, quest.id)}
+			<div class="flex items-center gap-2">
+				<div class="h-2 flex-1 overflow-hidden rounded-full border border-ink bg-sand">
+					<div class="h-full bg-khaki" style:width="{(done / target) * 100}%"></div>
+				</div>
+				<span class="text-xs font-bold tabular-nums">{done} / {target}</span>
+			</div>
+		{/if}
+		<p class="text-xs font-bold">
+			{m.grove_quest_reward({ coins: quest.coins })}{#if unlocks}
+				· {m.grove_quest_unlocks({ gear: unlocks })}{/if}
+		</p>
+	</div>
+{/snippet}
+
 <GameShell title={m.mode_grove_name()} score={save.coins} best={save.bestSale || null} wide>
 	{#snippet actions()}
 		<button
@@ -413,6 +571,20 @@
 			onclick={() => (showIndex = true)}
 		>
 			{m.grove_index()}
+		</button>
+		<button
+			type="button"
+			class="btn-chunky relative px-2 py-1 text-sm"
+			aria-label={m.grove_quests()}
+			onclick={() => openPanel('quests')}
+		>
+			<IconScroll class="size-4" aria-hidden="true" />
+			{#if readyCount}
+				<span
+					class="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-khaki text-[10px] leading-none font-bold tabular-nums"
+					>{readyCount}</span
+				>
+			{/if}
 		</button>
 		<button
 			type="button"
@@ -490,7 +662,10 @@
 				<span
 					class="region-banner pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit rounded-lg border-3 border-ink bg-paper/90 px-4 py-1 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
 				>
-					{regionBanner}
+					{regionBanner.name}
+					{#if regionBanner.opened}
+						<span class="block text-center text-xs text-flag-blue">{m.grove_portal_opened()}</span>
+					{/if}
 				</span>
 			{/if}
 			{#if stick}
@@ -525,6 +700,26 @@
 					onclick={() => openPanel(game.site!.kind)}
 				>
 					{m.grove_site_open({ site: siteLabel(game.site.kind) })}
+				</button>
+			{:else if game.npc && !harvest && !game.found}
+				{@const mark = npcMark(save, game.npc.npc.id)}
+				<button
+					type="button"
+					class="btn-chunky w-full px-4 py-2 font-display text-base font-bold {mark
+						? 'harvest-pulse bg-explosion-yellow'
+						: 'bg-paper'}"
+					onclick={() => talkTo(game.npc!.npc.id)}
+				>
+					{m.grove_talk({ name: npcName(game.npc.npc.id) })}
+					{#if mark}<span aria-hidden="true">{mark === 'offer' ? '!' : '?'}</span>{/if}
+				</button>
+			{:else if game.portal && !harvest && !game.found}
+				<button
+					type="button"
+					class="btn-chunky w-full bg-[#3b2b6e] px-4 py-2 font-display text-base font-bold text-paper"
+					onclick={() => openPanel('portal')}
+				>
+					{m.grove_portal_use()}
 				</button>
 			{:else if game.near && nearCard && !harvest && !game.found}
 				{#if save.carry.length >= cap}
@@ -723,7 +918,17 @@
 			>
 				<div class="flex items-center justify-between gap-2">
 					<h2 class="font-display text-xl font-bold">
-						{panel === 'friends' ? m.grove_world_title() : siteLabel(panel)}
+						{panel === 'friends'
+							? m.grove_world_title()
+							: panel === 'portal'
+								? m.grove_portal_title()
+								: panel === 'quests'
+									? m.grove_quests()
+									: panel === 'npc'
+										? talkingTo
+											? npcName(talkingTo)
+											: ''
+										: siteLabel(panel)}
 					</h2>
 					<button
 						type="button"
@@ -761,6 +966,17 @@
 							</div>
 							{#if cost === null}
 								<span class="shrink-0 text-xs font-bold opacity-60">{m.grove_upgrade_max()}</span>
+							{:else if upgradeLock(save, upgrade.kind)}
+								{@const lock = upgradeLock(save, upgrade.kind)!}
+								<span
+									class="flex max-w-32 shrink-0 items-start gap-1 text-right text-xs leading-tight font-bold opacity-70"
+								>
+									<IconLock class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+									{m.grove_upgrade_locked({
+										quest: questTitle(lock),
+										name: npcName(questById(lock).giver)
+									})}
+								</span>
 							{:else}
 								<button
 									type="button"
@@ -772,6 +988,87 @@
 								</button>
 							{/if}
 						</div>
+					{/each}
+				{:else if panel === 'portal'}
+					<p class="text-sm leading-snug opacity-80">{m.grove_portal_body()}</p>
+					<ul class="flex flex-col gap-1.5">
+						{#each PORTALS as portal (portal.region)}
+							{@const open = save.visited.includes(portal.region)}
+							{@const here = game.portal?.region === portal.region}
+							<li>
+								<button
+									type="button"
+									class="btn-chunky flex w-full items-center gap-2 px-3 py-2 text-start text-sm {open &&
+									!here
+										? 'bg-explosion-yellow'
+										: 'bg-sand'}"
+									disabled={!open || here}
+									onclick={() => travel(portal.region)}
+								>
+									{#if !open}<IconLock class="size-4 shrink-0" aria-hidden="true" />{/if}
+									<span class="min-w-0 flex-1 truncate font-bold">{regionName(portal.region)}</span>
+									<span class="shrink-0 text-xs opacity-70">
+										{here ? m.grove_portal_here() : open ? '' : m.grove_portal_locked()}
+									</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{:else if panel === 'npc' && talkingTo}
+					{@const npc = npcById(talkingTo)}
+					{@const quest = questOf(save, talkingTo)}
+					<div class="flex items-start gap-3">
+						<img
+							src="/assets/cameos/{npc.portrait}"
+							alt=""
+							class="size-16 shrink-0 rounded-full border-3 border-ink bg-paper object-cover"
+						/>
+						<p
+							class="relative rounded-xl border-2 border-ink bg-paper px-3 py-2 text-sm leading-snug"
+						>
+							{#if delivered}
+								{m.grove_npc_delivered()}
+							{:else if quest && isReady(save, quest)}
+								{m.grove_npc_thanks()}
+							{:else if quest}
+								{NPC_HELLO[talkingTo]()}
+							{:else if QUESTS.some((entry) => entry.giver === talkingTo && !save.quests[entry.id]?.done)}
+								{m.grove_npc_later()}
+							{:else}
+								{m.grove_npc_done()}
+							{/if}
+						</p>
+					</div>
+					{#if quest}
+						{@render questCard(quest)}
+						{#if !isActive(save, quest.id)}
+							<button
+								type="button"
+								class="btn-chunky bg-explosion-yellow px-4 py-2 font-display font-bold"
+								onclick={() => game.accept(quest.id)}
+							>
+								{m.grove_quest_accept()}
+							</button>
+						{:else if isReady(save, quest)}
+							<button
+								type="button"
+								class="btn-chunky harvest-pulse bg-khaki px-4 py-2 font-display font-bold"
+								onclick={() => game.turnIn(quest.id)}
+							>
+								{m.grove_quest_turn_in({ coins: quest.coins })}
+							</button>
+						{/if}
+					{/if}
+				{:else if panel === 'quests'}
+					{#if runningQuests.length === 0}
+						<p
+							class="rounded-lg border-2 border-dashed border-ink/40 p-3 text-center text-sm opacity-70"
+						>
+							{m.grove_quests_empty()}
+						</p>
+					{/if}
+					{#each runningQuests as quest (quest.id)}
+						{@render questCard(quest, true)}
 					{/each}
 				{:else if panel === 'friends'}
 					{#if !account.inTelegram}
