@@ -3,7 +3,7 @@
  * the random comes from the caller, and everything that happened is returned as events for the
  * store to turn into sounds and effects.
  */
-import type { Random } from '#lib/game/random.js';
+import { createRandom, type Random } from '#lib/game/random.js';
 import {
 	COIN_SCORE,
 	DRONE_CONTACT_GAP,
@@ -155,7 +155,7 @@ export function stepGame(state: RunState, random: Random, dtMs: number): RunEven
 	extendField(state.field, state.generator, random, state.distance + GENERATE_AHEAD);
 	pruneField(state.field, state.distance - KEEP_BEHIND);
 
-	collideWithObstacles(state, events, random);
+	collideWithObstacles(state, events);
 	collectPickups(state, events);
 	stepDebris(state, dtMs);
 
@@ -193,7 +193,7 @@ export function stepGame(state: RunState, random: Random, dtMs: number): RunEven
 	return events;
 }
 
-function collideWithObstacles(state: RunState, events: RunEvent[], random: Random) {
+function collideWithObstacles(state: RunState, events: RunEvent[]) {
 	const runner = state.runner;
 	for (const row of state.field.rows) {
 		for (const lane of [0, 1, 2] as const) {
@@ -206,7 +206,10 @@ function collideWithObstacles(state: RunState, events: RunEvent[], random: Rando
 			if (clears(kind, state)) continue;
 			if (isBoosted(state.power)) {
 				state.smashes += 1;
-				state.debris.push(...debrisFrom(kind, lane, row.z, random));
+				// The debris is only for show, so it rolls its own dice: drawing from the course's
+				// random would change every row generated after a smash
+				const dice = createRandom((state.smashes * 7919 + lane * 131 + Math.round(row.z)) >>> 0);
+				state.debris.push(...debrisFrom(kind, lane, row.z, dice));
 				events.push({ type: 'smash', kind, lane });
 			} else if (runner.graceMs > 0) {
 				continue;

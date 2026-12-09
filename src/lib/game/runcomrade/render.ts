@@ -433,7 +433,6 @@ function drawEffects(ctx: CanvasRenderingContext2D, effects: readonly Effect[]) 
 	}
 }
 
-/** Draws the whole scene; the caller sets the transform so one unit is one world unit */
 /** The tumbling chunks of obstacles smashed during a boost */
 function drawDebris(ctx: CanvasRenderingContext2D, state: RunState) {
 	for (const piece of state.debris) {
@@ -461,6 +460,7 @@ function drawDebris(ctx: CanvasRenderingContext2D, state: RunState) {
 	}
 }
 
+/** Draws the whole scene; the caller sets the transform so one unit is one world unit */
 export function drawScene(
 	ctx: CanvasRenderingContext2D,
 	state: RunState,
