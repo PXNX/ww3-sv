@@ -16,10 +16,13 @@ import {
 	type RegionId,
 	type Weather
 } from './cards.js';
-import type { Upgrades } from './state.js';
+import { SCREWDRIVER_LUCK, type Upgrades } from './state.js';
 
 export const WORLD_WIDTH = 2400;
 export const WORLD_HEIGHT = 1600;
+/** How close a site has to be to use it */
+export const SITE_REACH = 76;
+
 /** Walking speed, in world units per second */
 export const PLAYER_SPEED = 320;
 export const PLAYER_RADIUS = 20;
@@ -61,6 +64,82 @@ export const REGION_AREAS: readonly RegionArea[] = [
 
 export function areaOf(region: RegionId): RegionArea {
 	return REGION_AREAS.find((area) => area.id === region)!;
+}
+
+export type SiteKind = 'shop' | 'scraper' | 'datacenter';
+
+export interface Site {
+	kind: SiteKind;
+	x: number;
+	y: number;
+	region: RegionId;
+}
+
+/** The places on the map that do something: the store, the scrapyard and the datacenter */
+export const SITES: readonly Site[] = [
+	{ kind: 'shop', x: areaOf('valley').x + 130, y: areaOf('valley').y + 120, region: 'valley' },
+	{ kind: 'scraper', x: areaOf('valley').x - 160, y: areaOf('valley').y + 40, region: 'valley' },
+	{
+		kind: 'datacenter',
+		x: areaOf('dresden').x - 40,
+		y: areaOf('dresden').y + 150,
+		region: 'dresden'
+	}
+];
+
+/** The site close enough to use, or null */
+export function nearSite(x: number, y: number): Site | null {
+	let best: Site | null = null;
+	let bestDistance = SITE_REACH;
+	for (const site of SITES) {
+		const distance = Math.hypot(site.x - x, site.y - y);
+		if (distance <= bestDistance) {
+			best = site;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
+export type TerrainKind = 'lake' | 'forest' | 'cave';
+
+export interface Terrain {
+	kind: TerrainKind;
+	x: number;
+	y: number;
+	radius: number;
+}
+
+/**
+ * The map's natural features in fixed places, so everyone in a room walks the same world:
+ * lakes block the way, forests are thick with growth and caves are dark and rich.
+ */
+export const TERRAIN: readonly Terrain[] = [
+	{ kind: 'lake', x: 760, y: 730, radius: 150 },
+	{ kind: 'lake', x: 1560, y: 1270, radius: 130 },
+	{ kind: 'lake', x: 2050, y: 620, radius: 110 },
+	{ kind: 'forest', x: 640, y: 420, radius: 170 },
+	{ kind: 'forest', x: 1350, y: 610, radius: 160 },
+	{ kind: 'forest', x: 830, y: 1310, radius: 170 },
+	{ kind: 'forest', x: 1760, y: 420, radius: 150 },
+	{ kind: 'forest', x: 2180, y: 900, radius: 160 },
+	{ kind: 'cave', x: 1180, y: 250, radius: 90 },
+	{ kind: 'cave', x: 1420, y: 1460, radius: 90 },
+	{ kind: 'cave', x: 2230, y: 1420, radius: 90 }
+];
+
+/** The feature of this kind a point is in, or null */
+export function terrainAt(x: number, y: number, kind: TerrainKind): Terrain | null {
+	for (const feature of TERRAIN) {
+		if (feature.kind !== kind) continue;
+		if (Math.hypot(x - feature.x, y - feature.y) <= feature.radius) return feature;
+	}
+	return null;
+}
+
+/** Whether a point is in the water, where nobody walks */
+export function inLake(x: number, y: number): boolean {
+	return terrainAt(x, y, 'lake') !== null;
 }
 
 /** The region a point is in, or null between them */
@@ -142,15 +221,20 @@ export function pointInRegion(area: RegionArea, random: Random): { x: number; y:
 	return { x: area.x + Math.cos(angle) * distance, y: area.y + Math.sin(angle) * distance };
 }
 
-function growSpawn(world: WorldState, region: RegionId, random: Random): WorldSpawn {
+function growSpawn(world: WorldState, region: RegionId, random: Random, luck = 0): WorldSpawn {
 	const area = areaOf(region);
-	const point = pointInRegion(area, random);
+	// Cards grow on land: a roll into a lake is tried again
+	let point = pointInRegion(area, random);
+	for (let i = 0; i < 6 && inLake(point.x, point.y); i++) point = pointInRegion(area, random);
 	const phase = phaseOf(world.clockMs);
 	const boost = world.jacket ? JACKET_MUTATION_BOOST : 1;
+	// Thick forest makes mutations, a cave tilts what grows to the rarer kinds
+	const forest = terrainAt(point.x, point.y, 'forest') ? 2 : 1;
+	const cave = terrainAt(point.x, point.y, 'cave');
 	const spawn: WorldSpawn = {
 		id: world.nextId++,
-		card: rollCard(region, world.weather, phase, random),
-		mutation: rollMutation(random, world.weather, phase, 0.1 * boost),
+		card: rollCard(region, world.weather, phase, random, luck + (cave ? 0.12 : 0)),
+		mutation: rollMutation(random, world.weather, phase, 0.1 * boost * forest * (cave ? 1.5 : 1)),
 		region,
 		x: point.x,
 		y: point.y,
@@ -200,6 +284,24 @@ export function movePlayer(world: WorldState, x: number, y: number, dtMs: number
 	const step = (PLAYER_SPEED * Math.min(dtMs, 50)) / 1000;
 	player.x = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x + nx * step));
 	player.y = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.y + ny * step));
+	// The lakes are solid: a step into the water is pushed back to the shore
+	for (const lake of TERRAIN) {
+		if (lake.kind !== 'lake') continue;
+		const dx = player.x - lake.x;
+		const dy = player.y - lake.y;
+		const distance = Math.hypot(dx, dy);
+		const shore = lake.radius + PLAYER_RADIUS * 0.5;
+		if (distance >= shore) continue;
+		if (distance < 0.001) {
+			player.x = lake.x + shore;
+			player.y = lake.y;
+		} else {
+			player.x = lake.x + (dx / distance) * shore;
+			player.y = lake.y + (dy / distance) * shore;
+		}
+	}
+	player.x = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x));
+	player.y = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.y));
 	player.facing = Math.atan2(ny, nx);
 	player.moving = true;
 }
@@ -262,7 +364,12 @@ export function stepWorld(
 				world.spawns.filter((spawn) => spawn.region === area.id).length < areaCap(area.id, upgrades)
 		);
 		if (room.length === 0) continue;
-		growSpawn(world, room[randomInt(random, 0, room.length)]!.id, random);
+		growSpawn(
+			world,
+			room[randomInt(random, 0, room.length)]!.id,
+			random,
+			upgrades.screwdriver * SCREWDRIVER_LUCK
+		);
 	}
 
 	// The jacket drifts in now and then, raises mutation odds while it is here, and buffs a

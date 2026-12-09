@@ -7,7 +7,8 @@ import {
 	ZERO_UPGRADES,
 	beginHarvest,
 	buyUpgrade,
-	collect,
+	carryCap,
+	carryFind,
 	cut,
 	cutAccuracy,
 	gradeOf,
@@ -15,6 +16,9 @@ import {
 	harvestRecord,
 	newSave,
 	parseSave,
+	recordFind,
+	sellAll,
+	sellFind,
 	stepHarvest,
 	upgradeCost,
 	type Harvest
@@ -118,34 +122,73 @@ describe('the cutting minigame', () => {
 		expect(record.coins).toBe(harvestCoins(harvest));
 	});
 
-	it('lets the tweezers widen the zone and the lens slow the marker', () => {
+	it('lets the screwdriver widen the zone and the lens slow the marker', () => {
 		const plain = beginHarvest(spawn, random(), ZERO_UPGRADES);
-		const helped = beginHarvest(spawn, random(), { lens: 3, tweezers: 3, scanner: 0 });
+		const helped = beginHarvest(spawn, random(), {
+			lens: 3,
+			screwdriver: 3,
+			backpack: 0,
+			scanner: 0
+		});
 		expect(helped.speed).toBeLessThan(plain.speed);
 		expect(helped.zone.end - helped.zone.start).toBeGreaterThan(plain.zone.end - plain.zone.start);
 	});
 });
 
 describe('the save', () => {
-	it('banks a harvest: coins, count, best grade and mutation', () => {
+	it('records a find: count, best grade and mutation, but no coins yet', () => {
 		const save = newSave();
-		expect(collect(save, { card: 'voodoo', mutation: 'golden', grade: 'good', coins: 60 })).toBe(
+		expect(recordFind(save, { card: 'voodoo', mutation: 'golden', grade: 'good', coins: 60 })).toBe(
 			true
 		);
-		expect(collect(save, { card: 'voodoo', mutation: null, grade: 'rough', coins: 10 })).toBe(
+		expect(recordFind(save, { card: 'voodoo', mutation: null, grade: 'rough', coins: 10 })).toBe(
 			false
 		);
 		expect(save.collection.voodoo).toEqual({ count: 2, best: 'good' });
-		expect(save.coins).toBe(70);
+		expect(save.coins).toBe(0);
 		expect(save.mutations).toEqual(['golden']);
 		expect(save.harvested).toBe(2);
 	});
 
 	it('keeps the best grade when a worse cut comes later', () => {
 		const save = newSave();
-		collect(save, { card: 'voodoo', mutation: null, grade: 'perfect', coins: 100 });
-		collect(save, { card: 'voodoo', mutation: null, grade: 'rough', coins: 5 });
+		recordFind(save, { card: 'voodoo', mutation: null, grade: 'perfect', coins: 100 });
+		recordFind(save, { card: 'voodoo', mutation: null, grade: 'rough', coins: 5 });
 		expect(save.collection.voodoo?.best).toBe('perfect');
+	});
+
+	it('carries finds up to the backpack and sells them for coins', () => {
+		const save = newSave();
+		for (let i = 0; i < carryCap(save.upgrades); i++) {
+			expect(carryFind(save, { card: 'voodoo', mutation: null, grade: 'good', coins: 20 })).toBe(
+				true
+			);
+		}
+		expect(carryFind(save, { card: 'voodoo', mutation: null, grade: 'good', coins: 20 })).toBe(
+			false
+		);
+		const sold = sellFind(save, 0, 1.5)!;
+		expect(sold.coins).toBe(30);
+		expect(save.coins).toBe(30);
+		expect(save.carry).toHaveLength(carryCap(save.upgrades) - 1);
+		expect(save.bestSale).toBe(30);
+	});
+
+	it('a bigger backpack carries more', () => {
+		const save = newSave();
+		const before = carryCap(save.upgrades);
+		save.upgrades.backpack = 2;
+		expect(carryCap(save.upgrades)).toBe(before + 6);
+	});
+
+	it('sells everything a buyer takes and leaves the rest', () => {
+		const save = newSave();
+		carryFind(save, { card: 'gtx-480', mutation: null, grade: 'good', coins: 10 });
+		carryFind(save, { card: 'h100-export', mutation: null, grade: 'perfect', coins: 100 });
+		const paid = sellAll(save, 1.5, (record) => record.card === 'h100-export');
+		expect(paid).toBe(150);
+		expect(save.carry.map((record) => record.card)).toEqual(['gtx-480']);
+		expect(save.coins).toBe(150);
 	});
 
 	it('buys an upgrade level by level, up to the top', () => {
@@ -164,7 +207,8 @@ describe('the save', () => {
 		const save = newSave();
 		save.coins = 321;
 		save.upgrades.scanner = 2;
-		collect(save, { card: 'h100-export', mutation: 'crystal', grade: 'perfect', coins: 999 });
+		recordFind(save, { card: 'h100-export', mutation: 'crystal', grade: 'perfect', coins: 999 });
+		carryFind(save, { card: 'h100-export', mutation: 'crystal', grade: 'perfect', coins: 999 });
 		const stored = JSON.parse(JSON.stringify(save));
 		stored.collection['not-a-card'] = { count: 4, best: 'perfect' };
 		stored.upgrades.lens = 99;
@@ -176,6 +220,9 @@ describe('the save', () => {
 		expect(parsed.collection['not-a-card']).toBeUndefined();
 		expect(parsed.collection['h100-export']).toEqual({ count: 1, best: 'perfect' });
 		expect(parsed.mutations).toEqual(['crystal']);
+		expect(parsed.carry).toEqual([
+			{ card: 'h100-export', mutation: 'crystal', grade: 'perfect', coins: 999 }
+		]);
 	});
 
 	it('refuses a save from another version or plain garbage', () => {

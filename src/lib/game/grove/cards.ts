@@ -109,16 +109,23 @@ export function rarityBoost(rarity: Rarity, weather: Weather, phase: DayPhase): 
 	return (WEATHER_BOOST[weather]?.[rarity] ?? 1) * (PHASE_BOOST[phase][rarity] ?? 1);
 }
 
-/** Picks a card of the region, weighted by rarity and shifted by weather and light */
+/**
+ * Picks a card of the region, weighted by rarity and shifted by weather and light. `luck` tilts
+ * the odds towards the rarer cards, which is what the screwdriver does.
+ */
 export function rollCard(
 	region: RegionId,
 	weather: Weather,
 	phase: DayPhase,
-	random: Random
+	random: Random,
+	luck = 0
 ): CardId {
 	const pool = cardsOf(region).map((card) => ({
 		card,
-		weight: RARITY_SPECS[card.rarity].weight * rarityBoost(card.rarity, weather, phase)
+		weight:
+			RARITY_SPECS[card.rarity].weight *
+			rarityBoost(card.rarity, weather, phase) *
+			(1 + luck * rarityIndex(card.rarity))
 	}));
 	const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
 	let roll = random() * total;

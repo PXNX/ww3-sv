@@ -6,6 +6,7 @@
  */
 import type { Random } from '../random.js';
 import {
+	CARDS,
 	RARITIES,
 	RARITY_SPECS,
 	cardById,
@@ -15,31 +16,41 @@ import {
 	type MutationId
 } from './cards.js';
 
-/** Plots in a trip before the scanner adds more */
-export const PLOT_BASE = 6;
 /** Highest level of any upgrade */
 export const UPGRADE_MAX = 5;
-/** What the lens and the tweezers do per level */
+/** What each level of the gear does */
 export const LENS_SLOW = 0.08;
-export const TWEEZERS_WIDE = 0.1;
+export const SCREWDRIVER_WIDE = 0.12;
+/** Rarity luck per screwdriver level: rarer cards get this much more weight */
+export const SCREWDRIVER_LUCK = 0.06;
+/** Cards carried before having to sell, and one more per backpack level */
+export const CARRY_BASE = 5;
+export const BACKPACK_SLOTS = 3;
 
 export interface Upgrades {
 	/** Slows the marker */
 	lens: number;
-	/** Widens the sweet spot */
-	tweezers: number;
-	/** More plots per trip */
+	/** Widens the sweet spot and tilts finds to rarer cards */
+	screwdriver: number;
+	/** Room for more carried cards */
+	backpack: number;
+	/** Cards growing at once, and how fast they come back */
 	scanner: number;
 }
 
-export const ZERO_UPGRADES: Upgrades = { lens: 0, tweezers: 0, scanner: 0 };
+export const ZERO_UPGRADES: Upgrades = { lens: 0, screwdriver: 0, backpack: 0, scanner: 0 };
 
 export type UpgradeKind = keyof Upgrades;
+
+/** How many finds can be carried before selling */
+export function carryCap(upgrades: Upgrades): number {
+	return CARRY_BASE + upgrades.backpack * BACKPACK_SLOTS;
+}
 
 /** What the next level of an upgrade costs, or null at the top */
 export function upgradeCost(kind: UpgradeKind, level: number): number | null {
 	if (level >= UPGRADE_MAX) return null;
-	const base = kind === 'scanner' ? 120 : 80;
+	const base = kind === 'backpack' ? 100 : kind === 'scanner' ? 120 : 80;
 	return base * 2 ** level;
 }
 
@@ -100,7 +111,7 @@ export function beginHarvest(
 	const spec = RARITY_SPECS[cardById(spawn.card).rarity];
 	// The jacket's touch steadies the hand: a wider zone and a slower marker
 	const ease = buffed ? 1.5 : 1;
-	const width = Math.min(0.7, spec.zone * (1 + upgrades.tweezers * TWEEZERS_WIDE) * ease);
+	const width = Math.min(0.7, spec.zone * (1 + upgrades.screwdriver * SCREWDRIVER_WIDE) * ease);
 	return {
 		card: spawn.card,
 		mutation: spawn.mutation,
@@ -204,10 +215,11 @@ export interface GroveSave {
 	/** Mutations ever found, for the index */
 	mutations: MutationId[];
 	upgrades: Upgrades;
-	trips: number;
+	/** Finds carried but not sold yet */
+	carry: HarvestRecord[];
 	harvested: number;
-	/** The best single trip, in coins */
-	bestHaul: number;
+	/** Coins from the biggest single sale */
+	bestSale: number;
 }
 
 export function newSave(): GroveSave {
@@ -217,9 +229,9 @@ export function newSave(): GroveSave {
 		collection: {},
 		mutations: [],
 		upgrades: { ...ZERO_UPGRADES },
-		trips: 0,
+		carry: [],
 		harvested: 0,
-		bestHaul: 0
+		bestSale: 0
 	};
 }
 
@@ -232,7 +244,11 @@ export function distinctCards(save: GroveSave): number {
  * Banks a finished harvest into the save: the coins, the collection entry with its best grade,
  * and the mutation index. Returns whether the card is new.
  */
-export function collect(save: GroveSave, record: HarvestRecord): boolean {
+/**
+ * Records a finished harvest in the collection and the mutation index (the coins come when it is
+ * sold). Returns whether the card is new.
+ */
+export function recordFind(save: GroveSave, record: HarvestRecord): boolean {
 	const isNew = !(record.card in save.collection);
 	const entry = save.collection[record.card];
 	save.collection[record.card] = {
@@ -242,9 +258,45 @@ export function collect(save: GroveSave, record: HarvestRecord): boolean {
 	if (record.mutation && !save.mutations.includes(record.mutation)) {
 		save.mutations.push(record.mutation);
 	}
-	save.coins += record.coins;
 	save.harvested += 1;
 	return isNew;
+}
+
+/** Puts a find in the backpack; false when it is full */
+export function carryFind(save: GroveSave, record: HarvestRecord): boolean {
+	if (save.carry.length >= carryCap(save.upgrades)) return false;
+	save.carry.push(record);
+	return true;
+}
+
+/**
+ * Sells one carried find at a multiplier of its value (the datacenter pays more for good cards).
+ * Returns the sold record with what it paid, or null when there is nothing at that slot.
+ */
+export function sellFind(save: GroveSave, index: number, multiplier = 1): HarvestRecord | null {
+	const record = save.carry[index];
+	if (!record) return null;
+	const paid = Math.max(1, Math.round(record.coins * multiplier));
+	save.carry.splice(index, 1);
+	save.coins += paid;
+	save.bestSale = Math.max(save.bestSale, paid);
+	return { ...record, coins: paid };
+}
+
+/** Sells every carried card the buyer takes; returns what it all paid */
+export function sellAll(
+	save: GroveSave,
+	multiplier = 1,
+	takes: (record: HarvestRecord) => boolean = () => true
+): number {
+	let paid = 0;
+	for (let index = save.carry.length - 1; index >= 0; index--) {
+		const record = save.carry[index]!;
+		if (!takes(record)) continue;
+		const sold = sellFind(save, index, multiplier)!;
+		paid += sold.coins;
+	}
+	return paid;
 }
 
 /** Buys the next level of an upgrade; false when it is already at the top or too dear */
@@ -267,15 +319,14 @@ export function parseSave(value: unknown): GroveSave | null {
 	if (raw.v !== 1) return null;
 	const save = newSave();
 	save.coins = Number.isFinite(raw.coins) ? Math.max(0, Math.floor(raw.coins as number)) : 0;
-	save.trips = Number.isFinite(raw.trips) ? Math.max(0, Math.floor(raw.trips as number)) : 0;
 	save.harvested = Number.isFinite(raw.harvested)
 		? Math.max(0, Math.floor(raw.harvested as number))
 		: 0;
-	save.bestHaul = Number.isFinite(raw.bestHaul)
-		? Math.max(0, Math.floor(raw.bestHaul as number))
+	save.bestSale = Number.isFinite(raw.bestSale)
+		? Math.max(0, Math.floor(raw.bestSale as number))
 		: 0;
 	if (raw.upgrades && typeof raw.upgrades === 'object') {
-		for (const kind of ['lens', 'tweezers', 'scanner'] as const) {
+		for (const kind of ['lens', 'screwdriver', 'backpack', 'scanner'] as const) {
 			const level = (raw.upgrades as Partial<Upgrades>)[kind];
 			save.upgrades[kind] = Number.isFinite(level)
 				? Math.min(UPGRADE_MAX, Math.max(0, Math.floor(level as number)))
@@ -297,6 +348,25 @@ export function parseSave(value: unknown): GroveSave | null {
 		save.mutations = raw.mutations.filter(
 			(id): id is MutationId => typeof id === 'string' && !!mutationById(id as MutationId)
 		);
+	}
+	if (Array.isArray(raw.carry)) {
+		const ids = new Set(CARDS.map((card) => card.id));
+		for (const entry of raw.carry.slice(0, carryCap(save.upgrades))) {
+			if (!entry || typeof entry !== 'object') continue;
+			const item = entry as Partial<HarvestRecord>;
+			if (typeof item.card !== 'string' || !ids.has(item.card)) continue;
+			const grade = isGrade(item.grade) ? item.grade : 'rough';
+			const mutation =
+				typeof item.mutation === 'string' && mutationById(item.mutation as MutationId)
+					? (item.mutation as MutationId)
+					: null;
+			save.carry.push({
+				card: item.card,
+				mutation,
+				grade,
+				coins: Number.isFinite(item.coins) ? Math.max(1, Math.floor(item.coins as number)) : 1
+			});
+		}
 	}
 	return save;
 }
