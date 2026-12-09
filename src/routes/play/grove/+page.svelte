@@ -9,7 +9,9 @@
 	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import GpuCard from '#lib/components/GpuCard.svelte';
+	import GroveGearArt from '#lib/components/GroveGearArt.svelte';
 	import TutorialModal from '#lib/components/TutorialModal.svelte';
+	import RotateHint from '#lib/components/RotateHint.svelte';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import {
 		CARDS,
@@ -19,12 +21,22 @@
 		cardsOf,
 		mutationById,
 		rarityIndex,
+		regionById,
 		type DayPhase,
 		type RegionId,
 		type Weather
 	} from '#lib/game/grove/cards.js';
 	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
-	import { PORTALS, gearOf, regionAt, type SiteKind } from '#lib/game/grove/world.js';
+	import {
+		PORTALS,
+		REGION_AREAS,
+		TERRAIN,
+		WORLD_HEIGHT,
+		WORLD_WIDTH,
+		gearOf,
+		regionAt,
+		type SiteKind
+	} from '#lib/game/grove/world.js';
 	import type { HiddenId } from '#lib/game/grove/hidden.js';
 	import {
 		NPCS,
@@ -76,11 +88,10 @@
 	import IconX from '~icons/lucide/x';
 	import IconScroll from '~icons/lucide/scroll-text';
 	import IconLock from '~icons/lucide/lock';
-	import IconSearch from '~icons/lucide/search';
-	import IconWrench from '~icons/lucide/wrench';
-	import IconBackpack from '~icons/lucide/backpack';
-	import IconScan from '~icons/lucide/scan';
-	import IconLamp from '~icons/lucide/lamp';
+	import IconServer from '~icons/lucide/server';
+	import IconHand from '~icons/lucide/hand';
+	import IconCpu from '~icons/lucide/cpu';
+	import IconMapPin from '~icons/lucide/map-pin';
 
 	const game = new GroveGame();
 	const avatarState = avatar();
@@ -99,7 +110,7 @@
 	 * The panel open: a site (store, scrapyard, datacenter), the shared world, the portal network,
 	 * a techbro's talk or the quest log
 	 */
-	let panel = $state<SiteKind | 'friends' | 'portal' | 'npc' | 'quests' | null>(null);
+	let panel = $state<SiteKind | 'friends' | 'portal' | 'npc' | 'quests' | 'backpack' | null>(null);
 	/** The techbro being talked to, and the errands that talk just settled */
 	let talkingTo = $state<NpcId | null>(null);
 	let delivered = $state(false);
@@ -296,21 +307,6 @@
 		{ kind: 'light', name: m.grove_upgrade_light, desc: m.grove_upgrade_light_desc }
 	];
 
-	/** Each shop's face in its list */
-	const GEAR_ICON: Record<UpgradeKind, typeof IconSearch> = {
-		lens: IconSearch,
-		screwdriver: IconWrench,
-		backpack: IconBackpack,
-		scanner: IconScan,
-		light: IconLamp
-	};
-	const GEAR_COLOUR: Record<UpgradeKind, string> = {
-		lens: '#7c5cd8',
-		screwdriver: '#e0a93c',
-		backpack: '#4fa8d8',
-		scanner: '#5fbf5f',
-		light: '#f5c518'
-	};
 	const upgradeName = (kind: UpgradeKind) =>
 		UPGRADES.find((upgrade) => upgrade.kind === kind)!.name();
 
@@ -376,7 +372,12 @@
 	const save = $derived(game.save);
 	/** The gear of the shop panel that is open, if it is a shop */
 	const shopGear = $derived(
-		panel && panel !== 'friends' && panel !== 'portal' && panel !== 'npc' && panel !== 'quests'
+		panel &&
+			panel !== 'friends' &&
+			panel !== 'portal' &&
+			panel !== 'npc' &&
+			panel !== 'quests' &&
+			panel !== 'backpack'
 			? gearOf(panel)
 			: null
 	);
@@ -387,6 +388,22 @@
 	const foundCard = $derived(game.found ? cardById(game.found.card) : null);
 	const nearCard = $derived(game.near ? cardById(game.near.card) : null);
 	const buffLeft = $derived(Math.ceil(game.buffMs / 1000));
+	/** What the big HUD button would do right now, for its little caption */
+	const interactHint = $derived.by(() => {
+		if (harvest || game.found) return m.grove_interact();
+		if (game.site) return siteLabel(game.site.kind);
+		if (game.npc) return npcName(game.npc.npc.id);
+		if (game.portal) return m.grove_portal_use();
+		if (game.hidden) return FIND_NAME[game.hidden.id]();
+		if (game.near) {
+			if (save.carry.length >= cap) return m.grove_backpack_full();
+			return nearCard?.name ?? m.grove_interact();
+		}
+		return m.grove_nothing_in_reach();
+	});
+	const canInteract = $derived(
+		!harvest && !game.found && !!(game.site || game.npc || game.portal || game.hidden || game.near)
+	);
 	const WeatherIcon = $derived(WEATHER_ICON[game.weather]);
 	const PhaseIcon = $derived(PHASE_ICON[game.phase]);
 
@@ -669,7 +686,13 @@
 	</div>
 {/snippet}
 
-<GameShell title={m.mode_grove_name()} score={save.coins} best={save.bestSale || null} immersive>
+<GameShell
+	title={m.mode_grove_name()}
+	score={save.coins}
+	best={save.bestSale || null}
+	immersive
+	landscape
+>
 	{#snippet actions()}
 		<button
 			type="button"
@@ -739,19 +762,6 @@
 						{m.grove_jacket_here()}
 					</span>
 				{/if}
-				<span
-					class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-khaki px-2 py-0.5 tabular-nums {save
-						.carry.length >= cap
-						? 'text-tie-red'
-						: ''}"
-				>
-					{m.grove_backpack({ carried: save.carry.length, cap })}
-				</span>
-				<span
-					class="ms-auto inline-flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 tabular-nums"
-				>
-					{m.grove_collection({ found: distinct, total: CARDS.length })}
-				</span>
 			</div>
 			<p class="truncate text-[0.7rem] leading-snug font-bold opacity-60">
 				{game.phase === 'night' ? m.grove_weather_night_effect() : weatherEffect(game.weather)}
@@ -800,59 +810,47 @@
 			{/if}
 		</div>
 
-		<!-- What is in reach, floating over the bottom of the map -->
+		<!-- The touch HUD, laid out like the raid's: the big action under the right thumb -->
 		<div
-			class="pointer-events-none absolute inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex flex-col justify-end gap-1"
+			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-2 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
 		>
-			{#if game.site && !harvest && !game.found}
+			<div class="pointer-events-auto flex items-end gap-2">
 				<button
 					type="button"
-					class="btn-chunky pointer-events-auto w-full bg-flag-blue px-4 py-2 font-display text-base font-bold text-paper"
-					onclick={() => openPanel(game.site!.kind)}
+					class="flex size-14 touch-none items-center justify-center rounded-full border-3 border-ink bg-paper shadow-[3px_3px_0_var(--color-ink)] active:translate-y-0.5"
+					aria-label={m.grove_collection({ found: distinct, total: CARDS.length })}
+					onclick={() => (showIndex = true)}
 				>
-					{m.grove_site_open({ site: siteLabel(game.site.kind) })}
+					<IconCpu class="size-7" aria-hidden="true" />
 				</button>
-			{:else if game.npc && !harvest && !game.found}
-				{@const mark = npcMark(save, game.npc.npc.id)}
 				<button
 					type="button"
-					class="btn-chunky pointer-events-auto w-full px-4 py-2 font-display text-base font-bold {mark
-						? 'harvest-pulse bg-explosion-yellow'
-						: 'bg-paper'}"
-					onclick={() => talkTo(game.npc!.npc.id)}
+					class="relative flex size-14 touch-none items-center justify-center rounded-full border-3 border-ink bg-paper shadow-[3px_3px_0_var(--color-ink)] active:translate-y-0.5"
+					aria-label={m.grove_backpack({ carried: save.carry.length, cap })}
+					onclick={() => openPanel('backpack')}
 				>
-					{m.grove_talk({ name: npcName(game.npc.npc.id) })}
-					{#if mark}<span aria-hidden="true">{mark === 'offer' ? '!' : '?'}</span>{/if}
-				</button>
-			{:else if game.portal && !harvest && !game.found}
-				<button
-					type="button"
-					class="btn-chunky pointer-events-auto w-full bg-[#3b2b6e] px-4 py-2 font-display text-base font-bold text-paper"
-					onclick={() => openPanel('portal')}
-				>
-					{m.grove_portal_use()}
-				</button>
-			{:else if game.hidden && !harvest && !game.found}
-				<button
-					type="button"
-					class="btn-chunky pointer-events-auto w-full bg-[#c9a3ff] px-4 py-2 font-display text-base font-bold"
-					onclick={() => game.findNearby()}
-				>
-					{m.grove_find_near({ item: FIND_NAME[game.hidden.id]() })}
-				</button>
-			{:else if game.near && nearCard && !harvest && !game.found}
-				{#if save.carry.length >= cap}
-					<p class="text-center text-sm font-bold text-tie-red">{m.grove_backpack_full()}</p>
-				{:else}
-					<button
-						type="button"
-						class="btn-chunky harvest-pulse pointer-events-auto w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
-						onclick={() => game.harvestNearby()}
+					<IconServer class="size-7" aria-hidden="true" />
+					<span
+						class="absolute -top-1.5 -right-1.5 rounded-full border-2 border-ink bg-khaki px-1 text-[10px] leading-4 font-bold tabular-nums"
 					>
-						{m.grove_harvest_near({ card: nearCard.name })}
-					</button>
-				{/if}
-			{/if}
+						{save.carry.length}/{cap}
+					</span>
+				</button>
+			</div>
+			<button
+				type="button"
+				class="pointer-events-auto flex size-24 touch-none flex-col items-center justify-center gap-0.5 rounded-full border-4 border-ink bg-explosion-yellow text-center shadow-[4px_4px_0_var(--color-ink)] active:translate-y-0.5 disabled:bg-sand disabled:opacity-70"
+				disabled={!canInteract}
+				onclick={useNearby}
+			>
+				<IconHand class="size-8" aria-hidden="true" />
+				<span class="font-display text-xs leading-none font-black uppercase">
+					{m.grove_interact()}
+				</span>
+				<span class="line-clamp-2 px-1 text-[0.6rem] leading-tight font-bold opacity-80">
+					{interactHint}
+				</span>
+			</button>
 		</div>
 	</section>
 
@@ -867,6 +865,9 @@
 		<p>{m.grove_tutorial_night()}</p>
 		<p>{m.grove_tutorial_gear()}</p>
 	</TutorialModal>
+
+	<!-- Only ever played sideways: upright on a phone, a card asks to turn it -->
+	<RotateHint />
 
 	<!-- The cutting minigame -->
 	{#if harvest && harvestCard}
@@ -1004,6 +1005,22 @@
 				<p class="text-sm font-bold tabular-nums">
 					{m.grove_collection({ found: distinct, total: CARDS.length })}
 				</p>
+				<div class="flex flex-wrap gap-1.5 font-display text-xs font-bold">
+					<span class="rounded-full border-2 border-ink bg-khaki px-2 py-0.5 tabular-nums">
+						{m.grove_stats_harvested({ count: save.harvested })}
+					</span>
+					<span class="rounded-full border-2 border-ink bg-paper px-2 py-0.5 tabular-nums">
+						{m.grove_stats_mutations({ count: save.mutations.length })}
+					</span>
+					<span
+						class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 tabular-nums"
+					>
+						{m.grove_stats_best_vram({ gb: save.bestVram })}
+					</span>
+					<span class="rounded-full border-2 border-ink bg-paper px-2 py-0.5 tabular-nums">
+						{m.grove_stats_best_sale({ coins: save.bestSale })}
+					</span>
+				</div>
 				{#each REGIONS as region (region.id)}
 					{@const regionCards = cardsOf(region.id)}
 					{@const found = regionCards.filter((card) => card.id in save.collection).length}
@@ -1059,11 +1076,13 @@
 								? m.grove_portal_title()
 								: panel === 'quests'
 									? m.grove_quests()
-									: panel === 'npc'
-										? talkingTo
-											? npcName(talkingTo)
-											: ''
-										: siteLabel(panel)}
+									: panel === 'backpack'
+										? m.grove_backpack_title()
+										: panel === 'npc'
+											? talkingTo
+												? npcName(talkingTo)
+												: ''
+											: siteLabel(panel)}
 					</h2>
 					<button
 						type="button"
@@ -1085,7 +1104,6 @@
 							{@const cost = upgradeCost(gear, level - 1)}
 							{@const lock = next ? upgradeLock(save, gear, playerLevel) : null}
 							{@const canBuy = next && cost !== null && save.coins >= cost && !lock}
-							{@const GearIcon = GEAR_ICON[gear]}
 							<article
 								class="flex w-44 shrink-0 snap-start flex-col items-center gap-2 rounded-lg border-2 border-ink p-3 text-center {owned
 									? 'bg-khaki/40'
@@ -1096,10 +1114,9 @@
 									style:width="{64 + level * 6}px"
 									style:height="{64 + level * 6}px"
 									style:background={owned ? 'var(--color-khaki)' : 'var(--color-sand)'}
-									style:color={GEAR_COLOUR[gear]}
 									aria-hidden="true"
 								>
-									<GearIcon style="font-size: {22 + level * 3}px" />
+									<GroveGearArt {gear} {level} class="w-3/5" />
 								</span>
 								<p class="font-display text-sm leading-tight font-bold">{upgradeName(gear)}</p>
 								<p class="text-xs font-bold tabular-nums">{m.grove_level_badge({ level })}</p>
@@ -1143,29 +1160,82 @@
 					</div>
 				{:else if panel === 'portal'}
 					<p class="text-sm leading-snug opacity-80">{m.grove_portal_body()}</p>
-					<ul class="flex flex-col gap-1.5">
+					<div
+						class="relative w-full overflow-hidden rounded-lg border-2 border-ink bg-[#c9d29a]"
+						style:aspect-ratio="{WORLD_WIDTH} / {WORLD_HEIGHT}"
+					>
+						<svg
+							viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}"
+							class="absolute inset-0 size-full"
+							aria-hidden="true"
+						>
+							{#each REGION_AREAS as area (area.id)}
+								<circle
+									cx={area.x}
+									cy={area.y}
+									r={area.radius}
+									fill={regionById(area.id).tint}
+									opacity="0.85"
+									stroke="rgba(17,17,17,0.35)"
+									stroke-width="26"
+									stroke-dasharray="60 44"
+								/>
+							{/each}
+							{#each TERRAIN as feature (feature)}
+								<circle
+									cx={feature.x}
+									cy={feature.y}
+									r={feature.radius}
+									fill={feature.kind === 'lake'
+										? '#6ab0d8'
+										: feature.kind === 'forest'
+											? 'rgba(90,138,58,0.55)'
+											: '#8a8a90'}
+									stroke={feature.kind === 'lake' ? '#111111' : undefined}
+									stroke-width="14"
+								/>
+							{/each}
+						</svg>
 						{#each PORTALS as portal (portal.region)}
 							{@const open = save.visited.includes(portal.region)}
 							{@const here = game.portal?.region === portal.region}
-							<li>
-								<button
-									type="button"
-									class="btn-chunky flex w-full items-center gap-2 px-3 py-2 text-start text-sm {open &&
-									!here
-										? 'bg-explosion-yellow'
-										: 'bg-sand'}"
-									disabled={!open || here}
-									onclick={() => travel(portal.region)}
+							<button
+								type="button"
+								class="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
+								style:left="{(portal.x / WORLD_WIDTH) * 100}%"
+								style:top="{(portal.y / WORLD_HEIGHT) * 100}%"
+								disabled={!open || here}
+								aria-label="{regionName(portal.region)}: {here
+									? m.grove_portal_here()
+									: open
+										? m.grove_portal_travel()
+										: m.grove_portal_locked()}"
+								onclick={() => travel(portal.region)}
+							>
+								<span
+									class="grid size-8 place-items-center rounded-full border-2 border-ink shadow-[2px_2px_0_var(--color-ink)] {here
+										? 'bg-[#3b2b6e] text-paper'
+										: open
+											? 'bg-explosion-yellow'
+											: 'bg-sand text-ink/50'}"
 								>
-									{#if !open}<IconLock class="size-4 shrink-0" aria-hidden="true" />{/if}
-									<span class="min-w-0 flex-1 truncate font-bold">{regionName(portal.region)}</span>
-									<span class="shrink-0 text-xs opacity-70">
-										{here ? m.grove_portal_here() : open ? '' : m.grove_portal_locked()}
-									</span>
-								</button>
-							</li>
+									{#if here}
+										<span class="size-2.5 rounded-full bg-paper"></span>
+									{:else if open}
+										<IconMapPin class="size-4" aria-hidden="true" />
+									{:else}
+										<IconLock class="size-4" aria-hidden="true" />
+									{/if}
+								</span>
+								<span
+									class="rounded bg-paper/90 px-1 text-[0.55rem] leading-tight font-bold whitespace-nowrap"
+								>
+									{regionName(portal.region)}
+								</span>
+							</button>
 						{/each}
-					</ul>
+					</div>
+					<p class="text-xs leading-snug opacity-60">{m.grove_portal_map_hint()}</p>
 				{:else if panel === 'npc' && talkingTo}
 					{@const npc = npcById(talkingTo)}
 					{@const quest = questOf(save, talkingTo)}
@@ -1304,6 +1374,35 @@
 						{#if joinFailed}
 							<p class="text-sm font-bold text-tie-red">{m.grove_world_failed()}</p>
 						{/if}
+					{/if}
+				{:else if panel === 'backpack'}
+					<p class="text-sm font-bold tabular-nums">
+						{m.grove_backpack({ carried: save.carry.length, cap })}
+					</p>
+					<div class="h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand">
+						<div class="h-full bg-khaki" style:width="{(save.carry.length / cap) * 100}%"></div>
+					</div>
+					{#if save.carry.length === 0}
+						<p
+							class="rounded-xl border-3 border-dashed border-ink/40 p-6 text-center text-sm opacity-70"
+						>
+							{m.grove_backpack_empty()}
+						</p>
+					{:else}
+						{#each save.carry as record, index (index)}
+							{@const type = cardById(record.card)}
+							<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
+								<GpuCard card={type} mutation={record.mutation} size={62} />
+								<div class="min-w-0 flex-1">
+									<p class="truncate text-sm font-bold">{type.name}</p>
+									<p class="text-xs opacity-70">
+										{GRADE_LABEL[record.grade]()}
+										{#if record.vramGb}· {m.grove_vram({ gb: record.vramGb })}{/if}
+										· {m.grove_card_worth({ coins: record.coins })}
+									</p>
+								</div>
+							</div>
+						{/each}
 					{/if}
 				{:else}
 					<!-- The scrapyard and the datacenter buy what the backpack carries -->

@@ -37,7 +37,7 @@ export interface Upgrades {
 	lens: number;
 	/** Widens the sweet spot and tilts finds to rarer cards */
 	screwdriver: number;
-	/** Room for more carried cards */
+	/** Room for more carried cards: the rack in the UI, kept as backpack in the save */
 	backpack: number;
 	/** Cards growing at once, and how fast they come back */
 	scanner: number;
@@ -249,6 +249,8 @@ export interface GroveSave {
 	harvested: number;
 	/** Coins from the biggest single sale */
 	bestSale: number;
+	/** The most VRAM ever collected on one card, in GB */
+	bestVram: number;
 	/** Towns walked into at least once: each one opens its portal */
 	visited: RegionId[];
 	/** Quests accepted and turned in */
@@ -267,6 +269,7 @@ export function newSave(): GroveSave {
 		carry: [],
 		harvested: 0,
 		bestSale: 0,
+		bestVram: 0,
 		visited: ['valley'],
 		quests: {},
 		finds: []
@@ -304,6 +307,7 @@ export function recordFind(save: GroveSave, record: HarvestRecord): boolean {
 		save.mutations.push(record.mutation);
 	}
 	save.harvested += 1;
+	save.bestVram = Math.max(save.bestVram, record.vramGb ?? 0);
 	return isNew;
 }
 
@@ -373,6 +377,9 @@ export function parseSave(value: unknown): GroveSave | null {
 		: 0;
 	save.bestSale = Number.isFinite(raw.bestSale)
 		? Math.max(0, Math.floor(raw.bestSale as number))
+		: 0;
+	save.bestVram = Number.isFinite(raw.bestVram)
+		? Math.max(0, Math.floor(raw.bestVram as number))
 		: 0;
 	if (raw.upgrades && typeof raw.upgrades === 'object') {
 		for (const kind of ['lens', 'screwdriver', 'backpack', 'scanner', 'light'] as const) {
