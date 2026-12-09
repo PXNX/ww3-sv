@@ -5,9 +5,9 @@ import { MODES } from '#lib/modes/registry.js';
 import { metaTags, pageMeta } from './seo';
 
 describe('page metadata', () => {
-	it('covers the start screen, the about page, the shop, the changelog and every playable game', () => {
+	it('covers the start screen, the settings, the shop, the changelog and every playable game', () => {
 		expect(pageMeta('/')?.title).toBe('World War 3');
-		expect(pageMeta('/about')?.title).toBe('About | World War 3');
+		expect(pageMeta('/settings')?.title).toBe('Settings | World War 3');
 		expect(pageMeta('/shop')?.title).toBe('Supply depot | World War 3');
 		expect(pageMeta('/changelog')?.title).toBe('Version history | World War 3');
 		for (const mode of MODES) {
@@ -51,15 +51,15 @@ describe('meta tags', () => {
 	const meta = { title: 'A "quoted" <title>', description: 'Fish & chips' };
 
 	it('escapes attribute values', () => {
-		const html = metaTags(meta, '/about');
+		const html = metaTags(meta, '/settings');
 		expect(html).toContain('content="A &quot;quoted&quot; &lt;title&gt;"');
 		expect(html).toContain('content="Fish &amp; chips"');
 	});
 
 	it('adds absolute URLs only when the site URL is known', () => {
-		expect(metaTags(meta, '/about')).not.toContain('og:image');
-		const html = metaTags(meta, '/about', 'https://example.test');
-		expect(html).toContain('<link rel="canonical" href="https://example.test/about" />');
+		expect(metaTags(meta, '/settings')).not.toContain('og:image');
+		const html = metaTags(meta, '/settings', 'https://example.test');
+		expect(html).toContain('<link rel="canonical" href="https://example.test/settings" />');
 		expect(
 			metaTags({ ...meta, image: '/og/chess.png' }, '/play/chess', 'https://example.test')
 		).toContain('content="https://example.test/og/chess.png"');
