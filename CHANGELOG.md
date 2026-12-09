@@ -35,6 +35,7 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 - Portals between towns, and techbros with quests
 - A far bigger world, growing VRAM and a story
 - One shop per gear, and riddles to hunt down
+- Landscape HUD, a portal map and wilder country
 
 #### bot
 - Grove presence rooms for friends walking together
