@@ -33,9 +33,9 @@
 	class="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
 >
 	<div class="flex items-center justify-between gap-2">
-		<a href={resolve('/about')} class="btn-chunky px-3 py-1 text-sm whitespace-nowrap">
+		<a href={resolve('/settings')} class="btn-chunky px-3 py-1 text-sm whitespace-nowrap">
 			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
-			{m.legal_back_about()}
+			{m.settings_title()}
 		</a>
 	</div>
 
