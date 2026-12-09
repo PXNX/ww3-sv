@@ -342,6 +342,7 @@ CREATE TABLE IF NOT EXISTS grove_presence (
     PRIMARY KEY (room, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_grove_presence_room_time ON grove_presence (room, updated_at);
+CREATE INDEX IF NOT EXISTS idx_grove_presence_updated ON grove_presence (updated_at);
 CREATE TABLE IF NOT EXISTS hacker_rigs (
     user_id bigint PRIMARY KEY,
     ip text NOT NULL UNIQUE,
@@ -958,7 +959,10 @@ async fn ep_grove_move(state:&AppState, data:&Value, init_data:&Value) -> Result
     let room = room_of(data)?;
     let x = data.get("x").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
     let y = data.get("y").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100000.0);
-    let look = data.get("look").cloned().unwrap_or(Value::Null);
+    // Only the three colours the game draws are kept, each short enough for a colour code
+    let raw_look = data.get("look");
+    let colour = |key:&str| raw_look.and_then(|l| l.get(key)).and_then(Value::as_str).unwrap_or("").chars().take(9).collect::<String>();
+    let look = json!({"shirt": colour("shirt"), "skin": colour("skin"), "hair": colour("hair")});
     sqlx::query("UPDATE grove_presence SET x=$3, y=$4, look=$5, updated_at=$6 WHERE room=$1 AND user_id=$2")
         .bind(&room).bind(uid).bind(x).bind(y).bind(look).bind(now()).execute(&state.db).await?;
     Ok(json!({}))
