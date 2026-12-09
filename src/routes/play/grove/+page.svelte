@@ -24,7 +24,8 @@
 		type Weather
 	} from '#lib/game/grove/cards.js';
 	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
-	import { PORTALS, regionAt, type SiteKind } from '#lib/game/grove/world.js';
+	import { PORTALS, gearOf, regionAt, type SiteKind } from '#lib/game/grove/world.js';
+	import type { HiddenId } from '#lib/game/grove/hidden.js';
 	import {
 		NPCS,
 		QUESTS,
@@ -40,9 +41,17 @@
 		upgradeLock,
 		type NpcId,
 		type Quest,
-		type QuestId
+		type QuestId,
+		type UpgradeGate
 	} from '#lib/game/grove/quests.js';
 	import {
+		BACKPACK_SLOTS,
+		CARRY_BASE,
+		LENS_SLOW,
+		LIGHT_RADII,
+		SCREWDRIVER_LUCK,
+		SCREWDRIVER_WIDE,
+		UPGRADE_MAX,
 		carryCap,
 		lightRadius,
 		upgradeCost,
@@ -50,6 +59,7 @@
 		type UpgradeKind
 	} from '#lib/game/grove/state.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
+	import { career } from '#lib/game/career/store.svelte.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { openTelegramLink, telegramAppLink, telegramShareUrl } from '#lib/services/telegram.js';
 	import { GROVE_INVITE_EVENT, groveStartParam } from '#lib/services/groveWorld.js';
@@ -66,10 +76,17 @@
 	import IconX from '~icons/lucide/x';
 	import IconScroll from '~icons/lucide/scroll-text';
 	import IconLock from '~icons/lucide/lock';
+	import IconSearch from '~icons/lucide/search';
+	import IconWrench from '~icons/lucide/wrench';
+	import IconBackpack from '~icons/lucide/backpack';
+	import IconScan from '~icons/lucide/scan';
+	import IconLamp from '~icons/lucide/lamp';
 
 	const game = new GroveGame();
 	const avatarState = avatar();
 	const account = telegram();
+	/** The player level from the career profile, the one the start screen shows */
+	const playerLevel = $derived(career().level);
 
 	let canvas = $state<HTMLCanvasElement>();
 	let context: CanvasRenderingContext2D | null = null;
@@ -188,7 +205,17 @@
 		},
 		'zuck-tour': { title: m.grove_quest_zuck_tour_title, ask: m.grove_quest_zuck_tour_ask },
 		'musk-rare': { title: m.grove_quest_musk_rare_title, ask: m.grove_quest_musk_rare_ask },
-		'altman-agi': { title: m.grove_quest_altman_agi_title, ask: m.grove_quest_altman_agi_ask }
+		'altman-agi': { title: m.grove_quest_altman_agi_title, ask: m.grove_quest_altman_agi_ask },
+		'altman-drawing': {
+			title: m.grove_quest_altman_drawing_title,
+			ask: m.grove_quest_altman_drawing_ask
+		},
+		'huang-card': { title: m.grove_quest_huang_card_title, ask: m.grove_quest_huang_card_ask },
+		'alice-letter': {
+			title: m.grove_quest_alice_letter_title,
+			ask: m.grove_quest_alice_letter_ask
+		},
+		'musk-poem': { title: m.grove_quest_musk_poem_title, ask: m.grove_quest_musk_poem_ask }
 	};
 	const questTitle = (id: QuestId) => QUEST_TEXT[id].title();
 	/** The gear a quest opens in the shop, if any */
@@ -218,6 +245,7 @@
 		if (game.site) openPanel(game.site.kind);
 		else if (game.npc) talkTo(game.npc.npc.id);
 		else if (game.portal) openPanel('portal');
+		else if (game.hidden) game.findNearby();
 		else game.harvestNearby();
 	}
 
@@ -268,8 +296,73 @@
 		{ kind: 'light', name: m.grove_upgrade_light, desc: m.grove_upgrade_light_desc }
 	];
 
+	/** Each shop's face in its list */
+	const GEAR_ICON: Record<UpgradeKind, typeof IconSearch> = {
+		lens: IconSearch,
+		screwdriver: IconWrench,
+		backpack: IconBackpack,
+		scanner: IconScan,
+		light: IconLamp
+	};
+	const GEAR_COLOUR: Record<UpgradeKind, string> = {
+		lens: '#7c5cd8',
+		screwdriver: '#e0a93c',
+		backpack: '#4fa8d8',
+		scanner: '#5fbf5f',
+		light: '#f5c518'
+	};
+	const upgradeName = (kind: UpgradeKind) =>
+		UPGRADES.find((upgrade) => upgrade.kind === kind)!.name();
+
+	/** Short lines of what a level gives, for the shop cards */
+	function gearStats(gear: UpgradeKind, level: number): string[] {
+		switch (gear) {
+			case 'lens':
+				return [m.grove_stat_marker({ percent: Math.round(level * LENS_SLOW * 100) })];
+			case 'screwdriver':
+				return [
+					m.grove_stat_zone({ percent: Math.round(level * SCREWDRIVER_WIDE * 100) }),
+					m.grove_stat_luck({ percent: Math.round(level * SCREWDRIVER_LUCK * 100) })
+				];
+			case 'backpack':
+				return [m.grove_stat_slots({ slots: CARRY_BASE + level * BACKPACK_SLOTS })];
+			case 'scanner':
+				return [m.grove_stat_growth({ percent: level * 8 }), m.grove_stat_field({ count: level })];
+			case 'light':
+				return [
+					m.grove_light_radius({
+						radius: LIGHT_RADII[Math.min(LIGHT_RADII.length - 1, level)]
+					})
+				];
+		}
+	}
+
+	/** The levels a shop lists, from the first one up */
+	const SHOP_LEVELS = Array.from({ length: UPGRADE_MAX }, (_, index) => index + 1);
+
+	/** What stands between the player and a gated level, in one short line */
+	function gateText(gate: UpgradeGate): string {
+		const quest = gate.quest ? questTitle(gate.quest) : null;
+		if (quest && gate.playerLevel !== undefined)
+			return m.grove_upgrade_quest_or_level({ level: gate.playerLevel, quest });
+		if (quest)
+			return m.grove_upgrade_locked({ quest, name: npcName(questById(gate.quest!).giver) });
+		return m.grove_upgrade_level({ level: gate.playerLevel ?? 1 });
+	}
+
+	const FIND_NAME: Record<HiddenId, () => string> = {
+		drawing: m.grove_find_drawing,
+		card: m.grove_find_card,
+		letter: m.grove_find_letter,
+		poem: m.grove_find_poem
+	};
+
 	const SITE_LABEL = {
-		shop: m.grove_site_shop,
+		'shop-lens': m.grove_site_shop_lens,
+		'shop-screwdriver': m.grove_site_shop_screwdriver,
+		'shop-backpack': m.grove_site_shop_backpack,
+		'shop-scanner': m.grove_site_shop_scanner,
+		'shop-light': m.grove_site_shop_light,
 		scraper: m.grove_site_scraper,
 		datacenter: m.grove_site_datacenter
 	};
@@ -281,6 +374,12 @@
 	const datacenterTakes = (record: { card: string }) =>
 		rarityIndex(cardById(record.card).rarity) >= 2;
 	const save = $derived(game.save);
+	/** The gear of the shop panel that is open, if it is a shop */
+	const shopGear = $derived(
+		panel && panel !== 'friends' && panel !== 'portal' && panel !== 'npc' && panel !== 'quests'
+			? gearOf(panel)
+			: null
+	);
 	const cap = $derived(carryCap(save.upgrades));
 	const distinct = $derived(Object.keys(save.collection).length);
 	const harvest = $derived(game.harvest);
@@ -312,7 +411,10 @@
 			return image?.complete && image.naturalWidth > 0 ? image : null;
 		},
 		npcName,
-		npcMark: (id) => npcMark(save, id)
+		npcMark: (id) => npcMark(save, id),
+		get found() {
+			return save.finds;
+		}
 	};
 
 	async function joinRoom(code: string) {
@@ -730,6 +832,14 @@
 				>
 					{m.grove_portal_use()}
 				</button>
+			{:else if game.hidden && !harvest && !game.found}
+				<button
+					type="button"
+					class="btn-chunky pointer-events-auto w-full bg-[#c9a3ff] px-4 py-2 font-display text-base font-bold"
+					onclick={() => game.findNearby()}
+				>
+					{m.grove_find_near({ item: FIND_NAME[game.hidden.id]() })}
+				</button>
 			{:else if game.near && nearCard && !harvest && !game.found}
 				{#if save.carry.length >= cap}
 					<p class="text-center text-sm font-bold text-tie-red">{m.grove_backpack_full()}</p>
@@ -965,55 +1075,72 @@
 					</button>
 				</div>
 
-				{#if panel === 'shop'}
+				{#if shopGear}
+					{@const gear = shopGear}
 					<p class="text-sm font-bold tabular-nums">{m.grove_bank({ coins: save.coins })}</p>
-					{#each UPGRADES as upgrade (upgrade.kind)}
-						{@const level = save.upgrades[upgrade.kind]}
-						{@const cost = upgradeCost(upgrade.kind, level)}
-						<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
-							<div class="min-w-0 flex-1">
-								<p class="text-sm font-bold">{upgrade.name()}</p>
-								<p class="text-xs leading-snug opacity-70">{upgrade.desc()}</p>
-								{#if upgrade.kind === 'light'}
-									<p class="text-xs font-bold tabular-nums">
-										{m.grove_light_radius({ radius: lightRadius(save.upgrades) })}
-									</p>
-								{/if}
-								<div class="mt-1 flex gap-1" aria-hidden="true">
-									{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
-										<span
-											class="h-1.5 w-4 rounded-full border border-ink {i < level
-												? 'bg-khaki'
-												: 'bg-sand'}"
-										></span>
+					<div class="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2">
+						{#each SHOP_LEVELS as level (level)}
+							{@const owned = save.upgrades[gear] >= level}
+							{@const next = level === save.upgrades[gear] + 1}
+							{@const cost = upgradeCost(gear, level - 1)}
+							{@const lock = next ? upgradeLock(save, gear, playerLevel) : null}
+							{@const canBuy = next && cost !== null && save.coins >= cost && !lock}
+							{@const GearIcon = GEAR_ICON[gear]}
+							<article
+								class="flex w-44 shrink-0 snap-start flex-col items-center gap-2 rounded-lg border-2 border-ink p-3 text-center {owned
+									? 'bg-khaki/40'
+									: 'bg-paper'}"
+							>
+								<span
+									class="grid place-items-center rounded-full border-3 border-ink transition-[width,height]"
+									style:width="{64 + level * 6}px"
+									style:height="{64 + level * 6}px"
+									style:background={owned ? 'var(--color-khaki)' : 'var(--color-sand)'}
+									style:color={GEAR_COLOUR[gear]}
+									aria-hidden="true"
+								>
+									<GearIcon style="font-size: {22 + level * 3}px" />
+								</span>
+								<p class="font-display text-sm leading-tight font-bold">{upgradeName(gear)}</p>
+								<p class="text-xs font-bold tabular-nums">{m.grove_level_badge({ level })}</p>
+								<div class="flex flex-col gap-0.5 text-xs leading-snug opacity-70">
+									{#each gearStats(gear, level) as line (line)}
+										<span>{line}</span>
 									{/each}
 								</div>
-							</div>
-							{#if cost === null}
-								<span class="shrink-0 text-xs font-bold opacity-60">{m.grove_upgrade_max()}</span>
-							{:else if upgradeLock(save, upgrade.kind)}
-								{@const lock = upgradeLock(save, upgrade.kind)!}
-								<span
-									class="flex max-w-32 shrink-0 items-start gap-1 text-right text-xs leading-tight font-bold opacity-70"
-								>
-									<IconLock class="mt-px size-3.5 shrink-0" aria-hidden="true" />
-									{m.grove_upgrade_locked({
-										quest: questTitle(lock),
-										name: npcName(questById(lock).giver)
-									})}
-								</span>
-							{:else}
-								<button
-									type="button"
-									class="btn-chunky shrink-0 bg-explosion-yellow px-2 py-1 text-xs"
-									disabled={save.coins < cost}
-									onclick={() => game.buy(upgrade.kind)}
-								>
-									{m.grove_upgrade_buy({ cost })}
-								</button>
-							{/if}
-						</div>
-					{/each}
+								<div class="mt-auto flex w-full flex-col gap-1">
+									{#if owned}
+										<span class="text-xs font-bold">{m.grove_shop_owned()}</span>
+									{:else}
+										<button
+											type="button"
+											class="btn-chunky w-full bg-explosion-yellow px-2 py-1 text-xs"
+											disabled={!canBuy}
+											onclick={() => game.buy(gear, playerLevel)}
+										>
+											{cost === null ? m.grove_upgrade_max() : m.grove_upgrade_buy({ cost })}
+										</button>
+										{#if lock}
+											<p
+												class="flex items-start justify-center gap-1 text-[0.65rem] leading-tight font-bold text-tie-red"
+											>
+												<IconLock class="mt-px size-3 shrink-0" aria-hidden="true" />
+												{gateText(lock)}
+											</p>
+										{:else if !next && cost !== null}
+											<p class="text-[0.65rem] leading-tight opacity-60">
+												{m.grove_shop_first({ level: save.upgrades[gear] + 1 })}
+											</p>
+										{:else if cost !== null && save.coins < cost}
+											<p class="text-[0.65rem] leading-tight font-bold text-tie-red">
+												{m.grove_shop_need_coins()}
+											</p>
+										{/if}
+									{/if}
+								</div>
+							</article>
+						{/each}
+					</div>
 				{:else if panel === 'portal'}
 					<p class="text-sm leading-snug opacity-80">{m.grove_portal_body()}</p>
 					<ul class="flex flex-col gap-1.5">

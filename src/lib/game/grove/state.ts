@@ -16,6 +16,7 @@ import {
 	type MutationId,
 	type RegionId
 } from './cards.js';
+import { isHiddenId, type HiddenId } from './hidden.js';
 import { parseQuestBook, upgradeLock, type QuestBook } from './quests.js';
 
 /** Highest level of any upgrade */
@@ -252,6 +253,8 @@ export interface GroveSave {
 	visited: RegionId[];
 	/** Quests accepted and turned in */
 	quests: QuestBook;
+	/** Lost things picked up while solving the techbros' riddles */
+	finds: HiddenId[];
 }
 
 export function newSave(): GroveSave {
@@ -265,7 +268,8 @@ export function newSave(): GroveSave {
 		harvested: 0,
 		bestSale: 0,
 		visited: ['valley'],
-		quests: {}
+		quests: {},
+		finds: []
 	};
 }
 
@@ -344,10 +348,11 @@ export function sellAll(
  * Buys the next level of an upgrade; false when it is already at the top, too dear, or waiting
  * on a quest
  */
-export function buyUpgrade(save: GroveSave, kind: UpgradeKind): boolean {
+export function buyUpgrade(save: GroveSave, kind: UpgradeKind, playerLevel = 1): boolean {
 	const level = save.upgrades[kind];
 	const cost = upgradeCost(kind, level);
-	if (cost === null || save.coins < cost || upgradeLock(save, kind) !== null) return false;
+	if (cost === null || save.coins < cost || upgradeLock(save, kind, playerLevel) !== null)
+		return false;
 	save.coins -= cost;
 	save.upgrades[kind] = level + 1;
 	return true;
@@ -400,6 +405,9 @@ export function parseSave(value: unknown): GroveSave | null {
 		}
 	}
 	save.quests = parseQuestBook(raw.quests);
+	if (Array.isArray(raw.finds)) {
+		for (const id of raw.finds) if (isHiddenId(id) && !save.finds.includes(id)) save.finds.push(id);
+	}
 	if (Array.isArray(raw.carry)) {
 		const ids = new Set(CARDS.map((card) => card.id));
 		for (const entry of raw.carry.slice(0, carryCap(save.upgrades))) {
