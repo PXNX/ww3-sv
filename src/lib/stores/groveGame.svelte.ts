@@ -7,6 +7,15 @@
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import type { DayPhase, RegionId, Weather } from '#lib/game/grove/cards.js';
 import {
+	acceptQuest,
+	noteHarvest,
+	noteSale,
+	noteTalk,
+	turnInQuest,
+	type NpcId,
+	type QuestId
+} from '#lib/game/grove/quests.js';
+import {
 	beginHarvest,
 	buyUpgrade,
 	carryCap,
@@ -19,6 +28,7 @@ import {
 	sellAll,
 	sellFind,
 	stepHarvest,
+	visitTown,
 	type GroveSave,
 	type Harvest,
 	type HarvestRecord,
@@ -26,12 +36,18 @@ import {
 } from '#lib/game/grove/state.js';
 import {
 	createWorld,
+	nearNpc,
+	nearPortal,
 	nearSite,
 	nearSpawn,
+	regionAt,
+	teleport,
 	phaseOf,
 	movePlayer,
 	stepWorld,
 	takeSpawn,
+	type NpcSpot,
+	type Portal,
 	type Site,
 	PLAYER_SPEED,
 	type WorldEvent,
@@ -85,6 +101,12 @@ export class GroveGame {
 	near = $state.raw<WorldSpawn | null>(null);
 	/** The site in reach, if any */
 	site = $state.raw<Site | null>(null);
+	/** The portal in reach, if any */
+	portal = $state.raw<Portal | null>(null);
+	/** The techbro in reach, if any */
+	npc = $state.raw<NpcSpot | null>(null);
+	/** The town last walked into, and whether that opened its portal; null between towns */
+	entered = $state.raw<{ region: RegionId; opened: boolean } | null>(null);
 	/** The shared world joined, if any, and who else is in it */
 	room = $state<string | null>(null);
 	friends = $state.raw<GroveFriend[]>([]);
@@ -97,8 +119,10 @@ export class GroveGame {
 	#storage: Store;
 	#random: Random;
 	#move = { x: 0, y: 0 };
-	/** The card the open harvest came from */
+	/** The card the open harvest came from, and where and when it was cut */
 	#spawnId: number | null = null;
+	#harvestWhere: { region: RegionId; night: boolean } = { region: 'valley', night: false };
+	#regionHere: RegionId | null = null;
 	#look: GroveLook = { shirt: '#7c8c5c', skin: '#f6c9a0', hair: '#111111' };
 	#pingMs = 0;
 	#pollMs = 0;
@@ -157,6 +181,7 @@ export class GroveGame {
 		const spawn = nearSpawn(this.world);
 		if (!spawn) return;
 		this.#spawnId = spawn.id;
+		this.#harvestWhere = { region: spawn.region, night: this.phase === 'night' };
 		this.#move = { x: 0, y: 0 };
 		this.harvest = beginHarvest(spawn, this.#random, this.save.upgrades, this.world.buffMs > 0);
 		soundManager().play('pickup', 0.5);
@@ -185,6 +210,7 @@ export class GroveGame {
 		if (!found) return;
 		if (!carryFind(this.save, found)) return;
 		this.foundIsNew = recordFind(this.save, found);
+		noteHarvest(this.save, found, this.#harvestWhere);
 		if (this.#spawnId !== null) takeSpawn(this.world, this.#spawnId);
 		this.#spawnId = null;
 		this.found = null;
@@ -194,14 +220,20 @@ export class GroveGame {
 	/** Sells one carried find; the datacenter pays a premium for the rarer cards */
 	sell(index: number, multiplier = 1): HarvestRecord | null {
 		const sold = sellFind(this.save, index, multiplier);
-		if (sold) this.persist();
+		if (sold) {
+			noteSale(this.save, sold.coins);
+			this.persist();
+		}
 		return sold;
 	}
 
 	/** Sells everything a buyer takes and returns what it paid */
 	sellAll(multiplier = 1, takes: (record: HarvestRecord) => boolean = () => true): number {
 		const paid = sellAll(this.save, multiplier, takes);
-		if (paid > 0) this.persist();
+		if (paid > 0) {
+			noteSale(this.save, paid);
+			this.persist();
+		}
 		return paid;
 	}
 
@@ -311,6 +343,49 @@ export class GroveGame {
 		}
 	}
 
+	/** Travels through the portal in reach to an opened town's portal */
+	travel(region: RegionId): boolean {
+		if (!this.portal || !this.save.visited.includes(region)) return false;
+		if (region === this.portal.region) return false;
+		teleport(this.world, region);
+		// Friends see the jump on their next poll instead of a slow walk across the map
+		this.#sent = { x: -1, y: -1 };
+		this.#pingMs = HEARTBEAT_MS;
+		this.#sync();
+		soundManager().play('chime-big', 0.6);
+		haptic().play(0.25);
+		return true;
+	}
+
+	/** A word with a techbro: settles errands that sent the player here */
+	talk(npc: NpcId): QuestId[] {
+		const settled = noteTalk(this.save, npc);
+		if (settled.length) {
+			this.persist();
+			soundManager().play('chime');
+		}
+		return settled;
+	}
+
+	accept(id: QuestId): boolean {
+		const ok = acceptQuest(this.save, id);
+		if (ok) {
+			this.persist();
+			soundManager().play('pickup', 0.6);
+		}
+		return ok;
+	}
+
+	turnIn(id: QuestId): boolean {
+		const ok = turnInQuest(this.save, id);
+		if (ok) {
+			this.persist();
+			soundManager().play('chime-big');
+			haptic().play(0.3);
+		}
+		return ok;
+	}
+
 	buy(kind: UpgradeKind): boolean {
 		const bought = buyUpgrade(this.save, kind);
 		if (bought) {
@@ -333,8 +408,20 @@ export class GroveGame {
 		this.phase = phaseOf(this.world.clockMs);
 		this.buffMs = this.world.buffMs;
 		this.jacketHere = this.world.jacket !== null;
+		const { x, y } = this.world.player;
 		this.near = nearSpawn(this.world);
-		this.site = nearSite(this.world.player.x, this.world.player.y);
+		this.site = nearSite(x, y);
+		this.portal = nearPortal(x, y);
+		this.npc = nearNpc(x, y);
+		const region = regionAt(x, y);
+		if (region !== this.#regionHere) {
+			this.#regionHere = region;
+			if (region) {
+				const opened = visitTown(this.save, region);
+				if (opened) this.persist();
+				this.entered = { region, opened };
+			} else this.entered = null;
+		}
 	}
 }
 

@@ -17,6 +17,7 @@ import {
 	type Weather
 } from './cards.js';
 import { SCREWDRIVER_LUCK, type Upgrades } from './state.js';
+import { NPCS, type Npc } from './quests.js';
 
 export const WORLD_WIDTH = 2400;
 export const WORLD_HEIGHT = 1600;
@@ -99,6 +100,65 @@ export function nearSite(x: number, y: number): Site | null {
 		}
 	}
 	return best;
+}
+
+/** Every town has a portal; one walked into once can be travelled to from any other */
+export interface Portal {
+	region: RegionId;
+	x: number;
+	y: number;
+}
+
+export const PORTALS: readonly Portal[] = REGION_AREAS.map((area) => ({
+	region: area.id,
+	x: area.x - 150,
+	y: area.y - 150
+}));
+
+export function portalOf(region: RegionId): Portal {
+	return PORTALS.find((portal) => portal.region === region)!;
+}
+
+/** The portal close enough to step into, or null */
+export function nearPortal(x: number, y: number): Portal | null {
+	for (const portal of PORTALS) {
+		if (Math.hypot(portal.x - x, portal.y - y) <= SITE_REACH) return portal;
+	}
+	return null;
+}
+
+/** Where each town's techbro stands */
+export interface NpcSpot {
+	npc: Npc;
+	x: number;
+	y: number;
+}
+
+/** Beside the skyline by default; the valley is crowded with the shops and its lake */
+const NPC_OFFSET: Partial<Record<RegionId, { x: number; y: number }>> = {
+	valley: { x: 40, y: -250 }
+};
+
+export const NPC_SPOTS: readonly NpcSpot[] = NPCS.map((npc) => {
+	const area = areaOf(npc.region);
+	const offset = NPC_OFFSET[npc.region] ?? { x: 150, y: -40 };
+	return { npc, x: area.x + offset.x, y: area.y + offset.y };
+});
+
+/** The techbro close enough to talk to, or null */
+export function nearNpc(x: number, y: number): NpcSpot | null {
+	for (const spot of NPC_SPOTS) {
+		if (Math.hypot(spot.x - x, spot.y - y) <= SITE_REACH) return spot;
+	}
+	return null;
+}
+
+/** Steps out of the portal of a town, just below it */
+export function teleport(world: WorldState, region: RegionId): void {
+	const portal = portalOf(region);
+	world.player.x = portal.x;
+	world.player.y = portal.y + 56;
+	world.player.moving = false;
 }
 
 export type TerrainKind = 'lake' | 'forest' | 'cave';

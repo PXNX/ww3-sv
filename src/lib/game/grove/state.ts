@@ -8,11 +8,14 @@ import type { Random } from '../random.js';
 import {
 	CARDS,
 	RARITY_SPECS,
+	REGIONS,
 	cardById,
 	mutationById,
 	type CardId,
-	type MutationId
+	type MutationId,
+	type RegionId
 } from './cards.js';
+import { parseQuestBook, upgradeLock, type QuestBook } from './quests.js';
 
 /** Highest level of any upgrade */
 export const UPGRADE_MAX = 5;
@@ -233,6 +236,10 @@ export interface GroveSave {
 	harvested: number;
 	/** Coins from the biggest single sale */
 	bestSale: number;
+	/** Towns walked into at least once: each one opens its portal */
+	visited: RegionId[];
+	/** Quests accepted and turned in */
+	quests: QuestBook;
 }
 
 export function newSave(): GroveSave {
@@ -244,8 +251,17 @@ export function newSave(): GroveSave {
 		upgrades: { ...ZERO_UPGRADES },
 		carry: [],
 		harvested: 0,
-		bestSale: 0
+		bestSale: 0,
+		visited: ['valley'],
+		quests: {}
 	};
+}
+
+/** Notes a town walked into; true the first time, when its portal opens */
+export function visitTown(save: GroveSave, region: RegionId): boolean {
+	if (save.visited.includes(region)) return false;
+	save.visited.push(region);
+	return true;
 }
 
 /** Distinct cards in the collection, the measure that unlocks regions */
@@ -312,11 +328,14 @@ export function sellAll(
 	return paid;
 }
 
-/** Buys the next level of an upgrade; false when it is already at the top or too dear */
+/**
+ * Buys the next level of an upgrade; false when it is already at the top, too dear, or waiting
+ * on a quest
+ */
 export function buyUpgrade(save: GroveSave, kind: UpgradeKind): boolean {
 	const level = save.upgrades[kind];
 	const cost = upgradeCost(kind, level);
-	if (cost === null || save.coins < cost) return false;
+	if (cost === null || save.coins < cost || upgradeLock(save, kind) !== null) return false;
 	save.coins -= cost;
 	save.upgrades[kind] = level + 1;
 	return true;
@@ -362,6 +381,13 @@ export function parseSave(value: unknown): GroveSave | null {
 			(id): id is MutationId => typeof id === 'string' && !!mutationById(id as MutationId)
 		);
 	}
+	if (Array.isArray(raw.visited)) {
+		const towns = new Set(REGIONS.map((region) => region.id));
+		for (const id of raw.visited) {
+			if (towns.has(id) && !save.visited.includes(id)) save.visited.push(id);
+		}
+	}
+	save.quests = parseQuestBook(raw.quests);
 	if (Array.isArray(raw.carry)) {
 		const ids = new Set(CARDS.map((card) => card.id));
 		for (const entry of raw.carry.slice(0, carryCap(save.upgrades))) {

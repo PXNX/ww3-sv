@@ -195,6 +195,8 @@ describe('the save', () => {
 		const save = newSave();
 		expect(buyUpgrade(save, 'lens')).toBe(false);
 		save.coins = 100_000;
+		// The higher lens levels wait on Huang's quest
+		save.quests['huang-perfect'] = { progress: 3, done: true };
 		for (let level = 0; level < UPGRADE_MAX; level++) {
 			expect(buyUpgrade(save, 'lens')).toBe(true);
 			expect(save.upgrades.lens).toBe(level + 1);
