@@ -220,10 +220,16 @@
 		if (rect.width === 0 || rect.height === 0) return;
 		// Capped at 2: sharper is not visible on a phone, but costs fill rate every frame
 		const ratio = Math.min(2, window.devicePixelRatio || 1);
-		canvas.width = Math.round(rect.width * ratio);
-		canvas.height = Math.round(rect.height * ratio);
+		const width = Math.round(rect.width * ratio);
+		const height = Math.round(rect.height * ratio);
+		// Setting the size wipes the canvas, so only do it when the size really changed
+		if (canvas.width === width && canvas.height === height) return;
+		canvas.width = width;
+		canvas.height = height;
 		context.setTransform(ratio, 0, 0, ratio, 0, 0);
 		view = { width: rect.width, height: rect.height };
+		// Repaint before the browser shows the wiped canvas, or it flashes blank for a frame
+		draw();
 	}
 
 	function draw() {
@@ -434,7 +440,7 @@
 			</span>
 		</div>
 
-		<p class="-mt-1 text-[0.7rem] leading-snug font-bold opacity-60">
+		<p class="-mt-1 truncate text-[0.7rem] leading-snug font-bold opacity-60">
 			{game.phase === 'night' ? m.grove_weather_night_effect() : weatherEffect(game.weather)}
 		</p>
 
@@ -477,32 +483,35 @@
 			{/if}
 		</div>
 
-		<!-- What is in reach, and the hint when nothing is -->
-		{#if game.site && !harvest && !game.found}
-			<button
-				type="button"
-				class="btn-chunky w-full bg-flag-blue px-4 py-2 font-display text-base font-bold text-paper"
-				onclick={() => openPanel(game.site!.kind)}
-			>
-				{m.grove_site_open({ site: siteLabel(game.site.kind) })}
-			</button>
-		{:else if game.near && nearCard && !harvest && !game.found}
-			{#if save.carry.length >= cap}
-				<p class="text-center text-sm font-bold text-tie-red">{m.grove_backpack_full()}</p>
-			{:else}
+		<!-- What is in reach, and the hint when nothing is. The row keeps one height whatever it
+			shows, so walking past a card does not resize the map above it. -->
+		<div class="flex min-h-12 shrink-0 flex-col justify-center">
+			{#if game.site && !harvest && !game.found}
 				<button
 					type="button"
-					class="btn-chunky harvest-pulse w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
-					onclick={() => game.harvestNearby()}
+					class="btn-chunky w-full bg-flag-blue px-4 py-2 font-display text-base font-bold text-paper"
+					onclick={() => openPanel(game.site!.kind)}
 				>
-					{m.grove_harvest_near({ card: nearCard.name })}
+					{m.grove_site_open({ site: siteLabel(game.site.kind) })}
 				</button>
+			{:else if game.near && nearCard && !harvest && !game.found}
+				{#if save.carry.length >= cap}
+					<p class="text-center text-sm font-bold text-tie-red">{m.grove_backpack_full()}</p>
+				{:else}
+					<button
+						type="button"
+						class="btn-chunky harvest-pulse w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
+						onclick={() => game.harvestNearby()}
+					>
+						{m.grove_harvest_near({ card: nearCard.name })}
+					</button>
+				{/if}
+			{:else}
+				<p class="text-center text-xs leading-snug font-bold opacity-70">
+					{m.grove_controls_hint()}
+				</p>
 			{/if}
-		{:else}
-			<p class="text-center text-xs leading-snug font-bold opacity-70">
-				{m.grove_controls_hint()}
-			</p>
-		{/if}
+		</div>
 	</section>
 
 	<!-- The cutting minigame -->
