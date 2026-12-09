@@ -1,6 +1,8 @@
 <!--
-	The settings page: one card with four rows, volume, vibration, theme and language. The mute
-	button sits beside the volume slider, so the sound needs one row instead of a section of its own.
+	The settings page: one card with the rows for volume, vibration, theme and language, plus the
+	version history and diagnostics. The mute button sits beside the volume slider, so the sound
+	needs one row instead of a section of its own. Below it sit what used to be the About page: the
+	satire note and the links to the legal documents (`/about` redirects here).
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -22,6 +24,9 @@
 	import IconVolume2 from '~icons/lucide/volume-2';
 	import IconVolumeX from '~icons/lucide/volume-x';
 	import LanguageSelect from '#lib/components/LanguageSelect.svelte';
+	import { LEGAL_PAGES } from '#lib/legal/pages.js';
+	import { LEGAL_HREFS } from '#lib/legal/paths.js';
+	import IconChevronRight from '~icons/lucide/chevron-right';
 
 	const look = appearance();
 	const sound = soundManager();
@@ -197,5 +202,35 @@
 				<IconChart class="size-6 shrink-0" aria-hidden="true" />
 			</a>
 		{/if}
+	</section>
+
+	<section id="about" class="sticker flex scroll-mt-4 flex-col gap-3 p-5" style:--tilt="-0.5deg">
+		<h2 class="font-display text-2xl leading-tight font-bold">{m.about_fiction_heading()}</h2>
+		<p class="leading-relaxed">{m.about_fiction_body()}</p>
+		<p class="leading-relaxed">{m.about_satire_body()}</p>
+	</section>
+
+	<section class="sticker flex flex-col gap-3 p-5" style:--tilt="0.4deg">
+		<h2 class="font-display text-2xl leading-tight font-bold">{m.about_legal_heading()}</h2>
+		<p class="text-sm leading-relaxed opacity-80">{m.about_legal_intro()}</p>
+		<ul class="flex flex-col divide-y-2 divide-ink/15">
+			{#each LEGAL_PAGES as page (page.id)}
+				<li>
+					<a
+						href={LEGAL_HREFS[page.id]}
+						class="flex items-center gap-3 py-2.5 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+					>
+						<span class="flex min-w-0 flex-1 flex-col">
+							<span class="font-bold">{page.title()}</span>
+							<span class="text-sm leading-snug opacity-70">{page.summary()}</span>
+						</span>
+						<IconChevronRight
+							class="size-5 shrink-0 opacity-60 rtl:rotate-180"
+							aria-hidden="true"
+						/>
+					</a>
+				</li>
+			{/each}
+		</ul>
 	</section>
 </main>

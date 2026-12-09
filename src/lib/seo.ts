@@ -34,8 +34,8 @@ function shorten(text: string): string {
 function buildPages(): Map<string, PageMeta> {
 	const pages = new Map<string, PageMeta>();
 	pages.set('/', { title: APP_NAME, description: APP_DESCRIPTION });
-	pages.set('/about', {
-		title: `${m.about_title()} | ${APP_NAME}`,
+	pages.set('/settings', {
+		title: `${m.settings_title()} | ${APP_NAME}`,
 		description: shorten(m.about_fiction_body())
 	});
 	pages.set('/shop', {
