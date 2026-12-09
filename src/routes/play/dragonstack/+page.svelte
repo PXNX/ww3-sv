@@ -62,10 +62,11 @@
 	/** Replays the shift-start beat on every new shift */
 	let introKey = $state(0);
 	/** The overhang (or the whole container on a miss) that fell off the last drop */
-	let cut = $state<(Layer & { id: number; y: number; miss: boolean }) | null>(null);
+	let cut = $state<(Layer & { id: number; y: number; miss: boolean; color: string }) | null>(null);
 	/** Counts drops so a repeated cut animation replays */
 	let dropId = $state(0);
 	let field = $state<SVGSVGElement>();
+	let fieldButton = $state<HTMLButtonElement>();
 
 	onMount(() => {
 		best = highscores().get(KEY);
@@ -86,7 +87,8 @@
 	function drop() {
 		if (game.status !== 'playing') return;
 		const droppedWidth = topLayer(game).width;
-		const before = game;
+		// The released container's colour, taken before a landing adds a layer
+		const droppedColor = containerColor(game.layers.length);
 		const result = releaseContainer(game);
 		game = result.state;
 		dropId += 1;
@@ -96,7 +98,8 @@
 					...result.cut,
 					id: dropId,
 					y: result.kind === 'miss' ? HOOK_Y : STACK_BASE - game.layers.length * LAYER_H,
-					miss: result.kind === 'miss'
+					miss: result.kind === 'miss',
+					color: droppedColor
 				}
 			: null;
 
@@ -113,7 +116,8 @@
 			haptic().play(0.2);
 		}
 		// Every third container speeds the crane up
-		if (game.status === 'playing' && stacked > 0 && stacked % 3 === 0) sound.play('level-up', 0.7);
+		if (result.kind !== 'miss' && game.status === 'playing' && stacked > 0 && stacked % 3 === 0)
+			sound.play('level-up', 0.7);
 
 		// Celebrate where the container was let go, measured on the real field
 		const rect = field?.getBoundingClientRect();
@@ -132,7 +136,6 @@
 		}
 
 		if (game.status !== 'playing') finish();
-		void before;
 	}
 
 	function finish() {
@@ -154,8 +157,14 @@
 
 	function onKey(event: KeyboardEvent) {
 		if (event.key !== ' ' && event.key !== 'Enter') return;
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		// Leave Space/Enter to any other focused control (restart, shell buttons, dialogs)
+		const target = event.target as HTMLElement | null;
+		const control = target?.closest('button, a, input, select, textarea, [role="dialog"]');
+		if (control && target !== fieldButton) return;
 		event.preventDefault();
-		drop();
+		// Holding the key must not machine-gun containers
+		if (!event.repeat) drop();
 	}
 </script>
 
@@ -191,6 +200,7 @@
 				class="block w-full overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand text-start shadow-(--shadow-hard) disabled:opacity-100"
 				aria-label={m.dragonstack_release()}
 				disabled={game.status !== 'playing'}
+				bind:this={fieldButton}
 				onclick={drop}
 			>
 				<svg
@@ -325,7 +335,7 @@
 									y={cut.y}
 									width={cut.width}
 									height={LAYER_H}
-									fill={containerColor(game.layers.length)}
+									fill={cut.color}
 									stroke="#111111"
 									stroke-width="0.6"
 								/>
