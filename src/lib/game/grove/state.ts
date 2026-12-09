@@ -4,22 +4,15 @@
  * the bright zone, a rarer card needs more cuts and a faster marker), and the collection, coins
  * and upgrades live in a small save.
  */
-import { randomInt, type Random } from '../random.js';
+import type { Random } from '../random.js';
 import {
 	RARITIES,
 	RARITY_SPECS,
-	WEATHERS,
 	cardById,
-	cardsOf,
 	mutationById,
 	rarityIndex,
-	regionById,
-	rollMutation,
 	type CardId,
-	type MutationId,
-	type Rarity,
-	type RegionId,
-	type Weather
+	type MutationId
 } from './cards.js';
 
 /** Plots in a trip before the scanner adds more */
@@ -50,14 +43,6 @@ export function upgradeCost(kind: UpgradeKind, level: number): number | null {
 	return base * 2 ** level;
 }
 
-// ---------------------------------------------------------------------------------------------
-// A trip
-
-export interface Spawn {
-	card: CardId;
-	mutation: MutationId | null;
-}
-
 export type Grade = 'rough' | 'good' | 'perfect';
 
 export const GRADES: readonly Grade[] = ['rough', 'good', 'perfect'];
@@ -73,73 +58,9 @@ export interface HarvestRecord {
 	coins: number;
 }
 
-export interface Trip {
-	region: RegionId;
-	weather: Weather;
-	plots: (Spawn | null)[];
-	records: HarvestRecord[];
-}
-
-/** Plots one trip gets: the base field plus what the scanner opens */
-export function plotsFor(upgrades: Upgrades): number {
-	return PLOT_BASE + upgrades.scanner;
-}
-
-/** Weather raises the odds of the rarities it is known for */
-const WEATHER_BOOST: Record<Weather, Partial<Record<Rarity, number>>> = {
-	clear: {},
-	rain: { rare: 1.4, epic: 1.3, legendary: 1.2 },
-	fog: { epic: 1.6, legendary: 1.5, mythic: 1.3 },
-	night: { legendary: 1.4, mythic: 1.8 }
-};
-
-/** Picks a card of the region, weighted by rarity and shifted by the weather */
-function rollCard(region: RegionId, weather: Weather, random: Random): CardId {
-	const boost = WEATHER_BOOST[weather];
-	const pool = cardsOf(region).map((card) => ({
-		card,
-		weight: RARITY_SPECS[card.rarity].weight * (boost[card.rarity] ?? 1)
-	}));
-	const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
-	let roll = random() * total;
-	for (const entry of pool) {
-		roll -= entry.weight;
-		if (roll <= 0) return entry.card.id;
-	}
-	return pool[pool.length - 1]!.card.id;
-}
-
-/** One plot's content: a card with its mutation, or nothing growing there */
-export function rollSpawn(region: RegionId, weather: Weather, random: Random): Spawn | null {
-	if (random() > regionById(region).fill) return null;
-	return { card: rollCard(region, weather, random), mutation: rollMutation(random, weather) };
-}
-
-/** The weather of a trip: one of the region's own, drawn at random */
-export function rollWeather(region: RegionId, random: Random): Weather {
-	const options = regionById(region).weathers;
-	return options[randomInt(random, 0, options.length)] ?? 'clear';
-}
-
-export function createTrip(
-	region: RegionId,
-	random: Random,
-	upgrades: Upgrades,
-	weather: Weather = rollWeather(region, random)
-): Trip {
-	const plots = Array.from({ length: plotsFor(upgrades) }, () =>
-		rollSpawn(region, weather, random)
-	);
-	return { region, weather, plots, records: [] };
-}
-
-/** Coins the trip brought in so far */
-export function tripHaul(trip: Trip): number {
-	return trip.records.reduce((sum, record) => sum + record.coins, 0);
-}
-
-export function tripDone(trip: Trip): boolean {
-	return trip.plots.every((plot) => plot === null);
+export interface Find {
+	card: CardId;
+	mutation: MutationId | null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -170,9 +91,16 @@ function rollZone(width: number, random: Random): { start: number; end: number }
 	return { start, end: start + width };
 }
 
-export function beginHarvest(spawn: Spawn, random: Random, upgrades: Upgrades): Harvest {
+export function beginHarvest(
+	spawn: Find,
+	random: Random,
+	upgrades: Upgrades,
+	buffed = false
+): Harvest {
 	const spec = RARITY_SPECS[cardById(spawn.card).rarity];
-	const width = Math.min(0.6, spec.zone * (1 + upgrades.tweezers * TWEEZERS_WIDE));
+	// The jacket's touch steadies the hand: a wider zone and a slower marker
+	const ease = buffed ? 1.5 : 1;
+	const width = Math.min(0.7, spec.zone * (1 + upgrades.tweezers * TWEEZERS_WIDE) * ease);
 	return {
 		card: spawn.card,
 		mutation: spawn.mutation,
@@ -180,7 +108,7 @@ export function beginHarvest(spawn: Spawn, random: Random, upgrades: Upgrades): 
 		cuts: spec.cuts,
 		needle: random() < 0.5 ? 0 : 1,
 		dir: 1,
-		speed: spec.speed * (1 - upgrades.lens * LENS_SLOW),
+		speed: spec.speed * (1 - upgrades.lens * LENS_SLOW) * (buffed ? 0.8 : 1),
 		zone: rollZone(width, random),
 		accuracy: []
 	};
@@ -298,18 +226,6 @@ export function newSave(): GroveSave {
 /** Distinct cards in the collection, the measure that unlocks regions */
 export function distinctCards(save: GroveSave): number {
 	return Object.keys(save.collection).length;
-}
-
-/** Regions open at this point of the collection */
-export function unlockedRegions(save: GroveSave): RegionId[] {
-	const found = distinctCards(save);
-	return (['valley', 'strait', 'market', 'dresden', 'orinoco', 'groom'] as const).filter(
-		(id) => regionById(id).unlock <= found
-	);
-}
-
-export function regionUnlocked(save: GroveSave, region: RegionId): boolean {
-	return regionById(region).unlock <= distinctCards(save);
 }
 
 /**

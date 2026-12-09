@@ -1,92 +1,80 @@
 <!--
-	Silicon Grove: the world's chip regions as foraging grounds. Graphics cards grow in the
-	valley, on the foundry coast, in the market, at the fabs, in the oil fields and at the hangar;
-	each region has its own kinds and rarities, and weather brings out the rarer ones. Harvesting
-	a card is a cutting minigame: stop the marker in the bright band once per clean cut. A card
-	goes into the index, its coins into the bank for upgrades.
+	Silicon Grove: one big map with the world's chip regions on it, walked like the raid map.
+	Graphics cards grow in their region, rarer ones deeper in and at night or in bad weather;
+	walk up to one and cut it out in the cutting minigame. Days and nights pass, the weather
+	drifts, and Jensen's ghost jacket now and then drifts through the grove raising the mutation
+	odds. A card goes into the index, its coins into the bank for upgrades.
 -->
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import GpuCard from '#lib/components/GpuCard.svelte';
-	import GpuFieldScene from '#lib/components/GpuFieldScene.svelte';
+	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import {
 		CARDS,
-		MUTATIONS,
 		RARITY_SPECS,
 		REGIONS,
 		cardById,
 		cardsOf,
 		mutationById,
-		regionById,
+		type DayPhase,
 		type RegionId,
 		type Weather
 	} from '#lib/game/grove/cards.js';
-	import {
-		regionUnlocked,
-		upgradeCost,
-		type Grade,
-		type UpgradeKind
-	} from '#lib/game/grove/state.js';
+	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
+	import { regionAt } from '#lib/game/grove/world.js';
+	import { upgradeCost, type Grade, type UpgradeKind } from '#lib/game/grove/state.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { GroveGame } from '#lib/stores/groveGame.svelte.js';
 	import IconCloudFog from '~icons/lucide/cloud-fog';
 	import IconCloudRain from '~icons/lucide/cloud-rain';
-	import IconLock from '~icons/lucide/lock';
 	import IconMoon from '~icons/lucide/moon';
+	import IconShirt from '~icons/lucide/shirt';
 	import IconSun from '~icons/lucide/sun';
+	import IconSunrise from '~icons/lucide/sunrise';
+	import IconSunset from '~icons/lucide/sunset';
 	import IconX from '~icons/lucide/x';
-	import IconZap from '~icons/lucide/zap';
 
 	const game = new GroveGame();
-	onDestroy(() => game.destroy());
+	const avatarState = avatar();
 
-	const save = $derived(game.save);
+	let canvas = $state<HTMLCanvasElement>();
+	let context: CanvasRenderingContext2D | null = null;
+	let jacket: HTMLImageElement | null = null;
+	let view = { width: 0, height: 0 };
 	let showIndex = $state(false);
 	let showUpgrades = $state(false);
+	/** The region the player just walked into, shown as a banner for a moment */
+	let regionBanner = $state<string | null>(null);
+	let regionHere: RegionId | null = null;
+	let bannerTimer: ReturnType<typeof setTimeout> | undefined;
 
-	const weatherIcon = { clear: IconSun, rain: IconCloudRain, fog: IconCloudFog, night: IconMoon };
-	const GRADE_LABEL: Record<Grade, () => string> = {
-		rough: m.grove_grade_rough,
-		good: m.grove_grade_good,
-		perfect: m.grove_grade_perfect
-	};
-	const RARITY_LABEL = {
-		common: m.grove_rarity_common,
-		uncommon: m.grove_rarity_uncommon,
-		rare: m.grove_rarity_rare,
-		epic: m.grove_rarity_epic,
-		legendary: m.grove_rarity_legendary,
-		mythic: m.grove_rarity_mythic
-	};
+	const look = $derived(avatarState.shown);
 
+	const WEATHER_ICON = { clear: IconSun, rain: IconCloudRain, fog: IconCloudFog };
+	const PHASE_ICON: Record<DayPhase, typeof IconSun> = {
+		dawn: IconSunrise,
+		day: IconSun,
+		dusk: IconSunset,
+		night: IconMoon
+	};
 	const weatherLabel = (weather: Weather) =>
-		({
-			clear: m.grove_weather_clear,
-			rain: m.grove_weather_rain,
-			fog: m.grove_weather_fog,
-			night: m.grove_weather_night
-		})[weather]();
+		({ clear: m.grove_weather_clear, rain: m.grove_weather_rain, fog: m.grove_weather_fog })[
+			weather
+		]();
 	const weatherEffect = (weather: Weather) =>
 		({
 			clear: m.grove_weather_clear_effect,
 			rain: m.grove_weather_rain_effect,
-			fog: m.grove_weather_fog_effect,
-			night: m.grove_weather_night_effect
+			fog: m.grove_weather_fog_effect
 		})[weather]();
-
-	const foundIn = (region: RegionId) =>
-		cardsOf(region).filter((card) => card.id in save.collection).length;
-	const distinct = $derived(Object.keys(save.collection).length);
-	const mutationLabel = (id: (typeof MUTATIONS)[number]['id']) =>
+	const phaseLabel = (phase: DayPhase) =>
 		({
-			golden: m.grove_mutation_golden,
-			crystal: m.grove_mutation_crystal,
-			prismatic: m.grove_mutation_prismatic,
-			luminous: m.grove_mutation_luminous,
-			soaked: m.grove_mutation_soaked,
-			misty: m.grove_mutation_misty
-		})[id]();
+			dawn: m.grove_phase_dawn,
+			day: m.grove_phase_day,
+			dusk: m.grove_phase_dusk,
+			night: m.grove_phase_night
+		})[phase]();
 	const regionName = (region: RegionId) =>
 		({
 			valley: m.grove_region_valley_name,
@@ -106,192 +94,320 @@
 			groom: m.grove_region_groom_desc
 		})[region]();
 
+	const GRADE_LABEL: Record<Grade, () => string> = {
+		rough: m.grove_grade_rough,
+		good: m.grove_grade_good,
+		perfect: m.grove_grade_perfect
+	};
+	const RARITY_LABEL = {
+		common: m.grove_rarity_common,
+		uncommon: m.grove_rarity_uncommon,
+		rare: m.grove_rarity_rare,
+		epic: m.grove_rarity_epic,
+		legendary: m.grove_rarity_legendary,
+		mythic: m.grove_rarity_mythic
+	};
+	const MUTATION_LABEL = {
+		golden: m.grove_mutation_golden,
+		crystal: m.grove_mutation_crystal,
+		prismatic: m.grove_mutation_prismatic,
+		luminous: m.grove_mutation_luminous,
+		soaked: m.grove_mutation_soaked,
+		misty: m.grove_mutation_misty
+	};
+
 	const UPGRADES: { kind: UpgradeKind; name: () => string; desc: () => string }[] = [
 		{ kind: 'lens', name: m.grove_upgrade_lens, desc: m.grove_upgrade_lens_desc },
 		{ kind: 'tweezers', name: m.grove_upgrade_tweezers, desc: m.grove_upgrade_tweezers_desc },
 		{ kind: 'scanner', name: m.grove_upgrade_scanner, desc: m.grove_upgrade_scanner_desc }
 	];
 
-	// The harvest marker is stepped by the store's own frame loop; the page only reads it
+	const save = $derived(game.save);
+	const distinct = $derived(Object.keys(save.collection).length);
 	const harvest = $derived(game.harvest);
 	const harvestCard = $derived(harvest ? cardById(harvest.card) : null);
 	const foundCard = $derived(game.found ? cardById(game.found.card) : null);
+	const nearCard = $derived(game.near ? cardById(game.near.card) : null);
+	const buffLeft = $derived(Math.ceil(game.buffMs / 1000));
+	const WeatherIcon = $derived(WEATHER_ICON[game.weather]);
+	const PhaseIcon = $derived(PHASE_ICON[game.phase]);
+
+	const art: GroveArt = {
+		get jacket() {
+			return jacket;
+		},
+		regionName,
+		get look() {
+			return { shirt: look.shirtColor, skin: look.skin, hair: look.hairColor };
+		}
+	};
+
+	// --- Canvas ---------------------------------------------------------------------------------
+
+	function resize() {
+		if (!canvas || !context) return;
+		const rect = canvas.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) return;
+		// Capped at 2: sharper is not visible on a phone, but costs fill rate every frame
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
+		canvas.width = Math.round(rect.width * ratio);
+		canvas.height = Math.round(rect.height * ratio);
+		context.setTransform(ratio, 0, 0, ratio, 0, 0);
+		view = { width: rect.width, height: rect.height };
+	}
+
+	function draw() {
+		if (!context || view.width === 0) return;
+		drawGrove(context, game.world, view, art);
+	}
+
+	onMount(() => {
+		if (import.meta.env.DEV) {
+			(window as unknown as { __ww3_grove?: GroveGame }).__ww3_grove = game;
+		}
+		context = canvas?.getContext('2d') ?? null;
+		jacket = new Image();
+		jacket.src = '/assets/cameos/leather-jacket.svg';
+		const observer = new ResizeObserver(resize);
+		if (canvas) observer.observe(canvas);
+		resize();
+		let last = performance.now();
+		let frame = requestAnimationFrame(function loop(now: number) {
+			const dt = now - last;
+			last = now;
+			game.step(dt);
+			const here = regionAt(game.world.player.x, game.world.player.y);
+			if (here !== regionHere) {
+				regionHere = here;
+				if (here) {
+					regionBanner = regionName(here);
+					clearTimeout(bannerTimer);
+					bannerTimer = setTimeout(() => (regionBanner = null), 2200);
+				}
+			}
+			draw();
+			frame = requestAnimationFrame(loop);
+		});
+		return () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(bannerTimer);
+			observer.disconnect();
+		};
+	});
+
+	// --- The floating stick -----------------------------------------------------------------------
+
+	const STICK_RADIUS = 56;
+	const DEAD_ZONE = 0.12;
+	let stick = $state<{ id: number; baseX: number; baseY: number; dx: number; dy: number } | null>(
+		null
+	);
+	/** Keys held down, read whenever the stick is not in use */
+	let held = new Set<string>();
+
+	function applyInput() {
+		if (stick) {
+			const share = Math.min(1, Math.hypot(stick.dx, stick.dy) / STICK_RADIUS);
+			if (share < DEAD_ZONE) game.move(0, 0);
+			else game.move(stick.dx / STICK_RADIUS, stick.dy / STICK_RADIUS);
+			return;
+		}
+		const x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
+		const y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
+		game.move(x, y);
+	}
+
+	function localPoint(event: PointerEvent) {
+		const rect = canvas!.getBoundingClientRect();
+		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+	}
+
+	function onStickDown(event: PointerEvent) {
+		if (stick || !canvas) return;
+		event.preventDefault();
+		canvas.setPointerCapture?.(event.pointerId);
+		const point = localPoint(event);
+		stick = { id: event.pointerId, baseX: point.x, baseY: point.y, dx: 0, dy: 0 };
+	}
+
+	function onStickMove(event: PointerEvent) {
+		if (!stick || event.pointerId !== stick.id) return;
+		const point = localPoint(event);
+		let dx = point.x - stick.baseX;
+		let dy = point.y - stick.baseY;
+		const length = Math.hypot(dx, dy);
+		if (length > STICK_RADIUS) {
+			// The base follows the finger, so a long drag never leaves the stick stuck at its edge
+			stick.baseX += (dx / length) * (length - STICK_RADIUS);
+			stick.baseY += (dy / length) * (length - STICK_RADIUS);
+			dx = (dx / length) * STICK_RADIUS;
+			dy = (dy / length) * STICK_RADIUS;
+		}
+		stick.dx = dx;
+		stick.dy = dy;
+		applyInput();
+	}
+
+	function onStickUp(event: PointerEvent) {
+		if (!stick || event.pointerId !== stick.id) return;
+		stick = null;
+		applyInput();
+	}
+
+	// --- The keyboard ----------------------------------------------------------------------------
+
+	const directionOf = (key: string): 'left' | 'right' | 'up' | 'down' | null => {
+		if (key === 'ArrowLeft' || key === 'a' || key === 'A') return 'left';
+		if (key === 'ArrowRight' || key === 'd' || key === 'D') return 'right';
+		if (key === 'ArrowUp' || key === 'w' || key === 'W') return 'up';
+		if (key === 'ArrowDown' || key === 's' || key === 'S') return 'down';
+		return null;
+	};
+
+	function onKeyDown(event: KeyboardEvent) {
+		if (event.key === 'e' || event.key === 'E') {
+			if (!showIndex && !showUpgrades) game.harvestNearby();
+			return;
+		}
+		if (event.key === 'Escape') {
+			showIndex = false;
+			showUpgrades = false;
+			return;
+		}
+		const direction = directionOf(event.key);
+		if (!direction) return;
+		const target = event.target;
+		if (target instanceof HTMLElement && target.closest('button, a, input, textarea')) return;
+		event.preventDefault();
+		held.add(direction);
+		applyInput();
+	}
+
+	function onKeyUp(event: KeyboardEvent) {
+		const direction = directionOf(event.key);
+		if (!direction) return;
+		held.delete(direction);
+		applyInput();
+	}
 </script>
 
-<GameShell
-	title={m.mode_grove_name()}
-	score={save.coins}
-	best={save.bestHaul || null}
-	confirmLeave={!!game.trip}
->
-	{#if !game.trip}
-		<!-- The world map: one card per region, the locked ones still showing what waits there -->
-		<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
-			<div class="sticker flex flex-col gap-2 p-4 text-center" style:--tilt="-0.6deg">
-				<h2 class="font-display text-2xl leading-tight font-bold">{m.grove_home_title()}</h2>
-				<p class="text-sm leading-snug opacity-80">{m.grove_home_body()}</p>
-				<p
-					class="mx-auto inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-explosion-yellow px-3 py-0.5 text-sm font-bold tabular-nums"
-				>
-					<IconZap class="size-4" aria-hidden="true" />
-					{m.grove_collection({ found: distinct, total: CARDS.length })}
-				</p>
-			</div>
+<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} />
 
-			<div class="grid gap-2 sm:grid-cols-2">
-				{#each REGIONS as region (region.id)}
-					{@const unlocked = regionUnlocked(save, region.id)}
-					{@const regionCards = cardsOf(region.id)}
-					{@const found = foundIn(region.id)}
-					<button
-						type="button"
-						class="sticker relative flex min-h-32 flex-col gap-1 overflow-hidden p-3 text-start {unlocked
-							? 'hover:-translate-y-0.5'
-							: 'opacity-70'}"
-						style:--tilt={region.id === 'valley' ? '-0.8deg' : '0.5deg'}
-						style:background={region.tint}
-						disabled={!unlocked}
-						onclick={() => game.startTrip(region.id)}
-					>
-						<span class="flex items-center justify-between gap-2">
-							<span class="font-display text-lg leading-tight font-bold"
-								>{regionName(region.id)}</span
-							>
-							{#if unlocked}
-								<span
-									class="shrink-0 rounded-full border-2 border-ink bg-paper px-2 py-0.5 text-xs font-bold tabular-nums"
-								>
-									{m.grove_region_found({ found, total: regionCards.length })}
-								</span>
-							{:else}
-								<IconLock class="size-5 shrink-0" aria-hidden="true" />
-							{/if}
-						</span>
-						<span class="text-xs leading-snug opacity-80">{regionDesc(region.id)}</span>
-						<span class="mt-auto flex items-center gap-1 pt-1">
-							{#each region.weathers.filter((w, i) => region.weathers.indexOf(w) === i) as weather (weather)}
-								{@const Icon = weatherIcon[weather]}
-								<span
-									class="inline-flex items-center gap-1 rounded-full border border-ink/40 bg-paper/60 px-1.5 py-0.5 text-[0.65rem] font-bold"
-								>
-									<Icon class="size-3" aria-hidden="true" />
-									{weatherLabel(weather)}
-								</span>
-							{/each}
-						</span>
-						{#if !unlocked}
-							<span class="text-xs font-bold">
-								{m.grove_region_locked({ need: regionById(region.id).unlock - distinct })}
-							</span>
-						{/if}
-					</button>
-				{/each}
-			</div>
+<GameShell title={m.mode_grove_name()} score={save.coins} best={save.bestHaul || null} wide>
+	{#snippet actions()}
+		<button
+			type="button"
+			class="btn-chunky px-2 py-1 text-sm"
+			aria-label={m.grove_index()}
+			onclick={() => (showIndex = true)}
+		>
+			{m.grove_index()}
+		</button>
+		<button
+			type="button"
+			class="btn-chunky px-2 py-1 text-sm"
+			aria-label={m.grove_upgrades()}
+			onclick={() => (showUpgrades = true)}
+		>
+			{m.grove_upgrades()}
+		</button>
+	{/snippet}
 
-			<div class="flex flex-wrap items-center justify-center gap-2">
-				<button
-					type="button"
-					class="btn-chunky bg-flag-blue px-4 py-2 text-sm text-paper"
-					onclick={() => (showIndex = true)}
-				>
-					{m.grove_index()}
-				</button>
-				<button
-					type="button"
-					class="btn-chunky bg-khaki px-4 py-2 text-sm"
-					onclick={() => (showUpgrades = true)}
-				>
-					{m.grove_upgrades()}
-				</button>
-			</div>
-		</section>
-	{:else}
-		<!-- A trip: the region's field of plots -->
-		{@const trip = game.trip!}
-		{@const region = regionById(trip.region)}
-		{@const WeatherIcon = weatherIcon[trip.weather]}
-		<section class="mx-auto flex w-full max-w-xl flex-col gap-2">
-			<div
-				class="flex flex-wrap items-center justify-between gap-2 rounded-lg border-3 border-ink bg-paper px-3 py-1.5 font-display text-sm font-bold"
+	<section class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-2">
+		<!-- The sky right now: weather, day or night, and the jacket when it drifts in -->
+		<div class="flex flex-wrap items-center gap-1.5 font-display text-xs font-bold">
+			<span
+				class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-2 py-0.5"
 			>
-				<span class="min-w-0 truncate">{regionName(region.id)}</span>
+				<WeatherIcon class="size-3.5" aria-hidden="true" />
+				{weatherLabel(game.weather)}
+			</span>
+			<span
+				class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sand px-2 py-0.5"
+			>
+				<PhaseIcon class="size-3.5" aria-hidden="true" />
+				{phaseLabel(game.phase)}
+			</span>
+			{#if game.buffMs > 0}
 				<span
-					class="flex items-center gap-1 rounded-full border-2 border-ink bg-sand px-2 py-0.5 text-xs"
+					class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
 				>
-					<WeatherIcon class="size-3.5" aria-hidden="true" />
-					{weatherLabel(trip.weather)}
+					<IconShirt class="size-3.5" aria-hidden="true" />
+					{m.grove_jacket_buff({ seconds: buffLeft })}
 				</span>
-				<span class="tabular-nums">{m.grove_trip_haul({ coins: game.haul() })}</span>
-				<button
-					type="button"
-					class="btn-chunky bg-tie-red px-2 py-0.5 text-xs text-paper"
-					onclick={() => game.leaveTrip()}
+			{:else if game.jacketHere}
+				<span
+					class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
 				>
-					{m.grove_trip_leave()}
-				</button>
-			</div>
-			<p class="-mt-1 text-center text-xs font-bold opacity-70">{weatherEffect(trip.weather)}</p>
-
-			{#if game.tripFinished()}
-				<div class="sticker flex flex-col items-center gap-2 p-5 text-center" style:--tilt="1deg">
-					<span class="text-4xl" aria-hidden="true">🍃</span>
-					<h3 class="font-display text-xl font-bold">{m.grove_trip_done_title()}</h3>
-					<p class="text-sm font-bold">{m.grove_trip_done_body({ coins: game.haul() })}</p>
-					<button
-						type="button"
-						class="btn-chunky bg-explosion-yellow px-5 py-2"
-						onclick={() => game.leaveTrip()}
-					>
-						{m.grove_trip_back()}
-					</button>
-				</div>
-			{:else}
-				<div
-					class="relative overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink p-3 shadow-(--shadow-hard)"
-					style:background={region.tint}
-				>
-					<GpuFieldScene class="absolute inset-0 opacity-30" />
-					<div class="relative grid grid-cols-3 gap-2">
-						{#each trip.plots as plot, index (index)}
-							<button
-								type="button"
-								class="plot relative flex aspect-square items-end justify-center rounded-[12px_7px_10px_8px] border-2 border-ink/60 bg-paper/40 p-1.5 disabled:opacity-40"
-								disabled={!plot}
-								aria-label={plot ? cardById(plot.card).name : m.grove_empty_plot()}
-								onclick={() => game.tapPlot(index)}
-							>
-								{#if plot}
-									<span class="plot-card">
-										<GpuCard card={cardById(plot.card)} mutation={plot.mutation} size={84} />
-									</span>
-								{:else}
-									<span class="weed" aria-hidden="true"></span>
-								{/if}
-								<span class="mound" aria-hidden="true"></span>
-							</button>
-						{/each}
-					</div>
-				</div>
+					<IconShirt class="size-3.5" aria-hidden="true" />
+					{m.grove_jacket_here()}
+				</span>
 			{/if}
+			<span
+				class="ms-auto inline-flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 tabular-nums"
+			>
+				{m.grove_collection({ found: distinct, total: CARDS.length })}
+			</span>
+		</div>
 
-			<div class="flex flex-wrap items-center justify-center gap-2">
-				<button
-					type="button"
-					class="btn-chunky bg-flag-blue px-3 py-1 text-xs text-paper"
-					onclick={() => (showIndex = true)}
+		<p class="-mt-1 text-[0.7rem] leading-snug font-bold opacity-60">
+			{game.phase === 'night' ? m.grove_weather_night_effect() : weatherEffect(game.weather)}
+		</p>
+
+		<div
+			class="relative min-h-72 flex-1 touch-none overflow-hidden rounded-[14px_8px_12px_10px] border-3 border-ink shadow-(--shadow-hard)"
+			role="application"
+			aria-label={m.mode_grove_name()}
+			onpointerdown={onStickDown}
+			onpointermove={onStickMove}
+			onpointerup={onStickUp}
+			onpointercancel={onStickUp}
+		>
+			<canvas bind:this={canvas} class="absolute inset-0 block size-full"></canvas>
+			{#if regionBanner}
+				<span
+					class="region-banner pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit rounded-lg border-3 border-ink bg-paper/90 px-4 py-1 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
 				>
-					{m.grove_index()}
-				</button>
-				<button
-					type="button"
-					class="btn-chunky bg-khaki px-3 py-1 text-xs"
-					onclick={() => (showUpgrades = true)}
-				>
-					{m.grove_upgrades()}
-				</button>
-			</div>
-		</section>
-	{/if}
+					{regionBanner}
+				</span>
+			{/if}
+			{#if stick}
+				<span
+					class="pointer-events-none absolute rounded-full border-2 border-ink/50 bg-paper/40"
+					style:left="{stick.baseX}px"
+					style:top="{stick.baseY}px"
+					style:width="{STICK_RADIUS * 2}px"
+					style:height="{STICK_RADIUS * 2}px"
+					style:translate="-50% -50%"
+					aria-hidden="true"
+				></span>
+				<span
+					class="pointer-events-none absolute rounded-full border-2 border-ink bg-explosion-yellow/80"
+					style:left="{stick.baseX + stick.dx}px"
+					style:top="{stick.baseY + stick.dy}px"
+					style:width="44px"
+					style:height="44px"
+					style:translate="-50% -50%"
+					aria-hidden="true"
+				></span>
+			{/if}
+		</div>
+
+		<!-- What is in reach, and the hint when nothing is -->
+		{#if game.near && nearCard && !harvest && !game.found}
+			<button
+				type="button"
+				class="btn-chunky harvest-pulse w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
+				onclick={() => game.harvestNearby()}
+			>
+				{m.grove_harvest_near({ card: nearCard.name })}
+			</button>
+		{:else}
+			<p class="text-center text-xs leading-snug font-bold opacity-70">
+				{m.grove_controls_hint()}
+			</p>
+		{/if}
+	</section>
 
 	<!-- The cutting minigame -->
 	{#if harvest && harvestCard}
@@ -315,7 +431,7 @@
 							class="rounded-full border-2 border-ink bg-paper px-2 py-0.5"
 							style:color={mutationById(harvest.mutation).color}
 						>
-							{mutationLabel(harvest.mutation)}
+							{MUTATION_LABEL[harvest.mutation]()}
 						</span>
 					{/if}
 				</div>
@@ -382,14 +498,11 @@
 				<GpuCard card={foundCard} mutation={game.found.mutation} size={150} />
 				<h3 class="font-display text-lg leading-tight font-bold">{foundCard.name}</h3>
 				<p class="text-sm font-bold">
-					{m.grove_found_line({
-						grade: GRADE_LABEL[game.found.grade](),
-						coins: game.found.coins
-					})}
+					{m.grove_found_line({ grade: GRADE_LABEL[game.found.grade](), coins: game.found.coins })}
 				</p>
 				{#if game.found.mutation}
 					<p class="text-xs font-bold" style:color={mutationById(game.found.mutation).color}>
-						{mutationLabel(game.found.mutation)}
+						{MUTATION_LABEL[game.found.mutation]()}
 					</p>
 				{/if}
 				<button
@@ -426,11 +539,13 @@
 				</p>
 				{#each REGIONS as region (region.id)}
 					{@const regionCards = cardsOf(region.id)}
+					{@const found = regionCards.filter((card) => card.id in save.collection).length}
 					<div class="flex flex-col gap-1.5">
 						<h3 class="font-display text-sm font-bold uppercase opacity-70">
 							{regionName(region.id)}
-							<span class="tabular-nums">({foundIn(region.id)}/{regionCards.length})</span>
+							<span class="tabular-nums">({found}/{regionCards.length})</span>
 						</h3>
+						<p class="-mt-1 text-xs leading-snug opacity-60">{regionDesc(region.id)}</p>
 						<div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
 							{#each regionCards as card (card.id)}
 								{@const entry = save.collection[card.id]}
@@ -448,9 +563,9 @@
 											{RARITY_LABEL[card.rarity]()}
 										</span>
 										{#if entry}
-											<span class="block text-[0.65rem] tabular-nums opacity-70"
-												>×{entry.count} · {GRADE_LABEL[entry.best]()}</span
-											>
+											<span class="block text-[0.65rem] tabular-nums opacity-70">
+												×{entry.count} · {GRADE_LABEL[entry.best]()}
+											</span>
 										{/if}
 									</span>
 								</div>
@@ -518,47 +633,70 @@
 </GameShell>
 
 <style>
-	.plot {
-		background: linear-gradient(180deg, oklch(100% 0 0 / 0.25), oklch(0% 0 0 / 0.05));
-	}
-	.mound {
-		position: absolute;
-		bottom: 2px;
-		left: 50%;
-		width: 70%;
-		height: 18%;
-		translate: -50% 0;
-		border-radius: 50% 50% 40% 40%;
-		background: radial-gradient(ellipse at 50% 30%, #a08050, #6a5432);
-		box-shadow: inset 0 -2px 0 oklch(0% 0 0 / 0.25);
-	}
-	.plot-card {
-		position: relative;
-		z-index: 1;
-		margin-bottom: 6%;
-		rotate: -4deg;
-		transition: rotate 150ms ease;
-	}
-	.plot:hover .plot-card {
-		rotate: 2deg;
-	}
-	.weed {
-		position: relative;
-		z-index: 1;
-		width: 26px;
-		height: 26px;
-		margin-bottom: 8%;
-		background:
-			linear-gradient(75deg, transparent 45%, #6a8c4a 46% 54%, transparent 55%),
-			linear-gradient(105deg, transparent 45%, #7ca05a 46% 54%, transparent 55%),
-			linear-gradient(90deg, transparent 46%, #5a7a3a 47% 53%, transparent 54%);
-	}
 	.needle {
 		box-shadow: 0 0 0 1px var(--color-ink);
 	}
+	.harvest-pulse {
+		animation: harvest-pulse 1.4s ease-in-out infinite;
+	}
+	@keyframes harvest-pulse {
+		0%,
+		100% {
+			box-shadow: 4px 4px 0 var(--color-ink);
+		}
+		50% {
+			box-shadow: 6px 6px 0 var(--color-ink);
+		}
+	}
+	.region-banner {
+		animation: region-banner 2.2s ease-out forwards;
+	}
+	@keyframes region-banner {
+		0% {
+			opacity: 0;
+			translate: 0 -8px;
+		}
+		12%,
+		80% {
+			opacity: 1;
+			translate: 0 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	.jacket-chip {
+		animation: jacket-glow 1.6s ease-in-out infinite alternate;
+	}
+	@keyframes jacket-glow {
+		from {
+			background: #7dd3fc;
+		}
+		to {
+			background: #bae6fd;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
-		.plot-card {
-			transition: none;
+		.harvest-pulse,
+		.region-banner {
+			animation: region-banner 2.2s ease-out forwards;
+		}
+		@keyframes region-banner {
+			0% {
+				opacity: 0;
+				translate: 0 -8px;
+			}
+			12%,
+			80% {
+				opacity: 1;
+				translate: 0 0;
+			}
+			100% {
+				opacity: 0;
+			}
+		}
+		.jacket-chip {
+			animation: none;
 		}
 	}
 </style>

@@ -49,9 +49,14 @@ export function rarityIndex(rarity: Rarity): number {
 // ---------------------------------------------------------------------------------------------
 // Mutations
 
-export type Weather = 'clear' | 'rain' | 'fog' | 'night';
+export type Weather = 'clear' | 'rain' | 'fog';
 
-export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog', 'night'];
+export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog'];
+
+/** Where the day/night cycle is: the light changes the finds as much as the weather */
+export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
+
+export const DAY_PHASES: readonly DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
 
 export type MutationId = 'golden' | 'crystal' | 'prismatic' | 'luminous' | 'soaked' | 'misty';
 
@@ -61,6 +66,8 @@ export interface Mutation {
 	multiplier: number;
 	/** Only in this weather, when set */
 	weather?: Weather;
+	/** Only at night, when set */
+	night?: boolean;
 	/** Share of mutated finds carrying it */
 	weight: number;
 	color: string;
@@ -70,7 +77,7 @@ export const MUTATIONS: readonly Mutation[] = [
 	{ id: 'golden', multiplier: 3, weight: 5, color: '#ffce48' },
 	{ id: 'crystal', multiplier: 4, weight: 2.4, color: '#8cf0ff' },
 	{ id: 'prismatic', multiplier: 8, weight: 0.6, color: '#ff78f0' },
-	{ id: 'luminous', multiplier: 1.8, weight: 5, weather: 'night', color: '#96ffaa' },
+	{ id: 'luminous', multiplier: 1.8, weight: 5, night: true, color: '#96ffaa' },
 	{ id: 'soaked', multiplier: 1.3, weight: 5, weather: 'rain', color: '#608cc4' },
 	{ id: 'misty', multiplier: 1.5, weight: 5, weather: 'fog', color: '#d0dce0' }
 ];
@@ -82,10 +89,61 @@ export function mutationById(id: MutationId): Mutation {
 	return MUTATIONS.find((mutation) => mutation.id === id)!;
 }
 
-/** Picks a mutation for a find in this weather, or null; the weather ones only in their weather */
-export function rollMutation(random: Random, weather: Weather): MutationId | null {
-	if (random() >= MUTATION_CHANCE) return null;
-	const pool = MUTATIONS.filter((mutation) => !mutation.weather || mutation.weather === weather);
+/** Weather raises the odds of the rarities it is known for */
+const WEATHER_BOOST: Partial<Record<Weather, Partial<Record<Rarity, number>>>> = {
+	clear: {},
+	rain: { rare: 1.4, epic: 1.3, legendary: 1.2 },
+	fog: { epic: 1.6, legendary: 1.5, mythic: 1.3 }
+};
+
+/** And so does the time of day: the rare kinds come out at night */
+const PHASE_BOOST: Record<DayPhase, Partial<Record<Rarity, number>>> = {
+	dawn: {},
+	day: {},
+	dusk: {},
+	night: { legendary: 1.4, mythic: 1.8 }
+};
+
+/** The weight a rarity gets in this weather and light */
+export function rarityBoost(rarity: Rarity, weather: Weather, phase: DayPhase): number {
+	return (WEATHER_BOOST[weather]?.[rarity] ?? 1) * (PHASE_BOOST[phase][rarity] ?? 1);
+}
+
+/** Picks a card of the region, weighted by rarity and shifted by weather and light */
+export function rollCard(
+	region: RegionId,
+	weather: Weather,
+	phase: DayPhase,
+	random: Random
+): CardId {
+	const pool = cardsOf(region).map((card) => ({
+		card,
+		weight: RARITY_SPECS[card.rarity].weight * rarityBoost(card.rarity, weather, phase)
+	}));
+	const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
+	let roll = random() * total;
+	for (const entry of pool) {
+		roll -= entry.weight;
+		if (roll <= 0) return entry.card.id;
+	}
+	return pool[pool.length - 1]!.card.id;
+}
+
+/**
+ * Picks a mutation for a find in this weather and light, or null; the weather ones only in their
+ * weather, the luminous one only at night.
+ */
+export function rollMutation(
+	random: Random,
+	weather: Weather,
+	phase: DayPhase,
+	chance = MUTATION_CHANCE
+): MutationId | null {
+	if (random() >= chance) return null;
+	const pool = MUTATIONS.filter(
+		(mutation) =>
+			(!mutation.weather || mutation.weather === weather) && (!mutation.night || phase === 'night')
+	);
 	const total = pool.reduce((sum, mutation) => sum + mutation.weight, 0);
 	let roll = random() * total;
 	for (const mutation of pool) {
@@ -102,65 +160,41 @@ export type RegionId = 'valley' | 'strait' | 'market' | 'dresden' | 'orinoco' | 
 
 export interface Region {
 	id: RegionId;
-	/** Distinct cards that must be in the collection before the grove opens */
-	unlock: number;
-	/** Plots in one trip before the scanner adds more */
-	plots: number;
-	/** How likely a plot holds a card at all */
-	fill: number;
-	/** The weathers one trip here can bring */
-	weathers: readonly Weather[];
-	/** Paper colour of the region's scene */
+	/** Cards growing here at once, before the scanner adds more */
+	cap: number;
+	/** Paper colour of the region's ground */
 	tint: string;
 }
 
 export const REGIONS: readonly Region[] = [
 	{
 		id: 'valley',
-		unlock: 0,
-		plots: 6,
-		fill: 0.8,
-		weathers: ['clear', 'clear', 'rain', 'night'],
+		cap: 7,
 		tint: '#e8d9a8'
 	},
 	{
 		id: 'strait',
-		unlock: 3,
-		plots: 6,
-		fill: 0.78,
-		weathers: ['clear', 'rain', 'fog', 'night'],
+		cap: 7,
 		tint: '#b8d8d0'
 	},
 	{
 		id: 'market',
-		unlock: 7,
-		plots: 6,
-		fill: 0.76,
-		weathers: ['clear', 'fog', 'rain', 'night'],
+		cap: 7,
 		tint: '#e8c8a0'
 	},
 	{
 		id: 'dresden',
-		unlock: 12,
-		plots: 6,
-		fill: 0.74,
-		weathers: ['clear', 'fog', 'night', 'rain'],
+		cap: 8,
 		tint: '#c8c8d8'
 	},
 	{
 		id: 'orinoco',
-		unlock: 17,
-		plots: 6,
-		fill: 0.72,
-		weathers: ['clear', 'night', 'rain', 'fog'],
+		cap: 8,
 		tint: '#e8cf98'
 	},
 	{
 		id: 'groom',
-		unlock: 22,
-		plots: 6,
-		fill: 0.7,
-		weathers: ['clear', 'night', 'night', 'fog'],
+		cap: 8,
 		tint: '#c8b8e0'
 	}
 ];
