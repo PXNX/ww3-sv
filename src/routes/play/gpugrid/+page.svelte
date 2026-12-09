@@ -3,13 +3,13 @@
 	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import {
-	ALARM_HEAT,
-	assign,
-	createGpuGrid,
-	flushCoolant,
-	JOBS,
-	MAX_ALARMS
-} from '#lib/game/gpugrid/state.js';
+		ALARM_HEAT,
+		assign,
+		createGpuGrid,
+		flushCoolant,
+		JOBS,
+		MAX_ALARMS
+	} from '#lib/game/gpugrid/state.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';

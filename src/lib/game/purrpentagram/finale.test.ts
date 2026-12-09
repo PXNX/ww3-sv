@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAT_COUNT } from './config';
-import {
-	BANNER_DELAY_MS,
-	BREATH_MS,
-	BURST_MS,
-	epilogueFor,
-	finaleStage,
-	LINE_MS
-} from './finale';
+import { BANNER_DELAY_MS, BREATH_MS, BURST_MS, epilogueFor, finaleStage, LINE_MS } from './finale';
 import { createRitual } from './state';
 import { catHearts, MAX_HEARTS, ritualScore } from './scoring';
 import {

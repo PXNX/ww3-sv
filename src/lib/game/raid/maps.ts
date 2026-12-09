@@ -369,8 +369,8 @@ function buildOutpost(): RaidMap {
 	// Decor
 	for (let i = 0; i < 160; i++) {
 		decor.push({
-			x: 100 + (i * 73) % (width - 200),
-			y: 80 + (i * 131) % (height - 160),
+			x: 100 + ((i * 73) % (width - 200)),
+			y: 80 + ((i * 131) % (height - 160)),
 			size: 10 + (i % 5) * 4,
 			kind: i % 4 === 0 ? 'tracks' : i % 4 === 1 ? 'crater' : i % 4 === 2 ? 'mud' : 'grass',
 			seed: i
@@ -378,7 +378,7 @@ function buildOutpost(): RaidMap {
 	}
 	for (let i = 0; i < 10; i++) {
 		terrain.push({
-			x: 200 + (i * 97) % (width - 400),
+			x: 200 + ((i * 97) % (width - 400)),
 			y: 300 + i * 330,
 			r: 70 + (i % 3) * 20,
 			kind: i % 3 === 0 ? 'mud' : 'oil',

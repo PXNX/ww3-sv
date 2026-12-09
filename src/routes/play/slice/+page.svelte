@@ -96,7 +96,10 @@
 			</span>
 			{#key game.streak}
 				<span
-					class="min-w-12 shrink-0 text-end font-display text-sm font-bold tabular-nums {game.multiplier > 1 ? 'pop-in text-tie-red' : ''}"
+					class="min-w-12 shrink-0 text-end font-display text-sm font-bold tabular-nums {game.multiplier >
+					1
+						? 'pop-in text-tie-red'
+						: ''}"
 					title={m.slice_hud_streak()}
 				>
 					{game.streak}{game.multiplier > 1 ? ` x${game.multiplier}` : ''}
