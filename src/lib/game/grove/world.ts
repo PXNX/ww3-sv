@@ -16,7 +16,7 @@ import {
 	type RegionId,
 	type Weather
 } from './cards.js';
-import { SCREWDRIVER_LUCK, type Upgrades } from './state.js';
+import { SCREWDRIVER_LUCK, type UpgradeKind, type Upgrades } from './state.js';
 import { NPCS, type Npc } from './quests.js';
 
 export const WORLD_WIDTH = 4800;
@@ -67,7 +67,28 @@ export function areaOf(region: RegionId): RegionArea {
 	return REGION_AREAS.find((area) => area.id === region)!;
 }
 
-export type SiteKind = 'shop' | 'scraper' | 'datacenter';
+export type SiteKind =
+	| 'shop-lens'
+	| 'shop-screwdriver'
+	| 'shop-backpack'
+	| 'shop-scanner'
+	| 'shop-light'
+	| 'scraper'
+	| 'datacenter';
+
+/** Which piece of gear each specialized shop sells */
+export const SHOP_GEAR: Partial<Record<SiteKind, UpgradeKind>> = {
+	'shop-lens': 'lens',
+	'shop-screwdriver': 'screwdriver',
+	'shop-backpack': 'backpack',
+	'shop-scanner': 'scanner',
+	'shop-light': 'light'
+};
+
+/** The gear a site sells, or null when it is not a shop */
+export function gearOf(kind: SiteKind): UpgradeKind | null {
+	return SHOP_GEAR[kind] ?? null;
+}
 
 export interface Site {
 	kind: SiteKind;
@@ -78,8 +99,28 @@ export interface Site {
 
 /** The places on the map that do something: the store, the scrapyard and the datacenter */
 export const SITES: readonly Site[] = [
-	{ kind: 'shop', x: areaOf('valley').x + 260, y: areaOf('valley').y + 240, region: 'valley' },
+	// One shop per kind of gear, each in its own town
+	{ kind: 'shop-lens', x: areaOf('valley').x + 260, y: areaOf('valley').y + 240, region: 'valley' },
 	{ kind: 'scraper', x: areaOf('valley').x - 320, y: areaOf('valley').y + 80, region: 'valley' },
+	{
+		kind: 'shop-screwdriver',
+		x: areaOf('strait').x + 250,
+		y: areaOf('strait').y + 250,
+		region: 'strait'
+	},
+	{
+		kind: 'shop-backpack',
+		x: areaOf('market').x + 250,
+		y: areaOf('market').y + 250,
+		region: 'market'
+	},
+	{
+		kind: 'shop-scanner',
+		x: areaOf('orinoco').x - 250,
+		y: areaOf('orinoco').y + 250,
+		region: 'orinoco'
+	},
+	{ kind: 'shop-light', x: areaOf('groom').x + 250, y: areaOf('groom').y + 250, region: 'groom' },
 	{
 		kind: 'datacenter',
 		x: areaOf('dresden').x - 80,

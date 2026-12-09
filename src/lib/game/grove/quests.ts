@@ -5,6 +5,7 @@
  * store feeds it what happens in the world.
  */
 import { cardById, rarityIndex, type Rarity, type RegionId } from './cards.js';
+import type { HiddenId } from './hidden.js';
 import type { GroveSave, Grade, HarvestRecord, UpgradeKind } from './state.js';
 
 /** The techbros of the grove; each lives in one town */
@@ -49,7 +50,9 @@ export type QuestGoal =
 	/** Have this many towns opened on the portal network */
 	| { kind: 'visit'; towns: number }
 	/** Have this many different cards in the index */
-	| { kind: 'index'; cards: number };
+	| { kind: 'index'; cards: number }
+	/** Pick up one of the lost things hidden in the world, pointed at by a riddle */
+	| { kind: 'find'; item: HiddenId };
 
 export type QuestId =
 	| 'altman-first'
@@ -61,7 +64,11 @@ export type QuestId =
 	| 'amodei-safety'
 	| 'zuck-tour'
 	| 'musk-rare'
-	| 'altman-agi';
+	| 'altman-agi'
+	| 'altman-drawing'
+	| 'huang-card'
+	| 'alice-letter'
+	| 'musk-poem';
 
 export interface Quest {
 	id: QuestId;
@@ -76,6 +83,13 @@ export interface Quest {
 export const QUESTS: readonly Quest[] = [
 	{ id: 'altman-first', giver: 'altman', goal: { kind: 'harvest', count: 3 }, coins: 60 },
 	{
+		id: 'altman-drawing',
+		giver: 'altman',
+		goal: { kind: 'find', item: 'drawing' },
+		coins: 120,
+		after: ['altman-first']
+	},
+	{
 		id: 'altman-scale',
 		giver: 'altman',
 		goal: { kind: 'harvest', count: 2, minRarity: 'rare' },
@@ -89,6 +103,13 @@ export const QUESTS: readonly Quest[] = [
 		coins: 120
 	},
 	{
+		id: 'huang-card',
+		giver: 'huang',
+		goal: { kind: 'find', item: 'card' },
+		coins: 180,
+		after: ['huang-night']
+	},
+	{
 		id: 'huang-perfect',
 		giver: 'huang',
 		goal: { kind: 'harvest', count: 3, grade: 'perfect' },
@@ -96,6 +117,13 @@ export const QUESTS: readonly Quest[] = [
 		after: ['huang-night']
 	},
 	{ id: 'alice-errand', giver: 'alice', goal: { kind: 'talk', npc: 'musk' }, coins: 90 },
+	{
+		id: 'alice-letter',
+		giver: 'alice',
+		goal: { kind: 'find', item: 'letter' },
+		coins: 220,
+		after: ['alice-errand']
+	},
 	{
 		id: 'alice-mutant',
 		giver: 'alice',
@@ -110,6 +138,13 @@ export const QUESTS: readonly Quest[] = [
 		giver: 'musk',
 		goal: { kind: 'harvest', count: 2, minRarity: 'epic', region: 'groom' },
 		coins: 400
+	},
+	{
+		id: 'musk-poem',
+		giver: 'musk',
+		goal: { kind: 'find', item: 'poem' },
+		coins: 260,
+		after: ['musk-rare']
 	},
 	{
 		id: 'altman-agi',
@@ -130,23 +165,39 @@ export function questById(id: QuestId): Quest {
  */
 export interface UpgradeGate {
 	kind: UpgradeKind;
+	/** Gear level from which the gate applies */
 	level: number;
-	quest: QuestId;
+	/** Opens by turning in this quest ... */
+	quest?: QuestId;
+	/** ... or by reaching this career level, whichever comes first */
+	playerLevel?: number;
 }
 
 export const UPGRADE_GATES: readonly UpgradeGate[] = [
-	{ kind: 'scanner', level: 0, quest: 'altman-scale' },
-	{ kind: 'light', level: 2, quest: 'huang-night' },
-	{ kind: 'lens', level: 3, quest: 'huang-perfect' },
-	{ kind: 'backpack', level: 2, quest: 'alice-mutant' },
-	{ kind: 'screwdriver', level: 2, quest: 'amodei-safety' }
+	{ kind: 'scanner', level: 0, quest: 'altman-scale', playerLevel: 6 },
+	{ kind: 'screwdriver', level: 2, quest: 'amodei-safety', playerLevel: 8 },
+	{ kind: 'backpack', level: 2, quest: 'alice-mutant', playerLevel: 8 },
+	{ kind: 'light', level: 2, quest: 'huang-night', playerLevel: 10 },
+	{ kind: 'lens', level: 3, quest: 'huang-perfect', playerLevel: 12 },
+	{ kind: 'light', level: 4, playerLevel: 16 },
+	{ kind: 'scanner', level: 3, playerLevel: 18 }
 ];
 
-/** The quest standing between the player and the next level of a piece of gear, or null */
-export function upgradeLock(save: GroveSave, kind: UpgradeKind): QuestId | null {
+/**
+ * The gate standing between the player and the next level of a piece of gear, or null. A gate
+ * opens with its quest or with the career level, whichever the player reaches first.
+ */
+export function upgradeLock(
+	save: GroveSave,
+	kind: UpgradeKind,
+	playerLevel = 1
+): UpgradeGate | null {
 	const level = save.upgrades[kind];
 	for (const gate of UPGRADE_GATES) {
-		if (gate.kind === kind && level >= gate.level && !isDone(save, gate.quest)) return gate.quest;
+		if (gate.kind !== kind || level < gate.level) continue;
+		if (gate.quest && isDone(save, gate.quest)) continue;
+		if (gate.playerLevel !== undefined && playerLevel >= gate.playerLevel) continue;
+		return gate;
 	}
 	return null;
 }
@@ -185,6 +236,8 @@ export function questTarget(quest: Quest): number {
 			return goal.towns;
 		case 'index':
 			return goal.cards;
+		case 'find':
+			return 1;
 	}
 }
 
@@ -193,6 +246,7 @@ export function questProgress(save: GroveSave, quest: Quest): number {
 	const goal = quest.goal;
 	if (goal.kind === 'visit') return Math.min(goal.towns, save.visited.length);
 	if (goal.kind === 'index') return Math.min(goal.cards, Object.keys(save.collection).length);
+	if (goal.kind === 'find') return save.finds.includes(goal.item) ? 1 : 0;
 	return Math.min(questTarget(quest), save.quests[quest.id]?.progress ?? 0);
 }
 
@@ -258,6 +312,14 @@ export function noteHarvest(
 		if (goal.grade && record.grade !== goal.grade) continue;
 		if (goal.region && where.region !== goal.region) continue;
 		if (goal.night && !where.night) continue;
+		bump(save, quest, 1);
+	}
+}
+
+/** Counts a lost thing picked up towards the riddles that asked for it */
+export function noteFind(save: GroveSave, item: HiddenId): void {
+	for (const quest of QUESTS) {
+		if (quest.goal.kind !== 'find' || quest.goal.item !== item) continue;
 		bump(save, quest, 1);
 	}
 }

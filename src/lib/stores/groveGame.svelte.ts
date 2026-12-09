@@ -8,6 +8,7 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { vramAt, type DayPhase, type RegionId, type Weather } from '#lib/game/grove/cards.js';
 import {
 	acceptQuest,
+	noteFind,
 	noteHarvest,
 	noteSale,
 	noteTalk,
@@ -15,6 +16,7 @@ import {
 	type NpcId,
 	type QuestId
 } from '#lib/game/grove/quests.js';
+import { hiddenNear, type HiddenThing } from '#lib/game/grove/hidden.js';
 import {
 	beginHarvest,
 	buyUpgrade,
@@ -105,6 +107,8 @@ export class GroveGame {
 	portal = $state.raw<Portal | null>(null);
 	/** The techbro in reach, if any */
 	npc = $state.raw<NpcSpot | null>(null);
+	/** The lost thing in reach, waiting to be picked up */
+	hidden = $state.raw<HiddenThing | null>(null);
 	/** The town last walked into, and whether that opened its portal; null between towns */
 	entered = $state.raw<{ region: RegionId; opened: boolean } | null>(null);
 	/** The shared world joined, if any, and who else is in it */
@@ -208,6 +212,19 @@ export class GroveGame {
 		this.found = harvestRecord(next);
 		this.foundIsNew = !(this.found.card in this.save.collection);
 		soundManager().play(this.foundIsNew || this.found.grade === 'perfect' ? 'chime-big' : 'chime');
+	}
+
+	/** Picks up the lost thing in reach; true when it was a new one */
+	findNearby(): boolean {
+		const thing = this.hidden;
+		if (!thing || this.save.finds.includes(thing.id)) return false;
+		this.save.finds.push(thing.id);
+		noteFind(this.save, thing.id);
+		this.hidden = null;
+		this.persist();
+		soundManager().play('chime-big');
+		haptic().play(0.25);
+		return true;
 	}
 
 	/** Puts the find in the backpack, records it in the index and clears its card */
@@ -392,8 +409,8 @@ export class GroveGame {
 		return ok;
 	}
 
-	buy(kind: UpgradeKind): boolean {
-		const bought = buyUpgrade(this.save, kind);
+	buy(kind: UpgradeKind, playerLevel = 1): boolean {
+		const bought = buyUpgrade(this.save, kind, playerLevel);
 		if (bought) {
 			this.persist();
 			soundManager().play('chime');
@@ -419,6 +436,7 @@ export class GroveGame {
 		this.site = nearSite(x, y);
 		this.portal = nearPortal(x, y);
 		this.npc = nearNpc(x, y);
+		this.hidden = hiddenNear(x, y, this.save.finds);
 		const region = regionAt(x, y);
 		if (region !== this.#regionHere) {
 			this.#regionHere = region;
