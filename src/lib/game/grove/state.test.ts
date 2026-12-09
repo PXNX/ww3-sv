@@ -223,7 +223,13 @@ describe('the save', () => {
 		expect(parsed.collection['h100-export']).toEqual({ count: 1, best: 'perfect' });
 		expect(parsed.mutations).toEqual(['crystal']);
 		expect(parsed.carry).toEqual([
-			{ card: 'h100-export', mutation: 'crystal', grade: 'perfect', coins: 999 }
+			{
+				card: 'h100-export',
+				mutation: 'crystal',
+				grade: 'perfect',
+				coins: 999,
+				vramGb: RARITY_SPECS[cardById('h100-export').rarity].vram
+			}
 		]);
 	});
 

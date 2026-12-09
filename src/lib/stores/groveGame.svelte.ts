@@ -5,7 +5,7 @@
  * the HUD shows is mirrored into reactive state.
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
-import type { DayPhase, RegionId, Weather } from '#lib/game/grove/cards.js';
+import { vramAt, type DayPhase, type RegionId, type Weather } from '#lib/game/grove/cards.js';
 import {
 	acceptQuest,
 	noteHarvest,
@@ -183,7 +183,13 @@ export class GroveGame {
 		this.#spawnId = spawn.id;
 		this.#harvestWhere = { region: spawn.region, night: this.phase === 'night' };
 		this.#move = { x: 0, y: 0 };
-		this.harvest = beginHarvest(spawn, this.#random, this.save.upgrades, this.world.buffMs > 0);
+		const grown = vramAt(spawn.card, this.world.elapsedMs - spawn.bornMs);
+		this.harvest = beginHarvest(
+			{ ...spawn, vramGb: grown },
+			this.#random,
+			this.save.upgrades,
+			this.world.buffMs > 0
+		);
 		soundManager().play('pickup', 0.5);
 	}
 

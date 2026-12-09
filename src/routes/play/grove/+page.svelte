@@ -9,6 +9,7 @@
 	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import GpuCard from '#lib/components/GpuCard.svelte';
+	import TutorialModal from '#lib/components/TutorialModal.svelte';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import {
 		CARDS,
@@ -49,6 +50,7 @@
 		type UpgradeKind
 	} from '#lib/game/grove/state.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
+	import { firstPlay } from '#lib/services/tutorial.js';
 	import { openTelegramLink, telegramAppLink, telegramShareUrl } from '#lib/services/telegram.js';
 	import { GROVE_INVITE_EVENT, groveStartParam } from '#lib/services/groveWorld.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -74,6 +76,8 @@
 	let jacket: HTMLImageElement | null = null;
 	let view = { width: 0, height: 0 };
 	let showIndex = $state(false);
+	/** The controls walkthrough, shown once on this device */
+	let showTutorial = $state(false);
 	/**
 	 * The panel open: a site (store, scrapyard, datacenter), the shared world, the portal network,
 	 * a techbro's talk or the quest log
@@ -385,6 +389,7 @@
 	}
 
 	onMount(() => {
+		showTutorial = firstPlay('grove');
 		if (import.meta.env.DEV) {
 			(window as unknown as { __ww3_grove?: GroveGame }).__ww3_grove = game;
 		}
@@ -562,7 +567,7 @@
 	</div>
 {/snippet}
 
-<GameShell title={m.mode_grove_name()} score={save.coins} best={save.bestSale || null} wide>
+<GameShell title={m.mode_grove_name()} score={save.coins} best={save.bestSale || null} immersive>
 	{#snippet actions()}
 		<button
 			type="button"
@@ -599,57 +604,60 @@
 		</button>
 	{/snippet}
 
-	<section class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-2">
+	<section class="relative flex min-h-0 flex-1 flex-col">
 		<!-- The sky right now: weather, day or night, and the jacket when it drifts in -->
-		<div class="flex flex-wrap items-center gap-1.5 font-display text-xs font-bold">
-			<span
-				class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-2 py-0.5"
-			>
-				<WeatherIcon class="size-3.5" aria-hidden="true" />
-				{weatherLabel(game.weather)}
-			</span>
-			<span
-				class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sand px-2 py-0.5"
-			>
-				<PhaseIcon class="size-3.5" aria-hidden="true" />
-				{phaseLabel(game.phase)}
-			</span>
-			{#if game.buffMs > 0}
+		<div
+			class="pointer-events-none absolute inset-x-2 top-[max(0.5rem,var(--hud-top))] z-10 flex flex-col gap-1"
+		>
+			<div class="flex flex-wrap items-center gap-1.5 font-display text-xs font-bold">
 				<span
-					class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
+					class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-2 py-0.5"
 				>
-					<IconShirt class="size-3.5" aria-hidden="true" />
-					{m.grove_jacket_buff({ seconds: buffLeft })}
+					<WeatherIcon class="size-3.5" aria-hidden="true" />
+					{weatherLabel(game.weather)}
 				</span>
-			{:else if game.jacketHere}
 				<span
-					class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
+					class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sand px-2 py-0.5"
 				>
-					<IconShirt class="size-3.5" aria-hidden="true" />
-					{m.grove_jacket_here()}
+					<PhaseIcon class="size-3.5" aria-hidden="true" />
+					{phaseLabel(game.phase)}
 				</span>
-			{/if}
-			<span
-				class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-khaki px-2 py-0.5 tabular-nums {save
-					.carry.length >= cap
-					? 'text-tie-red'
-					: ''}"
-			>
-				{m.grove_backpack({ carried: save.carry.length, cap })}
-			</span>
-			<span
-				class="ms-auto inline-flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 tabular-nums"
-			>
-				{m.grove_collection({ found: distinct, total: CARDS.length })}
-			</span>
+				{#if game.buffMs > 0}
+					<span
+						class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
+					>
+						<IconShirt class="size-3.5" aria-hidden="true" />
+						{m.grove_jacket_buff({ seconds: buffLeft })}
+					</span>
+				{:else if game.jacketHere}
+					<span
+						class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
+					>
+						<IconShirt class="size-3.5" aria-hidden="true" />
+						{m.grove_jacket_here()}
+					</span>
+				{/if}
+				<span
+					class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-khaki px-2 py-0.5 tabular-nums {save
+						.carry.length >= cap
+						? 'text-tie-red'
+						: ''}"
+				>
+					{m.grove_backpack({ carried: save.carry.length, cap })}
+				</span>
+				<span
+					class="ms-auto inline-flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 tabular-nums"
+				>
+					{m.grove_collection({ found: distinct, total: CARDS.length })}
+				</span>
+			</div>
+			<p class="truncate text-[0.7rem] leading-snug font-bold opacity-60">
+				{game.phase === 'night' ? m.grove_weather_night_effect() : weatherEffect(game.weather)}
+			</p>
 		</div>
 
-		<p class="-mt-1 truncate text-[0.7rem] leading-snug font-bold opacity-60">
-			{game.phase === 'night' ? m.grove_weather_night_effect() : weatherEffect(game.weather)}
-		</p>
-
 		<div
-			class="relative min-h-72 flex-1 touch-none overflow-hidden rounded-[14px_8px_12px_10px] border-3 border-ink shadow-(--shadow-hard)"
+			class="absolute inset-0 touch-none overflow-hidden"
 			role="application"
 			aria-label={m.mode_grove_name()}
 			onpointerdown={onStickDown}
@@ -660,7 +668,7 @@
 			<canvas bind:this={canvas} class="absolute inset-0 block size-full"></canvas>
 			{#if regionBanner}
 				<span
-					class="region-banner pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit rounded-lg border-3 border-ink bg-paper/90 px-4 py-1 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					class="region-banner pointer-events-none absolute inset-x-0 top-[calc(var(--hud-top)+4.5rem)] z-10 mx-auto w-fit rounded-lg border-3 border-ink bg-paper/90 px-4 py-1 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
 				>
 					{regionBanner.name}
 					{#if regionBanner.opened}
@@ -690,13 +698,14 @@
 			{/if}
 		</div>
 
-		<!-- What is in reach, and the hint when nothing is. The row keeps one height whatever it
-			shows, so walking past a card does not resize the map above it. -->
-		<div class="flex min-h-12 shrink-0 flex-col justify-center">
+		<!-- What is in reach, floating over the bottom of the map -->
+		<div
+			class="pointer-events-none absolute inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex flex-col justify-end gap-1"
+		>
 			{#if game.site && !harvest && !game.found}
 				<button
 					type="button"
-					class="btn-chunky w-full bg-flag-blue px-4 py-2 font-display text-base font-bold text-paper"
+					class="btn-chunky pointer-events-auto w-full bg-flag-blue px-4 py-2 font-display text-base font-bold text-paper"
 					onclick={() => openPanel(game.site!.kind)}
 				>
 					{m.grove_site_open({ site: siteLabel(game.site.kind) })}
@@ -705,7 +714,7 @@
 				{@const mark = npcMark(save, game.npc.npc.id)}
 				<button
 					type="button"
-					class="btn-chunky w-full px-4 py-2 font-display text-base font-bold {mark
+					class="btn-chunky pointer-events-auto w-full px-4 py-2 font-display text-base font-bold {mark
 						? 'harvest-pulse bg-explosion-yellow'
 						: 'bg-paper'}"
 					onclick={() => talkTo(game.npc!.npc.id)}
@@ -716,7 +725,7 @@
 			{:else if game.portal && !harvest && !game.found}
 				<button
 					type="button"
-					class="btn-chunky w-full bg-[#3b2b6e] px-4 py-2 font-display text-base font-bold text-paper"
+					class="btn-chunky pointer-events-auto w-full bg-[#3b2b6e] px-4 py-2 font-display text-base font-bold text-paper"
 					onclick={() => openPanel('portal')}
 				>
 					{m.grove_portal_use()}
@@ -727,19 +736,27 @@
 				{:else}
 					<button
 						type="button"
-						class="btn-chunky harvest-pulse w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
+						class="btn-chunky harvest-pulse pointer-events-auto w-full bg-explosion-yellow px-4 py-2 font-display text-base font-bold"
 						onclick={() => game.harvestNearby()}
 					>
 						{m.grove_harvest_near({ card: nearCard.name })}
 					</button>
 				{/if}
-			{:else}
-				<p class="text-center text-xs leading-snug font-bold opacity-70">
-					{m.grove_controls_hint()}
-				</p>
 			{/if}
 		</div>
 	</section>
+
+	<!-- The first visit walks through the controls once -->
+	<TutorialModal
+		open={showTutorial}
+		title={m.grove_tutorial_title()}
+		closeLabel={m.grove_close()}
+		onclose={() => (showTutorial = false)}
+	>
+		<p class="font-bold">{m.grove_controls_hint()}</p>
+		<p>{m.grove_tutorial_night()}</p>
+		<p>{m.grove_tutorial_gear()}</p>
+	</TutorialModal>
 
 	<!-- The cutting minigame -->
 	{#if harvest && harvestCard}
@@ -766,6 +783,9 @@
 							{MUTATION_LABEL[harvest.mutation]()}
 						</span>
 					{/if}
+					<span class="rounded-full border-2 border-ink bg-paper px-2 py-0.5 tabular-nums">
+						{m.grove_vram({ gb: harvest.vramGb })}
+					</span>
 				</div>
 				<p class="text-sm leading-snug opacity-80">{m.grove_harvest_hint()}</p>
 
@@ -835,6 +855,11 @@
 				{#if game.found.mutation}
 					<p class="text-xs font-bold" style:color={mutationById(game.found.mutation).color}>
 						{MUTATION_LABEL[game.found.mutation]()}
+					</p>
+				{/if}
+				{#if game.found.vramGb}
+					<p class="text-xs font-bold tabular-nums opacity-70">
+						{m.grove_vram({ gb: game.found.vramGb })}
 					</p>
 				{/if}
 				<button
@@ -1182,9 +1207,9 @@
 								<div class="min-w-0 flex-1">
 									<p class="truncate text-sm font-bold">{type.name}</p>
 									<p class="text-xs opacity-70">
-										{GRADE_LABEL[record.grade]()} · {m.grove_card_worth({
-											coins: Math.round(record.coins * rate)
-										})}
+										{GRADE_LABEL[record.grade]()}
+										{#if record.vramGb}· {m.grove_vram({ gb: record.vramGb })}{/if}
+										· {m.grove_card_worth({ coins: Math.round(record.coins * rate) })}
 									</p>
 									<p class="text-[0.65rem] font-bold" style:color={RARITY_SPECS[type.rarity].color}>
 										{RARITY_LABEL[type.rarity]()}
