@@ -5327,5 +5327,8 @@
 	"grove_upgrade_screwdriver": "Отвёртка",
 	"grove_upgrade_screwdriver_desc": "Расширяет светлую полосу и смещает находки к более редким картам.",
 	"grove_upgrade_backpack": "Рюкзак",
-	"grove_upgrade_backpack_desc": "Носит на три карты больше перед продажей."
+	"grove_upgrade_backpack_desc": "Носит на три карты больше перед продажей.",
+	"grove_upgrade_light": "Лампа",
+	"grove_upgrade_light_desc": "Свет сильнее: ночью и в пещерах карты вне его исчезают.",
+	"grove_light_radius": "Дальность: {radius}"
 }

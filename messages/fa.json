@@ -5327,5 +5327,8 @@
 	"grove_upgrade_screwdriver": "پیچ‌گوشتی",
 	"grove_upgrade_screwdriver_desc": "نوار روشن را پهن‌تر می‌کند و یافته‌ها را به کارت‌های کمیاب‌تر می‌چرخاند.",
 	"grove_upgrade_backpack": "کوله‌پشتی",
-	"grove_upgrade_backpack_desc": "سه کارت بیشتر حمل می‌کند پیش از فروش."
+	"grove_upgrade_backpack_desc": "سه کارت بیشتر حمل می‌کند پیش از فروش.",
+	"grove_upgrade_light": "چراغ",
+	"grove_upgrade_light_desc": "نور قوی‌تر: شب و در غارها کارت‌های بیرون از آن محو می‌شوند.",
+	"grove_light_radius": "برد: {radius}"
 }

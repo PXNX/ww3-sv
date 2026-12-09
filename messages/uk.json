@@ -5327,5 +5327,8 @@
 	"grove_upgrade_screwdriver": "Викрутка",
 	"grove_upgrade_screwdriver_desc": "Розширює світлу смугу й схиляє знахідки до рідших карт.",
 	"grove_upgrade_backpack": "Рюкзак",
-	"grove_upgrade_backpack_desc": "Носить на три карти більше, перш ніж продавати."
+	"grove_upgrade_backpack_desc": "Носить на три карти більше, перш ніж продавати.",
+	"grove_upgrade_light": "Лампа",
+	"grove_upgrade_light_desc": "Потужніше світло: уночі та в печерах карти поза ним зникають.",
+	"grove_light_radius": "Дальність: {radius}"
 }
