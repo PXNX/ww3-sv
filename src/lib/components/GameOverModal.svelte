@@ -292,6 +292,8 @@
 		{ id: number; x: number; y: number; dx: number; dy: number; delay: number }[]
 	>([]);
 	let coinId = 0;
+	// Kept in step with the delay of the wallet chip's pop in the styles below
+	const COIN_SETTLE_MS = 320;
 
 	$effect(() => {
 		const source = coinChip;
@@ -301,8 +303,9 @@
 			flyingCoins = [];
 			return;
 		}
-		// Measure after layout, so the chips are where they will be when the player sees them
-		const frame = requestAnimationFrame(() => {
+		// Measure once the sheet has slid in (daisyUI eases the box in over 300ms); measured any
+		// earlier, the chips are still far below where the player sees them
+		const frame = setTimeout(() => {
 			const from = source.getBoundingClientRect();
 			const to = wallet.getBoundingClientRect();
 			const start = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
@@ -316,12 +319,12 @@
 				dy: end.y - start.y,
 				delay: index * 55
 			}));
-		});
-		const clear = setTimeout(() => (flyingCoins = []), 1600);
+		}, COIN_SETTLE_MS);
+		const clear = setTimeout(() => (flyingCoins = []), COIN_SETTLE_MS + 1600);
 		// The ching lands when the coins reach the wallet
-		const walletSound = setTimeout(() => soundManager().play('coin'), 700);
+		const walletSound = setTimeout(() => soundManager().play('coin'), COIN_SETTLE_MS + 700);
 		return () => {
-			cancelAnimationFrame(frame);
+			clearTimeout(frame);
 			clearTimeout(clear);
 			clearTimeout(walletSound);
 		};
@@ -644,21 +647,25 @@
 			</div>
 		</div>
 	</div>
+	<!--
+			The coins of a reward, flying to the wallet chip. They stay inside the dialog, which sits in
+			the top layer (anything outside it renders underneath), but outside the tilted sheet, so
+			`position: fixed` is measured against the viewport.
+		-->
+	{#each flyingCoins as coin (coin.id)}
+		<span
+			class="flying-coin"
+			aria-hidden="true"
+			style:left="{coin.x}px"
+			style:top="{coin.y}px"
+			style:--dx="{coin.dx}px"
+			style:--dy="{coin.dy}px"
+			style:animation-delay="{coin.delay}ms"
+		>
+			<IconNewspaper class="size-3" />
+		</span>
+	{/each}
 </dialog>
-<!-- The coins of a reward, flying to the wallet chip; fixed, so outside the dialog's transforms -->
-{#each flyingCoins as coin (coin.id)}
-	<span
-		class="flying-coin"
-		aria-hidden="true"
-		style:left="{coin.x}px"
-		style:top="{coin.y}px"
-		style:--dx="{coin.dx}px"
-		style:--dy="{coin.dy}px"
-		style:animation-delay="{coin.delay}ms"
-	>
-		<IconNewspaper class="size-3" />
-	</span>
-{/each}
 <!-- Outside the result dialog: a second modal inside the top layer is unreliable in older Safari -->
 <RewardedAdModal
 	open={adOpen}
@@ -737,7 +744,7 @@
 		}
 	}
 	.wallet-chip {
-		animation: wallet-pop 320ms ease-out 700ms both;
+		animation: wallet-pop 320ms ease-out 1020ms both;
 	}
 	@keyframes wallet-pop {
 		0% {

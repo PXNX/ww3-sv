@@ -23,7 +23,8 @@
 			mode: m.mode,
 			sessions: m.sessions,
 			total_ms: m.totalMs,
-			last_at: m.lastAt
+			// The bot stores and compares seconds; the local stats keep milliseconds
+			last_at: Math.floor(m.lastAt / 1000)
 		}));
 		if (modes.length === 0) return;
 		try {
@@ -35,9 +36,24 @@
 
 	$effect(() => {
 		if (!mode) return;
-		const stop = playStats.start(mode);
+		const current = mode;
+		let stop: (() => void) | null = playStats.start(current);
+		// A closed tab or a Mini App sent to the background never unmounts the page: book the
+		// session when the page is hidden and start a new one when it comes back, so neither the
+		// time is lost nor the hours in the background are counted
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') {
+				stop?.();
+				stop = null;
+				void report();
+			} else if (!stop) {
+				stop = playStats.start(current);
+			}
+		};
+		document.addEventListener('visibilitychange', onVisibility);
 		return () => {
-			stop();
+			document.removeEventListener('visibilitychange', onVisibility);
+			stop?.();
 			void report();
 		};
 	});

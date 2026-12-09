@@ -568,9 +568,8 @@ export const MODES: readonly GameMode[] = [
 		icon: IconRadar,
 		tileClass: 'bg-ink',
 		leaders: ['musk'],
-		name: () => 'Recon',
-		description: () =>
-			'Analyze satellite, Global Hawk and Reaper footage militarily — identify targets, read thermal signatures, assess threat levels.'
+		name: m.mode_recon_name,
+		description: m.mode_recon_description
 	},
 	{
 		id: 'shuffle',
@@ -619,8 +618,8 @@ export const MODES: readonly GameMode[] = [
 		icon: IconSwords,
 		tileClass: 'bg-tie-red',
 		leaders: ['musk'],
-		name: () => 'Gig Saboteur',
-		description: () => 'Top-down stealth: power line, depot, shell factory — 9 levels.'
+		name: m.mode_sabotage_name,
+		description: m.mode_sabotage_description
 	},
 	{
 		id: 'killswitch',

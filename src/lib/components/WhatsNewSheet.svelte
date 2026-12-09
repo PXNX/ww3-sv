@@ -1,6 +1,6 @@
 <!--
 	Global "what's new" sheet mounted once in the root layout. Returning players with a newer release
-	get it automatically; a fresh install and a game opened from a group chat are left alone. Settings and the About page can open the same
+	get it automatically; a fresh install and a game opened from a group chat are left alone. Settings can open the same
 	sheet at any time. Opening it marks the newest release as seen, so it is shown only once.
 -->
 <script lang="ts">
@@ -22,7 +22,12 @@
 		// A game opened from a group chat is a quick round in Telegram's game browser, not a visit
 		if (telegram().groupGame) return;
 		const lastSeen = lastSeenDay();
-		if (lastSeen && unseenDays(days, lastSeen).length) changelogSheet.show();
+		// A fresh install starts from today's release, so the next one is news to it
+		if (!lastSeen) {
+			if (days[0]) markDaySeen(days[0].date);
+			return;
+		}
+		if (unseenDays(days, lastSeen).length) changelogSheet.show();
 	});
 
 	// Read the badges before the newest day counts as seen, so they last for this visit.
@@ -58,7 +63,7 @@
 			</div>
 			<button
 				type="button"
-				class="btn-chunky absolute top-2 right-2 flex size-9 items-center justify-center rounded-full p-0"
+				class="btn-chunky absolute end-2 top-2 flex size-9 items-center justify-center rounded-full p-0"
 				aria-label={m.changelog_close()}
 				onclick={() => dialog?.close()}
 			>
