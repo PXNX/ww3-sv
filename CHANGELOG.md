@@ -14,6 +14,7 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 
 #### agifoundry
 - A full art and layout pass, plus combat fixes
+- Keep a running shift when the page is left
 
 #### meatgrinder
 - A full art and layout pass, plus cue and particle fixes
@@ -87,6 +88,7 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 
 #### gameover
 - A free revive is not called a purchase
+- Size the revive button to its label
 
 ## 2026-12-07
 
