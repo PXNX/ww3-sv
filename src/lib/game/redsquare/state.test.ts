@@ -16,7 +16,16 @@ import {
 	WINDOW_MIN
 } from './config.js';
 import { loadMessages } from '#lib/testing/messages.js';
-import { airProgress, createGame, cue, markerOf, shootAir, step, type AirTarget } from './state.js';
+import {
+	airProgress,
+	createGame,
+	cue,
+	elapsedFor,
+	markerOf,
+	shootAir,
+	step,
+	type AirTarget
+} from './state.js';
 import { cueWindow, interceptorsFor, narrowWindow, slotMs, windowShare } from './timing.js';
 
 const seed = 3;
@@ -29,7 +38,7 @@ function fresh() {
 
 /** Moves the column to the middle of its band and cues it */
 function cueAtCentre(state: ReturnType<typeof createGame>) {
-	state.elapsedMs = state.slotMs * state.window.centre;
+	state.elapsedMs = elapsedFor(state, state.window.centre);
 	return cue(state);
 }
 
@@ -287,6 +296,16 @@ describe('column traits', () => {
 		expect(markerOf({ ...state, trait: 'steady' })).toBeCloseTo(0.5);
 		expect(markerOf({ ...state, trait: 'quick' })).toBeLessThan(0.5);
 		expect(markerOf({ ...state, trait: 'drift' })).toBeGreaterThan(0.5);
+	});
+
+	it('finds the moment a bent column reaches a position', () => {
+		const state = createGame(createRandom(1));
+		for (const trait of ['steady', 'quick', 'drift', 'salute'] as const) {
+			const bent = { ...state, trait };
+			for (const position of [0, 0.3, 0.72, 1]) {
+				expect(markerOf({ ...bent, elapsedMs: elapsedFor(bent, position) })).toBeCloseTo(position);
+			}
+		}
 	});
 
 	it('gives a salute a tighter band but double points', () => {
