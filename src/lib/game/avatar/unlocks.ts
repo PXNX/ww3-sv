@@ -602,6 +602,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		value: '#8b0000',
 		// Playing meatgrinder opens one more piece for the agent
 		requirement: { kind: 'game', modes: ['meatgrinder'] }
+	},
+	{
+		id: 'play-grove',
+		part: 'shirtColor',
+		value: '#e5484d',
+		// Playing grove opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['grove'] }
 	}
 ];
 

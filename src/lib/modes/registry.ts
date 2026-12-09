@@ -52,6 +52,7 @@ import IconMap from '~icons/lucide/map';
 import IconTreePalm from '~icons/lucide/tree-palm';
 import IconBrickWall from '~icons/lucide/brick-wall';
 import IconBrainCircuit from '~icons/lucide/brain-circuit';
+import IconCircuitBoard from '~icons/lucide/circuit-board';
 
 export type ModeId =
 	| 'blocks'
@@ -115,7 +116,8 @@ export type ModeId =
 	| 'tug'
 	| 'pfand'
 	| 'blend'
-	| 'maginot';
+	| 'maginot'
+	| 'grove';
 
 interface ModeBase {
 	id: ModeId;
@@ -760,6 +762,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['macron'],
 		name: m.mode_maginot_name,
 		description: m.mode_maginot_description
+	},
+	{
+		id: 'grove',
+		status: 'playable',
+		href: '/play/grove',
+		icon: IconCircuitBoard,
+		tileClass: 'bg-khaki',
+		leaders: [],
+		name: m.mode_grove_name,
+		description: m.mode_grove_description
 	}
 ];
 
