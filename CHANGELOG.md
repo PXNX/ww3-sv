@@ -23,6 +23,7 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 
 #### profile
 - One service record page for career and play stats
+- Service record without the career card, titled as the player's own
 
 ### Fixed
 #### minefield
