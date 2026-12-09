@@ -175,8 +175,14 @@ export interface DefenseHud {
 export interface CampaignHud {
 	index: number;
 	total: number;
-	title: string;
-	dialog: { speaker: string; title: string; text: string; done: boolean } | null;
+	titleKey: string;
+	dialog: {
+		speaker: string;
+		speakerKey?: string;
+		titleKey: string;
+		textKey: string;
+		done: boolean;
+	} | null;
 	reward: { xp: number; gold: number; scrap: number };
 	complete: boolean;
 	objectives: {
@@ -1180,12 +1186,13 @@ export class RaidGame {
 		const hud: CampaignHud = {
 			index: c.index,
 			total: c.missions.length,
-			title: mission?.title ?? '',
+			titleKey: mission?.titleKey ?? '',
 			dialog: c.dialog
 				? {
 						speaker: c.dialog.speaker,
-						title: c.dialog.title,
-						text: c.dialog.text,
+						speakerKey: c.dialog.speakerKey,
+						titleKey: c.dialog.titleKey,
+						textKey: c.dialog.textKey,
 						done: c.dialog.done === true
 					}
 				: null,
