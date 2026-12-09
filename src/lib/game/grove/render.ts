@@ -21,10 +21,12 @@ import {
 	REGION_AREAS,
 	SITES,
 	TERRAIN,
+	NATURE_CELL,
 	WORLD_HEIGHT,
 	WORLD_WIDTH,
 	darknessOf,
 	gearOf,
+	natureInCell,
 	phaseOf,
 	terrainAt,
 	type SiteKind,
@@ -236,29 +238,228 @@ function drawSkyline(ctx: CanvasRenderingContext2D, region: RegionId, x: number,
 }
 
 /**
- * One tree: a trunk and a stacked canopy, in the sticker style. Sized against the walker
- * (about 45 units tall), so a tree is clearly taller than a person.
+ * A pine: a trunk under stacked triangles. Sized against the walker (about 45 units tall),
+ * so a tree is clearly taller than a person.
  */
-function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+function drawPine(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.fillStyle = '#6a5432';
+	ctx.fillRect(-4, 6, 8, 22);
+	ctx.strokeRect(-4, 6, 8, 22);
+	for (let layer = 0; layer < 3; layer++) {
+		const w = 30 - layer * 8;
+		const top = -46 + layer * 16;
+		ctx.beginPath();
+		ctx.moveTo(0, top - 12);
+		ctx.lineTo(w, top + 18);
+		ctx.lineTo(-w, top + 18);
+		ctx.closePath();
+		ctx.fillStyle = layer === 0 ? '#3f6b34' : '#4f7d3e';
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** A broadleaf tree: a trunk and a clumped canopy */
+function drawOak(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(scale, scale);
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 3;
 	ctx.fillStyle = '#6a5432';
-	ctx.fillRect(-7, 10, 14, 44);
-	ctx.strokeRect(-7, 10, 14, 44);
+	ctx.fillRect(-5, 8, 10, 28);
+	ctx.strokeRect(-5, 8, 10, 28);
 	ctx.fillStyle = '#5a8a3a';
 	ctx.beginPath();
-	ctx.arc(0, -4, 34, 0, Math.PI * 2);
+	ctx.arc(0, -8, 27, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.stroke();
 	ctx.fillStyle = '#7ca05a';
 	ctx.beginPath();
-	ctx.arc(-16, -16, 20, 0, Math.PI * 2);
-	ctx.arc(18, -10, 17, 0, Math.PI * 2);
+	ctx.arc(-15, -21, 16, 0, Math.PI * 2);
+	ctx.arc(16, -14, 13, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.restore();
+}
+
+/** A low bush of a few clumps */
+function drawBush(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.fillStyle = '#5a8a3a';
+	for (const [dx, dy, r] of [
+		[-10, 2, 9],
+		[2, -4, 11],
+		[12, 2, 8]
+	] as const) {
+		ctx.beginPath();
+		ctx.arc(dx, dy, r, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** A boulder with a lighter face */
+function drawRock(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.fillStyle = '#9a9aa2';
+	ctx.beginPath();
+	ctx.moveTo(-17, 9);
+	ctx.lineTo(-10, -8);
+	ctx.lineTo(2, -14);
+	ctx.lineTo(15, -4);
+	ctx.lineTo(17, 9);
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#c0c0c8';
+	ctx.beginPath();
+	ctx.moveTo(-8, -6);
+	ctx.lineTo(2, -11);
+	ctx.lineTo(7, -4);
+	ctx.closePath();
+	ctx.fill();
+	ctx.restore();
+}
+
+/** Three little flowers on their stems, the colour picked by the seed */
+function drawFlowers(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	scale: number,
+	seed: number
+) {
+	const colours = ['#f0a0c0', '#ffce48', '#ffffff', '#c9a3ff'];
+	const colour = colours[seed % colours.length];
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	ctx.strokeStyle = '#4a7a34';
+	ctx.lineWidth = 1.5;
+	for (let i = 0; i < 3; i++) {
+		const fx = -8 + i * 8;
+		const fy = -6 - (i % 2) * 5;
+		ctx.beginPath();
+		ctx.moveTo(fx, 6);
+		ctx.lineTo(fx, fy);
+		ctx.stroke();
+		ctx.fillStyle = colour;
+		for (let petal = 0; petal < 5; petal++) {
+			const angle = (petal / 5) * Math.PI * 2;
+			ctx.beginPath();
+			ctx.arc(fx + Math.cos(angle) * 3, fy + Math.sin(angle) * 3, 2.2, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.fillStyle = '#f5c518';
+		ctx.beginPath();
+		ctx.arc(fx, fy, 1.6, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+
+/** A mushroom, cap and all */
+function drawMushroom(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	scale: number,
+	seed: number
+) {
+	const spotted = seed % 3 !== 0;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.fillStyle = '#f2ead8';
+	ctx.fillRect(-3, -2, 6, 11);
+	ctx.strokeRect(-3, -2, 6, 11);
+	ctx.fillStyle = spotted ? '#e5484d' : '#c89a3a';
+	ctx.beginPath();
+	ctx.ellipse(0, -3, 11, 7, 0, Math.PI, 0);
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	if (spotted) {
+		ctx.fillStyle = '#fffdf5';
+		for (const [dx, dy] of [
+			[-5, -5],
+			[3, -6],
+			[6, -3]
+		] as const) {
+			ctx.beginPath();
+			ctx.arc(dx, dy, 1.4, 0, Math.PI * 2);
+			ctx.fill();
+		}
+	}
+	ctx.restore();
+}
+
+/** A tuft of grass */
+function drawGrass(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	scale: number,
+	seed: number
+) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	ctx.strokeStyle = '#4a7a34';
+	ctx.lineWidth = 2;
+	for (let i = 0; i < 5; i++) {
+		const lean = (i - 2) * 3;
+		ctx.beginPath();
+		ctx.moveTo(lean * 0.4, 4);
+		ctx.quadraticCurveTo(lean, -4, lean * 1.6, -10 - ((seed + i) % 3) * 3);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** The scattered plants and stones of the open map, cell by cell */
+function drawNature(
+	ctx: CanvasRenderingContext2D,
+	cam: { x: number; y: number },
+	view: { width: number; height: number },
+	timeMs: number
+) {
+	const left = Math.floor(cam.x / NATURE_CELL);
+	const right = Math.floor((cam.x + view.width) / NATURE_CELL);
+	const top = Math.floor(cam.y / NATURE_CELL);
+	const bottom = Math.floor((cam.y + view.height) / NATURE_CELL);
+	for (let cy = top; cy <= bottom; cy++) {
+		for (let cx = left; cx <= right; cx++) {
+			for (const prop of natureInCell(cx, cy)) {
+				const sway = prop.kind === 'rock' ? 0 : Math.sin(timeMs / 900 + prop.seed) * 0.04;
+				const scale = prop.size * (1 + sway);
+				if (prop.kind === 'pine') drawPine(ctx, prop.x, prop.y, scale);
+				else if (prop.kind === 'oak') drawOak(ctx, prop.x, prop.y, scale);
+				else if (prop.kind === 'bush') drawBush(ctx, prop.x, prop.y, scale);
+				else if (prop.kind === 'rock') drawRock(ctx, prop.x, prop.y, scale);
+				else if (prop.kind === 'flower') drawFlowers(ctx, prop.x, prop.y, scale, prop.seed);
+				else if (prop.kind === 'mushroom') drawMushroom(ctx, prop.x, prop.y, scale, prop.seed);
+				else drawGrass(ctx, prop.x, prop.y, scale, prop.seed);
+			}
+		}
+	}
 }
 
 /** A lake: a sandy shore, blue water, ripples and a lily pad */
@@ -319,12 +520,11 @@ function drawForest(ctx: CanvasRenderingContext2D, forest: Terrain) {
 		// The golden angle spreads the trees evenly instead of clumping them
 		const angle = i * 2.399963;
 		const distance = Math.sqrt((i + 0.5) / count) * (forest.radius - 26);
-		drawTree(
-			ctx,
-			forest.x + Math.cos(angle) * distance,
-			forest.y + Math.sin(angle) * distance,
-			0.8 + ((i * 7) % 5) * 0.1
-		);
+		const tx = forest.x + Math.cos(angle) * distance;
+		const ty = forest.y + Math.sin(angle) * distance;
+		const scale = 0.8 + ((i * 7) % 5) * 0.1;
+		if (i % 3 === 0) drawPine(ctx, tx, ty, scale);
+		else drawOak(ctx, tx, ty, scale);
 	}
 }
 
@@ -1161,6 +1361,7 @@ export function drawGrove(
 	drawGround(ctx, cam, view);
 	drawRegions(ctx, art, cam, view);
 	drawTerrain(ctx, timeMs, cam, view);
+	drawNature(ctx, cam, view, timeMs);
 	for (const spawn of world.spawns) {
 		if (!onScreen(spawn.x, spawn.y, 48, cam, view)) continue;
 		const lit =

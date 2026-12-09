@@ -7,6 +7,8 @@ import {
 	JACKET_EVERY_MS,
 	SHARED_WEATHER_MS,
 	TERRAIN,
+	NATURE_CELL,
+	natureInCell,
 	MIDNIGHT_SHARE,
 	NPC_SPOTS,
 	PORTALS,
@@ -329,5 +331,42 @@ describe('portals and techbros', () => {
 		expect(nearPortal(world.player.x, world.player.y)).toBe(portal);
 		expect(regionAt(world.player.x, world.player.y)).toBe('groom');
 		expect(inLake(world.player.x, world.player.y)).toBe(false);
+	});
+});
+
+describe('the scattered nature', () => {
+	it('grows the same props in a cell every time, for everyone', () => {
+		for (const [cx, cy] of [
+			[2, 3],
+			[-4, 7],
+			[0, 0]
+		] as const) {
+			expect(natureInCell(cx, cy)).toEqual(natureInCell(cx, cy));
+			for (const prop of natureInCell(cx, cy)) {
+				expect(prop.x).toBeGreaterThanOrEqual(cx * NATURE_CELL);
+				expect(prop.x).toBeLessThan((cx + 1) * NATURE_CELL);
+				expect(prop.y).toBeGreaterThanOrEqual(cy * NATURE_CELL);
+				expect(prop.y).toBeLessThan((cy + 1) * NATURE_CELL);
+			}
+		}
+	});
+
+	it('never grows in a lake', () => {
+		for (let cx = 0; cx < 18; cx++) {
+			for (let cy = 0; cy < 12; cy++) {
+				for (const prop of natureInCell(cx, cy)) expect(inLake(prop.x, prop.y)).toBe(false);
+			}
+		}
+	});
+
+	it('has many kinds across the map, trees included', () => {
+		const kinds = new Set<string>();
+		for (let cx = 0; cx < 30; cx++) {
+			for (let cy = 0; cy < 20; cy++) {
+				for (const prop of natureInCell(cx, cy)) kinds.add(prop.kind);
+			}
+		}
+		expect(kinds.size).toBeGreaterThanOrEqual(6);
+		expect(kinds.has('pine') || kinds.has('oak')).toBe(true);
 	});
 });
