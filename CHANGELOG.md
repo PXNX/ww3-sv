@@ -81,6 +81,9 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 #### admin
 - Fill the missing figures in the bot's stats report
 
+#### gameover
+- A free revive is not called a purchase
+
 ## 2026-12-07
 
 Massed armies and a calmer start page
