@@ -161,6 +161,21 @@ describe('WhackGame', () => {
 		expect(game.effects.some((effect) => effect.kind === 'ring')).toBe(true);
 	});
 
+	it('a revive brings back one heart and the run keeps going', () => {
+		const { game } = newGame();
+		startQuiet(game);
+		game.state.lives = 1;
+		stand(game, 2, 'aidworker');
+		tap(game, 2);
+		expect(game.status).toBe('over');
+		game.revive();
+		expect(game.status).toBe('playing');
+		expect(game.lives).toBe(1);
+		const time = game.state.timeMs;
+		game.update(STEP);
+		expect(game.state.timeMs).toBeGreaterThan(time);
+	});
+
 	it('ends the game on the last heart and keeps the best score and streak per board', () => {
 		const { game, scores } = newGame();
 		game.selectBoard('kremlin');

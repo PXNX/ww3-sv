@@ -70,14 +70,18 @@
 	<!-- The HUD and the playfield share one width, as wide as the height allows -->
 	<section
 		data-tutorial="playfield"
-		class="mx-auto flex w-full flex-col items-center gap-2"
+		class="relative mx-auto flex w-full flex-col items-center gap-2"
 		style:max-width="max(15rem, min(100%, calc((100cqh - 6.5rem) * 0.706)))"
 	>
+		<!-- Overlaid, so the board does not jump down while the banner shows (or after it faded) -->
 		{#if game.revived > 0}
 			{#key game.revived}
-				<div class="revive-banner pointer-events-none flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]" dir="auto">
+				<div
+					class="revive-banner pointer-events-none absolute top-14 z-30 flex w-fit items-center gap-2 rounded-full border-3 border-ink bg-khaki px-4 py-2 font-display text-lg font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					dir="auto"
+				>
 					<IconCollision class="size-6" aria-hidden="true" />
-					<span>{m.gameover_revive()}!</span>
+					<span>{m.gameover_revived_banner()}</span>
 				</div>
 			{/key}
 		{/if}
@@ -94,7 +98,12 @@
 			<div class="flex items-center gap-2">
 				{#if game.streak > 0}
 					{#key game.streak}
-						<span class="combo-burst inline-flex items-center gap-1 rounded-[8px_5px_9px_6px] border-2 border-ink px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)] {game.multiplier >= 3 ? 'bg-tie-red text-paper hot-combo' : 'bg-explosion-yellow'}">
+						<span
+							class="combo-burst inline-flex items-center gap-1 rounded-[8px_5px_9px_6px] border-2 border-ink px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)] {game.multiplier >=
+							3
+								? 'hot-combo bg-tie-red text-paper'
+								: 'bg-explosion-yellow'}"
+						>
 							{#if game.multiplier >= 3}
 								<IconSparkles class="size-4" aria-hidden="true" />
 							{/if}
@@ -170,38 +179,91 @@
 		animation: revive-banner 1.2s ease-out forwards;
 	}
 	@keyframes revive-banner {
-		0% { opacity: 0; transform: translateY(-10px) scale(0.8); }
-		20% { opacity: 1; transform: translateY(0) scale(1.06); }
-		100% { opacity: 0; transform: translateY(-18px) scale(1); }
+		0% {
+			opacity: 0;
+			transform: translateY(-10px) scale(0.8);
+		}
+		20% {
+			opacity: 1;
+			transform: translateY(0) scale(1.06);
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-18px) scale(1);
+		}
+	}
+	@keyframes revive-fade {
+		0%,
+		70% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.revive-banner { animation: none; }
+		/* A plain fade: without any animation the banner would never go away */
+		.revive-banner {
+			animation: revive-fade 1.2s linear forwards;
+		}
 	}
 	.combo-burst {
 		animation: combo-burst 420ms cubic-bezier(0.2, 1.4, 0.4, 1);
 	}
 	@keyframes combo-burst {
-		0% { transform: scale(0.6) rotate(-8deg); filter: brightness(1.1); }
-		40% { transform: scale(1.25) rotate(3deg); filter: brightness(1.25); }
-		70% { transform: scale(0.96) rotate(-2deg); filter: brightness(1); }
-		100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+		0% {
+			transform: scale(0.6) rotate(-8deg);
+			filter: brightness(1.1);
+		}
+		40% {
+			transform: scale(1.25) rotate(3deg);
+			filter: brightness(1.25);
+		}
+		70% {
+			transform: scale(0.96) rotate(-2deg);
+			filter: brightness(1);
+		}
+		100% {
+			transform: scale(1) rotate(0deg);
+			filter: brightness(1);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.combo-burst { animation: none; }
+		.combo-burst {
+			animation: none;
+		}
 	}
 	.hot-combo {
-		animation: hot-combo 520ms cubic-bezier(0.2, 1.5, 0.4, 1), hot-glow 900ms ease-in-out infinite alternate;
+		animation:
+			hot-combo 520ms cubic-bezier(0.2, 1.5, 0.4, 1),
+			hot-glow 900ms ease-in-out infinite alternate;
 	}
 	@keyframes hot-combo {
-		0% { transform: scale(0.7) rotate(-8deg); }
-		40% { transform: scale(1.25) rotate(4deg); }
-		100% { transform: scale(1) rotate(0deg); }
+		0% {
+			transform: scale(0.7) rotate(-8deg);
+		}
+		40% {
+			transform: scale(1.25) rotate(4deg);
+		}
+		100% {
+			transform: scale(1) rotate(0deg);
+		}
 	}
 	@keyframes hot-glow {
-		from { box-shadow: 2px 2px 0 var(--color-ink), 0 0 0 rgba(229,72,77,0.0); }
-		to { box-shadow: 2px 2px 0 var(--color-ink), 0 0 14px rgba(229,72,77,0.65); }
+		from {
+			box-shadow:
+				2px 2px 0 var(--color-ink),
+				0 0 0 rgba(229, 72, 77, 0);
+		}
+		to {
+			box-shadow:
+				2px 2px 0 var(--color-ink),
+				0 0 14px rgba(229, 72, 77, 0.65);
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.hot-combo { animation: none; }
+		.hot-combo {
+			animation: none;
+		}
 	}
 </style>
