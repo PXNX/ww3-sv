@@ -13,6 +13,8 @@
 	import { groupGameFromUrl, launchStartParam, startRoute } from '#lib/services/telegram.js';
 	import { squadCodeOf, squadStartParam } from '#lib/services/squad.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
+	import { GROVE_INVITE_EVENT, GROVE_ROOM_KEY, groveRoomOf } from '#lib/services/groveWorld.js';
+	import { localStore } from '#lib/services/storage.js';
 	import { clipPreload } from '#lib/sound/preload.svelte.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import { appearance } from '#lib/stores/appearance.svelte.js';
@@ -87,6 +89,15 @@
 			if (code) {
 				squad().offerJoin(code);
 				if (page.url.pathname !== resolve('/play/raid')) void goto(resolve('/play/raid'));
+				return;
+			}
+			// A grove room someone shared (`startapp=grove_<CODE>`): the grove joins it on opening
+			const groveRoom = groveRoomOf(param);
+			if (groveRoom) {
+				localStore().write(GROVE_ROOM_KEY, groveRoom);
+				if (page.url.pathname === resolve('/play/grove')) {
+					window.dispatchEvent(new CustomEvent(GROVE_INVITE_EVENT, { detail: groveRoom }));
+				} else void goto(resolve('/play/grove'));
 				return;
 			}
 			// A cosmetic someone sent: claim it and open the dress-up screen to see it

@@ -4,6 +4,8 @@ import { ZERO_UPGRADES } from './state.js';
 import {
 	DAY_MS,
 	JACKET_BUFF_MS,
+	JACKET_EVERY_MS,
+	SHARED_WEATHER_MS,
 	TERRAIN,
 	MIDNIGHT_SHARE,
 	NOON_SHARE,
@@ -21,6 +23,9 @@ import {
 	phaseOf,
 	pointInRegion,
 	regionAt,
+	sharedClock,
+	sharedJacket,
+	sharedWeather,
 	spawnInterval,
 	stepWorld,
 	takeSpawn,
@@ -211,5 +216,60 @@ describe('the land', () => {
 		const r = createRandom(21);
 		for (let i = 0; i < 4000; i++) stepWorld(world, 50, r, ZERO_UPGRADES);
 		for (const spawn of world.spawns) expect(inLake(spawn.x, spawn.y)).toBe(false);
+	});
+});
+
+describe('the shared sky', () => {
+	const NOW = 1_800_000_000_000;
+
+	it('gives everyone in a room the same time of day and weather', () => {
+		const one = createWorld(createRandom(1));
+		const two = createWorld(createRandom(2));
+		const sky = { room: 'AB12CD', nowMs: NOW };
+		stepWorld(one, 16, createRandom(3), ZERO_UPGRADES, sky);
+		stepWorld(two, 16, createRandom(4), ZERO_UPGRADES, sky);
+		expect(one.clockMs).toBe(two.clockMs);
+		expect(one.weather).toBe(two.weather);
+		expect(one.weather).toBe(sharedWeather('AB12CD', NOW));
+	});
+
+	it('runs the clock with the wall clock', () => {
+		const later = sharedClock('AB12CD', NOW + 1000);
+		expect((later - sharedClock('AB12CD', NOW) + DAY_MS) % DAY_MS).toBe(1000);
+	});
+
+	it('changes the weather from slot to slot, and every kind comes up', () => {
+		const seen = new Set<string>();
+		for (let i = 0; i < 60; i++) seen.add(sharedWeather('ROOM1', NOW + i * SHARED_WEATHER_MS));
+		expect(seen).toEqual(new Set(['clear', 'rain', 'fog']));
+	});
+
+	it('sends the jacket once per stretch, to one spot everyone sees', () => {
+		const slotStart = Math.floor(NOW / JACKET_EVERY_MS) * JACKET_EVERY_MS;
+		const visits = [];
+		for (let t = slotStart; t < slotStart + JACKET_EVERY_MS; t += 1000) {
+			const visit = sharedJacket('ROOM1', t);
+			if (visit) visits.push(visit);
+		}
+		expect(visits.length).toBeGreaterThan(30);
+		expect(new Set(visits.map((visit) => `${visit.x},${visit.y}`)).size).toBe(1);
+		expect(regionAt(visits[0]!.x, visits[0]!.y)).not.toBeNull();
+	});
+
+	it('lets each player take the visit once', () => {
+		const slotStart = Math.floor(NOW / JACKET_EVERY_MS) * JACKET_EVERY_MS;
+		let t = slotStart;
+		while (!sharedJacket('ROOM1', t)) t += 500;
+		const visit = sharedJacket('ROOM1', t)!;
+		const world = createWorld(random());
+		world.player.x = visit.x;
+		world.player.y = visit.y;
+		const sky = { room: 'ROOM1', nowMs: t };
+		expect(stepWorld(world, 16, random(), ZERO_UPGRADES, sky)).toContain('jacket-claimed');
+		expect(world.buffMs).toBe(JACKET_BUFF_MS);
+		expect(world.jacket).toBeNull();
+		const again = stepWorld(world, 16, random(), ZERO_UPGRADES, { room: 'ROOM1', nowMs: t + 500 });
+		expect(again).not.toContain('jacket-claimed');
+		expect(world.jacket).toBeNull();
 	});
 });

@@ -5,7 +5,7 @@
  * The world object is plain data mutated in place by the store's frame loop; only the HUD the
  * page reads is mirrored into reactive state.
  */
-import { randomInt, type Random } from '../random.js';
+import { createRandom, randomInt, seedFromString, type Random } from '../random.js';
 import {
 	regionById,
 	rollCard,
@@ -209,6 +209,8 @@ export interface WorldState {
 	jacketCooldownMs: number;
 	/** The jacket's touch still helps with cutting */
 	buffMs: number;
+	/** In a shared room: the jacket visit this player already took, so it does not come back */
+	claimedJacketSlot: number;
 }
 
 export type WorldEvent = 'jacket-appeared' | 'jacket-claimed' | 'jacket-gone';
@@ -262,7 +264,8 @@ export function createWorld(random: Random): WorldState {
 		spawnClockMs: 0,
 		jacket: null,
 		jacketCooldownMs: JACKET_FIRST_MS,
-		buffMs: 0
+		buffMs: 0,
+		claimedJacketSlot: -1
 	};
 	// A starting field: a few cards already growing in every region
 	for (const area of REGION_AREAS) {
@@ -335,16 +338,21 @@ export function stepWorld(
 	world: WorldState,
 	dtMs: number,
 	random: Random,
-	upgrades: Upgrades
+	upgrades: Upgrades,
+	sky: SharedSky | null = null
 ): WorldEvent[] {
 	const events: WorldEvent[] = [];
 	const dt = Math.max(0, Math.min(dtMs, 50));
 
 	world.elapsedMs += dt;
-	world.clockMs = (world.clockMs + dt) % DAY_MS;
-
-	world.weatherLeftMs -= dt;
-	if (world.weatherLeftMs <= 0) {
+	if (sky) {
+		world.clockMs = sharedClock(sky.room, sky.nowMs);
+		world.weather = sharedWeather(sky.room, sky.nowMs);
+	} else {
+		world.clockMs = (world.clockMs + dt) % DAY_MS;
+		world.weatherLeftMs -= dt;
+	}
+	if (!sky && world.weatherLeftMs <= 0) {
 		const options: Weather[] = ['clear', 'rain', 'fog'].filter(
 			(weather) => weather !== world.weather
 		) as Weather[];
@@ -374,6 +382,10 @@ export function stepWorld(
 
 	// The jacket drifts in now and then, raises mutation odds while it is here, and buffs a
 	// player who reaches it
+	if (sky) {
+		stepSharedJacket(world, sky, events);
+		return events;
+	}
 	if (world.jacket) {
 		world.jacket.leftMs -= dt;
 		const reached =
@@ -398,6 +410,73 @@ export function stepWorld(
 		}
 	}
 	return events;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The shared sky
+
+/**
+ * A room's sky: everyone in the same room sees the same time of day, the same weather and the
+ * same jacket visits, worked out from the room code and the wall clock, so no server has to
+ * keep it. The cards stay each player's own.
+ */
+export interface SharedSky {
+	room: string;
+	/** Wall-clock milliseconds, Date.now() */
+	nowMs: number;
+}
+
+/** How long one shared weather lasts */
+export const SHARED_WEATHER_MS = 60_000;
+const SHARED_WEATHERS: readonly Weather[] = ['clear', 'clear', 'rain', 'fog'];
+
+/** A stable number for a room and a time slot */
+function skySeed(room: string, salt: string, slot: number): number {
+	return seedFromString(`${room}:${salt}:${slot}`);
+}
+
+/** The time of day in a room; each room starts its day at its own point */
+export function sharedClock(room: string, nowMs: number): number {
+	return (nowMs + (seedFromString(room) % DAY_MS)) % DAY_MS;
+}
+
+/** The weather in a room right now; clear comes up twice as often as rain or fog */
+export function sharedWeather(room: string, nowMs: number): Weather {
+	const slot = Math.floor(nowMs / SHARED_WEATHER_MS);
+	return SHARED_WEATHERS[skySeed(room, 'weather', slot) % SHARED_WEATHERS.length]!;
+}
+
+/** The jacket's visit in a room right now: one per JACKET_EVERY_MS, at a time and place of its own */
+export function sharedJacket(
+	room: string,
+	nowMs: number
+): { slot: number; x: number; y: number; leftMs: number } | null {
+	const slot = Math.floor(nowMs / JACKET_EVERY_MS);
+	const random = createRandom(skySeed(room, 'jacket', slot));
+	const startMs = slot * JACKET_EVERY_MS + random() * (JACKET_EVERY_MS - JACKET_LIFE_MS);
+	if (nowMs < startMs || nowMs >= startMs + JACKET_LIFE_MS) return null;
+	const area = REGION_AREAS[randomInt(random, 0, REGION_AREAS.length)]!;
+	return { slot, ...pointInRegion(area, random), leftMs: startMs + JACKET_LIFE_MS - nowMs };
+}
+
+function stepSharedJacket(world: WorldState, sky: SharedSky, events: WorldEvent[]) {
+	const visit = sharedJacket(sky.room, sky.nowMs);
+	if (!visit || visit.slot === world.claimedJacketSlot) {
+		if (world.jacket) {
+			world.jacket = null;
+			if (!visit) events.push('jacket-gone');
+		}
+		return;
+	}
+	if (!world.jacket) events.push('jacket-appeared');
+	world.jacket = { x: visit.x, y: visit.y, leftMs: visit.leftMs };
+	if (Math.hypot(visit.x - world.player.x, visit.y - world.player.y) <= JACKET_REACH) {
+		// Everyone in the room can take the same visit once, each for their own buff
+		world.buffMs = JACKET_BUFF_MS;
+		world.jacket = null;
+		world.claimedJacketSlot = visit.slot;
+		events.push('jacket-claimed');
+	}
 }
 
 /** Cards a region holds at once: its own cap plus what the scanner opened */

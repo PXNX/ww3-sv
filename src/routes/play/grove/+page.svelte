@@ -32,6 +32,8 @@
 		type UpgradeKind
 	} from '#lib/game/grove/state.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
+	import { openTelegramLink, telegramAppLink, telegramShareUrl } from '#lib/services/telegram.js';
+	import { GROVE_INVITE_EVENT, groveStartParam } from '#lib/services/groveWorld.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { GroveGame } from '#lib/stores/groveGame.svelte.js';
 	import IconCloudFog from '~icons/lucide/cloud-fog';
@@ -178,7 +180,7 @@
 			return { shirt: look.shirtColor, skin: look.skin, hair: look.hairColor };
 		},
 		get friends() {
-			return game.friends;
+			return game.markers;
 		},
 		get lightRadius() {
 			return lightRadius(save.upgrades);
@@ -196,6 +198,27 @@
 		joining = false;
 		joinFailed = !ok;
 		if (ok) panel = null;
+	}
+
+	// A new outfit goes out to the room with the next position
+	$effect(() => {
+		game.setLook({ shirt: look.shirtColor, skin: look.skin, hair: look.hairColor });
+	});
+
+	/** The region a friend is walking in, for the list */
+	function friendWhere(x: number, y: number): string {
+		const region = regionAt(x, y);
+		return region ? regionName(region) : m.grove_world_wild();
+	}
+
+	/** Sends the room as a link that opens the grove and joins it */
+	function inviteFriends(room: string) {
+		void openTelegramLink(
+			telegramShareUrl(
+				telegramAppLink(groveStartParam(room)),
+				m.grove_world_invite_text({ code: room })
+			)
+		);
 	}
 
 	function openPanel(next: SiteKind | 'friends') {
@@ -244,6 +267,12 @@
 		// Back into the world joined last time, when the app can reach the bot
 		const saved = game.savedRoom();
 		if (saved && account.inTelegram) void joinRoom(saved);
+		// An invite link opened while the grove is already up
+		const onInvite = (event: Event) => {
+			const room = (event as CustomEvent<string>).detail;
+			if (room !== game.room) void joinRoom(room);
+		};
+		window.addEventListener(GROVE_INVITE_EVENT, onInvite);
 		context = canvas?.getContext('2d') ?? null;
 		jacket = new Image();
 		jacket.src = '/assets/cameos/leather-jacket.svg';
@@ -271,6 +300,9 @@
 			cancelAnimationFrame(frame);
 			clearTimeout(bannerTimer);
 			observer.disconnect();
+			window.removeEventListener(GROVE_INVITE_EVENT, onInvite);
+			// Friends stop seeing the player at once; the room is joined again on the next visit
+			game.disconnect();
 		};
 	});
 
@@ -751,6 +783,14 @@
 						<p class="text-center text-sm opacity-70">
 							{m.grove_world_joined({ code: game.room })}
 						</p>
+						<p class="text-center text-xs leading-snug opacity-60">{m.grove_world_sky()}</p>
+						<button
+							type="button"
+							class="btn-chunky bg-explosion-yellow px-4 py-1.5 text-sm"
+							onclick={() => inviteFriends(game.room!)}
+						>
+							{m.grove_world_invite()}
+						</button>
 						<ul class="flex flex-col gap-1">
 							{#each game.friends as friend (friend.id)}
 								<li
@@ -761,7 +801,10 @@
 										style:background={friend.shirt}
 										aria-hidden="true"
 									></span>
-									{friend.name}
+									<span class="min-w-0 flex-1 truncate">{friend.name}</span>
+									<span class="shrink-0 text-xs font-normal opacity-60">
+										{friendWhere(friend.x, friend.y)}
+									</span>
 								</li>
 							{/each}
 							{#if game.friends.length === 0}
