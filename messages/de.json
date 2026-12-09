@@ -5225,5 +5225,6 @@
 	"blend_won_title": "Bestellung erfüllt",
 	"firewall_start_title": "Die Quartalslieferung fahren",
 	"firewall_start_body": "Kisten mit Novideo-GPUs müssen vor der Exportfrist in Shanghai ankommen. Jede Runde durchsuchen die Zensoren einige Tunnel: Wähle einen freien zum Verschiffen oder warte, um die Sensoren zu kühlen, während die Bestellung altert. Zwei Proxy-Ketten schmuggeln eine Kiste spurlos durch. Liefere die Quote, bevor die Skepsis 100 % erreicht und die Runden ausgehen.",
-	"firewall_start_button": "Tunnel öffnen"
+	"firewall_start_button": "Tunnel öffnen",
+	"gameover_revive_free": "Wiederbeleben"
 }
