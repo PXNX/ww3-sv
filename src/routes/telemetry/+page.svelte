@@ -41,11 +41,13 @@
 		return `${sec}s`;
 	}
 
+	// One formatter for the whole list instead of one per row and render
+	const stampFormat = new Intl.DateTimeFormat(getLocale(), {
+		dateStyle: 'medium',
+		timeStyle: 'short'
+	});
 	function stamp(at: number) {
-		return new Intl.DateTimeFormat(getLocale(), {
-			dateStyle: 'medium',
-			timeStyle: 'short'
-		}).format(at);
+		return stampFormat.format(at);
 	}
 
 	function propsOf(event: TelemetryEvent) {
@@ -57,14 +59,11 @@
 	onMount(() => {
 		telemetry.track('telemetry_view');
 		refresh();
-		// A second tab or a game left in the background keeps adding entries; keep the view honest
-		const timer = setInterval(refresh, 2000);
+		// Nothing else writes the log while this page is open (other tabs keep their own copy in
+		// memory), so refreshing on focus is enough; a 2 s poll re-rendered up to 500 rows for nothing
 		const onFocus = () => refresh();
 		window.addEventListener('focus', onFocus);
-		return () => {
-			clearInterval(timer);
-			window.removeEventListener('focus', onFocus);
-		};
+		return () => window.removeEventListener('focus', onFocus);
 	});
 
 	async function copy() {
@@ -133,18 +132,18 @@
 					<table class="w-full text-sm">
 						<thead>
 							<tr class="border-b-2 border-ink/30 text-start">
-								<th class="py-2 pr-2 font-bold">{m.telemetry_mode()}</th>
-								<th class="py-2 pr-2 font-bold">{m.telemetry_play_time()}</th>
-								<th class="py-2 pr-2 font-bold">{m.telemetry_sessions()}</th>
+								<th class="py-2 pe-2 font-bold">{m.telemetry_mode()}</th>
+								<th class="py-2 pe-2 font-bold">{m.telemetry_play_time()}</th>
+								<th class="py-2 pe-2 font-bold">{m.telemetry_sessions()}</th>
 								<th class="py-2 font-bold">{m.telemetry_last_played()}</th>
 							</tr>
 						</thead>
 						<tbody>
 							{#each modes as mode (mode.mode)}
 								<tr class="border-b border-ink/15">
-									<td class="py-2 pr-2 font-mono text-xs">{mode.mode}</td>
-									<td class="py-2 pr-2 font-bold tabular-nums">{formatDuration(mode.totalMs)}</td>
-									<td class="py-2 pr-2 tabular-nums">{mode.sessions}</td>
+									<td class="py-2 pe-2 font-mono text-xs">{mode.mode}</td>
+									<td class="py-2 pe-2 font-bold tabular-nums">{formatDuration(mode.totalMs)}</td>
+									<td class="py-2 pe-2 tabular-nums">{mode.sessions}</td>
 									<td class="py-2 text-xs tabular-nums opacity-70">{stamp(mode.lastAt)}</td>
 								</tr>
 							{/each}

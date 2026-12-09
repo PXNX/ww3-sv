@@ -81,7 +81,10 @@ function webApp(): TelegramWebApp | undefined {
 
 /** Telegram's own haptic engine, when the Mini App provides one (iOS has no vibration API) */
 export function telegramHaptics(): TelegramWebApp['HapticFeedback'] | undefined {
-	return webApp()?.HapticFeedback;
+	// The script also defines WebApp outside a real launch, where its haptics do nothing; only a
+	// launched Mini App (with initData) takes over from the vibration API
+	const app = webApp();
+	return app?.initData ? app.HapticFeedback : undefined;
 }
 
 let loading: Promise<TelegramWebApp | null> | null = null;

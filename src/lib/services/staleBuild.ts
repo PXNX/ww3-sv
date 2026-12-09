@@ -27,19 +27,30 @@ export interface StaleChunkOptions {
 
 /** Handles a failed chunk load; returns true when it decided to reload */
 export function recoverStaleChunk(options: StaleChunkOptions = {}): boolean {
-	const storage =
-		options.storage !== undefined
-			? options.storage
-			: typeof sessionStorage === 'undefined'
-				? null
-				: sessionStorage;
+	let storage: StaleChunkOptions['storage'];
+	try {
+		storage =
+			options.storage !== undefined
+				? options.storage
+				: typeof sessionStorage === 'undefined'
+					? null
+					: sessionStorage;
+	} catch {
+		// Touching sessionStorage throws where site data is blocked
+		storage = null;
+	}
 	const now = options.now ?? Date.now;
 	const at = now();
-	const stored = Number(storage?.getItem(STALE_RELOAD_KEY) ?? Number.NaN);
-	// No usable record (never reloaded, or a corrupt one) means no cooldown
-	const last = Number.isFinite(stored) ? stored : Number.NEGATIVE_INFINITY;
-	if (!shouldReloadForStaleChunk(last, at)) return false;
-	storage?.setItem(STALE_RELOAD_KEY, String(at));
+	try {
+		const stored = Number(storage?.getItem(STALE_RELOAD_KEY) ?? Number.NaN);
+		// No usable record (never reloaded, or a corrupt one) means no cooldown
+		const last = Number.isFinite(stored) ? stored : Number.NEGATIVE_INFINITY;
+		if (!shouldReloadForStaleChunk(last, at)) return false;
+		storage?.setItem(STALE_RELOAD_KEY, String(at));
+	} catch {
+		// Without a place to remember the reload there is no cooldown, and a reload could loop
+		return false;
+	}
 	(options.reload ?? (() => location.reload()))();
 	return true;
 }
