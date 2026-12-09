@@ -17,17 +17,49 @@ import {
 	type FoundryState
 } from '#lib/game/agifoundry/foundry.js';
 import { highscores, type Highscores } from '#lib/services/highscore.js';
+import { localStore, type Store } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import { haptic } from '#lib/haptic/haptic.svelte.js';
 
 export type FoundryStatus = 'ready' | 'playing' | 'paused' | 'over';
 
 export const SCORE_KEY = ['agifoundry', 'score'] as const;
+/** Where a running shift waits for the player to come back */
+export const RUN_SAVE_KEY = 'agifoundry:run:v1';
+
+interface FoundrySave {
+	v: 1;
+	at: number;
+	state: FoundryState;
+}
+
+/** A saved shift is only trusted when it has what the field needs to keep playing */
+function isFoundrySave(value: unknown): value is FoundrySave {
+	if (!value || typeof value !== 'object') return false;
+	const save = value as Partial<FoundrySave>;
+	const state = save.state as Partial<FoundryState> | undefined;
+	return (
+		save.v === 1 &&
+		!!state &&
+		state.status === 'playing' &&
+		typeof state.timeMs === 'number' &&
+		typeof state.score === 'number' &&
+		typeof state.integrity === 'number' &&
+		typeof state.nextId === 'number' &&
+		!!state.player &&
+		!!state.agi &&
+		Array.isArray(state.buildings) &&
+		Array.isArray(state.enemies) &&
+		Array.isArray(state.crates)
+	);
+}
 
 export interface FoundryOptions {
 	reducedMotion?: boolean;
 	scores?: () => Highscores;
 	seed?: () => number;
+	/** Where a running shift is kept; the browser's local storage by default */
+	storage?: Store;
 }
 
 export class AgiFoundryGame {
@@ -50,6 +82,7 @@ export class AgiFoundryGame {
 	readonly reducedMotion: boolean;
 	#scores: () => Highscores;
 	#seed: () => number;
+	#storage: Store;
 	#random: Random;
 	#raf: number | null = null;
 	#last = 0;
@@ -59,11 +92,13 @@ export class AgiFoundryGame {
 	constructor({
 		reducedMotion = false,
 		scores = highscores,
-		seed = randomSeed
+		seed = randomSeed,
+		storage = localStore()
 	}: FoundryOptions = {}) {
 		this.reducedMotion = reducedMotion;
 		this.#scores = scores;
 		this.#seed = seed;
+		this.#storage = storage;
 		this.#random = createRandom(this.#seed());
 	}
 
@@ -73,6 +108,7 @@ export class AgiFoundryGame {
 
 	start() {
 		this.stopLoop();
+		this.clearSave();
 		this.#random = createRandom(this.#seed());
 		this.state = createFoundry(this.#random);
 		this.pending = [];
@@ -160,7 +196,37 @@ export class AgiFoundryGame {
 	}
 
 	destroy() {
+		this.save();
 		this.stopLoop();
+	}
+
+	/** Writes the running shift to this device, so leaving the page does not lose it */
+	save() {
+		if (this.status !== 'playing' && this.status !== 'paused') return;
+		const state = this.state;
+		if (!state || state.status !== 'playing') return;
+		// The last frame's events are for the view's effects, not for the next visit
+		this.#storage.write(RUN_SAVE_KEY, { v: 1, at: Date.now(), state: { ...state, events: [] } });
+	}
+
+	/** Brings the saved shift back, paused, and says whether there was one */
+	restore(): boolean {
+		const save = this.#storage.read<FoundrySave | null>(RUN_SAVE_KEY, null, isFoundrySave);
+		if (!save) return false;
+		this.pending = [];
+		this.isNewBest = false;
+		this.celebrating = false;
+		this.state = { ...save.state, events: [] };
+		// The random source cannot be saved, so the resumed shift draws from a fresh sequence
+		this.#random = createRandom(this.#seed());
+		this.status = 'paused';
+		this.#sync();
+		return true;
+	}
+
+	/** Drops the saved shift: a finished or restarted one must not come back */
+	clearSave() {
+		this.#storage.remove(RUN_SAVE_KEY);
 	}
 
 	#loop = () => {
@@ -242,6 +308,7 @@ export class AgiFoundryGame {
 
 	#finish() {
 		this.stopLoop();
+		this.clearSave();
 		this.status = 'over';
 		const score = this.state?.score ?? 0;
 		const result = this.#scores().submit(SCORE_KEY, score);
