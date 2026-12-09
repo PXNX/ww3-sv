@@ -27,6 +27,32 @@
 
 	/** The cell the revive section is previewing around, from hover or keyboard focus */
 	let hover = $state<{ row: number; col: number } | null>(null);
+	/**
+	 * On a touch screen there is no hover, so the first tap only picks the cell: it previews the
+	 * section, and a second tap on the same cell clears it. Without this the tap that chose the
+	 * area also confirmed it, and the player never saw what was about to be cleared.
+	 */
+	let armed = $state<string | null>(null);
+
+	// A new revival (or the end of one) starts the picking over
+	$effect(() => {
+		if (!game.targeting) armed = null;
+	});
+
+	const cellKey = (row: number, col: number) => `${row}:${col}`;
+
+	function pick(event: MouseEvent, row: number, col: number) {
+		const key = cellKey(row, col);
+		// A mouse has hovered already, and a keyboard focus has previewed the cell as well
+		const needsFirstTap =
+			event.detail > 0 && window.matchMedia('(hover: none)').matches && armed !== key;
+		if (needsFirstTap) {
+			armed = key;
+			hover = { row, col };
+			return;
+		}
+		game.reviveAt({ row, col });
+	}
 
 	/** The clamped 3×3 section around the hovered cell, ready to position as one overlay */
 	const reviveArea = $derived.by(() => {
@@ -153,7 +179,7 @@
 						aria-label={m.merge_revive_target({ row: row + 1, column: col + 1 })}
 						onpointerenter={() => (hover = { row, col })}
 						onfocus={() => (hover = { row, col })}
-						onclick={() => game.reviveAt({ row, col })}
+						onclick={(event) => pick(event, row, col)}
 					></button>
 				{/each}
 			</div>
