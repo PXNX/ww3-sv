@@ -3,6 +3,8 @@
 	society feed on the other. Both fronts start level and the score is the lower of the two, so a
 	player who camps on the boardroom runs the feed into the ground and the other way round. Every
 	fifth round the feed algorithm itself asks for an answer, and only a boring press release wins.
+	The strip above the playfield is the press badge: the streak with its five lamps and the count
+	of right calls with its stamps, both read from the same store.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -14,6 +16,9 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { PetrobrasGame } from '#lib/stores/petrobrasGame.svelte.js';
+	import IconBadgeCheck from '~icons/lucide/badge-check';
+	import IconCheckCheck from '~icons/lucide/check-check';
+	import IconFlame from '~icons/lucide/flame';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
@@ -73,14 +78,61 @@
 	<section data-tutorial="playfield" class="mx-auto flex w-full flex-col items-center gap-2">
 		<div
 			data-tutorial="hud"
-			class="flex w-full items-center justify-center gap-6 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="relative flex w-full items-center justify-between gap-3 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 		>
-			<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
-				{m.petrobras_hud_streak({ count: game.streak })}
-			</p>
-			<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
-				{m.petrobras_hud_correct({ count: game.correct })}
-			</p>
+			<span
+				class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-explosion-yellow"
+				aria-hidden="true"
+			></span>
+			<div class="flex min-w-0 items-center gap-2">
+				<span
+					class="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-explosion-yellow text-[#141414] shadow-[1px_1px_0_var(--color-ink)]"
+				>
+					<IconFlame class="size-5" aria-hidden="true" />
+				</span>
+				<div class="flex min-w-0 flex-col gap-1">
+					<p
+						dir="auto"
+						class="truncate font-display text-sm leading-none font-bold tabular-nums sm:text-base"
+					>
+						{m.petrobras_hud_streak({ count: game.streak })}
+					</p>
+					<span class="flex gap-0.5" aria-hidden="true">
+						{#each Array(5) as _, index (index)}
+							<span
+								class="h-1.5 w-3 rounded-full border border-ink {index < Math.min(5, game.streak)
+									? 'bg-tie-red'
+									: 'bg-sand'}"
+							></span>
+						{/each}
+					</span>
+				</div>
+			</div>
+
+			<span class="h-8 w-px shrink-0 bg-ink/25" aria-hidden="true"></span>
+
+			<div class="flex min-w-0 items-center gap-2">
+				<div class="flex min-w-0 flex-col items-end gap-1">
+					<p
+						dir="auto"
+						class="truncate font-display text-sm leading-none font-bold tabular-nums sm:text-base"
+					>
+						{m.petrobras_hud_correct({ count: game.correct })}
+					</p>
+					<span class="flex gap-0.5" aria-hidden="true">
+						{#each Array(3) as _, index (index)}
+							<IconBadgeCheck
+								class="size-3 {index < Math.min(3, game.correct) ? 'text-[#6f8d4b]' : 'opacity-25'}"
+							/>
+						{/each}
+					</span>
+				</div>
+				<span
+					class="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-[#8fd19e] text-[#141414] shadow-[1px_1px_0_var(--color-ink)]"
+				>
+					<IconCheckCheck class="size-5" aria-hidden="true" />
+				</span>
+			</div>
 		</div>
 
 		<PetrobrasField {game} />
