@@ -14,22 +14,16 @@
 	import TycoonPrestige from '#lib/components/TycoonPrestige.svelte';
 	import TycoonProducerRow from '#lib/components/TycoonProducerRow.svelte';
 	import {
-		achievementDescription,
-		achievementHat,
-		achievementName,
-		achievementReward,
 		effectIsGood,
 		effectLabel,
 		upgradeEffect,
 		upgradeName
 	} from '#lib/components/tycoonText.js';
+	import TycoonAchievements from '#lib/components/TycoonAchievements.svelte';
 	import { createFixedLoop, prefersReducedMotion } from '#lib/game/loop.js';
 	import {
-		ACHIEVEMENTS,
-		COST_GROWTH,
 		OFFLINE_CAP_MS,
 		OFFLINE_EFFICIENCY,
-		PRESTIGE_BONUS,
 		PRODUCERS,
 		STEP_MS
 	} from '#lib/game/tycoon/config.js';
@@ -44,8 +38,10 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { TycoonGame, type BuyAmount } from '#lib/stores/tycoonGame.svelte.js';
-	import IconCheck from '~icons/lucide/check';
+	import IconCrown from '~icons/lucide/crown';
+	import IconFuel from '~icons/lucide/fuel';
 	import IconHelp from '~icons/lucide/circle-help';
+	import IconSparkles from '~icons/lucide/sparkles';
 	import IconTrophy from '~icons/lucide/trophy';
 	import { tutorialSteps } from './tutorial.js';
 
@@ -137,15 +133,6 @@
 	const shownProducers = $derived(PRODUCERS.slice(0, lastOwnedIndex + 1 + REACH));
 	const hiddenProducers = $derived(PRODUCERS.length - shownProducers.length);
 	const secondsLeft = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
-	// The boosts the unlocked achievements add up to, as whole percents
-	const boosts = $derived(
-		Object.fromEntries(
-			Object.entries(game.achievementBoosts).map(([kind, value]) => [
-				kind,
-				formatCount(value * 100, locale)
-			])
-		) as Record<keyof typeof game.achievementBoosts, string>
-	);
 </script>
 
 <GameShell title={modeName}>
@@ -234,7 +221,31 @@
 		>
 			<div class="flex items-end justify-between gap-3">
 				<div class="flex min-w-0 flex-col" data-tutorial="hud-barrels">
-					<p class="font-display text-xs font-bold tracking-wide uppercase">
+					<p
+						class="flex items-center gap-1.5 font-display text-xs font-bold tracking-wide uppercase"
+					>
+						<svg viewBox="0 0 16 20" class="tycoon-hud-barrel size-4 shrink-0" aria-hidden="true">
+							<rect
+								x="1"
+								y="2"
+								width="14"
+								height="16"
+								rx="5"
+								fill="#2a2a2a"
+								stroke="#111111"
+								stroke-width="2"
+							/>
+							<path d="M1 7 h14 M1 13 h14" stroke="#f5c83a" stroke-width="2" />
+							<ellipse
+								cx="8"
+								cy="2"
+								rx="7"
+								ry="2"
+								fill="#777777"
+								stroke="#111111"
+								stroke-width="1.5"
+							/>
+						</svg>
 						{m.tycoon_hud_barrels()}
 					</p>
 					<p class="truncate font-display text-4xl leading-none font-bold tabular-nums" dir="ltr">
@@ -381,6 +392,17 @@
 		<TycoonEventCard {game} />
 
 		<!-- The shop -->
+		{#snippet tabIcon(id: Tab)}
+			{#if id === 'producers'}
+				<IconFuel class="size-4" aria-hidden="true" />
+			{:else if id === 'upgrades'}
+				<IconSparkles class="size-4" aria-hidden="true" />
+			{:else if id === 'achievements'}
+				<IconTrophy class="size-4" aria-hidden="true" />
+			{:else}
+				<IconCrown class="size-4" aria-hidden="true" />
+			{/if}
+		{/snippet}
 		<div role="tablist" aria-label={m.tycoon_tabs_label()} class="grid grid-cols-4 gap-1.5">
 			{#each tabs as entry (entry.id)}
 				<button
@@ -396,13 +418,16 @@
 						: 'bg-paper'}"
 					onclick={() => (tab = entry.id)}
 				>
-					<span dir="auto">
-						{entry.label()}
-						{#if entry.id === 'upgrades' && affordableUpgrades.length > 0}
-							({affordableUpgrades.length})
-						{:else if entry.id === 'prestige' && (game.pendingPoints >= 1 || game.canInvest)}
-							!
-						{/if}
+					<span class="flex flex-col items-center gap-0.5">
+						{@render tabIcon(entry.id)}
+						<span dir="auto">
+							{entry.label()}
+							{#if entry.id === 'upgrades' && affordableUpgrades.length > 0}
+								({affordableUpgrades.length})
+							{:else if entry.id === 'prestige' && (game.pendingPoints >= 1 || game.canInvest)}
+								!
+							{/if}
+						</span>
 					</span>
 				</button>
 			{/each}
@@ -480,51 +505,7 @@
 					</ul>
 				{/if}
 			{:else if tab === 'achievements'}
-				<p dir="auto" class="text-sm font-semibold">
-					{m.tycoon_achievements_summary({
-						count: formatCount(game.achievementIds.length, locale),
-						total: formatCount(ACHIEVEMENTS.length, locale)
-					})}
-				</p>
-				<p dir="auto" class="text-xs font-semibold tabular-nums">
-					{m.tycoon_achievements_boosts(boosts)}
-				</p>
-				<ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-					{#each ACHIEVEMENTS as achievement (achievement.id)}
-						{@const unlocked = game.achievementIds.includes(achievement.id)}
-						<li
-							class="flex items-center gap-2 rounded-[10px_6px_12px_6px] border-3 border-ink px-3 py-2 {unlocked
-								? 'bg-explosion-yellow'
-								: 'bg-paper opacity-70'}"
-						>
-							<span
-								class="grid size-8 shrink-0 place-items-center rounded-full border-2 border-ink bg-paper"
-							>
-								{#if unlocked}
-									<IconTrophy class="size-4" aria-hidden="true" />
-								{:else}
-									<IconCheck class="size-4 opacity-30" aria-hidden="true" />
-								{/if}
-							</span>
-							<span class="flex min-w-0 flex-col">
-								<span dir="auto" class="font-display text-sm leading-tight font-bold">
-									{achievementName(achievement.id)}
-								</span>
-								<span dir="auto" class="text-xs leading-tight">
-									{achievementDescription(achievement)}
-								</span>
-								<span dir="auto" class="text-xs leading-tight font-bold">
-									{achievementReward(achievement.reward)}
-								</span>
-								{#if achievementHat(achievement.id)}
-									<span dir="auto" class="text-xs leading-tight font-bold text-tie-red">
-										{m.tycoon_ach_hat({ hat: achievementHat(achievement.id)! })}
-									</span>
-								{/if}
-							</span>
-						</li>
-					{/each}
-				</ul>
+				<TycoonAchievements {game} />
 			{:else}
 				<TycoonPrestige {game} />
 			{/if}
@@ -551,6 +532,21 @@
 		animation: tycoon-toast 2600ms ease-out forwards;
 	}
 
+	.tycoon-hud-barrel {
+		transform-origin: 50% 100%;
+		animation: tycoon-barrel-bob 2.4s ease-in-out infinite;
+	}
+
+	@keyframes tycoon-barrel-bob {
+		0%,
+		100% {
+			rotate: -3deg;
+		}
+		50% {
+			rotate: 3deg;
+		}
+	}
+
 	@keyframes tycoon-toast {
 		0% {
 			opacity: 0;
@@ -571,6 +567,10 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.tycoon-toast {
+			animation: none;
+		}
+
+		.tycoon-hud-barrel {
 			animation: none;
 		}
 	}

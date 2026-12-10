@@ -121,7 +121,7 @@
 					dir="ltr"
 				>
 					<span
-						class="block h-full w-full origin-left rounded-full {sanctioned
+						class="tycoon-flow block h-full w-full origin-left rounded-full {sanctioned
 							? 'bg-tie-red'
 							: 'bg-ink'}"
 						style:transform="scaleX({progress})"
@@ -168,6 +168,30 @@
 		content-visibility: auto;
 		contain-intrinsic-size: auto 84px;
 	}
+
+	/* The cycle bar reads as flowing crude while the producer pumps */
+	.tycoon-flow {
+		background-image: repeating-linear-gradient(
+			115deg,
+			rgb(255 255 255 / 0.28) 0 4px,
+			transparent 4px 8px
+		);
+		background-size: 9px 9px;
+		animation: tycoon-flow 0.7s linear infinite;
+	}
+
+	@keyframes tycoon-flow {
+		to {
+			background-position: 9px 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tycoon-flow {
+			animation: none;
+		}
+	}
+
 	@keyframes glowWave {
 		0% {
 			transform: translateX(0);
