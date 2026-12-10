@@ -6,6 +6,7 @@ import {
 	MAX_OWNED,
 	OFFLINE_EFFICIENCY,
 	PERKS,
+	PRESTIGE_UNIT,
 	PRODUCERS,
 	UPGRADES,
 	type PerkId
@@ -213,10 +214,10 @@ describe('upgrades', () => {
 describe('prestige math', () => {
 	it('pays nothing below the threshold and the square root of the run above it', () => {
 		expect(prestigeGain(0)).toBe(0);
-		expect(prestigeGain(999_999)).toBe(0);
-		expect(prestigeGain(1_000_000)).toBe(1);
-		expect(prestigeGain(4_000_000)).toBe(2);
-		expect(prestigeGain(1e10)).toBe(100);
+		expect(prestigeGain(PRESTIGE_UNIT - 1)).toBe(0);
+		expect(prestigeGain(PRESTIGE_UNIT)).toBe(1);
+		expect(prestigeGain(4 * PRESTIGE_UNIT)).toBe(2);
+		expect(prestigeGain(1e10)).toBe(Math.floor(Math.sqrt(1e10 / PRESTIGE_UNIT)));
 		expect(prestigeGain(Number.NaN)).toBe(0);
 	});
 

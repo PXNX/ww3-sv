@@ -143,7 +143,7 @@ export const STEP_MS = 100;
 
 // Prestige ("nationalize and restart")
 /** A run has to pump this many barrels before nationalizing pays a single point */
-export const PRESTIGE_UNIT = 1_000_000;
+export const PRESTIGE_UNIT = 100_000_000;
 /** Every prestige point adds this much to the permanent multiplier */
 export const PRESTIGE_BONUS = 0.05;
 
