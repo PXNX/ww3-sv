@@ -203,8 +203,7 @@
 				>
 					<div
 						class="pointer-events-none absolute inset-x-0 top-0 h-2 opacity-70"
-						style:background="repeating-linear-gradient(135deg, var(--color-mustard) 0 6px,
-						var(--color-ink) 6px 12px)"
+						style:background="repeating-linear-gradient(135deg, var(--color-mustard) 0 6px, var(--color-ink) 6px 12px)"
 						aria-hidden="true"
 					></div>
 					<div
