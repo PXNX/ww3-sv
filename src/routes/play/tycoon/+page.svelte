@@ -122,6 +122,12 @@
 			return def ? [def] : [];
 		})
 	);
+	/** The upgrades on offer that the bank covers right now, for the tab badge */
+	const affordableUpgrades = $derived(
+		availableUpgrades.filter(
+			(upgrade) => game.barrels >= (game.upgradePrices[upgrade.id] ?? upgrade.cost)
+		)
+	);
 	// Only the producers within reach are drawn: the ones owned and the next few, so the list stays
 	// short and light however far the game has come
 	const REACH = 3;
@@ -392,8 +398,8 @@
 				>
 					<span dir="auto">
 						{entry.label()}
-						{#if entry.id === 'upgrades' && availableUpgrades.length > 0}
-							({availableUpgrades.length})
+						{#if entry.id === 'upgrades' && affordableUpgrades.length > 0}
+							({affordableUpgrades.length})
 						{:else if entry.id === 'prestige' && (game.pendingPoints >= 1 || game.canInvest)}
 							!
 						{/if}
