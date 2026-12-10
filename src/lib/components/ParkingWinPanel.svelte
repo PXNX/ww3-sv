@@ -6,6 +6,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ScoreCard } from '#lib/services/share.js';
 	import Confetti from './Confetti.svelte';
+	import ParkingHarbor from './ParkingHarbor.svelte';
+	import ParkingShip from './ParkingShip.svelte';
 	import ResultCharacter from './ResultCharacter.svelte';
 	import ParkingStars from './ParkingStars.svelte';
 	import ShareButton from './ShareButton.svelte';
@@ -68,6 +70,23 @@
 		{/if}
 
 		<h2 id="parking-win-title" class="text-3xl font-bold">{m.parking_win_title()}</h2>
+
+		<!-- The tanker leaves the harbor with a puff of horn smoke -->
+		<div
+			class="relative h-20 w-full overflow-hidden rounded-xl border-3 border-ink"
+			aria-hidden="true"
+		>
+			<ParkingHarbor width={10} height={2} uid="parking-win" />
+			<div class="absolute bottom-[20%] left-[12%] w-24 sm:w-32">
+				<ParkingShip kind="tanker" axis="h" length={3} class="aspect-[3/1] w-full" />
+			</div>
+			<div class="absolute bottom-[45%] left-[14%]">
+				{#each [0, 1, 2] as puff (puff)}
+					<span class="parking-win-puff" style:animation-delay="{puff * 320}ms"></span>
+				{/each}
+			</div>
+		</div>
+
 		<ResultCharacter mode="parking" outcome="won" class="w-20" />
 		<ParkingStars {stars} class="size-12" />
 
@@ -120,3 +139,37 @@
 		{/if}
 	</div>
 </dialog>
+
+<style>
+	.parking-win-puff {
+		position: absolute;
+		width: 0.7rem;
+		height: 0.7rem;
+		border-radius: 999px;
+		border: 2px solid var(--color-ink);
+		background: var(--color-paper);
+		opacity: 0;
+		animation: parking-win-puff 1800ms ease-out infinite;
+	}
+
+	@keyframes parking-win-puff {
+		0% {
+			opacity: 0.9;
+			transform: translate(0, 0) scale(0.4);
+		}
+		70% {
+			opacity: 0.4;
+		}
+		100% {
+			opacity: 0;
+			transform: translate(-0.9rem, -1.4rem) scale(1.5);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.parking-win-puff {
+			animation: none;
+			opacity: 0.5;
+		}
+	}
+</style>

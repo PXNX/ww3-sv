@@ -57,32 +57,189 @@
 		}[game.level.tier]
 	);
 
-	/** Draws the solved harbor into the share card */
+	/** A rounded rectangle path, for the ships on the share card */
+	function roundedRect(
+		context: CanvasRenderingContext2D,
+		x: number,
+		y: number,
+		width: number,
+		height: number,
+		radius: number
+	) {
+		const r = Math.min(radius, width / 2, height / 2);
+		context.beginPath();
+		context.moveTo(x + r, y);
+		context.arcTo(x + width, y, x + width, y + height, r);
+		context.arcTo(x + width, y + height, x, y + height, r);
+		context.arcTo(x, y + height, x, y, r);
+		context.arcTo(x, y, x + width, y, r);
+		context.closePath();
+	}
+
+	/** Draws the solved harbor into the share card: water, waves, dock, rocks and the fleet */
 	function drawBoard(context: CanvasRenderingContext2D, x: number, y: number, size: number) {
 		const { width, height, pieces, rocks } = game.puzzle;
 		const cell = size / Math.max(width, height);
 		const left = x + (size - cell * width) / 2;
 		const top = y + (size - cell * height) / 2;
-		context.fillStyle = '#4fa8d8';
-		context.fillRect(left, top, cell * width, cell * height);
-		context.lineWidth = 4;
-		context.strokeStyle = '#111111';
-		context.strokeRect(left, top, cell * width, cell * height);
-		for (const [row, col] of rocks) {
-			context.fillStyle = '#6a7c9b';
-			context.fillRect(left + col * cell + 4, top + row * cell + 4, cell - 8, cell - 8);
+		const boardWidth = cell * width;
+		const boardHeight = cell * height;
+
+		context.save();
+		const water = context.createLinearGradient(0, top, 0, top + boardHeight);
+		water.addColorStop(0, '#8ed0ec');
+		water.addColorStop(0.55, '#54b0dc');
+		water.addColorStop(1, '#2f7fb4');
+		context.fillStyle = water;
+		context.fillRect(left, top, boardWidth, boardHeight);
+
+		// Wave lines across the water
+		context.strokeStyle = 'rgba(255,255,255,0.35)';
+		context.lineWidth = Math.max(1, cell * 0.025);
+		for (let row = 1; row <= height * 2; row++) {
+			const waveY = top + (row * boardHeight) / (height * 2 + 0.5);
+			context.beginPath();
+			for (let step = 0; step <= width * 4; step++) {
+				const waveX = left + (step * boardWidth) / (width * 4);
+				const offset = Math.sin(step * 1.7 + row * 1.3) * cell * 0.035;
+				if (step === 0) context.moveTo(waveX, waveY + offset);
+				else context.lineTo(waveX, waveY + offset);
+			}
+			context.stroke();
 		}
+
+		// Dock planks along the bottom
+		const dock = Math.max(3, cell * 0.24);
+		context.fillStyle = '#d9b27c';
+		context.fillRect(left, top + boardHeight - dock, boardWidth, dock);
+		context.fillStyle = 'rgba(138,90,43,0.5)';
+		for (let plank = 1; plank < width * 3; plank++) {
+			const plankX = left + (plank * boardWidth) / (width * 3);
+			context.fillRect(plankX, top + boardHeight - dock, 1, dock);
+		}
+
+		// Rocks, each with a shadow and a ring of foam
+		for (const [row, col] of rocks) {
+			const centerX = left + (col + 0.5) * cell;
+			const centerY = top + (row + 0.5) * cell;
+			context.fillStyle = 'rgba(17,17,17,0.15)';
+			context.beginPath();
+			context.ellipse(centerX, centerY + cell * 0.28, cell * 0.34, cell * 0.1, 0, 0, Math.PI * 2);
+			context.fill();
+			context.strokeStyle = 'rgba(255,255,255,0.6)';
+			context.lineWidth = Math.max(1, cell * 0.04);
+			context.setLineDash([cell * 0.08, cell * 0.09]);
+			context.beginPath();
+			context.ellipse(centerX, centerY + cell * 0.2, cell * 0.4, cell * 0.12, 0, 0, Math.PI * 2);
+			context.stroke();
+			context.setLineDash([]);
+			context.fillStyle = '#6a7c9b';
+			context.strokeStyle = '#111111';
+			context.lineWidth = Math.max(2, cell * 0.06);
+			context.beginPath();
+			context.moveTo(centerX - cell * 0.36, centerY + cell * 0.28);
+			context.lineTo(centerX - cell * 0.42, centerY + cell * 0.04);
+			context.lineTo(centerX - cell * 0.24, centerY - cell * 0.24);
+			context.lineTo(centerX + cell * 0.02, centerY - cell * 0.36);
+			context.lineTo(centerX + cell * 0.28, centerY - cell * 0.26);
+			context.lineTo(centerX + cell * 0.42, centerY + cell * 0.02);
+			context.lineTo(centerX + cell * 0.36, centerY + cell * 0.28);
+			context.closePath();
+			context.fill();
+			context.stroke();
+		}
+
+		// The exit gap in the harbor wall at the tanker's row, under the fleet
+		context.fillStyle = '#f5c83a';
+		context.fillRect(
+			left + boardWidth - cell * 0.12,
+			top + pieces[TANKER_INDEX].line * cell,
+			cell * 0.12,
+			cell
+		);
+
+		// The fleet, the tanker at the exit
 		const tones = ['#4a78c8', '#a8a45a', '#ddb93c', '#6a7c9b', '#d9a98a'];
 		pieces.forEach((piece, index) => {
 			const at = index === TANKER_INDEX ? width - piece.length : game.positions[index];
-			const pieceX = left + (piece.axis === 'h' ? at : piece.line) * cell + 5;
-			const pieceY = top + (piece.axis === 'h' ? piece.line : at) * cell + 5;
-			const pieceW = (piece.axis === 'h' ? piece.length : 1) * cell - 10;
-			const pieceH = (piece.axis === 'h' ? 1 : piece.length) * cell - 10;
+			const pieceX = left + (piece.axis === 'h' ? at : piece.line) * cell + cell * 0.06;
+			const pieceY = top + (piece.axis === 'h' ? piece.line : at) * cell + cell * 0.06;
+			const pieceW = (piece.axis === 'h' ? piece.length : 1) * cell - cell * 0.12;
+			const pieceH = (piece.axis === 'h' ? 1 : piece.length) * cell - cell * 0.12;
 			context.fillStyle = piece.isTanker ? '#e5484d' : tones[index % tones.length];
-			context.fillRect(pieceX, pieceY, pieceW, pieceH);
-			context.strokeRect(pieceX, pieceY, pieceW, pieceH);
+			context.strokeStyle = '#111111';
+			context.lineWidth = Math.max(2, cell * 0.05);
+			roundedRect(context, pieceX, pieceY, pieceW, pieceH, Math.min(pieceW, pieceH) * 0.22);
+			context.fill();
+			context.stroke();
+
+			context.strokeStyle = 'rgba(255,255,255,0.55)';
+			context.lineWidth = Math.max(1, cell * 0.025);
+			context.beginPath();
+			context.moveTo(pieceX + pieceW * 0.12, pieceY + pieceH * 0.5);
+			context.lineTo(pieceX + pieceW * 0.88, pieceY + pieceH * 0.5);
+			context.stroke();
+
+			if (piece.isTanker) {
+				// Round fuel tanks and a couple of deck containers
+				context.fillStyle = '#ffffff';
+				context.strokeStyle = '#111111';
+				context.lineWidth = Math.max(1, cell * 0.03);
+				for (let tank = 0; tank < piece.length + 1; tank++) {
+					const tankX = pieceX + pieceW * (0.24 + (tank * 0.56) / (piece.length + 1));
+					context.beginPath();
+					context.arc(
+						tankX,
+						pieceY + pieceH * 0.52,
+						Math.min(pieceW, pieceH) * 0.12,
+						0,
+						Math.PI * 2
+					);
+					context.fill();
+					context.stroke();
+				}
+				context.fillStyle = '#38bdf8';
+				context.fillRect(
+					pieceX + pieceW * 0.08,
+					pieceY + pieceH * 0.24,
+					pieceW * 0.1,
+					pieceH * 0.2
+				);
+				context.fillStyle = '#facc15';
+				context.fillRect(
+					pieceX + pieceW * 0.08,
+					pieceY + pieceH * 0.56,
+					pieceW * 0.1,
+					pieceH * 0.2
+				);
+			} else if (piece.length >= 3) {
+				const colors = ['#f97316', '#38bdf8', '#facc15'];
+				for (let box = 0; box < 3; box++) {
+					context.fillStyle = colors[box % colors.length];
+					if (piece.axis === 'h') {
+						context.fillRect(
+							pieceX + pieceW * (0.28 + box * 0.2),
+							pieceY + pieceH * 0.3,
+							pieceW * 0.16,
+							pieceH * 0.4
+						);
+					} else {
+						context.fillRect(
+							pieceX + pieceW * 0.3,
+							pieceY + pieceH * (0.28 + box * 0.2),
+							pieceW * 0.4,
+							pieceH * 0.16
+						);
+					}
+				}
+			}
 		});
+
+		// The exit gap in the harbor wall at the tanker's row
+		context.strokeStyle = '#111111';
+		context.lineWidth = 3;
+		context.strokeRect(left, top, boardWidth, boardHeight);
+		context.restore();
 	}
 </script>
 
