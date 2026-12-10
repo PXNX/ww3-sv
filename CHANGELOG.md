@@ -10,6 +10,12 @@ section. The in-app version history and public `/changelog` page read this file.
 #### tycoon
 - A pumping derrick, an honest badge and harder reset points
 
+#### gpugrid
+- A real cluster board with racks, fans and heat
+
+#### feedtuner
+- The timeline as a post card with meters
+
 ## 2026-12-09
 
 A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grinder redrawn, About folded into the settings, and fixes across a dozen modes
