@@ -27,6 +27,7 @@
 	let nextId = 0;
 	let area: HTMLElement | undefined = $state();
 	let art: SVGSVGElement | undefined = $state();
+	let beam: SVGGElement | undefined = $state();
 	let timers: ReturnType<typeof setTimeout>[] = [];
 	onDestroy(() => timers.forEach(clearTimeout));
 
@@ -37,6 +38,15 @@
 			art?.animate(
 				[{ transform: 'scale(1)' }, { transform: 'scale(0.965)' }, { transform: 'scale(1)' }],
 				{ duration: 160, easing: 'ease-out' }
+			);
+			// The pumpjack takes a stroke with every tap: the nodding beam dips and comes back
+			beam?.animate(
+				[
+					{ transform: 'rotate(0deg)' },
+					{ transform: 'rotate(9deg)', offset: 0.45 },
+					{ transform: 'rotate(0deg)' }
+				],
+				{ duration: 300, easing: 'ease-out' }
 			);
 		}
 		const id = ++nextId;
@@ -98,7 +108,7 @@
 				<!-- the pumpjack: base, post, nodding beam, counterweight -->
 				<rect x="140" y="138" width="86" height="14" rx="3" fill="#6A7C9B" />
 				<path d="M176 138 L196 138 L190 98 L182 98 Z" fill="#6A7C9B" />
-				<g class="tycoon-beam">
+				<g class="tycoon-beam" bind:this={beam}>
 					<path d="M126 92 Q108 96 106 118 L124 118 Z" fill="#DDB93C" />
 					<rect x="124" y="90" width="116" height="14" rx="5" fill="#DDB93C" />
 					<rect x="226" y="98" width="20" height="30" rx="4" fill="#4A4A4A" />
