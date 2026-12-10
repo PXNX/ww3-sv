@@ -3,6 +3,11 @@
  * night sea in the 640 x 420 world, scaled to fit the canvas (the sea and the banks carry on past
  * the world edges, so no letterbox bars show). Static scenery is keyed to the distance sailed,
  * so it scrolls with the water and parallax layers move at different rates.
+ *
+ * The crossing reads as the Black Sea at night: four layers of swell under a moon path, a
+ * wheat-field coast with farms and mills, channel marks framing the safe lane, a port skyline of
+ * silos and gantry cranes at every leg's end, mines with contact horns, patrol boats sweeping
+ * searchlights and gulls drifting over the water.
  */
 import {
 	BUOY_RADIUS,
@@ -64,6 +69,21 @@ function clamp01(v: number): number {
 	return Math.min(1, Math.max(0, v));
 }
 
+/** Lightens (k > 0) or darkens (k < 0) a #rrggbb colour */
+function shade(hex: string, k: number): string {
+	const n = parseInt(hex.slice(1), 16);
+	const channel = (c: number) =>
+		Math.round(Math.min(255, Math.max(0, k >= 0 ? c + (255 - c) * k : c * (1 + k))));
+	return `rgb(${channel((n >> 16) & 255)},${channel((n >> 8) & 255)},${channel(n & 255)})`;
+}
+
+interface Bounds {
+	x0: number;
+	y0: number;
+	x1: number;
+	y1: number;
+}
+
 /* ------------------------------------------------------------------------- sea and banks */
 
 function drawSea(
@@ -75,65 +95,261 @@ function drawSea(
 	storm: number,
 	reduced: boolean
 ) {
-	const sky = ctx.createLinearGradient(0, b.y0, 0, b.y1);
-	sky.addColorStop(0, storm > 0 ? '#06121f' : '#07223d');
-	sky.addColorStop(1, storm > 0 ? '#0b2c46' : '#0d4a6b');
-	ctx.fillStyle = sky;
-	ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+	const w = b.x1 - b.x0;
+	const h = b.y1 - b.y0;
+	const water = ctx.createLinearGradient(0, b.y0, 0, b.y1);
+	water.addColorStop(0, storm > 0 ? '#040d18' : '#061829');
+	water.addColorStop(0.5, storm > 0 ? '#082238' : '#0b3048');
+	water.addColorStop(1, storm > 0 ? '#0d3450' : '#124f68');
+	ctx.fillStyle = water;
+	ctx.fillRect(b.x0, b.y0, w, h);
 
-	// Moonlight on the water
-	const moon = ctx.createRadialGradient(
-		WORLD_WIDTH * 0.7,
-		b.y0 + 40,
-		10,
-		WORLD_WIDTH * 0.7,
-		b.y0 + 40,
-		420
-	);
+	// Deep pools and long shadows drifting with the sea
+	for (let i = 0; i < 6; i++) {
+		const rx = 220 + hash(i) * 260;
+		const ry = rx * (0.22 + hash(i + 1) * 0.16);
+		const y = b.y0 + ((hash(i + 4) * 900 + dist * (0.2 + hash(i + 8) * 0.25)) % (h + ry * 2)) - ry;
+		const x = b.x0 + hash(i + 12) * w;
+		ctx.fillStyle = `rgba(2,16,28,${0.08 + hash(i + 2) * 0.06})`;
+		ctx.beginPath();
+		ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+		ctx.fill();
+	}
+
+	// Moonlight spread over the water, and its glitter path
+	const moonX = WORLD_WIDTH * 0.68;
+	const moon = ctx.createRadialGradient(moonX, b.y0 + 30, 10, moonX, b.y0 + 30, 430);
 	moon.addColorStop(0, `rgba(190,225,255,${0.16 - storm * 0.08})`);
 	moon.addColorStop(1, 'rgba(190,225,255,0)');
 	ctx.fillStyle = moon;
-	ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+	ctx.fillRect(b.x0, b.y0, w, h);
 
-	// Three layers of swell, the far one slow and faint, the near one fast and bright
+	for (let i = 0; i < 28; i++) {
+		const gx = moonX + (hash(i) - 0.5) * (110 + hash(i + 3) * 170);
+		const gy = b.y0 + ((hash(i + 40) * 1000 + dist * (0.4 + hash(i + 6) * 0.7)) % (h + 30)) - 15;
+		const flick = reduced ? 0.5 : 0.3 + 0.7 * Math.abs(Math.sin(t / (420 + hash(i + 9) * 520) + i));
+		const len = 3 + hash(i + 13) * 10;
+		ctx.fillStyle = `rgba(210,238,255,${flick * (0.4 - storm * 0.16)})`;
+		ctx.fillRect(gx - len / 2, gy, len, 1.3);
+	}
+
+	// Four layers of swell: the far ones slow and faint, the near ones fast and bright
 	const layers = [
-		{ spacing: 52, speed: 0.3, amp: 2.2, alpha: 0.07, parallax: 0.3 },
-		{ spacing: 36, speed: 0.62, amp: 3, alpha: 0.1, parallax: 0.6 },
-		{ spacing: 26, speed: 1, amp: 3.6, alpha: 0.14, parallax: 1 }
+		{ spacing: 74, speed: 0.24, amp: 1.5, alpha: 0.05, parallax: 0.2, width: 1 },
+		{ spacing: 50, speed: 0.42, amp: 2.1, alpha: 0.07, parallax: 0.42, width: 1.1 },
+		{ spacing: 35, speed: 0.66, amp: 2.8, alpha: 0.1, parallax: 0.68, width: 1.3 },
+		{ spacing: 24, speed: 0.95, amp: 3.4, alpha: 0.13, parallax: 1, width: 1.5 }
 	];
-	ctx.lineWidth = 1.4;
 	for (const layer of layers) {
 		const scroll = dist * layer.speed;
 		const offset = scroll % layer.spacing;
 		const base = Math.floor(scroll / layer.spacing);
-		ctx.strokeStyle = `rgba(190,230,255,${layer.alpha + storm * 0.05})`;
-		ctx.beginPath();
-		const amp = layer.amp * (1 + storm * 0.9);
+		const shift = camShift * layer.parallax;
+		ctx.lineWidth = layer.width;
 		for (let k = -1; b.y0 + offset + k * layer.spacing < b.y1; k++) {
 			const y = b.y0 + offset + k * layer.spacing;
 			const row = k - base;
-			const phase = reduced ? row * 1.7 : row * 1.7 + (t / 1100) * (row % 2 === 0 ? 1 : -1);
-			const shift = camShift * layer.parallax;
-			const x0 = b.x0 - 20;
-			ctx.moveTo(x0, y + Math.sin(x0 / 54 + phase) * amp);
-			for (let x = x0 + 22; x < b.x1 + 20; x += 22) {
-				ctx.lineTo(x, y + Math.sin((x - shift) / 54 + phase) * amp);
+			const seed = hash(row * 7.3 + layer.spacing);
+			if (seed < 0.16) continue;
+			const alpha = layer.alpha * (0.55 + seed * 0.9) + storm * 0.03;
+			const phase = reduced
+				? row * 1.7
+				: row * 1.7 + (t / (1100 + layer.spacing * 9)) * (row % 2 === 0 ? 1 : -1);
+			const amp = layer.amp * (1 + storm * 0.9);
+			ctx.strokeStyle = `rgba(190,230,255,${alpha})`;
+			ctx.beginPath();
+			const x0 = b.x0 - 24;
+			ctx.moveTo(x0, y + Math.sin((x0 - shift) / 58 + phase) * amp);
+			for (let x = x0 + 24; x < b.x1 + 24; x += 24) {
+				ctx.lineTo(x, y + Math.sin((x - shift) / 58 + phase) * amp);
+			}
+			ctx.stroke();
+			// A crest catches the light on some rows
+			if (seed > 0.7) {
+				const cx = b.x0 + hash(row + 5.1) * (b.x1 - b.x0);
+				const cy = y + Math.sin((cx - shift) / 58 + phase) * amp;
+				ctx.strokeStyle = `rgba(235,250,255,${alpha * (storm > 0 ? 1.4 : 0.9)})`;
+				ctx.beginPath();
+				ctx.moveTo(cx - 7, cy - 1);
+				ctx.quadraticCurveTo(cx, cy - 2.4, cx + 7, cy - 1);
+				ctx.stroke();
 			}
 		}
+	}
+}
+
+function coastX(side: -1 | 1, left: number, right: number, u: number): number {
+	const wobble = 3 + 3 * Math.sin(u / 31) + 2 * Math.sin(u / 13 + 2) + 1.5 * Math.sin(u / 7 + 1);
+	return side < 0 ? left - wobble : right + wobble;
+}
+
+/* ------------------------------------------------ little pieces of the wheat coast */
+
+function drawPoplar(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+	ctx.fillStyle = '#15251a';
+	for (let i = 0; i < 3; i++) {
+		const px = x + (i - 1) * s * 0.9;
+		const ph = s * (1.6 + hash(i + x * 0.1) * 0.7);
+		ctx.beginPath();
+		ctx.ellipse(px, y - ph * 0.5, s * 0.22, ph * 0.5, 0, 0, Math.PI * 2);
+		ctx.fill();
+	}
+}
+
+function drawHayBales(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+	for (let i = 0; i < 2; i++) {
+		const bx = x + (i - 0.5) * s * 1.1;
+		ctx.fillStyle = '#6b5a28';
+		ctx.beginPath();
+		ctx.ellipse(bx, y - s * 0.28, s * 0.36, s * 0.28, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.strokeStyle = 'rgba(210,180,100,0.35)';
+		ctx.lineWidth = 1;
+		ctx.beginPath();
+		ctx.arc(bx, y - s * 0.28, s * 0.18, 0, Math.PI * 2);
 		ctx.stroke();
 	}
 }
 
-interface Bounds {
-	x0: number;
-	y0: number;
-	x1: number;
-	y1: number;
+function drawFarmhouse(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	s: number,
+	t: number,
+	reduced: boolean
+) {
+	const w = s * 1.5;
+	const h = s * 0.9;
+	ctx.fillStyle = '#2e2b22';
+	ctx.fillRect(x - w / 2, y - h, w, h);
+	// Pitched roof
+	ctx.fillStyle = '#1b1915';
+	ctx.beginPath();
+	ctx.moveTo(x - w / 2 - 2, y - h);
+	ctx.lineTo(x, y - h - s * 0.55);
+	ctx.lineTo(x + w / 2 + 2, y - h);
+	ctx.closePath();
+	ctx.fill();
+	// Warm windows and a chimney
+	const flick = reduced ? 0.9 : 0.75 + 0.25 * Math.sin(t / 700 + x);
+	ctx.fillStyle = `rgba(255,196,110,${flick})`;
+	ctx.fillRect(x - w * 0.2, y - h * 0.6, w * 0.16, h * 0.28);
+	ctx.fillRect(x + w * 0.08, y - h * 0.6, w * 0.16, h * 0.28);
+	ctx.fillStyle = '#1b1915';
+	ctx.fillRect(x + w * 0.22, y - h - s * 0.52, s * 0.16, s * 0.35);
 }
 
-function coastX(side: -1 | 1, left: number, right: number, u: number): number {
-	const wobble = 3 + 3 * Math.sin(u / 31) + 2 * Math.sin(u / 13 + 2);
-	return side < 0 ? left - wobble : right + wobble;
+function drawWindmill(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	s: number,
+	t: number,
+	reduced: boolean
+) {
+	ctx.fillStyle = '#332f26';
+	ctx.beginPath();
+	ctx.moveTo(x - s * 0.35, y);
+	ctx.lineTo(x - s * 0.2, y - s * 1.5);
+	ctx.lineTo(x + s * 0.2, y - s * 1.5);
+	ctx.lineTo(x + s * 0.35, y);
+	ctx.closePath();
+	ctx.fill();
+	ctx.fillStyle = '#1f1d18';
+	ctx.beginPath();
+	ctx.arc(x, y - s * 1.5, s * 0.24, Math.PI, 0);
+	ctx.fill();
+	const spin = reduced ? 0.5 : t / 1400;
+	ctx.strokeStyle = 'rgba(220,210,190,0.55)';
+	ctx.lineWidth = 1.4;
+	for (let i = 0; i < 4; i++) {
+		const a = spin + (i * Math.PI) / 2;
+		ctx.beginPath();
+		ctx.moveTo(x, y - s * 1.5);
+		ctx.lineTo(x + Math.cos(a) * s * 1.1, y - s * 1.5 + Math.sin(a) * s * 1.1);
+		ctx.stroke();
+	}
+	circle(ctx, x, y - s * 1.5, 1.4, '#d8cba8');
+}
+
+function drawSiloCluster(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	s: number,
+	t: number,
+	reduced: boolean
+) {
+	for (let i = 0; i < 3; i++) {
+		const sx = x + (i - 1) * s * 0.7;
+		const h = s * (1.2 + hash(i + x * 0.1) * 0.7);
+		const w = s * 0.55;
+		ctx.fillStyle = i === 1 ? '#4a4c46' : '#3b3d38';
+		ctx.fillRect(sx - w / 2, y - h, w, h);
+		ctx.beginPath();
+		ctx.arc(sx, y - h, w / 2, Math.PI, 0);
+		ctx.fill();
+		const blink = reduced ? 1 : 0.6 + 0.4 * Math.sin(t / 600 + i);
+		circle(ctx, sx, y - h - 2, 1.3, `rgba(255,190,90,${blink})`);
+	}
+	// A conveyor running between the silos
+	ctx.strokeStyle = '#2c2e2a';
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.moveTo(x - s * 0.9, y - s * 0.9);
+	ctx.lineTo(x + s * 0.9, y - s * 1.2);
+	ctx.stroke();
+}
+
+function drawSunflowers(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	s: number,
+	t: number,
+	reduced: boolean
+) {
+	for (let i = 0; i < 7; i++) {
+		const fx = x + (hash(i + 3) - 0.5) * s * 3;
+		const fy = y - hash(i + 7) * s * 0.8;
+		const sway = reduced ? 0 : Math.sin(t / 900 + i) * 0.8;
+		ctx.strokeStyle = 'rgba(70,80,40,0.7)';
+		ctx.lineWidth = 1;
+		ctx.beginPath();
+		ctx.moveTo(fx, y);
+		ctx.lineTo(fx + sway, fy);
+		ctx.stroke();
+		circle(ctx, fx + sway, fy, 2, 'rgba(220,190,70,0.75)');
+		circle(ctx, fx + sway, fy, 0.9, 'rgba(60,45,20,0.9)');
+	}
+}
+
+function drawHarborLight(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	s: number,
+	t: number,
+	reduced: boolean
+) {
+	ctx.fillStyle = '#d9d4c7';
+	ctx.fillRect(x - 2.5, y - s * 1.6, 5, s * 1.6);
+	ctx.fillStyle = '#c0392b';
+	ctx.fillRect(x - 3, y - s * 1.0, 6, 3);
+	if (!reduced) {
+		const angle = t / 900 + x;
+		const beam = ctx.createRadialGradient(x, y - s * 1.6, 2, x, y - s * 1.6, s * 4);
+		beam.addColorStop(0, 'rgba(255,244,180,0.35)');
+		beam.addColorStop(1, 'rgba(255,244,180,0)');
+		ctx.fillStyle = beam;
+		ctx.beginPath();
+		ctx.moveTo(x, y - s * 1.6);
+		ctx.arc(x, y - s * 1.6, s * 4, angle - 0.14, angle + 0.14);
+		ctx.closePath();
+		ctx.fill();
+	}
+	circle(ctx, x, y - s * 1.7, 2.2, '#fff6c2');
 }
 
 function drawBanks(
@@ -147,95 +363,267 @@ function drawBanks(
 	for (const side of [-1, 1] as const) {
 		const far = side < 0 ? b.x0 - 30 : b.x1 + 30;
 		const path = new Path2D();
+		const edge = new Path2D();
 		path.moveTo(far, b.y0 - 12);
 		for (let y = b.y0 - 12; y <= b.y1 + 12; y += 12) {
-			path.lineTo(coastX(side, left, right, y - dist), y);
-		}
-		path.lineTo(far, b.y1 + 12);
-		path.closePath();
-		const edge = new Path2D();
-		for (let y = b.y0 - 12; y <= b.y1 + 12; y += 12) {
 			const x = coastX(side, left, right, y - dist);
+			path.lineTo(x, y);
 			if (y === b.y0 - 12) edge.moveTo(x, y);
 			else edge.lineTo(x, y);
 		}
-		// Shallows, then the land, then the surf line along the shore
+		path.lineTo(far, b.y1 + 12);
+		path.closePath();
+
 		ctx.save();
-		ctx.lineWidth = 16;
 		ctx.lineJoin = 'round';
-		ctx.strokeStyle = 'rgba(110,200,215,0.16)';
+		// Shallows, then the land, then the surf line along the shore
+		ctx.lineWidth = 24;
+		ctx.strokeStyle = 'rgba(90,190,205,0.1)';
 		ctx.stroke(edge);
-		ctx.lineWidth = 8;
-		ctx.strokeStyle = 'rgba(110,200,215,0.2)';
+		ctx.lineWidth = 13;
+		ctx.strokeStyle = 'rgba(110,210,220,0.15)';
 		ctx.stroke(edge);
-		ctx.fillStyle = '#14231c';
+		ctx.lineWidth = 5;
+		ctx.strokeStyle = 'rgba(160,235,240,0.18)';
+		ctx.stroke(edge);
+		ctx.fillStyle = '#20231a';
 		ctx.fill(path);
-		ctx.fillStyle = 'rgba(40,70,48,0.35)';
+
+		// The fields inland: golden bands and swaying wheat, clipped to the land
 		ctx.save();
 		ctx.clip(path);
-		ctx.fillRect(side < 0 ? left - 120 : right + 40, b.y0, 80, b.y1 - b.y0);
-		ctx.restore();
-		ctx.lineWidth = 2.2;
-		ctx.setLineDash([10, 8]);
-		ctx.lineDashOffset = reduced ? 0 : -t / 60;
-		ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-		ctx.stroke(edge);
+		const band = ctx.createLinearGradient(
+			side < 0 ? left : right,
+			0,
+			side < 0 ? left - 130 : right + 130,
+			0
+		);
+		band.addColorStop(0, 'rgba(58,54,30,0.92)');
+		band.addColorStop(0.5, 'rgba(74,66,34,0.72)');
+		band.addColorStop(1, 'rgba(36,36,24,0.4)');
+		ctx.fillStyle = band;
+		ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+		// Furrow lines following the shore
+		for (let i = 1; i <= 7; i++) {
+			ctx.save();
+			ctx.translate(side * (8 + i * 9), 0);
+			ctx.strokeStyle = i % 2 === 0 ? 'rgba(180,150,70,0.07)' : 'rgba(30,30,18,0.12)';
+			ctx.lineWidth = i % 2 === 0 ? 3 : 2;
+			ctx.stroke(edge);
+			ctx.restore();
+		}
+		// Wheat stalks near the shore, swaying in the wind
+		const stalkSpacing = 11;
+		const stalkScroll = dist * 0.92;
+		const stalkFrom = Math.floor((b.y0 - stalkScroll) / stalkSpacing) - 1;
+		const stalkTo = Math.floor((b.y1 - stalkScroll) / stalkSpacing) + 1;
+		for (let n = stalkFrom; n <= stalkTo; n++) {
+			const y = n * stalkSpacing + stalkScroll;
+			const x = coastX(side, left, right, y - dist) + side * (5 + hash(n * 1.7) * 34);
+			const sway = reduced ? 0 : Math.sin(t / 820 + n * 0.6 + side) * 1.3;
+			const h = 3 + hash(n + 4) * 3;
+			ctx.strokeStyle = `rgba(214,176,86,${0.2 + hash(n + 8) * 0.28})`;
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.moveTo(x, y);
+			ctx.lineTo(x + sway, y - h);
+			ctx.moveTo(x - 1.4, y);
+			ctx.lineTo(x - 1.4 + sway * 0.8, y - h * 0.8);
+			ctx.stroke();
+		}
 		ctx.restore();
 
-		// Scenery keyed to the sea so it scrolls: town lights, rocks, pines and a lighthouse
-		const spacing = 70;
-		const from = Math.floor((b.y0 - dist) / spacing) - 1;
-		const to = Math.floor((b.y1 - dist) / spacing) + 1;
+		// Farms, mills, silos and lights along the shore, keyed to the sea
+		const spacing = 108;
+		const scroll = dist * 0.72;
+		const from = Math.floor((b.y0 - scroll) / spacing) - 1;
+		const to = Math.floor((b.y1 - scroll) / spacing) + 1;
 		for (let n = from; n <= to; n++) {
-			const h = hash(n * 2 + (side < 0 ? 0 : 1));
-			const y = n * spacing + dist + hash(n + 9) * 30;
-			const inland = 16 + hash(n + 3) * 70;
+			const h = hash(n * 2.3 + (side < 0 ? 0.5 : 7.5));
+			const y = n * spacing + scroll + hash(n + 9) * 26;
+			const inland = 26 + hash(n + 3) * 62;
 			const x = coastX(side, left, right, y - dist) + side * inland;
-			if (h < 0.35) continue;
-			if (h < 0.6) {
-				for (let i = 0; i < 3; i++) {
-					const flick = reduced ? 1 : 0.7 + 0.3 * Math.sin(t / 300 + n * 3 + i * 2);
-					ctx.fillStyle = `rgba(255,214,120,${0.85 * flick})`;
-					ctx.fillRect(x + side * i * 6, y + (i % 2) * 5, 2.6, 2.6);
-				}
-			} else if (h < 0.8) {
-				ctx.fillStyle = '#2c3a35';
-				ctx.beginPath();
-				ctx.ellipse(x, y, 9, 6, 0.4, 0, Math.PI * 2);
-				ctx.fill();
-			} else if (h < 0.95) {
-				ctx.fillStyle = '#0d3322';
-				ctx.beginPath();
-				ctx.moveTo(x, y - 14);
-				ctx.lineTo(x + 7, y + 3);
-				ctx.lineTo(x - 7, y + 3);
-				ctx.closePath();
-				ctx.fill();
-			} else {
-				// A lighthouse sweeping its beam across the water
-				ctx.fillStyle = '#d9d4c7';
-				ctx.fillRect(x - 3, y - 18, 6, 18);
-				ctx.fillStyle = '#c0392b';
-				ctx.fillRect(x - 3.5, y - 12, 7, 3);
-				if (!reduced) {
-					const angle = t / 900 + n;
-					const beam = ctx.createRadialGradient(x, y - 18, 2, x, y - 18, 160);
-					beam.addColorStop(0, 'rgba(255,244,180,0.35)');
-					beam.addColorStop(1, 'rgba(255,244,180,0)');
-					ctx.fillStyle = beam;
-					ctx.beginPath();
-					ctx.moveTo(x, y - 18);
-					ctx.arc(x, y - 18, 160, angle - 0.14, angle + 0.14);
-					ctx.closePath();
-					ctx.fill();
-				}
-				ctx.fillStyle = '#fff6c2';
-				ctx.beginPath();
-				ctx.arc(x, y - 19, 2.4, 0, Math.PI * 2);
-				ctx.fill();
-			}
+			if (h < 0.16) drawPoplar(ctx, x, y, 7 + hash(n) * 4);
+			else if (h < 0.3) drawHayBales(ctx, x, y, 7 + hash(n + 1) * 3);
+			else if (h < 0.46) drawFarmhouse(ctx, x, y, 8 + hash(n + 2) * 4, t, reduced);
+			else if (h < 0.6) drawWindmill(ctx, x, y, 8 + hash(n + 4) * 4, t, reduced);
+			else if (h < 0.74) drawSiloCluster(ctx, x, y, 8 + hash(n + 5) * 4, t, reduced);
+			else if (h < 0.86) drawSunflowers(ctx, x, y, 6 + hash(n + 6) * 3, t, reduced);
+			else drawHarborLight(ctx, x, y, 9 + hash(n + 7) * 3, t, reduced);
 		}
+
+		// Surf: a bright line on the shore and slower foam just off it
+		ctx.lineWidth = 2;
+		ctx.setLineDash([12, 9]);
+		ctx.lineDashOffset = reduced ? 0 : -t / 55;
+		ctx.strokeStyle = 'rgba(230,250,255,0.45)';
+		ctx.stroke(edge);
+		ctx.save();
+		ctx.translate(-side * 5, 0);
+		ctx.lineWidth = 1.2;
+		ctx.setLineDash([5, 14]);
+		ctx.lineDashOffset = reduced ? 0 : t / 80;
+		ctx.strokeStyle = 'rgba(200,240,250,0.25)';
+		ctx.stroke(edge);
+		ctx.restore();
+		ctx.setLineDash([]);
+		ctx.restore();
 	}
+}
+
+/* ------------------------------------------------------------------------------- the port */
+
+function drawPortCrane(
+	ctx: CanvasRenderingContext2D,
+	cx: number,
+	baseY: number,
+	inw: number,
+	t: number,
+	reduced: boolean
+) {
+	const H = 54;
+	ctx.strokeStyle = '#d9a93a';
+	ctx.lineWidth = 2.4;
+	ctx.beginPath();
+	ctx.moveTo(cx - 12, baseY);
+	ctx.lineTo(cx - 12, baseY - H);
+	ctx.moveTo(cx + 12, baseY);
+	ctx.lineTo(cx + 12, baseY - H);
+	// Cross braces
+	ctx.moveTo(cx - 12, baseY - 10);
+	ctx.lineTo(cx + 12, baseY - 30);
+	ctx.moveTo(cx + 12, baseY - 10);
+	ctx.lineTo(cx - 12, baseY - 30);
+	ctx.stroke();
+	ctx.fillStyle = '#d9a93a';
+	ctx.fillRect(cx - 16, baseY - H - 5, 32, 5);
+	// The boom reaches over the channel
+	ctx.strokeStyle = '#e3b23c';
+	ctx.lineWidth = 2.2;
+	ctx.beginPath();
+	ctx.moveTo(cx - 12, baseY - H);
+	ctx.lineTo(cx + inw * 64, baseY - H - 10);
+	ctx.stroke();
+	// Mast and back stay
+	ctx.lineWidth = 1.4;
+	ctx.beginPath();
+	ctx.moveTo(cx, baseY - H - 5);
+	ctx.lineTo(cx, baseY - H - 24);
+	ctx.moveTo(cx, baseY - H - 24);
+	ctx.lineTo(cx + inw * 50, baseY - H - 8);
+	ctx.stroke();
+	// Trolley with its cable and spreader, sliding along the boom
+	const slide = reduced ? 0.4 : 0.3 + 0.25 * Math.sin(t / 2600);
+	const tx = cx + inw * 64 * slide;
+	const ty = baseY - H - 10 + 10 * slide;
+	ctx.fillStyle = '#f2c14e';
+	ctx.fillRect(tx - 4, ty, 8, 5);
+	ctx.strokeStyle = 'rgba(230,220,190,0.65)';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(tx, ty + 5);
+	ctx.lineTo(tx, ty + 24);
+	ctx.stroke();
+	ctx.fillStyle = '#3a3f45';
+	ctx.fillRect(tx - 6, ty + 24, 12, 4);
+	// A warning light at the boom tip
+	const blink = reduced ? 1 : Math.sin(t / 320 + cx) > 0 ? 1 : 0.15;
+	circle(ctx, cx + inw * 64, baseY - H - 12, 1.7, `rgba(255,90,70,${blink})`);
+}
+
+function drawPortSide(
+	ctx: CanvasRenderingContext2D,
+	side: -1 | 1,
+	x: number,
+	y: number,
+	t: number,
+	reduced: boolean
+) {
+	const out = side;
+	const inw = -side;
+	const whW = 76;
+	const whX = x + out * 6;
+	const whLeft = out < 0 ? whX - whW : whX;
+
+	// A warehouse behind the quay with warm windows
+	ctx.fillStyle = '#262b31';
+	ctx.fillRect(whLeft, y - 36, whW, 28);
+	ctx.fillStyle = '#1b1f24';
+	ctx.fillRect(whLeft - 2, y - 40, whW + 4, 5);
+	ctx.fillStyle = '#343a41';
+	for (let i = 0; i < 4; i++) ctx.fillRect(whLeft + 6 + i * 18, y - 32, 12, 10);
+	for (let i = 0; i < 4; i++) {
+		const lit = reduced || hash(i + y) > 0.35;
+		ctx.fillStyle = lit ? 'rgba(255,190,100,0.75)' : 'rgba(80,90,100,0.5)';
+		ctx.fillRect(whLeft + 8 + i * 18, y - 30, 8, 4);
+	}
+
+	// Grain silos: cylinders with domed caps, rim light and a lamp
+	for (let i = 0; i < 3; i++) {
+		const sx = x + out * (92 + i * 19);
+		const h = 40 + hash(i + (side < 0 ? 1 : 6)) * 26;
+		const w = 15;
+		ctx.fillStyle = i === 1 ? '#565c63' : i === 2 ? '#464b52' : '#3d4249';
+		ctx.fillRect(sx - w / 2, y - 10 - h, w, h);
+		ctx.beginPath();
+		ctx.arc(sx, y - 10 - h, w / 2, Math.PI, 0);
+		ctx.fill();
+		ctx.fillStyle = 'rgba(210,225,240,0.18)';
+		ctx.fillRect(sx - w / 2, y - 10 - h, 2, h);
+		ctx.fillStyle = 'rgba(20,24,28,0.35)';
+		for (let band = 1; band < 4; band++) {
+			ctx.fillRect(sx - w / 2, y - 10 - h + (h * band) / 4, w, 1.5);
+		}
+		const blink = reduced ? 1 : 0.55 + 0.45 * Math.sin(t / 640 + i);
+		circle(ctx, sx, y - 12 - h, 1.4, `rgba(255,190,90,${blink})`);
+	}
+	// A conveyor from the silos down to the quay
+	ctx.strokeStyle = '#2c3036';
+	ctx.lineWidth = 2.4;
+	ctx.beginPath();
+	ctx.moveTo(x + out * 118, y - 26);
+	ctx.lineTo(x + out * 40, y - 30);
+	ctx.stroke();
+
+	// The quay reaching into the channel
+	const qLeft = out < 0 ? x - 118 : x - 30;
+	ctx.fillStyle = '#3a4148';
+	ctx.fillRect(qLeft, y - 8, 148, 20);
+	ctx.fillStyle = '#4c545c';
+	ctx.fillRect(qLeft, y - 8, 148, 4);
+	ctx.fillStyle = 'rgba(10,14,18,0.4)';
+	for (let i = 0; i < 10; i++) ctx.fillRect(qLeft + 8 + i * 14, y - 4, 1, 14);
+	// Bollards along the edge
+	ctx.fillStyle = '#20252b';
+	for (let i = 0; i < 5; i++) {
+		const bx = qLeft + 12 + i * 28;
+		ctx.beginPath();
+		ctx.ellipse(bx, y - 8, 2.6, 1.6, 0, 0, Math.PI * 2);
+		ctx.fill();
+	}
+
+	drawPortCrane(ctx, x + inw * 10, y - 8, inw, t, reduced);
+
+	// Quay lights and their reflections in the water
+	for (let i = 0; i < 4; i++) {
+		const rx = qLeft + 20 + i * 32;
+		const flick = reduced ? 1 : 0.6 + 0.4 * Math.sin(t / 500 + i);
+		ctx.fillStyle = `rgba(255,190,100,${0.16 * flick})`;
+		ctx.fillRect(rx, y + 12, 4, 18);
+		ctx.fillStyle = `rgba(255,220,150,${0.7 * flick})`;
+		ctx.fillRect(rx + 1, y - 6, 2, 2);
+	}
+
+	// The breakwater light at the quay tip: red to port, green to starboard
+	const tipX = x + inw * 26;
+	const blink = reduced ? 1 : Math.sin(t / 480 + side) > 0 ? 1 : 0.15;
+	const rgb = side < 0 ? '255,80,70' : '90,255,150';
+	const glow = ctx.createRadialGradient(tipX, y - 14, 1, tipX, y - 14, 16);
+	glow.addColorStop(0, `rgba(${rgb},${0.4 * blink})`);
+	glow.addColorStop(1, `rgba(${rgb},0)`);
+	ctx.fillStyle = glow;
+	ctx.fillRect(tipX - 16, y - 30, 32, 32);
+	circle(ctx, tipX, y - 14, 2.1, `rgba(${rgb},${blink})`);
 }
 
 /** The gate across the channel where a port takes the hold */
@@ -248,34 +636,38 @@ function drawPort(
 	reduced: boolean
 ) {
 	const y = SHIP_Y - (state.nextMilestone - dist);
-	if (y < -50 || y > WORLD_HEIGHT + 60) return;
+	if (y < -170 || y > WORLD_HEIGHT + 130) return;
 	const { left, right } = corridor(dist);
-	// Quays reaching into the channel from both banks, with cranes
-	for (const side of [-1, 1]) {
-		const x = side < 0 ? left : right;
-		ctx.fillStyle = '#3a3f45';
-		ctx.fillRect(side < 0 ? x - 160 : x - 28, y - 10, 188, 22);
-		ctx.fillStyle = '#e3b23c';
-		ctx.fillRect(x + side * -22 - 2, y - 38, 4, 32);
-		ctx.fillRect(x + side * -22 - 2, y - 38, side * -34, 3);
-		ctx.fillRect(x + side * -56, y - 38, 1.5, 16);
+
+	for (const side of [-1, 1] as const) {
+		drawPortSide(ctx, side, side < 0 ? left : right, y, t, reduced);
 	}
-	// A line of lanterns, chequered buoys between the quays
-	const count = Math.max(2, Math.floor((right - left) / 26));
+
+	// A line of lanterns and chequered floats between the quays
+	const span = right - left;
+	const count = Math.max(3, Math.floor(span / 30));
 	for (let i = 0; i <= count; i++) {
-		const x = left + 14 + ((right - left - 28) * i) / count;
-		const lit = reduced ? true : Math.sin(t / 260 + i * 0.9) > -0.2;
+		const gx = left + 10 + ((span - 20) * i) / count;
+		const bob = reduced ? 0 : Math.sin(t / 420 + i * 0.8) * 1.4;
+		const lit = reduced || Math.sin(t / 260 + i * 0.9) > -0.2;
 		ctx.fillStyle = i % 2 === 0 ? '#f6f1e3' : '#d6452f';
 		ctx.beginPath();
-		ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+		ctx.ellipse(gx, y + bob, 5, 3, 0, 0, Math.PI * 2);
 		ctx.fill();
+		ctx.fillStyle = '#2b3038';
+		ctx.fillRect(gx - 0.8, y - 7 + bob, 1.6, 8);
 		if (lit) {
-			ctx.fillStyle = 'rgba(255,225,120,0.5)';
-			ctx.beginPath();
-			ctx.arc(x, y - 5, 5.5, 0, Math.PI * 2);
-			ctx.fill();
+			const glow = ctx.createRadialGradient(gx, y - 9 + bob, 0.5, gx, y - 9 + bob, 9);
+			glow.addColorStop(0, 'rgba(255,225,120,0.7)');
+			glow.addColorStop(1, 'rgba(255,225,120,0)');
+			ctx.fillStyle = glow;
+			ctx.fillRect(gx - 9, y - 18 + bob, 18, 18);
+			circle(ctx, gx, y - 9 + bob, 1.6, '#fff3c0');
 		}
+		ctx.fillStyle = 'rgba(255,220,130,0.18)';
+		ctx.fillRect(gx - 1.5, y + 6, 3, 10);
 	}
+
 	ctx.font = '800 15px system-ui, sans-serif';
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
@@ -284,6 +676,84 @@ function drawPort(
 	ctx.strokeText(label, WORLD_WIDTH / 2, y - 20);
 	ctx.fillStyle = '#ffe9a0';
 	ctx.fillText(label, WORLD_WIDTH / 2, y - 20);
+}
+
+/* ------------------------------------------------------------------------ the safe lane */
+
+/** The channel marks and soft edge glow that frame the water the ship can use */
+function drawLane(
+	ctx: CanvasRenderingContext2D,
+	b: Bounds,
+	dist: number,
+	t: number,
+	reduced: boolean
+) {
+	const { left, right } = corridor(dist);
+	for (const side of [-1, 1] as const) {
+		const x = side < 0 ? left : right;
+		const glow = ctx.createLinearGradient(x, 0, x - side * 34, 0);
+		glow.addColorStop(0, 'rgba(120,230,200,0.1)');
+		glow.addColorStop(1, 'rgba(120,230,200,0)');
+		ctx.fillStyle = glow;
+		ctx.fillRect(side < 0 ? x : x - 34, b.y0, 34, b.y1 - b.y0);
+	}
+
+	const spacing = 86;
+	const from = Math.floor((b.y0 - dist) / spacing) - 1;
+	const to = Math.floor((b.y1 - dist) / spacing) + 1;
+	for (let n = from; n <= to; n++) {
+		const y = n * spacing + dist;
+		for (const side of [-1, 1] as const) {
+			const x = (side < 0 ? left : right) - side * 7;
+			const green = side > 0;
+			const blink = reduced || Math.sin(t / 500 + n * 1.7) > 0;
+			// A little nun buoy with its light
+			ctx.fillStyle = 'rgba(10,16,22,0.5)';
+			ctx.beginPath();
+			ctx.ellipse(x + 1, y + 6, 5, 3, 0, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.fillStyle = green ? '#3fae6a' : '#d6452f';
+			ctx.beginPath();
+			ctx.moveTo(x - 3.4, y + 4);
+			ctx.lineTo(x, y - 3);
+			ctx.lineTo(x + 3.4, y + 4);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = '#2b3038';
+			ctx.fillRect(x - 0.7, y - 9, 1.4, 7);
+			if (blink) {
+				const rgb = green ? '110,255,170' : '255,120,100';
+				const halo = ctx.createRadialGradient(x, y - 10, 0.5, x, y - 10, 8);
+				halo.addColorStop(0, `rgba(${rgb},0.5)`);
+				halo.addColorStop(1, `rgba(${rgb},0)`);
+				ctx.fillStyle = halo;
+				ctx.fillRect(x - 8, y - 18, 16, 16);
+				circle(ctx, x, y - 10, 1.4, `rgb(${rgb})`);
+			}
+		}
+	}
+}
+
+/* ------------------------------------------------------------------------------- the gulls */
+
+function drawGulls(ctx: CanvasRenderingContext2D, b: Bounds, t: number, reduced: boolean) {
+	ctx.strokeStyle = 'rgba(225,238,248,0.55)';
+	ctx.lineWidth = 1.3;
+	for (let i = 0; i < 5; i++) {
+		const speed = 6 + hash(i + 2) * 10;
+		const span = b.x1 - b.x0 + 80;
+		const drift = reduced ? 0 : t / 1000;
+		const x = b.x0 + ((hash(i) * 1000 + drift * speed) % span) - 40;
+		const y =
+			b.y0 + 40 + hash(i + 5) * (b.y1 - b.y0 - 80) + (reduced ? 0 : Math.sin(t / 2400 + i) * 12);
+		const flap = reduced ? 0 : Math.sin(t / 190 + i * 1.9) * 0.5;
+		const size = 4 + hash(i + 7) * 3;
+		ctx.beginPath();
+		ctx.moveTo(x - size, y + flap * size);
+		ctx.quadraticCurveTo(x - size * 0.4, y - size * 0.5, x, y);
+		ctx.quadraticCurveTo(x + size * 0.4, y - size * 0.5, x + size, y + flap * size);
+		ctx.stroke();
+	}
 }
 
 /* ---------------------------------------------------------------------------- the entities */
@@ -316,6 +786,18 @@ function drawMine(
 	const phase = ((t + e.id * 137) % period) / period;
 	ctx.save();
 	ctx.translate(e.x, y + bob);
+
+	// Drifting mines leave ripples behind them
+	if (e.vx !== 0) {
+		ctx.strokeStyle = 'rgba(220,245,255,0.22)';
+		ctx.lineWidth = 1.4;
+		for (let i = 1; i <= 2; i++) {
+			ctx.beginPath();
+			ctx.ellipse(-Math.sign(e.vx) * (8 + i * 8), 8 + i * 3, r + i * 3, 4, 0, 0, Math.PI * 2);
+			ctx.stroke();
+		}
+	}
+
 	if (!reduced || urgency > 0.5) {
 		ctx.strokeStyle = `rgba(255,70,60,${(1 - phase) * (0.25 + 0.55 * urgency)})`;
 		ctx.lineWidth = 2;
@@ -323,37 +805,64 @@ function drawMine(
 		ctx.arc(0, 0, r + 3 + phase * 20, 0, Math.PI * 2);
 		ctx.stroke();
 	}
-	// Drifting mines leave ripples and carry an amber light
-	if (e.vx !== 0) {
-		ctx.strokeStyle = 'rgba(220,245,255,0.28)';
-		ctx.lineWidth = 1.5;
-		ctx.beginPath();
-		ctx.ellipse(-Math.sign(e.vx) * 8, 8, r + 2, 5, 0, 0, Math.PI * 2);
-		ctx.stroke();
-	}
-	ctx.fillStyle = 'rgba(0,0,0,0.3)';
+
+	// Shadow on the water
+	ctx.fillStyle = 'rgba(0,0,0,0.32)';
 	ctx.beginPath();
-	ctx.ellipse(1, 6, r * 0.95, r * 0.45, 0, 0, Math.PI * 2);
+	ctx.ellipse(1, 6, r * 1.05, r * 0.45, 0, 0, Math.PI * 2);
 	ctx.fill();
-	ctx.fillStyle = '#4a515c';
+
+	// The mooring chain slipping into the sea
+	ctx.strokeStyle = 'rgba(30,36,44,0.9)';
+	ctx.lineWidth = 1.4;
+	ctx.beginPath();
+	ctx.moveTo(0, r - 2);
+	ctx.quadraticCurveTo(4, r + 7, 1, r + 13);
+	ctx.stroke();
+	circle(ctx, 1, r + 13, 2, '#3a4148');
+
+	// Contact horns all around the body
 	for (let i = 0; i < 8; i++) {
-		const a = (i / 8) * Math.PI * 2 + e.id;
+		const a = (i / 8) * Math.PI * 2 + e.id * 0.6;
 		ctx.save();
 		ctx.rotate(a);
+		ctx.fillStyle = '#525a66';
 		ctx.beginPath();
-		ctx.moveTo(r - 2, -3);
-		ctx.lineTo(r + 5, 0);
-		ctx.lineTo(r - 2, 3);
+		ctx.moveTo(r - 3, -2.4);
+		ctx.lineTo(r + 5.5, -0.9);
+		ctx.lineTo(r + 5.5, 0.9);
+		ctx.lineTo(r - 3, 2.4);
 		ctx.closePath();
 		ctx.fill();
+		circle(ctx, r + 6, 0, 1.5, '#9aa4b2');
 		ctx.restore();
 	}
+
+	// The body, the equator band and its rivets
 	const body = ctx.createRadialGradient(-4, -5, 2, 0, 0, r);
-	body.addColorStop(0, '#8a93a1');
-	body.addColorStop(1, '#2b3039');
+	body.addColorStop(0, '#9aa3b0');
+	body.addColorStop(0.55, '#5a626e');
+	body.addColorStop(1, '#242932');
 	circle(ctx, 0, 0, r, body);
+	ctx.strokeStyle = 'rgba(20,24,30,0.7)';
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.ellipse(0, 1, r - 1, r * 0.42, 0, 0, Math.PI * 2);
+	ctx.stroke();
+	for (let i = 0; i < 6; i++) {
+		const a = (i / 6) * Math.PI * 2 + 0.4;
+		circle(ctx, Math.cos(a) * (r - 4), Math.sin(a) * (r - 4), 0.9, 'rgba(190,200,210,0.5)');
+	}
+
+	// The lamp on top
 	const blink = reduced ? 1 : Math.sin((t / period) * Math.PI * 2 + e.id) > 0 ? 1 : 0.25;
-	circle(ctx, 0, -1, 3.4, `rgba(${e.vx !== 0 ? '255,170,40' : '255,50,40'},${blink})`);
+	const lampColor = e.vx !== 0 ? '255,170,40' : '255,50,40';
+	const glow = ctx.createRadialGradient(0, -1, 0.5, 0, -1, 9);
+	glow.addColorStop(0, `rgba(${lampColor},${0.5 * blink})`);
+	glow.addColorStop(1, `rgba(${lampColor},0)`);
+	ctx.fillStyle = glow;
+	ctx.fillRect(-9, -10, 18, 18);
+	circle(ctx, 0, -1, 3.2, `rgba(${lampColor},${blink})`);
 	ctx.restore();
 }
 
@@ -364,7 +873,7 @@ function drawDrone(
 	t: number,
 	reduced: boolean
 ) {
-	const sway = Math.cos((t + e.phase) / 650) * 0.35;
+	const sway = reduced ? 0 : Math.cos((t + e.phase) / 650) * 0.35;
 	ctx.save();
 	ctx.translate(e.x, y);
 	// Its shadow slides over the water
@@ -412,15 +921,29 @@ function drawPatrol(
 	ctx.translate(e.x, y);
 	ctx.rotate(angle);
 	// A wake behind it
-	ctx.strokeStyle = 'rgba(235,248,255,0.4)';
+	ctx.strokeStyle = 'rgba(235,248,255,0.38)';
 	ctx.lineWidth = 2;
 	for (const s of [-1, 1]) {
 		ctx.beginPath();
-		ctx.moveTo(-20, s * 4);
-		ctx.lineTo(-52, s * 13);
+		ctx.moveTo(-18, s * 4);
+		ctx.lineTo(-50, s * 12);
 		ctx.stroke();
 	}
-	ctx.fillStyle = '#5b6573';
+	// The searchlight sweeping ahead of the bow
+	const sweep = reduced ? 0 : Math.sin(t / 1100 + e.id) * 0.5;
+	const reach = 150;
+	const cone = ctx.createRadialGradient(8, 0, 4, 8, 0, reach);
+	cone.addColorStop(0, 'rgba(255,246,200,0.3)');
+	cone.addColorStop(0.55, 'rgba(255,246,200,0.12)');
+	cone.addColorStop(1, 'rgba(255,246,200,0)');
+	ctx.fillStyle = cone;
+	ctx.beginPath();
+	ctx.moveTo(8, 0);
+	ctx.arc(8, 0, reach, sweep - 0.13, sweep + 0.13);
+	ctx.closePath();
+	ctx.fill();
+	// Hull
+	ctx.fillStyle = '#4d5764';
 	ctx.beginPath();
 	ctx.moveTo(26, 0);
 	ctx.lineTo(10, -PATROL_RADIUS * 0.55);
@@ -430,16 +953,58 @@ function drawPatrol(
 	ctx.lineTo(10, PATROL_RADIUS * 0.55);
 	ctx.closePath();
 	ctx.fill();
-	ctx.strokeStyle = '#2a3038';
+	ctx.strokeStyle = '#20262e';
 	ctx.lineWidth = 1.5;
 	ctx.stroke();
-	ctx.fillStyle = '#8b95a4';
+	// Deck and cabin
+	ctx.fillStyle = '#6e7987';
+	ctx.beginPath();
+	ctx.moveTo(18, 0);
+	ctx.lineTo(8, -PATROL_RADIUS * 0.34);
+	ctx.lineTo(-18, -PATROL_RADIUS * 0.34);
+	ctx.lineTo(-19, 0);
+	ctx.lineTo(-18, PATROL_RADIUS * 0.34);
+	ctx.lineTo(8, PATROL_RADIUS * 0.34);
+	ctx.closePath();
+	ctx.fill();
+	ctx.fillStyle = '#c9cfd8';
 	ctx.fillRect(-12, -5, 14, 10);
+	ctx.fillStyle = '#ffd98a';
+	ctx.fillRect(-9, -3.5, 3, 3);
+	ctx.fillRect(-4, -3.5, 3, 3);
 	ctx.fillStyle = '#c0392b';
-	ctx.fillRect(-4, -2, 6, 4);
+	ctx.fillRect(-13, -1.5, 3, 3);
+	// Radar, spinning
+	const spin = reduced ? 0.7 : t / 260;
+	ctx.strokeStyle = '#d8dee6';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(-5, -5);
+	ctx.lineTo(-5, -12);
+	ctx.stroke();
+	ctx.save();
+	ctx.translate(-5, -12);
+	ctx.rotate(spin);
+	ctx.beginPath();
+	ctx.moveTo(-5, 0);
+	ctx.lineTo(5, 0);
+	ctx.stroke();
+	ctx.restore();
+	// Red and blue deck lights, with their glow
 	const on = reduced ? true : Math.floor(t / 160) % 2 === 0;
-	circle(ctx, -6, -7, 2.6, on ? '#ff3b30' : '#3b6bff');
-	circle(ctx, -6, 7, 2.6, on ? '#3b6bff' : '#ff3b30');
+	const red = on ? '255,59,48' : '59,107,255';
+	const blue = on ? '59,107,255' : '255,59,48';
+	for (const [ly, rgb] of [
+		[-7, red],
+		[7, blue]
+	] as const) {
+		const glow = ctx.createRadialGradient(-6, ly, 0.5, -6, ly, 9);
+		glow.addColorStop(0, `rgba(${rgb},0.55)`);
+		glow.addColorStop(1, `rgba(${rgb},0)`);
+		ctx.fillStyle = glow;
+		ctx.fillRect(-15, ly - 9, 18, 18);
+		circle(ctx, -6, ly, 2.4, `rgb(${rgb})`);
+	}
 	ctx.restore();
 }
 
@@ -491,18 +1056,44 @@ function drawBuoy(
 	const pulse = reduced ? 0.7 : 0.55 + 0.45 * Math.sin(t / 240);
 	ctx.save();
 	ctx.translate(e.x, y + bob);
-	circle(ctx, 0, 0, BUOY_RADIUS + 9, `rgba(255,120,150,${0.18 * pulse})`);
+	// Water ring and glow
+	ctx.strokeStyle = 'rgba(255,150,170,0.22)';
+	ctx.lineWidth = 1.4;
+	ctx.beginPath();
+	ctx.ellipse(0, 8, BUOY_RADIUS + 6, 5, 0, 0, Math.PI * 2);
+	ctx.stroke();
+	const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, BUOY_RADIUS + 16);
+	glow.addColorStop(0, `rgba(255,120,150,${0.22 * pulse})`);
+	glow.addColorStop(1, 'rgba(255,120,150,0)');
+	ctx.fillStyle = glow;
+	ctx.fillRect(
+		-BUOY_RADIUS - 16,
+		-BUOY_RADIUS - 16,
+		(BUOY_RADIUS + 16) * 2,
+		(BUOY_RADIUS + 16) * 2
+	);
+	ctx.fillStyle = 'rgba(0,0,0,0.25)';
+	ctx.beginPath();
+	ctx.ellipse(1, 6, BUOY_RADIUS * 0.9, 4, 0, 0, Math.PI * 2);
+	ctx.fill();
+	// The tower
 	ctx.fillStyle = '#f2f2f2';
 	ctx.beginPath();
 	ctx.moveTo(-BUOY_RADIUS + 3, 8);
-	ctx.lineTo(-5, -10);
-	ctx.lineTo(5, -10);
+	ctx.lineTo(-6, -10);
+	ctx.lineTo(6, -10);
 	ctx.lineTo(BUOY_RADIUS - 3, 8);
 	ctx.closePath();
 	ctx.fill();
+	ctx.strokeStyle = '#8d2630';
+	ctx.lineWidth = 1.4;
+	ctx.stroke();
 	ctx.fillStyle = '#d6452f';
 	ctx.fillRect(-BUOY_RADIUS + 6, -2, BUOY_RADIUS * 2 - 12, 5);
-	circle(ctx, 0, -13, 3.2, `rgba(255,90,120,${0.5 + 0.5 * pulse})`);
+	// Lamp
+	ctx.fillStyle = '#3a3f45';
+	ctx.fillRect(-1.5, -13, 3, 4);
+	circle(ctx, 0, -14, 2.6, `rgba(255,90,120,${0.55 + 0.45 * pulse})`);
 	// A little heart: this one repairs
 	ctx.fillStyle = '#ff5c7c';
 	ctx.beginPath();
@@ -524,6 +1115,14 @@ function drawSweeperPickup(
 	ctx.save();
 	ctx.translate(e.x, y + bob);
 	circle(ctx, 0, 0, SWEEPER_RADIUS + 10, 'rgba(100,255,180,0.16)');
+	if (!reduced) {
+		const ring = (t / 900 + e.id * 0.3) % 1;
+		ctx.strokeStyle = `rgba(120,255,190,${(1 - ring) * 0.4})`;
+		ctx.lineWidth = 1.4;
+		ctx.beginPath();
+		ctx.arc(0, 0, SWEEPER_RADIUS + 4 + ring * 14, Math.PI * 1.15, Math.PI * 1.85);
+		ctx.stroke();
+	}
 	ctx.fillStyle = '#2f8f6f';
 	ctx.beginPath();
 	ctx.moveTo(0, -SWEEPER_RADIUS - 2);
@@ -670,36 +1269,59 @@ export function drawShip(
 	const look = LOOKS[shipId];
 	const L = look.length;
 	const W = look.width;
+	const cargo = clamp01(fill);
 	const bob = reduced ? 0 : Math.sin(t / 430) * 1.2;
 	ctx.save();
 	ctx.translate(x, y + bob);
 	if (!hullOnly) {
-		// Wake: two foam lines streaming from the stern, and a soft bow wave
-		ctx.strokeStyle = 'rgba(235,248,255,0.5)';
+		// Wake: a diverging foam trail from the stern plus the propeller wash
+		ctx.strokeStyle = 'rgba(235,248,255,0.45)';
 		ctx.lineWidth = 2.2;
+		ctx.setLineDash([14, 10]);
+		ctx.lineDashOffset = reduced ? 0 : t / 45;
 		for (const s of [-1, 1]) {
 			ctx.beginPath();
-			ctx.moveTo(s * (W / 2 - 2), L * 0.3);
-			ctx.lineTo(s * (W / 2 + 18), L * 0.3 + 62);
+			ctx.moveTo(s * (W / 2 - 3), L / 2 - 4);
+			ctx.quadraticCurveTo(s * (W / 2 + 10), L / 2 + 26, s * (W / 2 + 24), L / 2 + 66);
 			ctx.stroke();
 		}
-		const bow = ctx.createRadialGradient(0, -L / 2, 2, 0, -L / 2, 22);
-		bow.addColorStop(0, 'rgba(255,255,255,0.4)');
+		ctx.setLineDash([]);
+		ctx.strokeStyle = 'rgba(235,248,255,0.25)';
+		ctx.lineWidth = 1.4;
+		ctx.beginPath();
+		ctx.moveTo(0, L / 2 + 2);
+		ctx.lineTo(0, L / 2 + 34);
+		ctx.stroke();
+		ctx.fillStyle = 'rgba(235,248,255,0.3)';
+		ctx.beginPath();
+		ctx.ellipse(0, L / 2 + 4, W * 0.42, 5, 0, 0, Math.PI * 2);
+		ctx.fill();
+		// Bow wave
+		ctx.strokeStyle = 'rgba(235,248,255,0.4)';
+		ctx.lineWidth = 1.8;
+		for (const s of [-1, 1]) {
+			ctx.beginPath();
+			ctx.moveTo(s * 3, -L / 2 + 2);
+			ctx.quadraticCurveTo(s * (W / 2 + 8), -L / 2 + 14, s * (W / 2 + 16), -L / 2 + 34);
+			ctx.stroke();
+		}
+		// A soft glow ahead of the bow lantern
+		const bow = ctx.createRadialGradient(0, -L / 2, 2, 0, -L / 2, 26);
+		bow.addColorStop(0, 'rgba(255,255,255,0.38)');
 		bow.addColorStop(1, 'rgba(255,255,255,0)');
 		ctx.fillStyle = bow;
-		ctx.fillRect(-26, -L / 2 - 22, 52, 44);
-		// The bow lantern lights the water ahead
-		const lamp = ctx.createRadialGradient(0, -L / 2 - 30, 4, 0, -L / 2 - 30, 70);
-		lamp.addColorStop(0, 'rgba(255,240,190,0.18)');
+		ctx.fillRect(-28, -L / 2 - 26, 56, 52);
+		const lamp = ctx.createRadialGradient(0, -L / 2 - 34, 4, 0, -L / 2 - 34, 74);
+		lamp.addColorStop(0, 'rgba(255,240,190,0.16)');
 		lamp.addColorStop(1, 'rgba(255,240,190,0)');
 		ctx.fillStyle = lamp;
-		ctx.fillRect(-70, -L / 2 - 100, 140, 140);
+		ctx.fillRect(-74, -L / 2 - 108, 148, 148);
 	}
 	ctx.rotate(roll);
-	// Shadow
-	ctx.fillStyle = 'rgba(0,0,0,0.28)';
+	// Shadow under the hull
+	ctx.fillStyle = 'rgba(0,0,0,0.3)';
 	ctx.beginPath();
-	ctx.ellipse(2, 4, W / 2 + 2, L / 2 + 2, 0, 0, Math.PI * 2);
+	ctx.ellipse(2, 5, W / 2 + 3, L / 2 + 3, 0, 0, Math.PI * 2);
 	ctx.fill();
 	// Hull
 	ctx.beginPath();
@@ -722,37 +1344,142 @@ export function drawShip(
 		ctx.quadraticCurveTo(-W / 2 - 2, -L / 2 + 8, 0, -L / 2 - 6);
 	}
 	ctx.closePath();
-	ctx.fillStyle = look.hull;
+	const hull = ctx.createLinearGradient(-W / 2, 0, W / 2, 0);
+	hull.addColorStop(0, shade(look.hull, -0.28));
+	hull.addColorStop(0.42, look.hull);
+	hull.addColorStop(1, shade(look.hull, 0.2));
+	ctx.fillStyle = hull;
 	ctx.fill();
 	ctx.lineWidth = 1.6;
 	ctx.strokeStyle = 'rgba(10,18,28,0.85)';
 	ctx.stroke();
-	// Deck, with hatches that fill with grain as the hold does
+
+	// Deck
 	const deckW = W - 8;
 	ctx.fillStyle = look.deck;
 	ctx.fillRect(-deckW / 2, -L / 2 + 10, deckW, L - 24);
-	const hatchH = (L - 40) / look.hatches - 2;
+	ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+	ctx.lineWidth = 0.8;
+	for (let py = -L / 2 + 14; py < L / 2 - 14; py += 6) {
+		ctx.beginPath();
+		ctx.moveTo(-deckW / 2 + 1, py);
+		ctx.lineTo(deckW / 2 - 1, py);
+		ctx.stroke();
+	}
+
+	// Holds, heaped with grain as the cargo comes aboard
+	const hatchTop = -L / 2 + 12;
+	const hatchH = Math.max(4, (L - 26) / look.hatches - 3);
 	for (let i = 0; i < look.hatches; i++) {
-		const hy = -L / 2 + 13 + i * (hatchH + 2);
-		ctx.fillStyle = '#2b323c';
-		ctx.fillRect(-deckW / 2 + 2, hy, deckW - 4, hatchH);
-		const share = clamp01(fill * look.hatches - i);
+		const hy = hatchTop + i * (hatchH + 3);
+		const share = clamp01(cargo * look.hatches - i);
+		ctx.fillStyle = '#1d232b';
+		ctx.fillRect(-deckW / 2 + 3, hy, deckW - 6, hatchH);
 		if (share > 0) {
-			ctx.fillStyle = '#f0c24a';
-			ctx.fillRect(
-				-deckW / 2 + 3,
-				hy + 1 + (hatchH - 2) * (1 - share),
-				deckW - 6,
-				(hatchH - 2) * share
+			const mound = hatchH * (0.3 + share * 0.62);
+			const grain = ctx.createLinearGradient(0, hy + hatchH - mound, 0, hy + hatchH);
+			grain.addColorStop(0, '#ffe28a');
+			grain.addColorStop(0.5, '#f0c24a');
+			grain.addColorStop(1, '#a97a1c');
+			ctx.fillStyle = grain;
+			ctx.beginPath();
+			ctx.moveTo(-deckW / 2 + 4, hy + hatchH);
+			ctx.quadraticCurveTo(0, hy + hatchH - mound * 1.5, deckW / 2 - 4, hy + hatchH);
+			ctx.closePath();
+			ctx.fill();
+			// Kernel speckles
+			ctx.fillStyle = 'rgba(120,80,20,0.35)';
+			for (let g = 0; g < 8; g++) {
+				const gx = -deckW / 2 + 6 + hash(g + i * 9) * (deckW - 12);
+				const gy = hy + hatchH - hash(g + i * 13) * mound * 0.9;
+				ctx.fillRect(gx, gy, 1.2, 0.8);
+			}
+			// A full hold spills a little over the coaming
+			if (share >= 0.98) {
+				ctx.fillStyle = '#f4c542';
+				ctx.beginPath();
+				ctx.ellipse(0, hy + 1, deckW * 0.3, 2.6, 0, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+		// Coaming and a cross beam
+		ctx.strokeStyle = '#58616d';
+		ctx.lineWidth = 1.2;
+		ctx.strokeRect(-deckW / 2 + 2.5, hy - 0.5, deckW - 5, hatchH + 1);
+		ctx.fillStyle = 'rgba(90,100,112,0.8)';
+		ctx.fillRect(-deckW / 2 + 3, hy + hatchH / 2 - 0.6, deckW - 6, 1.2);
+	}
+
+	// Stern house: bridge block, funnel, mast with a turning radar
+	const bridgeTop = L / 2 - 13;
+	ctx.fillStyle = '#e7e2d6';
+	ctx.fillRect(-deckW / 2 + 1, bridgeTop, deckW - 2, 10);
+	ctx.fillStyle = '#2b3540';
+	for (let i = 0; i < 3; i++) {
+		ctx.fillRect(-deckW / 2 + 4 + i * ((deckW - 8) / 3), bridgeTop + 2, (deckW - 8) / 3 - 1.5, 3);
+	}
+	ctx.fillStyle = 'rgba(255,214,140,0.85)';
+	ctx.fillRect(-deckW / 2 + 5, bridgeTop + 2.5, 2.4, 2);
+	ctx.fillRect(deckW / 2 - 8, bridgeTop + 2.5, 2.4, 2);
+	// Funnel
+	ctx.fillStyle = look.trim;
+	ctx.beginPath();
+	ctx.ellipse(0, bridgeTop + 3, 4.2, 4.8, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = '#1b222b';
+	ctx.beginPath();
+	ctx.ellipse(0, bridgeTop + 2.4, 3, 3.2, 0, 0, Math.PI * 2);
+	ctx.fill();
+	// Smoke drifting off the funnel
+	if (!hullOnly && !reduced) {
+		for (let i = 0; i < 4; i++) {
+			const age = ((t / 1000 + i * 0.85) % 3.4) / 3.4;
+			const alpha = (1 - age) * 0.22;
+			circle(
+				ctx,
+				Math.sin(age * 5 + i) * 4,
+				bridgeTop + 8 + age * 26,
+				2.5 + age * 7,
+				`rgba(150,160,175,${alpha})`
 			);
 		}
 	}
-	// Bridge and funnel at the stern
-	ctx.fillStyle = look.trim;
-	ctx.fillRect(-deckW / 2, L / 2 - 14, deckW, 10);
-	ctx.fillStyle = '#26303b';
-	ctx.fillRect(-deckW / 2 + 2, L / 2 - 12, deckW - 4, 3);
-	circle(ctx, 0, L / 2 - 7, 2.2, '#1b222b');
+	ctx.strokeStyle = '#c9cfd8';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(0, bridgeTop - 5);
+	ctx.lineTo(0, bridgeTop - 15);
+	ctx.stroke();
+	const spin = reduced ? 0.6 : t / 480;
+	ctx.save();
+	ctx.translate(0, bridgeTop - 15);
+	ctx.rotate(spin);
+	ctx.beginPath();
+	ctx.moveTo(-4, 0);
+	ctx.lineTo(4, 0);
+	ctx.stroke();
+	ctx.restore();
+
+	// Foremast, windlass and the railings along the deck
+	ctx.strokeStyle = '#c9cfd8';
+	ctx.beginPath();
+	ctx.moveTo(0, -L / 2 + 13);
+	ctx.lineTo(0, -L / 2 + 3);
+	ctx.stroke();
+	circle(ctx, 0, -L / 2 + 2, 1.6, '#fff3c0');
+	ctx.fillStyle = '#3a4148';
+	ctx.fillRect(-3, -L / 2 + 14, 6, 3);
+	ctx.strokeStyle = 'rgba(220,228,238,0.35)';
+	ctx.lineWidth = 0.7;
+	ctx.beginPath();
+	for (let ry = -L / 2 + 16; ry < L / 2 - 4; ry += 4) {
+		ctx.moveTo(-deckW / 2 - 1, ry);
+		ctx.lineTo(-deckW / 2 - 1, ry + 2);
+		ctx.moveTo(deckW / 2 + 1, ry);
+		ctx.lineTo(deckW / 2 + 1, ry + 2);
+	}
+	ctx.stroke();
+
 	// Navigation lights
 	circle(ctx, -W / 2 + 2, -L / 2 + 16, 1.8, '#ff4d4d');
 	circle(ctx, W / 2 - 2, -L / 2 + 16, 1.8, '#4dff88');
@@ -885,6 +1612,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: GrainState, o: S
 	drawBanks(ctx, bounds, dist, t, reduced);
 	drawPort(ctx, state, dist, t, o.portLabel, reduced);
 	ctx.restore();
+	drawLane(ctx, bounds, dist, t, reduced);
+	drawGulls(ctx, bounds, t, reduced);
 
 	ctx.save();
 	ctx.translate(camShift, 0);
