@@ -108,6 +108,14 @@
 		if (game.status !== 'running') draw();
 	});
 
+	// A ship picked on the ready screen redraws at once, also under reduced motion (where the
+	// gentle rolling loop above is off)
+	$effect(() => {
+		void game.shipId;
+		void game.holdMax;
+		if (game.status !== 'running') draw();
+	});
+
 	function onKeydown(event: KeyboardEvent) {
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		if (event.code === 'KeyP' && !event.repeat) {
