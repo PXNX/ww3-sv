@@ -1,8 +1,9 @@
 <!--
-	Original cartoon port badges: a colored disc with a harbor symbol on it (crane, temple, anchor,
-	windmill, lighthouse, sailboat, containers, ship wheel, palm). Each port always gets the same
-	badge, so the two ends of a route match by shape as well as by color. It renders an <svg>, so
-	it can sit in a page or, with x/y/width/height, inside the board's own <svg>.
+	Original cartoon port badges, drawn as harbor seals: a colored goods disc carrying a harbor
+	symbol (crane, temple, anchor, windmill, lighthouse, sailboat, containers, ship wheel, palm),
+	ringed with a dashed stamp line. Each port always gets the same badge, so the two ends of a
+	route match by shape as well as by color. It renders an <svg>, so it can sit in a page or,
+	with x/y/width/height, inside the board's own <svg>.
 -->
 <script lang="ts">
 	import type { SVGAttributes } from 'svelte/elements';
@@ -14,7 +15,29 @@
 </script>
 
 <svg viewBox="0 0 24 24" aria-hidden="true" {...rest}>
-	<circle cx="12" cy="12" r="11" fill={color} stroke="var(--color-ink)" stroke-width="1.8" />
+	<!-- The stamp ring around the seal -->
+	<circle
+		cx="12"
+		cy="12"
+		r="11.3"
+		fill="none"
+		stroke="var(--color-ink)"
+		stroke-width="0.9"
+		stroke-opacity="0.4"
+		stroke-dasharray="1.2 1.3"
+	/>
+	<!-- The goods disc, rimmed in ink, with a dashed tally ring inside -->
+	<circle cx="12" cy="12" r="10.2" fill={color} stroke="var(--color-ink)" stroke-width="1.7" />
+	<circle
+		cx="12"
+		cy="12"
+		r="8.5"
+		fill="none"
+		stroke="var(--color-paper)"
+		stroke-width="0.7"
+		stroke-opacity="0.6"
+		stroke-dasharray="1.7 1.2"
+	/>
 	<g
 		fill="var(--color-paper)"
 		stroke="var(--color-ink)"
