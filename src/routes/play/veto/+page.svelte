@@ -17,6 +17,9 @@
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { VetoGame } from '#lib/stores/vetoGame.svelte.js';
 	import IconHelp from '~icons/lucide/circle-help';
+	import IconFile from '~icons/lucide/file-text';
+	import IconFlame from '~icons/lucide/flame';
+	import IconGauge from '~icons/lucide/gauge';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
 	import { tutorialSteps } from './tutorial.js';
@@ -78,23 +81,40 @@
 		class="mx-auto flex w-full max-w-xl flex-col items-center gap-2"
 	>
 		<div
-			class="flex w-full items-center justify-between gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)] sm:gap-3"
 		>
+			<span
+				class="absolute inset-x-2 top-0 h-1 rounded-b-full bg-[linear-gradient(90deg,transparent,#d9b45a,transparent)] opacity-70"
+				aria-hidden="true"
+			></span>
 			<span data-tutorial="hud-lives" class="shrink-0">
 				<LivesBar lives={game.lives} max={STARTING_LIVES} class="text-xl" />
 			</span>
-			<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
+			<p
+				dir="auto"
+				class="flex items-center gap-1 font-display text-sm font-bold tabular-nums sm:text-base"
+			>
+				<IconFile class="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
 				{m.veto_hud_round({ round: game.round })}
 			</p>
 			<p
 				data-tutorial="hud-streak"
 				dir="auto"
-				class="font-display text-sm font-bold tabular-nums sm:text-base"
+				class="flex items-center gap-1 font-display text-sm font-bold tabular-nums sm:text-base"
 			>
+				<IconFlame class="hidden size-4 shrink-0 text-tie-red sm:block" aria-hidden="true" />
 				{m.veto_hud_streak({ count: game.streak })}
-				<span class="text-tie-red">{m.veto_hud_multiplier({ multiplier: game.multiplier })}</span>
+				<span
+					class="rounded-full border border-tie-red px-1 text-[0.7em] leading-tight text-tie-red"
+				>
+					{m.veto_hud_multiplier({ multiplier: game.multiplier })}
+				</span>
 			</p>
-			<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
+			<p
+				dir="auto"
+				class="flex items-center gap-1 font-display text-sm font-bold tabular-nums sm:text-base"
+			>
+				<IconGauge class="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
 				{m.veto_hud_pace({ level: game.pace })}
 			</p>
 		</div>
