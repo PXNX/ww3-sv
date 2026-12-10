@@ -19,9 +19,15 @@
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
+	import IconWaves from '~icons/lucide/waves';
 	import { tutorialSteps } from './tutorial.js';
 
 	const game = new SuezGame({ reducedMotion: prefersReducedMotion() });
+	/** Where the current tide phase sits on the little four-dot gauge */
+	const tideStep = { low: 0, rising: 1, high: 2, falling: 3 } as const;
+	const tideSteps = [0, 1, 2, 3] as const;
+	const queueSlots = Array.from({ length: QUEUE_CAPACITY }, (_, index) => index);
+	const meterTicks = [0, 1, 2, 3] as const;
 	const tideText = {
 		high: m.suez_tide_high,
 		low: m.suez_tide_low,
@@ -102,41 +108,90 @@
 				<p dir="auto" class="font-display text-base font-bold tabular-nums sm:text-lg">
 					{m.suez_hud_canal({ level: game.level })}
 				</p>
-				{#key game.waiting}
-					<p
-						data-tutorial="hud-queue"
-						dir="auto"
-						class="pop-in font-display text-sm font-bold tabular-nums"
-						class:text-tie-red={crowded}
-					>
-						{m.suez_hud_queue({ waiting: game.waiting, max: QUEUE_CAPACITY })}
-					</p>
-				{/key}
+				<div class="flex flex-col items-end gap-0.5">
+					{#key game.waiting}
+						<p
+							data-tutorial="hud-queue"
+							dir="auto"
+							class="pop-in font-display text-sm font-bold tabular-nums"
+							class:text-tie-red={crowded}
+						>
+							{m.suez_hud_queue({ waiting: game.waiting, max: QUEUE_CAPACITY })}
+						</p>
+					{/key}
+					<span class="flex items-center gap-0.5" aria-hidden="true">
+						{#each queueSlots as index (index)}
+							<span
+								class="size-1.5 rounded-full border border-ink {index < game.waiting
+									? crowded
+										? 'bg-tie-red'
+										: 'bg-flag-blue'
+									: 'bg-sand opacity-60'}"
+							></span>
+						{/each}
+					</span>
+				</div>
 				<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
 			</div>
-			<p dir="auto" class="text-xs font-bold opacity-75" data-tutorial="hud-tide">
-				{tideText[game.tide]()}
-			</p>
+			<div class="flex items-center justify-between gap-2">
+				<div class="flex min-w-0 items-center gap-1.5">
+					<IconWaves
+						class="size-3.5 shrink-0 {game.tide === 'high'
+							? 'text-flag-blue'
+							: game.tide === 'low'
+								? 'opacity-50'
+								: 'text-mustard'}"
+						aria-hidden="true"
+					/>
+					<p dir="auto" class="truncate text-xs font-bold opacity-75" data-tutorial="hud-tide">
+						{tideText[game.tide]()}
+					</p>
+				</div>
+				<span class="flex shrink-0 items-center gap-1" aria-hidden="true">
+					{#each tideSteps as step (step)}
+						<span
+							class="size-1.5 rotate-45 border border-ink {tideStep[game.tide] === step
+								? 'bg-flag-blue'
+								: 'bg-sand opacity-50'}"
+						></span>
+					{/each}
+				</span>
+			</div>
 			<div data-tutorial="hud-stuck" class="flex items-center gap-3">
 				<div
-					class="h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
+					class="relative h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
 					role="progressbar"
 					aria-label={m.suez_stuck_label()}
 					aria-valuemin={0}
 					aria-valuemax={100}
 					aria-valuenow={game.stuckPercent}
 				>
+					<div class="stuck-fill h-full" style:width="{game.stuckPercent}%"></div>
 					<div
-						class="h-full bg-tie-red transition-[width]"
-						style:width="{game.stuckPercent}%"
-					></div>
+						class="pointer-events-none absolute inset-0 flex justify-between px-2"
+						aria-hidden="true"
+					>
+						{#each meterTicks as tick (tick)}
+							<span class="my-auto h-1.5 w-px bg-ink/25"></span>
+						{/each}
+					</div>
 				</div>
 				<p dir="auto" class="w-28 shrink-0 text-end font-display text-xs font-bold tabular-nums">
 					{m.suez_hud_stuck({ percent: game.stuckPercent })}
 				</p>
 			</div>
 			{#key game.excavatorWait > 0}
-				<p dir="auto" class="pop-in font-display text-xs font-bold" aria-live="off">
+				<p
+					dir="auto"
+					class="pop-in flex items-center gap-1.5 font-display text-xs font-bold"
+					aria-live="off"
+				>
+					<span
+						class="size-1.5 rounded-full border border-ink {game.excavatorWait > 0
+							? 'bg-mustard'
+							: 'bg-khaki'}"
+						aria-hidden="true"
+					></span>
 					{game.excavatorWait > 0
 						? m.suez_hud_excavator_wait({ seconds: game.excavatorWait })
 						: m.suez_hud_excavator_ready()}
@@ -178,3 +233,22 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* The stuck meter reads as silty mud being pumped out, not a plain red bar */
+	.stuck-fill {
+		background-color: var(--color-tie-red);
+		background-image: repeating-linear-gradient(
+			-45deg,
+			rgb(255 255 255 / 0.28) 0 4px,
+			transparent 4px 8px
+		);
+		transition: width 180ms ease-out;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.stuck-fill {
+			transition: none;
+		}
+	}
+</style>

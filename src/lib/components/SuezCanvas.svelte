@@ -37,12 +37,13 @@
 			shakeMs = 260;
 			prevHurt = game.hurtCount;
 		} else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
-		if (shakeMs > 0) {
+		if (shakeMs > 0 && !game.reducedMotion) {
 			shakeMs -= dt;
 			const m = (shakeMs / 260) * 3;
 			shakeX = (Math.random() - 0.5) * m;
 			shakeY = (Math.random() - 0.5) * m;
 		} else {
+			shakeMs = 0;
 			shakeX = 0;
 			shakeY = 0;
 		}
