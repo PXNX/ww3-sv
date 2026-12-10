@@ -64,7 +64,7 @@
 			shakeX = 0;
 			shakeY = 0;
 		}
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		// The field's top edge (negative on a taller sky) is the top of the canvas
 		const top = game.state.field.top;
 		context.setTransform(
@@ -81,7 +81,7 @@
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		const width = canvas.clientWidth;
 		scale = width / WORLD_WIDTH;
 		canvas.width = Math.round(width * ratio);
