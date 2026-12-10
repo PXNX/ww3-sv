@@ -83,29 +83,61 @@
 		style:max-width="max(17rem, min(100%, calc((100dvh - 13rem) * 0.6)))"
 	>
 		<div
-			class="flex w-full items-center gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
+			class="status-scan relative flex w-full items-center gap-3 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1.5 shadow-[3px_3px_0_var(--color-ink)]"
 		>
-			<ShootdownCommander pose={game.commander} class="h-11 w-10 shrink-0" />
+			<!-- Faint radar rings and a hazard strip frame the status line -->
+			<div
+				class="pointer-events-none absolute -top-10 -right-8 size-28 rounded-full border-2 border-ink/10"
+				aria-hidden="true"
+			></div>
+			<div
+				class="pointer-events-none absolute -top-5 -right-3 size-16 rounded-full border-2 border-ink/10"
+				aria-hidden="true"
+			></div>
+			<div
+				class="hazard-strip pointer-events-none absolute inset-x-0 bottom-0 h-[3px] opacity-50"
+				aria-hidden="true"
+			></div>
 
-			<p class="min-h-8 flex-1 text-sm leading-snug font-semibold" aria-live="polite">
+			<div
+				class="relative shrink-0 rounded-[10px_6px_11px_7px] border-3 border-ink bg-sand p-0.5 shadow-[2px_2px_0_var(--color-ink)]"
+			>
+				<ShootdownCommander pose={game.commander} class="h-10 w-9" />
+			</div>
+
+			<p
+				class="relative min-h-8 min-w-0 flex-1 text-sm leading-snug font-semibold"
+				aria-live="polite"
+			>
 				{#if reactionLine}
-					<span class="pop-in inline-block">{reactionLine}</span>
+					<span class="pop-in inline-block" dir="auto">{reactionLine}</span>
 				{:else}
-					<span class="font-display text-lg font-bold">{m.shootdown_wave({ wave: game.wave })}</span
+					<span class="font-display text-lg font-bold" dir="auto"
+						>{m.shootdown_wave({ wave: game.wave })}</span
 					>
 					{#if game.combo > 1}
 						{#key game.combo}
 							<span
-								class="pop-in ms-2 inline-block rounded-md border-2 border-ink bg-explosion-yellow px-1.5 text-xs font-bold"
+								class="pop-in ms-2 inline-flex items-center gap-1.5 rounded-md border-2 border-ink bg-explosion-yellow px-1.5 text-xs font-bold"
+								dir="auto"
 							>
 								{m.shootdown_combo({ combo: game.combo })}
+								<span class="flex items-end gap-px" aria-hidden="true">
+									{#each Array.from({ length: 10 }, (_, level) => level) as level (level)}
+										<span
+											class="w-0.5 rounded-sm {level < Math.min(game.combo - 1, 10)
+												? 'h-2.5 bg-ink'
+												: 'h-1.5 bg-ink/25'}"
+										></span>
+									{/each}
+								</span>
 							</span>
 						{/key}
 					{/if}
 				{/if}
 			</p>
 
-			<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
+			<LivesBar lives={game.lives} max={STARTING_LIVES} class="relative shrink-0 text-xl" />
 		</div>
 
 		<ShootdownCanvas {game} {showTutorial} />
@@ -134,3 +166,37 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	.hazard-strip {
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-mustard) 0 6px,
+			var(--color-ink) 6px 12px
+		);
+	}
+
+	/* A slow radar sweep across the status console; it rests under reduced motion */
+	.status-scan::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: linear-gradient(90deg, transparent, rgb(245 200 58 / 0.16), transparent);
+		translate: -100% 0;
+		animation: status-scan 5.5s linear infinite;
+	}
+
+	@keyframes status-scan {
+		to {
+			translate: 100% 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.status-scan::after {
+			animation: none;
+			opacity: 0;
+		}
+	}
+</style>
