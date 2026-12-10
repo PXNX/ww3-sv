@@ -10,6 +10,7 @@
 	import { clientToLocal, clamp, PointerDrag, type Rect } from '#lib/game/pointerDrag.js';
 	import { TANKER_INDEX } from '#lib/game/parking/board.js';
 	import type { ParkingGame } from '#lib/stores/parkingGame.svelte.js';
+	import ParkingHarbor from './ParkingHarbor.svelte';
 	import ParkingShip, { kindFor } from './ParkingShip.svelte';
 	import IconArrowRight from '~icons/lucide/arrow-right';
 
@@ -17,6 +18,17 @@
 
 	const puzzle = $derived(game.puzzle);
 	const exitRow = $derived(puzzle.pieces[TANKER_INDEX].line);
+
+	/** Where the tanker's funnel sits while it sails out, for the horn smoke */
+	const hornX = $derived(
+		Math.min(
+			puzzle.width - 0.3,
+			puzzle.width -
+				puzzle.pieces[TANKER_INDEX].length +
+				1 +
+				puzzle.pieces[TANKER_INDEX].length * 0.22
+		)
+	);
 
 	/** Where the hinted ship should slide to, in board cells */
 	const hintTarget = $derived.by(() => {
@@ -175,30 +187,35 @@
 		data-playfield
 		role="group"
 		aria-label={m.parking_playfield_label()}
-		class="relative w-full touch-none rounded-[10px_6px_12px_8px] border-3 border-ink bg-sky shadow-[4px_4px_0_var(--color-ink)] select-none"
+		class="relative w-full touch-none rounded-[10px_6px_12px_8px] border-3 border-ink bg-flag-blue shadow-[4px_4px_0_var(--color-ink)] select-none"
 		style:aspect-ratio="{puzzle.width} / {puzzle.height}"
 		style:touch-action="none"
 	>
-		<!-- Water grid -->
+		<!-- The harbor scene behind everything: water, dock, crane, lighthouse, gulls -->
+		<ParkingHarbor width={puzzle.width} height={puzzle.height} {reducedMotion} />
+
+		<!-- A faint chart grid keeps the cells readable over the scene -->
 		<svg
-			class="absolute inset-0 size-full"
+			class="pointer-events-none absolute inset-0 size-full"
 			viewBox="0 0 {puzzle.width} {puzzle.height}"
 			preserveAspectRatio="none"
 			aria-hidden="true"
 		>
-			{#each { length: puzzle.height }, row (row)}
-				{#each { length: puzzle.width }, col (col)}
-					<rect
-						x={col + 0.04}
-						y={row + 0.04}
-						width="0.92"
-						height="0.92"
-						rx="0.12"
-						fill="var(--color-paper)"
-						fill-opacity={(row + col) % 2 === 0 ? 0.22 : 0.1}
-					/>
+			<g stroke="#ffffff" stroke-width="0.012" stroke-opacity="0.2" stroke-dasharray="0.05 0.11">
+				{#each Array.from({ length: puzzle.height - 1 }, (_, index) => index + 1) as row (row)}
+					<line x1="0" x2={puzzle.width} y1={row} y2={row} />
 				{/each}
-			{/each}
+				{#each Array.from({ length: puzzle.width - 1 }, (_, index) => index + 1) as col (col)}
+					<line x1={col} x2={col} y1="0" y2={puzzle.height} />
+				{/each}
+			</g>
+			<g fill="#ffffff" fill-opacity="0.28">
+				{#each Array.from({ length: puzzle.height }, (_, row) => row) as row (row)}
+					{#each Array.from({ length: puzzle.width }, (_, col) => col) as col (col)}
+						<circle cx={col + 0.5} cy={row + 0.5} r="0.016" />
+					{/each}
+				{/each}
+			</g>
 		</svg>
 
 		{#each puzzle.rocks as [row, col] (`${row},${col}`)}
@@ -212,12 +229,30 @@
 				style:width={percent(1, puzzle.width)}
 				style:height={percent(1, puzzle.height)}
 			>
+				<ellipse cx="50" cy="84" rx="38" ry="8" fill="var(--color-ink)" opacity="0.16" />
+				<ellipse
+					class="parking-foam"
+					cx="50"
+					cy="79"
+					rx="42"
+					ry="9"
+					fill="none"
+					stroke="var(--color-paper)"
+					stroke-opacity="0.55"
+					stroke-width="3"
+					stroke-dasharray="7 9"
+				/>
 				<path
 					d="M 14 78 L 8 54 L 26 26 L 52 14 L 78 24 L 92 52 L 86 78 Z"
 					fill="var(--color-banner-slate)"
 					stroke="var(--color-ink)"
 					stroke-width="5"
 					stroke-linejoin="round"
+				/>
+				<path
+					d="M 26 40 L 46 26 L 62 34 L 74 52 L 60 66 L 34 64 Z"
+					fill="var(--color-paper)"
+					opacity="0.14"
 				/>
 				<path
 					d="M 28 34 L 50 24 L 66 32 M 30 60 L 48 50 L 70 58"
@@ -227,6 +262,12 @@
 					stroke-width="5"
 					stroke-linecap="round"
 					stroke-linejoin="round"
+				/>
+				<path
+					d="M 20 76 q -7 7 1 15 q 7 -6 3 -15"
+					fill="var(--color-khaki)"
+					stroke="var(--color-ink)"
+					stroke-width="3"
 				/>
 			</svg>
 		{/each}
@@ -246,17 +287,16 @@
 			{@const at = shown(index)}
 			{@const dragging = drag?.index === index}
 			{@const hinted = game.hint?.piece === index}
+			{@const leaving = game.won && index === TANKER_INDEX}
 			<div
 				role="button"
 				tabindex={game.won ? -1 : 0}
 				aria-label={shipName(index) + (hinted ? m.parking_hint_ship() : '')}
 				class="parking-ship absolute cursor-grab rounded-md p-[2%] focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-ink {dragging
-					? 'z-10 cursor-grabbing'
+					? 'parking-ship-dragging z-10 cursor-grabbing'
 					: ''} {hinted ? 'parking-ship-hint' : ''} {reducedMotion || dragging
 					? ''
-					: 'parking-ship-glide'} {game.won && index === TANKER_INDEX
-					? 'parking-ship-leaving'
-					: ''}"
+					: 'parking-ship-glide'} {leaving ? 'parking-ship-leaving' : ''}"
 				style:left={piece.axis === 'h'
 					? percent(at, puzzle.width)
 					: percent(piece.line, puzzle.width)}
@@ -273,22 +313,50 @@
 					axis={piece.axis}
 					length={piece.length}
 					tone={index}
+					wake={dragging || leaving}
+					bob={!reducedMotion && !dragging && !game.won}
 					class="size-full drop-shadow-[2px_3px_0_rgb(0_0_0_/_0.3)]"
 				/>
 			</div>
 		{/each}
+
+		<!-- Horn smoke and rings while the tanker sails out of the harbor -->
+		{#if game.won}
+			<div
+				class="pointer-events-none absolute z-20"
+				style:left={percent(hornX, puzzle.width)}
+				style:top={percent(exitRow + 0.08, puzzle.height)}
+				style:width={percent(1, puzzle.width)}
+				style:height={percent(1, puzzle.height)}
+				aria-hidden="true"
+			>
+				{#each [0, 1, 2, 3, 4] as puff (puff)}
+					<span class="parking-puff" style:animation-delay="{500 + puff * 170}ms"></span>
+				{/each}
+				<span class="parking-horn-ring" style:animation-delay="450ms"></span>
+			</div>
+		{/if}
 	</div>
 
 	<!-- Exit sign: a gap in the harbor wall at the tanker's row -->
 	<div
-		class="absolute right-0 z-20 flex items-center justify-center rounded-r-md border-3 border-l-0 border-ink bg-explosion-yellow"
+		class="parking-exit absolute right-0 z-20 flex items-center justify-center overflow-hidden rounded-r-md border-3 border-l-0 border-ink bg-explosion-yellow"
 		style:top={percent(exitRow, puzzle.height)}
 		style:height={percent(1, puzzle.height)}
 		style:width="calc(1.75rem + 3px)"
 		role="img"
 		aria-label={m.parking_exit_label()}
 	>
-		<IconArrowRight class="size-5" aria-hidden="true" />
+		<span class="parking-exit-stripes absolute inset-0" aria-hidden="true"></span>
+		<span
+			class="parking-exit-light absolute top-1 left-1 size-1.5 rounded-full border border-ink bg-tie-red"
+			aria-hidden="true"
+		></span>
+		<span
+			class="parking-exit-light absolute bottom-1 left-1 size-1.5 rounded-full border border-ink bg-khaki"
+			aria-hidden="true"
+		></span>
+		<IconArrowRight class="relative size-5" aria-hidden="true" />
 	</div>
 </div>
 
@@ -330,14 +398,99 @@
 		pointer-events: none;
 	}
 
+	/* Ring of foam around a rock, drifting slowly */
+	.parking-foam {
+		animation: parking-foam 6s linear infinite;
+	}
+
+	@keyframes parking-foam {
+		to {
+			stroke-dashoffset: -32;
+		}
+	}
+
+	/* Horn smoke: puffs rising and drifting off the stern as the tanker leaves */
+	.parking-puff {
+		position: absolute;
+		bottom: 30%;
+		left: 45%;
+		width: 46%;
+		aspect-ratio: 1;
+		border-radius: 999px;
+		border: 2px solid var(--color-ink);
+		background: var(--color-paper);
+		opacity: 0;
+		animation: parking-puff 1500ms ease-out infinite;
+	}
+
+	@keyframes parking-puff {
+		0% {
+			opacity: 0.9;
+			transform: translate(0, 0) scale(0.35);
+		}
+		70% {
+			opacity: 0.45;
+		}
+		100% {
+			opacity: 0;
+			transform: translate(-160%, -230%) scale(1.5);
+		}
+	}
+
+	.parking-horn-ring {
+		position: absolute;
+		inset: 32% 36%;
+		border-radius: 50%;
+		border: 3px solid var(--color-paper);
+		animation: parking-horn 1100ms ease-out infinite;
+	}
+
+	@keyframes parking-horn {
+		from {
+			opacity: 0.8;
+			transform: scale(0.4);
+		}
+		to {
+			opacity: 0;
+			transform: scale(1.9);
+		}
+	}
+
+	.parking-exit-stripes {
+		background: repeating-linear-gradient(45deg, transparent 0 5px, var(--color-ink) 5px 7px);
+		opacity: 0.14;
+	}
+
+	.parking-exit-light {
+		animation: parking-blink 1.6s steps(2, jump-none) infinite;
+	}
+
+	.parking-exit-light:nth-of-type(3) {
+		animation-delay: -0.8s;
+	}
+
+	@keyframes parking-blink {
+		50% {
+			opacity: 0.2;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.parking-ship-glide,
 		.parking-ship-leaving {
 			transition: none;
 		}
 
-		.parking-hint-target {
+		.parking-hint-target,
+		.parking-foam,
+		.parking-puff,
+		.parking-horn-ring,
+		.parking-exit-light {
 			animation: none;
+		}
+
+		.parking-puff {
+			opacity: 0.45;
 		}
 	}
 </style>

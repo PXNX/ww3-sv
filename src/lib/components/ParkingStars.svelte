@@ -1,4 +1,7 @@
-<!-- Three-star rating drawn as shapes: filled stars earned, outlined stars not (never color alone) -->
+<!--
+	Three-star rating drawn as shapes: filled stars earned, outlined stars not (never color alone).
+	Earned stars carry a small paper sparkle so they read even at HUD size.
+-->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -20,6 +23,13 @@
 				stroke-linejoin="round"
 				stroke-dasharray={index <= stars ? undefined : '3 2'}
 			/>
+			{#if index <= stars}
+				<path
+					d="M9.5 6.8l.9 1.8 1.8.9-1.8.9-.9 1.8-.9-1.8-1.8-.9 1.8-.9z"
+					fill="var(--color-paper)"
+					opacity="0.85"
+				/>
+			{/if}
 		</svg>
 	{/each}
 </span>
