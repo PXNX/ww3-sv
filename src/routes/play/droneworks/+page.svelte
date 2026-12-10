@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import DroneworksDrone from '#lib/components/DroneworksDrone.svelte';
 	import DroneworksField from '#lib/components/DroneworksField.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
@@ -97,6 +98,9 @@
 		drawBoard={game.drawBoard}
 		onRetry={() => game.start()}
 	>
+		<svg class="mx-auto h-20 w-28" viewBox="-28 -17 56 34" aria-hidden="true">
+			<DroneworksDrone drone={game.drone} reducedMotion={game.reducedMotion} />
+		</svg>
 		<dl class="grid grid-cols-2 gap-2 font-display text-sm">
 			<div class="flex flex-col items-center rounded-xl border-2 border-ink bg-sand p-2">
 				<dt class="text-center font-bold">{m.droneworks_stat_shipped()}</dt>
