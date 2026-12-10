@@ -10,11 +10,14 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
-	import { DIPLOMACY_TARGET } from '#lib/game/falklands/config.js';
+	import { DIPLOMACY_TARGET, DISTANCE } from '#lib/game/falklands/config.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { FalklandsGame } from '#lib/stores/falklandsGame.svelte.js';
+	import IconCalendarDays from '~icons/lucide/calendar-days';
 	import IconHelp from '~icons/lucide/circle-help';
+	import IconHandshake from '~icons/lucide/handshake';
+	import IconRadar from '~icons/lucide/radar';
 	import { tutorialSteps } from './tutorial.js';
 
 	const game = new FalklandsGame();
@@ -25,6 +28,9 @@
 		game.loadBest();
 		showTutorial = firstPlay('falklands');
 	});
+
+	const warProgress = $derived(Math.min(98, (game.playerAt / DISTANCE) * 100));
+	const enemyProgress = $derived(Math.min(98, (game.enemyAt / DISTANCE) * 100));
 
 	const gameOverTitle = $derived(
 		game.outcome === 'peace'
@@ -62,30 +68,53 @@
 		class="mx-auto flex w-full max-w-xl flex-1 flex-col items-center gap-2"
 	>
 		<div
-			class="flex w-full items-center justify-between gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="flex w-full flex-col gap-1.5 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 		>
-			<p
-				dir="auto"
-				data-tutorial="hud-day"
-				class="font-display text-sm font-bold tabular-nums sm:text-base"
-			>
-				{m.falklands_hud_day({ day: game.day })}
-			</p>
-			<p
-				dir="auto"
-				data-tutorial="hud-talks"
-				class="font-display text-sm font-bold tabular-nums sm:text-base"
-			>
-				{m.falklands_hud_talks({ count: game.talks, target: DIPLOMACY_TARGET })}
-			</p>
-			<button
-				type="button"
-				class="btn-chunky px-2 py-1 text-xs"
-				disabled={game.spotter <= 0}
-				onclick={() => game.spot()}
-			>
-				{m.falklands_spotter({ count: game.spotter })}
-			</button>
+			<div class="flex items-center justify-between gap-2">
+				<p
+					dir="auto"
+					data-tutorial="hud-day"
+					class="flex items-center gap-1.5 font-display text-sm font-bold tabular-nums sm:text-base"
+				>
+					<IconCalendarDays class="size-4 shrink-0" aria-hidden="true" />
+					{m.falklands_hud_day({ day: game.day })}
+				</p>
+				<p
+					dir="auto"
+					data-tutorial="hud-talks"
+					class="flex items-center gap-1.5 font-display text-sm font-bold tabular-nums sm:text-base"
+				>
+					<IconHandshake class="size-4 shrink-0" aria-hidden="true" />
+					{m.falklands_hud_talks({ count: game.talks, target: DIPLOMACY_TARGET })}
+				</p>
+				<button
+					type="button"
+					class="btn-chunky flex items-center gap-1 px-2 py-1 text-xs"
+					disabled={game.spotter <= 0}
+					onclick={() => game.spot()}
+				>
+					<IconRadar class="size-3.5" aria-hidden="true" />
+					{m.falklands_spotter({ count: game.spotter })}
+				</button>
+			</div>
+			<!-- A thin campaign line: the port, the task force and the other fleet -->
+			<div class="relative h-1.5 w-full rounded-full bg-ink/10" aria-hidden="true">
+				<span
+					class="absolute inset-y-0 left-0 rounded-full bg-[#2f5d8a]"
+					style:width="{warProgress}%"
+				></span>
+				<span
+					class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-ink bg-[#a34a3a]"
+					style:left="{enemyProgress}%"
+				></span>
+				<span
+					class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-ink bg-[#f4f1de]"
+					style:left="{warProgress}%"
+				></span>
+				<span
+					class="absolute top-1/2 right-0 size-2 -translate-y-1/2 rounded-full border border-ink bg-[#7f9a5e]"
+				></span>
+			</div>
 		</div>
 
 		<FalklandsField {game} />
