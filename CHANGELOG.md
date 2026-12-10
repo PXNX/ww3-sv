@@ -6,6 +6,8 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-10
 
+Seven more modes get an art pass: Wordle, Maze, Parking, Tug, Veto, Sondage and Petrobras
+
 ### New
 #### tycoon
 - A pumping derrick, an honest badge and harder reset points
@@ -24,6 +26,27 @@ section. The in-app version history and public `/changelog` page read this file.
 
 #### blend
 - A loading terminal with a gauge, bubbling pumps and a tank
+
+#### wordle
+- A sanctions desk with a stamp press and a customs officer
+
+#### maze
+- A blueprint office with props, lamps and a B-38 counter
+
+#### parking
+- A harbor with lighthouse, crane and foam-wake ships
+
+#### tug
+- A muddy frontline with standards, soldiers and a war drum
+
+#### veto
+- A council chamber with seated delegates, clock and gavel
+
+#### sondage
+- An election-night map table, candidate and studio gauge
+
+#### petrobras
+- A boardroom and a feed eye with tension meters
 
 ## 2026-12-09
 
