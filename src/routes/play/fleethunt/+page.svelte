@@ -8,41 +8,34 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import FleetHuntGrid from '#lib/components/FleetHuntGrid.svelte';
+	import FleetHuntShip from '#lib/components/FleetHuntShip.svelte';
+	import FleetHuntWeaponToken from '#lib/components/FleetHuntWeaponToken.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { SHIP_NAMES, WEAPON_NAMES } from '#lib/components/fleethuntText.js';
-	import { WEAPONS } from '#lib/game/fleethunt/fleet.js';
+	import { SHIP_CLASSES, WEAPONS } from '#lib/game/fleethunt/fleet.js';
 	import { comboMultiplier } from '#lib/game/fleethunt/scoring.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
-	import { BONUS_SHOTS, DAILY_AMMO, strikesLeft } from '#lib/game/fleethunt/save.js';
+	import { BONUS_SHOTS, DAILY_AMMO, dailyAmmo, strikesLeft } from '#lib/game/fleethunt/save.js';
 	import { formatCountdown } from '#lib/game/wordle/daily.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { FleetHuntGame } from '#lib/stores/fleethuntGame.svelte.js';
 	import IconHelp from '~icons/lucide/circle-help';
-	import IconBomb from '~icons/lucide/bomb';
-	import IconRadar from '~icons/lucide/radar';
-	import IconRocket from '~icons/lucide/rocket';
-	import IconSailboat from '~icons/lucide/sailboat';
 	import IconStar from '~icons/lucide/star';
-	import IconZap from '~icons/lucide/zap';
 	import IconTv from '~icons/lucide/tv';
 	import { tutorialSteps } from './tutorial.js';
 
 	const game = new FleetHuntGame();
 	const modeName = m.mode_fleethunt_name();
 	const NOTICE_MS = 2200;
-	const WEAPON_ICONS = {
-		neptune: IconRocket,
-		usv: IconSailboat,
-		salvo: IconZap,
-		depth: IconBomb,
-		sonar: IconRadar
-	};
 
 	let showTutorial = $state(false);
+	/** Tomorrow's manifest, shown while today's strikes are used up; only for display */
+	const tomorrow = $derived(dailyAmmo(telegram().pro));
+	const manifest = $derived(WEAPONS.map((weapon) => ({ weapon, count: tomorrow[weapon] })));
 
 	onMount(() => {
 		showTutorial = firstPlay('fleethunt');
@@ -187,6 +180,17 @@
 				class="pop-in flex flex-col items-center gap-2 rounded-[14px_8px_16px_10px] border-3 border-ink bg-paper p-3 text-center shadow-[4px_4px_0_var(--color-ink)]"
 			>
 				<h2 class="text-2xl font-bold">{m.fleethunt_won_title()}</h2>
+				<!-- The sunk fleet, hull by hull -->
+				<div class="flex flex-wrap items-end justify-center gap-1.5" aria-hidden="true">
+					{#each game.ships as ship, index (index)}
+						<span
+							class="block h-5 rounded-[3px] bg-[#2f6f94] p-px"
+							style="width: {SHIP_CLASSES[ship.class].length * 1.3}rem"
+						>
+							<FleetHuntShip shipClass={ship.class} sunk class="size-full" />
+						</span>
+					{/each}
+				</div>
 				{#if game.result}
 					{@const result = game.result}
 					<p
@@ -234,44 +238,83 @@
 			</div>
 		{:else}
 			{#if game.status === 'resupply'}
-				<p class="text-center text-sm font-bold" dir="auto">
-					{m.fleethunt_resupply()}
-					<span class="font-display text-lg tabular-nums" dir="ltr">
-						{formatCountdown(game.msLeft)}
-					</span>
-				</p>
+				<div
+					class="flex flex-col items-center gap-1.5 rounded-[12px_6px_14px_8px] border-3 border-dashed border-ink/60 bg-paper/80 px-3 py-2 text-center"
+				>
+					<p class="text-sm font-bold" dir="auto">
+						{m.fleethunt_resupply()}
+						<span class="font-display text-lg tabular-nums" dir="ltr">
+							{formatCountdown(game.msLeft)}
+						</span>
+					</p>
+					<!-- Tomorrow's manifest: the same daily supply the rules hand out at midnight -->
+					<div
+						class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1"
+						aria-hidden="true"
+					>
+						{#each manifest as entry (entry.weapon)}
+							<span class="flex items-center gap-0.5 text-ink/70">
+								<FleetHuntWeaponToken weapon={entry.weapon} class="size-4" />
+								<span class="font-display text-xs font-bold tabular-nums">{entry.count}</span>
+							</span>
+						{/each}
+					</div>
+				</div>
 			{/if}
 
-			<!-- The armory under the board, within reach of the thumb that just fired -->
+			<!-- The daily ammo card under the board, within reach of the thumb that just fired -->
 			<div
-				class="grid grid-cols-3 gap-2 sm:grid-cols-5"
+				class="relative overflow-hidden rounded-[14px_8px_16px_10px] border-3 border-ink bg-paper p-2 shadow-[4px_4px_0_var(--color-ink)]"
 				data-tutorial="armory"
 				role="group"
 				aria-label={m.fleethunt_weapons_label()}
 			>
-				{#each WEAPONS as weapon (weapon)}
-					{@const Icon = WEAPON_ICONS[weapon]}
-					<button
-						type="button"
-						class="btn-chunky justify-center px-1.5 py-1.5 text-xs sm:text-sm {game.weapon ===
-						weapon
-							? 'bg-explosion-yellow'
-							: 'bg-paper'}"
-						aria-pressed={game.weapon === weapon}
-						aria-label="{WEAPON_NAMES[weapon]()}, {m.fleethunt_ammo_left({
-							count: game.ammo[weapon]
-						})}"
-						disabled={game.ammo[weapon] === 0}
-						onclick={() => game.selectWeapon(weapon)}
-					>
-						<Icon class="size-4 shrink-0" aria-hidden="true" />
-						<span dir="auto" class="truncate">{WEAPON_NAMES[weapon]()}</span>
-						<span
-							class="min-w-6 shrink-0 rounded-full bg-ink px-1.5 text-center font-display text-paper tabular-nums"
-							aria-hidden="true">{game.ammo[weapon]}</span
+				<div class="mb-1.5 flex items-baseline justify-between gap-2 px-0.5">
+					<p class="font-display text-xs font-bold tracking-wide uppercase" dir="auto">
+						{m.fleethunt_weapons_label()}
+					</p>
+					<p class="font-display text-[0.65rem] font-bold text-ink/55 tabular-nums" dir="auto">
+						{game.day}
+					</p>
+				</div>
+				<div class="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+					{#each WEAPONS as weapon (weapon)}
+						{@const left = game.ammo[weapon]}
+						{@const share = Math.min(100, Math.round((left / DAILY_AMMO[weapon]) * 100))}
+						<button
+							type="button"
+							class="relative flex min-w-0 flex-col items-center gap-1 rounded-[7px_4px_8px_5px] border-2 border-ink px-1 py-1 transition-[background-color,translate] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 {game.weapon ===
+							weapon
+								? 'bg-explosion-yellow shadow-[2px_2px_0_var(--color-ink)]'
+								: 'bg-sand/55 hover:bg-explosion-yellow/40'}"
+							aria-pressed={game.weapon === weapon}
+							aria-label="{WEAPON_NAMES[weapon]()}, {m.fleethunt_ammo_left({
+								count: left
+							})}"
+							disabled={left === 0}
+							onclick={() => game.selectWeapon(weapon)}
 						>
-					</button>
-				{/each}
+							<span class="flex w-full items-center justify-between gap-1">
+								<FleetHuntWeaponToken {weapon} class="size-5 shrink-0" />
+								<span
+									class="min-w-5 rounded-full bg-ink px-1 text-center font-display text-[0.65rem] leading-tight text-paper tabular-nums"
+									aria-hidden="true">{left}</span
+								>
+							</span>
+							<span
+								dir="auto"
+								class="w-full truncate text-center text-[0.68rem] leading-tight font-bold sm:text-xs"
+								>{WEAPON_NAMES[weapon]()}</span
+							>
+							<span class="h-1 w-full overflow-hidden rounded-full bg-ink/20" aria-hidden="true">
+								<span
+									class="block h-full rounded-full {game.weapon === weapon ? 'bg-ink' : 'bg-khaki'}"
+									style:width="{share}%"
+								></span>
+							</span>
+						</button>
+					{/each}
+				</div>
 			</div>
 
 			<button
