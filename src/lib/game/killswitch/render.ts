@@ -1,13 +1,16 @@
 /*
  * Canvas drawing for Starlink Kill Switch, in world units (see state.ts) scaled by the caller.
- * A night sky with parallax stars and hills, satellites that beam pulses to every linked target
- * and ping now and then, a road and a lake along the bottom, a SpaceX-ish rocket on the left and
- * the refinery on the right. Machines get thick ink outlines like the other modes; the sky and the
- * lake are outline-free. All purely decorative motion (parallax, pings, waves) stands still when
- * reduced motion is on.
+ * A mission-control tactical screen: a night sky with aurora, parallax stars and hills, a whole
+ * Starlink constellation overhead that beams data down to every linked target, a radar grid with
+ * range rings and a sweep, a road and a lake along the bottom, a SpaceX-ish rocket on the left and
+ * an expanded refinery skyline on the right under a charging geofence dome. Machines get thick ink
+ * outlines like the other modes; the sky and the lake are outline-free. Scanlines, corner brackets
+ * and a vignette finish the screen. All purely decorative motion (parallax, pings, packets, sweep,
+ * waves) stands still when reduced motion is on.
  */
 import { createRandom } from '#lib/game/random.js';
 import {
+	FENCE_CHARGE,
 	LAKE_Y,
 	REFINERY_X,
 	ROAD_Y,
@@ -28,6 +31,9 @@ const EXPLOSION_YELLOW = '#f5c83a';
 const LINK = '#37d4ff';
 const DRONE_GREY = '#3b4048';
 const FLAME = '#f0772f';
+const AMBER = '#f5a623';
+const GREEN = '#5ee6a8';
+const STEEL = '#9aa3b2';
 const DISPLAY_FONT = "'Baloo 2', system-ui, sans-serif";
 
 export type Effect =
@@ -96,7 +102,7 @@ const STAR_LAYERS = [
 
 const STARS = (() => {
 	const random = createRandom(5);
-	return Array.from({ length: 66 }, (_, i) => ({
+	return Array.from({ length: 84 }, (_, i) => ({
 		layer: i % 3,
 		x: random() * WORLD_WIDTH,
 		y: random() * 250,
@@ -104,11 +110,11 @@ const STARS = (() => {
 	}));
 })();
 
-/** Three satellites crawling along the top; each target beams to the nearest one */
+/** Five satellites crawl along the top; each target beams to the nearest one */
 function satellites(ambientMs: number) {
-	return [0, 1, 2].map((i) => ({
-		x: (((ambientMs / 1000) * (6 + i * 2) + i * 230) % (WORLD_WIDTH + 80)) - 40,
-		y: 22 + i * 9
+	return [0, 1, 2, 3, 4].map((i) => ({
+		x: (((ambientMs / 1000) * (5 + i * 1.7) + i * 141) % (WORLD_WIDTH + 80)) - 40,
+		y: 18 + (i % 3) * 9 + (i >= 3 ? 5 : 0)
 	}));
 }
 
@@ -170,26 +176,72 @@ function ridge(
 	context.fill();
 }
 
+/** Soft aurora ribbons drifting over the sky; the clock is frozen under reduced motion */
+function drawAurora(context: CanvasRenderingContext2D, ambientMs: number) {
+	const drift = ambientMs / 1000;
+	const bands = [
+		{ y: 116, amp: 15, color: '#3ddc97', alpha: 0.1, speed: 6 },
+		{ y: 150, amp: 11, color: '#37d4ff', alpha: 0.08, speed: 9 }
+	];
+	for (const band of bands) {
+		const gradient = context.createLinearGradient(0, band.y - 26, 0, band.y + 34);
+		gradient.addColorStop(0, 'rgba(0,0,0,0)');
+		gradient.addColorStop(0.55, band.color);
+		gradient.addColorStop(1, 'rgba(0,0,0,0)');
+		context.globalAlpha = band.alpha;
+		context.fillStyle = gradient;
+		context.beginPath();
+		context.moveTo(-20, band.y + 34);
+		for (let x = -20; x <= WORLD_WIDTH + 20; x += 16) {
+			context.lineTo(
+				x,
+				band.y + Math.sin(x / 90 + drift / band.speed) * band.amp + Math.sin(x / 37 - drift / 5) * 3
+			);
+		}
+		context.lineTo(WORLD_WIDTH + 20, band.y + 34);
+		context.closePath();
+		context.fill();
+	}
+	context.globalAlpha = 1;
+}
+
 function drawBackground(context: CanvasRenderingContext2D, ambientMs: number) {
 	const sky = context.createLinearGradient(0, 0, 0, 320);
-	sky.addColorStop(0, '#080c26');
-	sky.addColorStop(0.65, '#1d2a63');
+	sky.addColorStop(0, '#05081c');
+	sky.addColorStop(0.55, '#16234f');
 	sky.addColorStop(1, '#3d4b8f');
 	context.fillStyle = sky;
 	context.fillRect(-20, -20, WORLD_WIDTH + 40, 350);
 
+	drawAurora(context, ambientMs);
+
 	// Three star layers drifting at different speeds: the nearer, the faster
-	context.fillStyle = PAPER;
 	for (const star of STARS) {
 		const layer = STAR_LAYERS[star.layer];
 		const x =
 			(((star.x - (ambientMs / 1000) * layer.speed) % WORLD_WIDTH) + WORLD_WIDTH) % WORLD_WIDTH;
-		context.globalAlpha = layer.alpha * (0.6 + 0.4 * Math.sin(ambientMs / 700 + star.phase));
+		const twinkle = 0.6 + 0.4 * Math.sin(ambientMs / 700 + star.phase);
+		context.globalAlpha = layer.alpha * twinkle;
+		context.fillStyle = PAPER;
 		context.fillRect(x, star.y, layer.size, layer.size);
+		// The nearest layer gets a small four-point glint
+		if (star.layer === 2 && twinkle > 0.85) {
+			context.globalAlpha = (twinkle - 0.85) * 2.4;
+			context.fillRect(x - 2, star.y + 0.45, 6, 0.8);
+			context.fillRect(x + 0.45, star.y - 2, 0.8, 6);
+		}
 	}
 	context.globalAlpha = 1;
 
-	// Moon
+	// Moon, with a soft halo
+	context.fillStyle = 'rgba(244,239,214,0.08)';
+	context.beginPath();
+	context.arc(96, 78, 42, 0, Math.PI * 2);
+	context.fill();
+	context.fillStyle = 'rgba(244,239,214,0.12)';
+	context.beginPath();
+	context.arc(96, 78, 30, 0, Math.PI * 2);
+	context.fill();
 	context.fillStyle = '#f4efd6';
 	context.beginPath();
 	context.arc(96, 78, 22, 0, Math.PI * 2);
@@ -210,7 +262,7 @@ function drawBackground(context: CanvasRenderingContext2D, ambientMs: number) {
 	ridge(context, drift * 3, 290, 26, 0.8, '#1d2c4d');
 	ridge(context, drift * 8, 304, 22, 2.4, '#16233a');
 
-	// Road
+	// Road, with street lamps and a guard rail
 	context.fillStyle = '#2a2f3d';
 	context.fillRect(-20, ROAD_Y - 18, WORLD_WIDTH + 40, 50);
 	context.strokeStyle = '#d8cf7a';
@@ -223,6 +275,28 @@ function drawBackground(context: CanvasRenderingContext2D, ambientMs: number) {
 	context.stroke();
 	context.setLineDash([]);
 	context.lineDashOffset = 0;
+	context.strokeStyle = '#4b5568';
+	context.lineWidth = 2;
+	context.beginPath();
+	context.moveTo(-20, ROAD_Y - 14);
+	context.lineTo(WORLD_WIDTH + 20, ROAD_Y - 14);
+	context.stroke();
+	for (let x = 34; x < WORLD_WIDTH; x += 118) {
+		context.strokeStyle = INK;
+		context.lineWidth = 2.5;
+		context.beginPath();
+		context.moveTo(x, ROAD_Y - 14);
+		context.lineTo(x, ROAD_Y - 52);
+		context.stroke();
+		context.fillStyle = 'rgba(245,200,58,0.16)';
+		context.beginPath();
+		context.arc(x + 3, ROAD_Y - 54, 15, 0, Math.PI * 2);
+		context.fill();
+		context.fillStyle = AMBER;
+		context.beginPath();
+		context.arc(x + 3, ROAD_Y - 54, 3.4, 0, Math.PI * 2);
+		context.fill();
+	}
 
 	// Lake, with rows of waves that move faster the nearer they are
 	const lake = context.createLinearGradient(0, LAKE_Y, 0, WORLD_HEIGHT);
@@ -245,16 +319,134 @@ function drawBackground(context: CanvasRenderingContext2D, ambientMs: number) {
 		}
 		context.stroke();
 	}
+	// Moon glitter and the warm lights of the refinery, shimmering on the water
+	for (let i = 0; i < 7; i++) {
+		context.fillStyle = `rgba(244,239,214,${Math.max(0, 0.18 - i * 0.02)})`;
+		const w = 10 + i * 3;
+		context.fillRect(96 - w / 2 + Math.sin(ambientMs / 900 + i) * 3, LAKE_Y + 8 + i * 7, w, 1.5);
+	}
+	const lights = [
+		{ x: 560, color: 'rgba(245,166,35,' },
+		{ x: 584, color: 'rgba(229,72,77,' },
+		{ x: 606, color: 'rgba(245,200,58,' },
+		{ x: 626, color: 'rgba(55,212,255,' }
+	];
+	lights.forEach((light, i) => {
+		for (let row = 0; row < 4; row++) {
+			context.fillStyle = `${light.color}${0.12 - row * 0.02})`;
+			context.fillRect(
+				light.x + Math.sin(ambientMs / 700 + i + row) * 4,
+				LAKE_Y + 6 + row * 11,
+				9 - row * 1.5,
+				1.6
+			);
+		}
+	});
 }
 
-function drawSatellite(context: CanvasRenderingContext2D, x: number, y: number) {
+/** A shooting star every few seconds; nothing at all when the clock is frozen */
+function drawShootingStar(context: CanvasRenderingContext2D, ambientMs: number) {
+	if (ambientMs === 0) return;
+	const cycle = 7200;
+	const phase = (ambientMs % cycle) / cycle;
+	if (phase > 0.16) return;
+	const t = phase / 0.16;
+	const x = 120 + t * 240;
+	const y = 34 + t * 66;
+	const trail = context.createLinearGradient(x - 70, y - 19, x, y);
+	trail.addColorStop(0, 'rgba(255,255,255,0)');
+	trail.addColorStop(1, `rgba(255,255,255,${0.8 * (1 - t)})`);
+	context.strokeStyle = trail;
+	context.lineWidth = 2;
+	context.beginPath();
+	context.moveTo(x - 70, y - 19);
+	context.lineTo(x, y);
+	context.stroke();
+}
+
+function drawSatellite(
+	context: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	ambientMs: number,
+	index: number
+) {
 	context.save();
 	context.translate(x, y);
-	context.fillStyle = '#b8c4e8';
-	context.fillRect(-4, -3, 8, 6);
-	context.fillStyle = '#4a6fd8';
-	context.fillRect(-17, -2, 11, 4);
-	context.fillRect(6, -2, 11, 4);
+	// Motion trail, fading out behind
+	const trail = context.createLinearGradient(-46, 0, -4, 0);
+	trail.addColorStop(0, 'rgba(55,212,255,0)');
+	trail.addColorStop(1, 'rgba(55,212,255,0.28)');
+	context.strokeStyle = trail;
+	context.lineWidth = 1;
+	context.beginPath();
+	context.moveTo(-46, 0);
+	context.lineTo(-6, 0);
+	context.stroke();
+	// Solar panels with cells
+	context.fillStyle = '#3d5fb8';
+	context.fillRect(-19, -3, 13, 6);
+	context.fillRect(6, -3, 13, 6);
+	context.strokeStyle = 'rgba(255,255,255,0.4)';
+	context.lineWidth = 0.7;
+	for (let i = 1; i < 3; i++) {
+		context.beginPath();
+		context.moveTo(-19 + i * 4.3, -3);
+		context.lineTo(-19 + i * 4.3, 3);
+		context.moveTo(6 + i * 4.3, -3);
+		context.lineTo(6 + i * 4.3, 3);
+		context.stroke();
+	}
+	// Body and antenna
+	context.fillStyle = '#c3cde8';
+	roundRect(context, -5, -4, 10, 8, 2);
+	context.fill();
+	context.strokeStyle = INK;
+	context.lineWidth = 1;
+	context.stroke();
+	context.fillStyle = '#dfe6f7';
+	context.beginPath();
+	context.arc(0, 5, 2.2, 0, Math.PI);
+	context.fill();
+	// Status light
+	if (Math.sin(ambientMs / 320 + index * 2.1) > 0.15) {
+		context.fillStyle = GREEN;
+		context.beginPath();
+		context.arc(0, -6, 1.6, 0, Math.PI * 2);
+		context.fill();
+	}
+	context.restore();
+}
+
+/** Faint links between neighbouring satellites, so the sky reads as one constellation */
+function drawConstellation(
+	context: CanvasRenderingContext2D,
+	sats: { x: number; y: number }[],
+	ambientMs: number
+) {
+	context.save();
+	context.setLineDash([2, 5]);
+	context.lineWidth = 1;
+	for (let i = 0; i < sats.length - 1; i++) {
+		const a = sats[i];
+		const b = sats[i + 1];
+		const distance = Math.hypot(a.x - b.x, a.y - b.y);
+		if (distance > 340) continue;
+		context.strokeStyle = `rgba(120,190,255,${0.2 * (1 - distance / 340)})`;
+		context.beginPath();
+		context.moveTo(a.x, a.y);
+		context.lineTo(b.x, b.y);
+		context.stroke();
+	}
+	context.setLineDash([]);
+	// Data nodes drifting along the links
+	for (const sat of sats) {
+		const pulse = 0.5 + 0.5 * Math.sin(ambientMs / 500 + sat.x / 40);
+		context.fillStyle = `rgba(120,190,255,${0.15 + pulse * 0.25})`;
+		context.beginPath();
+		context.arc(sat.x, sat.y, 2.4 + pulse, 0, Math.PI * 2);
+		context.fill();
+	}
 	context.restore();
 }
 
@@ -272,6 +464,58 @@ function drawSatellitePings(
 		context.arc(sat.x, sat.y, 5 + phase * 26, Math.PI * 0.1, Math.PI * 0.9);
 		context.stroke();
 	});
+}
+
+/**
+ * The tactical screen under everything: a faint grid, range rings and a slow sweep around the
+ * refinery, plus bearing ticks along the top edge. The sweep freezes with reduced motion.
+ */
+function drawTacticalGrid(context: CanvasRenderingContext2D, ambientMs: number) {
+	context.save();
+	context.lineWidth = 1;
+	// Grid
+	context.strokeStyle = 'rgba(120,200,255,0.055)';
+	context.beginPath();
+	for (let x = 0; x <= WORLD_WIDTH; x += 64) {
+		context.moveTo(x, 0);
+		context.lineTo(x, LAKE_Y);
+	}
+	for (let y = 0; y <= LAKE_Y; y += 60) {
+		context.moveTo(0, y);
+		context.lineTo(WORLD_WIDTH, y);
+	}
+	context.stroke();
+	// Range rings, centered on the refinery
+	const centerX = REFINERY_X + 30;
+	const centerY = 332;
+	context.setLineDash([3, 7]);
+	[80, 150, 220, 290].forEach((radius) => {
+		context.strokeStyle = `rgba(229,72,77,${0.16 - (radius / 290) * 0.08})`;
+		context.beginPath();
+		context.arc(centerX, centerY, radius, Math.PI, Math.PI * 2);
+		context.stroke();
+	});
+	context.setLineDash([]);
+	// Sweep: a fan of rays crawling around the upper half
+	const sweep = Math.PI + ((ambientMs / 7000) % 1) * Math.PI;
+	for (let i = 0; i < 5; i++) {
+		const angle = sweep - i * 0.04;
+		context.strokeStyle = `rgba(55,212,255,${0.16 - i * 0.028})`;
+		context.beginPath();
+		context.moveTo(centerX, centerY);
+		context.lineTo(centerX + Math.cos(angle) * 300, centerY + Math.sin(angle) * 300);
+		context.stroke();
+	}
+	// Bearing ticks along the top edge
+	context.strokeStyle = 'rgba(120,200,255,0.22)';
+	for (let x = 10; x < WORLD_WIDTH; x += 40) {
+		const long = Math.round((x - 10) / 40) % 4 === 0;
+		context.beginPath();
+		context.moveTo(x, 0);
+		context.lineTo(x, long ? 9 : 5);
+		context.stroke();
+	}
+	context.restore();
 }
 
 function drawRocket(context: CanvasRenderingContext2D, timeMs: number) {
@@ -312,14 +556,82 @@ function drawRefinery(context: CanvasRenderingContext2D, timeMs: number, lives: 
 	const lost = Math.max(0, STARTING_LIVES - lives);
 	context.save();
 	outline(context, 2.5);
-	// Tanks
+
+	// Ground pad and the pipe rack running along it
+	context.fillStyle = '#151d2b';
+	context.fillRect(524, 334, 120, 18);
+	context.fillStyle = '#39445a';
+	roundRect(context, 528, 326, 112, 7, 2);
+	context.fill();
+	context.stroke();
+	for (let x = 534; x <= 636; x += 13) {
+		context.fillStyle = '#2a3344';
+		context.fillRect(x, 333, 3, 7);
+	}
+
+	// Distillation column with a domed cap, trays and lit windows
+	context.fillStyle = lost > 2 ? '#3b3232' : STEEL;
+	roundRect(context, 556, 200, 20, 136, 8);
+	context.fill();
+	context.stroke();
+	context.beginPath();
+	context.arc(566, 200, 10, Math.PI, Math.PI * 2);
+	context.fill();
+	context.stroke();
+	context.strokeStyle = INK;
+	context.lineWidth = 1.5;
+	for (let y = 218; y < 326; y += 14) {
+		context.beginPath();
+		context.moveTo(558, y);
+		context.lineTo(574, y);
+		context.stroke();
+	}
+	for (let i = 0; i < 6; i++) {
+		const lit = (i + Math.floor(timeMs / 900)) % 4 !== 0;
+		context.fillStyle = lit ? EXPLOSION_YELLOW : '#4d5566';
+		context.fillRect(561, 208 + i * 19, 4, 6);
+	}
+	context.strokeStyle = INK;
+	context.lineWidth = 2.5;
+
+	// Chimney with a blinking aircraft beacon
+	context.fillStyle = '#7b8597';
+	context.fillRect(590, 218, 7, 118);
+	context.strokeRect(590, 218, 7, 118);
+	context.fillRect(587, 214, 13, 6);
+	context.strokeRect(587, 214, 13, 6);
+	const blink = Math.sin(timeMs / 260) > 0;
+	context.fillStyle = blink ? TIE_RED : 'rgba(229,72,77,0.28)';
+	context.beginPath();
+	context.arc(593.5, 210, 3.4, 0, Math.PI * 2);
+	context.fill();
+	if (blink) {
+		context.fillStyle = 'rgba(229,72,77,0.16)';
+		context.beginPath();
+		context.arc(593.5, 210, 11, 0, Math.PI * 2);
+		context.fill();
+	}
+
+	// Sphere tank tucked in behind the storage tanks
+	context.fillStyle = '#8d97a8';
+	context.beginPath();
+	context.arc(632, 302, 10, 0, Math.PI * 2);
+	context.fill();
+	context.stroke();
+	context.beginPath();
+	context.arc(632, 302, 10, Math.PI * 1.1, Math.PI * 1.55);
+	context.stroke();
+	context.fillStyle = '#2a3344';
+	context.fillRect(629, 312, 6, 14);
+
+	// Storage tanks: each lost heart darkens one and leaves a fire behind
 	const tanks = [
-		{ x: 566, y: 270, w: 34, h: 82 },
-		{ x: 604, y: 288, w: 34, h: 64 }
+		{ x: 582, y: 292, w: 24, h: 42 },
+		{ x: 610, y: 306, w: 20, h: 28 }
 	];
 	tanks.forEach((tank, i) => {
-		context.fillStyle = lost > i + 1 ? '#3b3232' : '#9aa3b2';
-		roundRect(context, tank.x, tank.y, tank.w, tank.h, 6);
+		context.fillStyle = lost > i ? '#3b3232' : STEEL;
+		roundRect(context, tank.x, tank.y, tank.w, tank.h, 7);
 		context.fill();
 		context.stroke();
 		context.beginPath();
@@ -327,23 +639,42 @@ function drawRefinery(context: CanvasRenderingContext2D, timeMs: number, lives: 
 		context.lineTo(tank.x + tank.w - 2, tank.y + tank.h * 0.35);
 		context.stroke();
 	});
-	// Tower and flare stack
+
+	// Flare stack, burning all the while
 	context.fillStyle = '#6a7384';
-	context.fillRect(552, 232, 7, 120);
-	context.strokeRect(552, 232, 7, 120);
+	context.fillRect(548, 238, 6, 98);
+	context.strokeRect(548, 238, 6, 98);
 	context.fillStyle = FLAME;
 	const flicker = 1 + 0.15 * Math.sin(timeMs / 90);
 	context.beginPath();
-	context.ellipse(555.5, 222, 6 * flicker, 12 * flicker, 0, 0, Math.PI * 2);
+	context.ellipse(551, 228, 6 * flicker, 12 * flicker, 0, 0, Math.PI * 2);
 	context.fill();
 	context.fillStyle = EXPLOSION_YELLOW;
 	context.beginPath();
-	context.ellipse(555.5, 224, 3, 7 * flicker, 0, 0, Math.PI * 2);
+	context.ellipse(551, 230, 3, 7 * flicker, 0, 0, Math.PI * 2);
 	context.fill();
-	// One fire per lost heart, with a column of smoke rising from it
+
+	// Steam drifting off the column
+	for (let puff = 0; puff < 3; puff++) {
+		const age = (((timeMs / 1800 + puff / 3) % 1) + 1) % 1;
+		context.globalAlpha = 0.28 * (1 - age);
+		context.fillStyle = '#c9d2e0';
+		context.beginPath();
+		context.arc(
+			566 + Math.sin(age * 4 + puff) * 7 + age * 8,
+			196 - age * 52,
+			5 + age * 9,
+			0,
+			Math.PI * 2
+		);
+		context.fill();
+	}
+	context.globalAlpha = 1;
+
+	// One fire per lost heart
 	for (let i = 0; i < lost; i++) {
-		const fx = [583, 621, 556][i];
-		const fy = [262, 280, 296][i];
+		const fx = [566, 594, 620][i];
+		const fy = [312, 296, 308][i];
 		for (let puff = 0; puff < 4; puff++) {
 			const age = (((timeMs / 1400 + puff / 4 + i * 0.3) % 1) + 1) % 1;
 			context.globalAlpha = 0.45 * (1 - age);
@@ -368,6 +699,45 @@ function drawRefinery(context: CanvasRenderingContext2D, timeMs: number, lives: 
 		context.beginPath();
 		context.ellipse(fx, fy + 4, 6, 11 * wobble, 0, 0, Math.PI * 2);
 		context.fill();
+	}
+	context.restore();
+}
+
+/** The charged geofence dome over the refinery: pips around the base show how charged it is */
+function drawGeofence(context: CanvasRenderingContext2D, state: KillState, timeMs: number) {
+	const charge = state.fence ? FENCE_CHARGE : state.charge;
+	const level = charge / FENCE_CHARGE;
+	const centerX = REFINERY_X + 42;
+	const centerY = 338;
+	const pulse = 1 + Math.sin(timeMs / 420) * 0.012;
+	context.save();
+	// Dome
+	context.setLineDash([7, 9]);
+	context.lineDashOffset = -timeMs / 60;
+	context.strokeStyle = `rgba(55,212,255,${0.14 + level * 0.4})`;
+	context.lineWidth = state.fence ? 3 : 2;
+	context.beginPath();
+	context.ellipse(centerX, centerY, 104 * pulse, 150 * pulse, 0, Math.PI, Math.PI * 2);
+	context.stroke();
+	context.strokeStyle = `rgba(55,212,255,${0.06 + level * 0.2})`;
+	context.beginPath();
+	context.ellipse(centerX, centerY, 86, 126, 0, Math.PI, Math.PI * 2);
+	context.stroke();
+	// Base ring with one pip per cut needed
+	context.setLineDash([]);
+	context.strokeStyle = `rgba(55,212,255,${0.22 + level * 0.4})`;
+	context.lineWidth = 2;
+	context.beginPath();
+	context.ellipse(centerX, centerY, 104, 14, 0, 0, Math.PI * 2);
+	context.stroke();
+	for (let i = 0; i < FENCE_CHARGE; i++) {
+		const from = Math.PI + (i / FENCE_CHARGE) * Math.PI + 0.04;
+		const to = from + Math.PI / FENCE_CHARGE - 0.08;
+		context.strokeStyle = i < charge ? LINK : 'rgba(55,212,255,0.16)';
+		context.lineWidth = i < charge ? 4 : 2;
+		context.beginPath();
+		context.ellipse(centerX, centerY, 104, 14, 0, from, to);
+		context.stroke();
 	}
 	context.restore();
 }
@@ -482,6 +852,21 @@ function drawDrone(context: CanvasRenderingContext2D, target: Target, timeMs: nu
 		context.fill();
 	}
 	context.restore();
+
+	if (flying) {
+		// Blinking navigation strobe on the tail
+		const strobe = Math.sin(timeMs / 170 + target.id * 1.7) > 0.55;
+		context.fillStyle = strobe ? TIE_RED : 'rgba(229,72,77,0.25)';
+		context.beginPath();
+		context.arc(-14 * scale, 0, 2.1, 0, Math.PI * 2);
+		context.fill();
+		if (strobe) {
+			context.fillStyle = 'rgba(229,72,77,0.16)';
+			context.beginPath();
+			context.arc(-14 * scale, 0, 6, 0, Math.PI * 2);
+			context.fill();
+		}
+	}
 
 	if (flying && kind === 'hardened') {
 		// The jammer shield: whole at full strength, cracked after the first cut
@@ -654,6 +1039,23 @@ function drawTarget(context: CanvasRenderingContext2D, target: Target, timeMs: n
 		context.beginPath();
 		context.arc(0, 0, targetRadius(target), 0, Math.PI * 2);
 		context.fill();
+		// Radar lock-on brackets at the corners
+		const reach = targetRadius(target) * 0.72;
+		const tick = 7;
+		context.strokeStyle = target.civilian ? 'rgba(255,255,255,0.3)' : 'rgba(229,72,77,0.35)';
+		context.lineWidth = 2;
+		for (const [sx, sy] of [
+			[-1, -1],
+			[1, -1],
+			[-1, 1],
+			[1, 1]
+		] as const) {
+			context.beginPath();
+			context.moveTo(sx * reach - sx * tick, sy * reach);
+			context.lineTo(sx * reach, sy * reach);
+			context.lineTo(sx * reach, sy * reach - sy * tick);
+			context.stroke();
+		}
 	}
 	if (target.civilian) {
 		context.save();
@@ -703,24 +1105,49 @@ function drawBeams(
 	sats: { x: number; y: number }[],
 	ambientMs: number
 ) {
-	context.lineWidth = 1.5;
-	context.setLineDash([3, 5]);
-	// The dashes march from the satellite to the target, like data on the way down
-	context.lineDashOffset = -(ambientMs / 40) % 8;
+	context.save();
 	for (const target of state.targets) {
 		if (target.state !== 'flying') continue;
 		let nearest = sats[0];
 		for (const sat of sats) {
 			if (Math.abs(sat.x - target.x) < Math.abs(nearest.x - target.x)) nearest = sat;
 		}
-		context.strokeStyle = target.civilian ? 'rgba(55,212,255,0.28)' : 'rgba(55,212,255,0.55)';
+		const endX = target.x;
+		const endY = target.y - badgeOffset(target);
+		const friendly = target.civilian;
+		// Soft under-glow along the whole beam
+		context.strokeStyle = friendly ? 'rgba(55,212,255,0.1)' : 'rgba(55,212,255,0.18)';
+		context.lineWidth = 4;
 		context.beginPath();
 		context.moveTo(nearest.x, nearest.y + 4);
-		context.lineTo(target.x, target.y - badgeOffset(target));
+		context.lineTo(endX, endY);
 		context.stroke();
+		// The dashed core: data marching from the satellite down to the target
+		context.strokeStyle = friendly ? 'rgba(55,212,255,0.3)' : 'rgba(55,212,255,0.6)';
+		context.lineWidth = 1.4;
+		context.setLineDash([3, 5]);
+		context.lineDashOffset = -(ambientMs / 40) % 8;
+		context.beginPath();
+		context.moveTo(nearest.x, nearest.y + 4);
+		context.lineTo(endX, endY);
+		context.stroke();
+		context.setLineDash([]);
+		// Packets sliding down the link
+		if (ambientMs > 0) {
+			for (let packet = 0; packet < 2; packet++) {
+				const t = (ambientMs / 1100 + packet * 0.5 + target.id * 0.13) % 1;
+				const x = nearest.x + (endX - nearest.x) * t;
+				const y = nearest.y + 4 + (endY - nearest.y - 4) * t;
+				context.globalAlpha = 0.85 * (1 - Math.abs(t - 0.5) * 0.8);
+				context.fillStyle = packet === 0 ? PAPER : LINK;
+				context.beginPath();
+				context.arc(x, y, 1.7, 0, Math.PI * 2);
+				context.fill();
+			}
+			context.globalAlpha = 1;
+		}
 	}
-	context.setLineDash([]);
-	context.lineDashOffset = 0;
+	context.restore();
 }
 
 function drawFence(context: CanvasRenderingContext2D, state: KillState, timeMs: number) {
@@ -739,13 +1166,19 @@ function drawFence(context: CanvasRenderingContext2D, state: KillState, timeMs: 
 	context.moveTo(fence.x1, fence.y1);
 	context.lineTo(fence.x2, fence.y2);
 	context.stroke();
-	// Posts at both ends
+	// Posts at both ends, each with a pulse ring
 	context.setLineDash([]);
-	context.fillStyle = PAPER;
 	for (const [x, y] of [
 		[fence.x1, fence.y1],
 		[fence.x2, fence.y2]
 	]) {
+		const pulse = 8 + Math.sin(timeMs / 180) * 3;
+		context.strokeStyle = 'rgba(55,212,255,0.5)';
+		context.lineWidth = 2;
+		context.beginPath();
+		context.arc(x, y, pulse, 0, Math.PI * 2);
+		context.stroke();
+		context.fillStyle = PAPER;
 		context.beginPath();
 		context.arc(x, y, 5, 0, Math.PI * 2);
 		context.fill();
@@ -864,6 +1297,74 @@ function drawEffect(context: CanvasRenderingContext2D, effect: Effect) {
 	context.restore();
 }
 
+/** Chevron tape along the refinery line, marching towards the refinery */
+function drawWarningLine(context: CanvasRenderingContext2D, ambientMs: number) {
+	context.save();
+	context.strokeStyle = 'rgba(229,72,77,0.4)';
+	context.lineWidth = 2;
+	context.setLineDash([6, 8]);
+	context.beginPath();
+	context.moveTo(REFINERY_X, 40);
+	context.lineTo(REFINERY_X, 300);
+	context.stroke();
+	context.setLineDash([]);
+	context.strokeStyle = 'rgba(229,72,77,0.5)';
+	for (let i = 0; i < 5; i++) {
+		const y = 64 + ((i * 46 + ambientMs / 40) % 224);
+		context.beginPath();
+		context.moveTo(REFINERY_X - 5, y);
+		context.lineTo(REFINERY_X + 5, y + 6);
+		context.lineTo(REFINERY_X - 5, y + 12);
+		context.stroke();
+	}
+	context.restore();
+}
+
+/** CRT finish over the whole tactical screen: scanlines, a rolling band, vignette and brackets */
+function drawScreenOverlay(context: CanvasRenderingContext2D, ambientMs: number) {
+	context.save();
+	// Scanlines
+	context.fillStyle = 'rgba(3,8,20,0.07)';
+	for (let y = 0; y < WORLD_HEIGHT; y += 4) context.fillRect(0, y, WORLD_WIDTH, 1.4);
+	// A slow band rolling down the screen
+	if (ambientMs > 0) {
+		const roll = ((ambientMs / 38) % (WORLD_HEIGHT + 120)) - 60;
+		const band = context.createLinearGradient(0, roll - 40, 0, roll + 40);
+		band.addColorStop(0, 'rgba(55,212,255,0)');
+		band.addColorStop(0.5, 'rgba(55,212,255,0.05)');
+		band.addColorStop(1, 'rgba(55,212,255,0)');
+		context.fillStyle = band;
+		context.fillRect(0, roll - 40, WORLD_WIDTH, 80);
+	}
+	// Vignette: stacked translucent frames
+	for (let i = 0; i < 6; i++) {
+		context.fillStyle = `rgba(2,5,14,${0.05 + i * 0.018})`;
+		context.fillRect(i * 7, 0, 7, WORLD_HEIGHT);
+		context.fillRect(WORLD_WIDTH - (i + 1) * 7, 0, 7, WORLD_HEIGHT);
+		context.fillRect(0, i * 7, WORLD_WIDTH, 7);
+		context.fillRect(0, WORLD_HEIGHT - (i + 1) * 7, WORLD_WIDTH, 7);
+	}
+	// Corner brackets
+	context.strokeStyle = 'rgba(55,212,255,0.45)';
+	context.lineWidth = 2;
+	const margin = 10;
+	const arm = 18;
+	const corners = [
+		{ x: margin, y: margin, dx: 1, dy: 1 },
+		{ x: WORLD_WIDTH - margin, y: margin, dx: -1, dy: 1 },
+		{ x: margin, y: WORLD_HEIGHT - margin, dx: 1, dy: -1 },
+		{ x: WORLD_WIDTH - margin, y: WORLD_HEIGHT - margin, dx: -1, dy: -1 }
+	];
+	for (const corner of corners) {
+		context.beginPath();
+		context.moveTo(corner.x + corner.dx * arm, corner.y);
+		context.lineTo(corner.x, corner.y);
+		context.lineTo(corner.x, corner.y + corner.dy * arm);
+		context.stroke();
+	}
+	context.restore();
+}
+
 export function drawScene(
 	context: CanvasRenderingContext2D,
 	state: KillState,
@@ -873,21 +1374,17 @@ export function drawScene(
 	context.save();
 	context.translate(extras.shakeX, extras.shakeY);
 	drawBackground(context, ambientMs);
+	drawShootingStar(context, ambientMs);
+	drawTacticalGrid(context, ambientMs);
 	const sats = satellites(ambientMs);
+	drawConstellation(context, sats, ambientMs);
 	drawBeams(context, state, sats, ambientMs);
-	for (const sat of sats) drawSatellite(context, sat.x, sat.y);
+	sats.forEach((sat, index) => drawSatellite(context, sat.x, sat.y, ambientMs, index));
 	if (!extras.reducedMotion) drawSatellitePings(context, sats, ambientMs);
 	drawRocket(context, extras.timeMs);
+	drawWarningLine(context, ambientMs);
 	drawRefinery(context, extras.timeMs, state.lives);
-	// Warning line where the refinery starts
-	context.strokeStyle = 'rgba(229,72,77,0.35)';
-	context.lineWidth = 2;
-	context.setLineDash([6, 8]);
-	context.beginPath();
-	context.moveTo(REFINERY_X, 40);
-	context.lineTo(REFINERY_X, 300);
-	context.stroke();
-	context.setLineDash([]);
+	drawGeofence(context, state, extras.timeMs);
 
 	// Vehicles under drones, so a low drone never hides the link of a van
 	for (const target of state.targets)
@@ -909,6 +1406,7 @@ export function drawScene(
 		context.setLineDash([]);
 	}
 	for (const effect of extras.effects) drawEffect(context, effect);
+	drawScreenOverlay(context, ambientMs);
 	context.restore();
 }
 
