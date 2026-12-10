@@ -218,23 +218,41 @@
 		</div>
 
 		<p
-			class="min-h-7 text-center font-display text-lg font-bold"
+			class="relative z-10 min-h-7 text-center font-display text-lg font-bold"
 			role="status"
 			aria-live="polite"
 			dir="auto"
 		>
 			{#if game.notice}
-				<span class="pop-in inline-block rounded-md border-2 border-ink bg-explosion-yellow px-2">
+				<span
+					class="wordle-notice pop-in inline-block rounded-md border-2 border-ink bg-explosion-yellow px-2"
+				>
 					{noticeText}
 				</span>
 			{/if}
 		</p>
 
-		<div data-playfield dir="ltr" class="flex flex-col gap-4" style:touch-action="none">
-			<div data-tutorial="board">
+		<!-- The sanctions office desk: a blotter with a coffee ring, tape, a pencil and a paper clip
+		around the case-file board and the ink-pad keyboard -->
+		<div
+			data-playfield
+			dir="ltr"
+			class="wordle-desk relative flex flex-col gap-4"
+			style:touch-action="none"
+		>
+			<div class="wordle-desk-props pointer-events-none absolute inset-0" aria-hidden="true">
+				<span class="desk-coffee"></span>
+				<span class="desk-tape desk-tape-a"></span>
+				<span class="desk-tape desk-tape-b"></span>
+				<span class="desk-clip"></span>
+				<span class="desk-pencil"></span>
+				<span class="desk-stamp"></span>
+				<span class="desk-pin"></span>
+			</div>
+			<div data-tutorial="board" class="relative z-10">
 				<WordleBoard {game} />
 			</div>
-			<div data-tutorial="keyboard">
+			<div data-tutorial="keyboard" class="relative z-10">
 				<WordleKeyboard
 					{game}
 					onletter={(letter) => game.type([letter])}
@@ -283,3 +301,217 @@
 		ondaily={showDaily}
 	/>
 </GameShell>
+
+<style>
+	.wordle-notice {
+		rotate: -1deg;
+		box-shadow: 2px 2px 0 var(--color-ink);
+	}
+
+	/* The blotter under the board and keyboard, plus a stack of paper at the bottom edge */
+	.wordle-desk {
+		isolation: isolate;
+	}
+
+	.wordle-desk::before {
+		content: '';
+		position: absolute;
+		inset: -0.65rem -0.4rem -0.55rem;
+		z-index: -1;
+		border: 3px solid color-mix(in oklab, var(--color-ink) 32%, transparent);
+		border-radius: 20px 12px 18px 14px / 14px 18px 12px 20px;
+		background:
+			radial-gradient(
+				ellipse at 18% 0%,
+				color-mix(in oklab, var(--color-explosion-yellow) 20%, transparent),
+				transparent 58%
+			),
+			linear-gradient(
+				160deg,
+				color-mix(in oklab, var(--color-sand) 78%, var(--color-paper)),
+				color-mix(in oklab, var(--color-sand) 55%, var(--color-paper))
+			);
+		box-shadow: 3px 4px 0 color-mix(in oklab, var(--color-ink) 16%, transparent);
+	}
+
+	.wordle-desk::after {
+		content: '';
+		position: absolute;
+		inset-inline: 1.6rem;
+		bottom: -0.55rem;
+		z-index: -1;
+		height: 0.7rem;
+		border: 2px solid color-mix(in oklab, var(--color-ink) 35%, transparent);
+		border-radius: 3px 3px 6px 6px;
+		background:
+			linear-gradient(
+				180deg,
+				transparent 0 58%,
+				color-mix(in oklab, var(--color-banner-slate) 55%, var(--color-paper)) 58%
+			),
+			repeating-linear-gradient(
+				180deg,
+				var(--color-paper) 0 2px,
+				color-mix(in oklab, var(--color-ink) 18%, var(--color-paper)) 2px 3px
+			);
+		rotate: 0.4deg;
+	}
+
+	/* A faint coffee ring in the corner of the blotter */
+	.desk-coffee {
+		position: absolute;
+		top: -1.1rem;
+		left: -0.2rem;
+		width: 4.2rem;
+		height: 4.2rem;
+		border: 5px solid color-mix(in oklab, #8a5a2b 28%, transparent);
+		border-radius: 50%;
+		box-shadow: inset 0 0 0 3px color-mix(in oklab, #8a5a2b 14%, transparent);
+		rotate: -14deg;
+		opacity: 0.6;
+	}
+
+	.desk-coffee::after {
+		content: '';
+		position: absolute;
+		inset: 0.55rem;
+		border: 2px dashed color-mix(in oklab, #8a5a2b 20%, transparent);
+		border-top-color: transparent;
+		border-radius: 50%;
+		rotate: 35deg;
+	}
+
+	/* Two bits of tape holding the file down */
+	.desk-tape {
+		position: absolute;
+		width: 3.6rem;
+		height: 1.05rem;
+		background: color-mix(in oklab, var(--color-explosion-yellow) 42%, transparent);
+		border-inline: 2px dashed color-mix(in oklab, var(--color-ink) 20%, transparent);
+		clip-path: polygon(0 10%, 5% 0, 100% 5%, 95% 95%, 3% 100%);
+		opacity: 0.85;
+	}
+
+	.desk-tape-a {
+		top: -1.25rem;
+		right: 1.8rem;
+		rotate: 9deg;
+	}
+
+	.desk-tape-b {
+		bottom: 0.4rem;
+		left: -0.2rem;
+		rotate: -34deg;
+	}
+
+	/* A paper clip on the top edge of the board */
+	.desk-clip {
+		position: absolute;
+		top: -1.35rem;
+		right: 6.5rem;
+		width: 0.95rem;
+		height: 1.75rem;
+		border: 3px solid color-mix(in oklab, var(--color-ink) 55%, transparent);
+		border-radius: 999px;
+		rotate: -20deg;
+	}
+
+	.desk-clip::before {
+		content: '';
+		position: absolute;
+		inset: 3px 2px 4px;
+		border: 2px solid color-mix(in oklab, var(--color-ink) 45%, transparent);
+		border-bottom-color: transparent;
+		border-radius: 999px;
+	}
+
+	/* A pencil resting in the gap between the board and the keyboard */
+	.desk-pencil {
+		position: absolute;
+		top: 68%;
+		right: -0.2rem;
+		width: 5.6rem;
+		height: 0.55rem;
+		border: 2px solid var(--color-ink);
+		border-radius: 2px;
+		background: linear-gradient(
+			90deg,
+			var(--color-skin) 0 14%,
+			#c9a36a 14% 18%,
+			var(--color-explosion-yellow) 18% 100%
+		);
+		rotate: -24deg;
+		box-shadow: 1px 2px 0 color-mix(in oklab, var(--color-ink) 25%, transparent);
+	}
+
+	.desk-pencil::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 10%;
+		width: 2px;
+		background: color-mix(in oklab, var(--color-ink) 35%, transparent);
+	}
+
+	.desk-pencil::after {
+		content: '';
+		position: absolute;
+		top: -2px;
+		right: -0.62rem;
+		border-top: 0.28rem solid transparent;
+		border-bottom: 0.28rem solid transparent;
+		border-left: 0.62rem solid var(--color-ink);
+	}
+
+	/* A rubber stamp lying on the desk between the board and the keyboard */
+	.desk-stamp {
+		position: absolute;
+		top: 68%;
+		left: 0.3rem;
+		width: 2.3rem;
+		height: 1rem;
+		border: 2px solid var(--color-ink);
+		border-radius: 3px 3px 2px 2px;
+		background: var(--color-tie-red);
+		rotate: -8deg;
+		box-shadow: 1px 2px 0 color-mix(in oklab, var(--color-ink) 25%, transparent);
+	}
+
+	.desk-stamp::before {
+		content: '';
+		position: absolute;
+		left: 50%;
+		bottom: 100%;
+		width: 0.7rem;
+		height: 0.7rem;
+		translate: -50% 0;
+		border: 2px solid var(--color-ink);
+		border-radius: 4px 4px 1px 1px;
+		background: var(--color-explosion-yellow);
+	}
+
+	.desk-stamp::after {
+		content: '';
+		position: absolute;
+		inset: auto 0.15rem -0.3rem;
+		height: 0.3rem;
+		border: 2px solid var(--color-ink);
+		border-radius: 1px 1px 3px 3px;
+		background: var(--color-sand);
+	}
+
+	/* A red push pin on the left edge */
+	.desk-pin {
+		position: absolute;
+		top: 38%;
+		left: -0.2rem;
+		width: 0.8rem;
+		height: 0.8rem;
+		border: 2px solid var(--color-ink);
+		border-radius: 50% 50% 45% 45%;
+		background: radial-gradient(circle at 35% 30%, #ff8a8e, var(--color-tie-red) 60%);
+		box-shadow: 2px 3px 0 color-mix(in oklab, var(--color-ink) 30%, transparent);
+		rotate: -18deg;
+	}
+</style>
