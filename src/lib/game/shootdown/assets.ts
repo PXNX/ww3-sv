@@ -1,9 +1,9 @@
 /*
  * Owner-supplied Shahed Shootdown sprites (requirements Section 14, "Shahed Shootdown asset
- * pipeline"). Until a file is supplied and listed in SUPPLIED_ASSETS, drones, the missile, clouds
- * and the blimp fall back to a generic placeholder SVG; the commander poses instead fall back to
- * the hand-drawn inline SVG in ShootdownCommander.svelte. The launcher and explosions are shared
- * sprites and come from $lib/theme/sprites.
+ * pipeline"). DOM images fall back to a generic placeholder SVG until a file is supplied and
+ * listed in SUPPLIED_ASSETS; the commander poses fall back to the hand-drawn inline SVG in
+ * ShootdownCommander.svelte, and the canvas draws its own original shapes (render.ts) instead of
+ * the placeholders. The launcher and explosions are shared sprites from $lib/theme/sprites.
  */
 
 export type ShootdownAssetId =
@@ -46,6 +46,15 @@ export function shootdownAsset(id: ShootdownAssetId): string | null {
 	if (SUPPLIED_ASSETS.includes(id)) return `${DIRECTORY}/${ASSET_FILES[id]}`;
 	const placeholder = PLACEHOLDER_FILES[id];
 	return placeholder ? `${DIRECTORY}/${placeholder}` : null;
+}
+
+/**
+ * Path of an owner-supplied canvas asset only, or null while the canvas should use its
+ * hand-drawn art. The placeholder SVGs are generic stand-ins; the renderer draws richer
+ * originals until real art is supplied.
+ */
+export function suppliedShootdownAsset(id: ShootdownAssetId): string | null {
+	return SUPPLIED_ASSETS.includes(id) ? `${DIRECTORY}/${ASSET_FILES[id]}` : null;
 }
 
 /** Every supplied canvas sprite, for preloading (the commander is shown as a regular image) */

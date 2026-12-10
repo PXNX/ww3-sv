@@ -25,7 +25,7 @@
 		if (!canvas || !context) return;
 		const ratio = window.devicePixelRatio || 1;
 		context.setTransform(scale * ratio, 0, 0, scale * ratio, 0, 0);
-		drawScene(context, game.state, game.sceneExtras());
+		drawScene(context, game.state, { ...game.sceneExtras(), reducedMotion: game.reducedMotion });
 	}
 
 	function resize() {
@@ -148,6 +148,22 @@
 			oncontextmenu={(event) => event.preventDefault()}
 		></canvas>
 
+		<!-- Cockpit corner brackets around the playfield, purely decorative -->
+		<div class="pointer-events-none absolute -inset-1.5" aria-hidden="true">
+			<span
+				class="absolute top-0 left-0 size-4 rounded-tl-[7px] border-t-[3px] border-l-[3px] border-explosion-yellow"
+			></span>
+			<span
+				class="absolute top-0 right-0 size-4 rounded-tr-[7px] border-t-[3px] border-r-[3px] border-explosion-yellow"
+			></span>
+			<span
+				class="absolute bottom-0 left-0 size-4 rounded-bl-[7px] border-b-[3px] border-l-[3px] border-explosion-yellow"
+			></span>
+			<span
+				class="absolute right-0 bottom-0 size-4 rounded-br-[7px] border-r-[3px] border-b-[3px] border-explosion-yellow"
+			></span>
+		</div>
+
 		<!-- Wave and hit announcements, also read out by screen readers -->
 		<div
 			class="pointer-events-none absolute inset-x-0 top-[38%] flex justify-center px-4"
@@ -161,6 +177,7 @@
 							? 'bg-tie-red'
 							: 'bg-paper'}"
 						style:rotate="-2deg"
+						dir="auto"
 					>
 						{#if game.banner.kind === 'incoming'}
 							{game.banner.boss
@@ -181,14 +198,32 @@
 				class="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-[14px_8px_16px_10px] bg-ink/35 p-5"
 			>
 				<div
-					class="sticker pop-in flex max-w-xs flex-col items-center gap-3 p-4 text-center"
+					class="sticker pop-in relative flex max-w-xs flex-col items-center gap-3 overflow-hidden px-4 pt-5 pb-4 text-center"
 					style:--tilt="-1.5deg"
 				>
+					<div
+						class="pointer-events-none absolute inset-x-0 top-0 h-2 opacity-70"
+						style:background="repeating-linear-gradient(135deg, var(--color-mustard) 0 6px,
+						var(--color-ink) 6px 12px)"
+						aria-hidden="true"
+					></div>
+					<div
+						class="pointer-events-none absolute -top-2 -right-6 size-16 rounded-full border-2 border-ink/10"
+						aria-hidden="true"
+					></div>
+					<div
+						class="pointer-events-none absolute -bottom-6 -left-4 size-12 rounded-full border-2 border-ink/10"
+						aria-hidden="true"
+					></div>
 					{#if showTutorial}
-						<p class="leading-snug font-semibold">{m.shootdown_how_to()}</p>
-						<p class="hidden text-sm sm:block">{m.shootdown_keyboard_hint()}</p>
+						<p class="relative leading-snug font-semibold">{m.shootdown_how_to()}</p>
+						<p class="relative hidden text-sm sm:block">{m.shootdown_keyboard_hint()}</p>
 					{/if}
-					<button type="button" class="btn-chunky bg-tie-red text-xl" onclick={() => game.start()}>
+					<button
+						type="button"
+						class="btn-chunky relative bg-tie-red text-xl"
+						onclick={() => game.start()}
+					>
 						<IconPlay class="size-5" aria-hidden="true" />
 						{m.shootdown_start()}
 					</button>
