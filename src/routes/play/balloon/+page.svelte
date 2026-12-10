@@ -19,9 +19,13 @@
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { BalloonGame } from '#lib/stores/balloonGame.svelte.js';
 	import { cameoAsset } from '#lib/theme/cameos.js';
+	import IconCamera from '~icons/lucide/camera';
 	import IconHelp from '~icons/lucide/circle-help';
+	import IconFlame from '~icons/lucide/flame';
+	import IconMapPin from '~icons/lucide/map-pin';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
+	import IconWind from '~icons/lucide/wind';
 	import { tutorialSteps } from './tutorial.js';
 
 	const game = new BalloonGame({ reducedMotion: prefersReducedMotion() });
@@ -88,11 +92,15 @@
 				<LivesBar lives={game.lives} max={STARTING_LIVES} class="text-xl" />
 			</div>
 			<div class="flex min-w-0 flex-1 items-center gap-2">
+				<IconFlame
+					class="size-4 shrink-0 {lowFuel ? 'text-tie-red' : 'text-mustard'}"
+					aria-hidden="true"
+				/>
 				<p dir="auto" class="font-display text-xs font-bold sm:text-sm" aria-hidden="true">
 					{m.balloon_hud_fuel()}
 				</p>
 				<div
-					class="h-3 min-w-12 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
+					class="relative h-3 min-w-12 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
 					role="progressbar"
 					aria-label={m.balloon_fuel_label()}
 					aria-valuemin={0}
@@ -105,18 +113,32 @@
 						class:bg-explosion-yellow={!lowFuel}
 						style:width="{game.fuelPercent}%"
 					></div>
+					<div class="absolute inset-0 flex" aria-hidden="true">
+						{#each [0, 1, 2, 3, 4] as tick (tick)}
+							<div class="h-full flex-1 border-r border-ink/15 last:border-r-0"></div>
+						{/each}
+					</div>
+					{#if lowFuel}
+						<div class="fuel-low absolute inset-0 rounded-full bg-tie-red/30"></div>
+					{/if}
 				</div>
 			</div>
-			{#key game.photos}
-				<p
-					data-tutorial="photos"
-					dir="auto"
-					class="pop-in font-display text-sm font-bold tabular-nums sm:text-base"
-				>
-					{m.balloon_hud_photos({ count: game.photos })}
-				</p>
-			{/key}
-			<p dir="auto" class="font-display text-sm font-bold tabular-nums sm:text-base">
+			<p
+				data-tutorial="photos"
+				dir="auto"
+				class="flex items-center gap-1 font-display text-sm font-bold tabular-nums sm:text-base"
+				aria-live="polite"
+			>
+				<IconCamera class="size-4" aria-hidden="true" />
+				{#key game.photos}
+					<span class="pop-in inline-block">{m.balloon_hud_photos({ count: game.photos })}</span>
+				{/key}
+			</p>
+			<p
+				dir="auto"
+				class="flex items-center gap-1 font-display text-sm font-bold tabular-nums sm:text-base"
+			>
+				<IconMapPin class="size-4" aria-hidden="true" />
 				{m.balloon_hud_progress({ percent: game.progressPercent })}
 			</p>
 		</div>
@@ -126,11 +148,19 @@
 			class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 border-ink bg-paper px-2 py-1 font-display text-xs font-bold"
 			data-tutorial="forecast"
 		>
-			<span>{m.balloon_forecast_title()}</span>
+			<span class="flex items-center gap-1">
+				<IconWind class="size-3.5" aria-hidden="true" />
+				{m.balloon_forecast_title()}
+			</span>
 			{#each [0, 1] as chunk (chunk)}
 				{@const pattern = windPattern(game.state.seed, chunk)}
-				<span class="flex items-center gap-0.5" dir="ltr" aria-label={pattern.join(', ')}>
-					{#each pattern as speed (speed)}
+				<span
+					class="flex items-center gap-0.5"
+					dir="ltr"
+					role="img"
+					aria-label={pattern.join(', ')}
+				>
+					{#each pattern as speed, index (index)}
 						<span
 							class="inline-block h-3 w-1.5 rounded-sm border border-ink {speed < 0
 								? 'bg-sky'
@@ -182,3 +212,27 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* The fuel gauge warns by pulsing when the tank runs low */
+	.fuel-low {
+		animation: fuel-warn 1.1s ease-in-out infinite;
+	}
+
+	@keyframes fuel-warn {
+		0%,
+		100% {
+			opacity: 0.2;
+		}
+		50% {
+			opacity: 0.65;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.fuel-low {
+			animation: none;
+			opacity: 0.4;
+		}
+	}
+</style>
