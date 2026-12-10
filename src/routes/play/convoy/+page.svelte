@@ -79,7 +79,10 @@
 		aria-label={m.mode_convoy_name()}
 	>
 		<span
-			class="inline-flex items-center rounded-[10px_6px_12px_8px] border-3 border-ink bg-paper px-2 py-0.5"
+			class="inline-flex items-center rounded-[10px_6px_12px_8px] border-3 border-ink bg-paper px-2 py-0.5 {game.hull <=
+			1
+				? 'convoy-hull-danger'
+				: ''}"
 		>
 			<LivesBar lives={game.hull} max={game.maxHull} class="text-base" />
 		</span>
@@ -92,7 +95,10 @@
 			{m.convoy_barrels()}: {game.barrels}
 		</span>
 		<span
-			class="inline-flex items-center gap-1.5 rounded-[8px_12px_8px_10px] border-3 border-ink bg-paper px-2 py-0.5 tabular-nums"
+			class="inline-flex items-center gap-1.5 rounded-[8px_12px_8px_10px] border-3 border-ink bg-paper px-2 py-0.5 tabular-nums {game.fuel <=
+			FUEL_LOW
+				? 'convoy-low-fuel'
+				: ''}"
 			role="meter"
 			aria-label={m.convoy_fuel()}
 			aria-valuemin={0}
@@ -151,12 +157,12 @@
 				style:--tilt="-1.5deg"
 			>
 				<CharacterMascot pose="smug" class="w-20 rotate-3" />
-				<p class="font-display text-lg leading-tight font-bold">
+				<p class="font-display text-lg leading-tight font-bold" dir="auto">
 					{m.convoy_intro({ characterName: CHARACTER_NAME[getLocale()] })}
 				</p>
 				{#if showTutorial}
-					<p class="text-sm leading-snug">{m.convoy_how_to()}</p>
-					<p class="text-xs leading-snug">{m.convoy_how_to_keys()}</p>
+					<p class="text-sm leading-snug" dir="auto">{m.convoy_how_to()}</p>
+					<p class="text-xs leading-snug" dir="auto">{m.convoy_how_to_keys()}</p>
 				{/if}
 				<div
 					class="grid w-full grid-cols-3 gap-1.5"
@@ -189,20 +195,30 @@
 			{#if game.nearMisses > 0}
 				{#key game.nearMisses}
 					<span
-						class="convoy-float absolute top-[18%] rotate-[-4deg] rounded-md border-3 border-ink bg-explosion-yellow px-2 font-display text-lg font-bold"
+						class="convoy-float convoy-callout convoy-near-miss absolute top-[18%] rotate-[-4deg]"
 						aria-hidden="true"
 					>
-						{m.convoy_near_miss()}
+						<span
+							class="block rounded-md border-3 border-ink bg-explosion-yellow px-2 font-display text-lg font-bold"
+							dir="auto"
+						>
+							{m.convoy_near_miss()}
+						</span>
 					</span>
 				{/key}
 			{/if}
 			{#if game.shieldSaves > 0}
 				{#key game.shieldSaves}
 					<span
-						class="convoy-float absolute top-[30%] rotate-2 rounded-md border-3 border-ink bg-sky px-2 font-display font-bold"
+						class="convoy-float convoy-callout convoy-escort-saved absolute top-[30%] rotate-2"
 						role="status"
 					>
-						{m.convoy_escort_saved()}
+						<span
+							class="block rounded-md border-3 border-ink bg-sky px-2 font-display font-bold"
+							dir="auto"
+						>
+							{m.convoy_escort_saved()}
+						</span>
 					</span>
 				{/key}
 			{/if}
@@ -270,9 +286,96 @@
 		animation: convoy-float 900ms var(--ease-spring) both;
 	}
 
+	/* A red rim pulse when the hull is down to its last point, and a blinking fuel chip */
+	.convoy-hull-danger {
+		animation: convoy-danger 1100ms ease-in-out infinite;
+	}
+
+	.convoy-low-fuel {
+		animation: convoy-fuel 900ms ease-in-out infinite;
+	}
+
+	@keyframes convoy-danger {
+		50% {
+			box-shadow: 0 0 0 3px rgb(229 72 77 / 0.55);
+		}
+	}
+
+	@keyframes convoy-fuel {
+		50% {
+			background: #ffd9da;
+		}
+	}
+
+	/* Speed lines behind a near miss and a sonar echo behind the escort call-out */
+	.convoy-callout {
+		isolation: isolate;
+	}
+
+	.convoy-callout::before,
+	.convoy-callout::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		right: -2.6rem;
+		left: -2.6rem;
+		z-index: -1;
+		height: 3px;
+		translate: 0 -50%;
+		background: repeating-linear-gradient(
+			90deg,
+			var(--color-paper) 0 0.45rem,
+			transparent 0.45rem 0.95rem
+		);
+		opacity: 0.65;
+	}
+
+	.convoy-callout::after {
+		right: -1.3rem;
+		left: -1.3rem;
+		height: 2px;
+		opacity: 0.35;
+	}
+
+	.convoy-escort-saved::before,
+	.convoy-escort-saved::after {
+		top: 0;
+		right: 0;
+		left: 0;
+		height: 100%;
+		translate: none;
+		border: 2px solid var(--color-sky);
+		border-radius: 0.375rem;
+		background: none;
+		opacity: 0.8;
+		animation: convoy-sonar 900ms ease-out both;
+	}
+
+	.convoy-escort-saved::after {
+		animation-delay: 180ms;
+	}
+
+	@keyframes convoy-sonar {
+		from {
+			scale: 1;
+			opacity: 0.8;
+		}
+		to {
+			scale: 1.75;
+			opacity: 0;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.convoy-float {
 			animation: convoy-float-still 900ms linear both;
+		}
+
+		.convoy-hull-danger,
+		.convoy-low-fuel,
+		.convoy-escort-saved::before,
+		.convoy-escort-saved::after {
+			animation: none;
 		}
 
 		@keyframes convoy-float-still {
