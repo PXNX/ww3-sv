@@ -23,6 +23,8 @@
 	let context: CanvasRenderingContext2D | null = null;
 	let dragging = $state(false);
 	let dragStart = { x: 0, y: 0 };
+	/** The pointer while pulling back, so the canvas can draw the slingshot band */
+	let pullPoint = $state<{ x: number; y: number } | null>(null);
 	let pointerId = -1;
 	let cachedHint: { key: string; points: { x: number; y: number }[] | null } = {
 		key: '',
@@ -42,13 +44,15 @@
 		drawScene(context, game.state, game.fx, {
 			labels: { forSale: m.curling_sign_for_sale(), sold: m.curling_sign_sold() },
 			hint: currentHint(),
-			dragging
+			dragging,
+			pull: pullPoint
 		});
 	}
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		// Cap the ratio at 2: beyond that the canvas costs more than it shows
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		canvas.width = Math.round(canvas.clientWidth * ratio);
 		canvas.height = Math.round(canvas.clientHeight * ratio);
 		draw();
@@ -98,6 +102,7 @@
 			dragging = true;
 			pointerId = event.pointerId;
 			dragStart = worldPoint(event);
+			pullPoint = dragStart;
 			canvas?.setPointerCapture(event.pointerId);
 		} else if (game.phase === 'sliding') {
 			pointerId = event.pointerId;
@@ -108,12 +113,15 @@
 
 	function onMove(event: PointerEvent) {
 		if (!dragging || event.pointerId !== pointerId || game.phase !== 'aiming') return;
-		aimFromPull(worldPoint(event));
+		const point = worldPoint(event);
+		pullPoint = point;
+		aimFromPull(point);
 	}
 
 	function onUp(event: PointerEvent) {
 		if (event.pointerId !== pointerId) return;
 		pointerId = -1;
+		pullPoint = null;
 		if (dragging) {
 			dragging = false;
 			if (game.phase === 'aiming') {
@@ -127,6 +135,7 @@
 	function onCancel() {
 		dragging = false;
 		pointerId = -1;
+		pullPoint = null;
 		game.setSweeping(false);
 	}
 
@@ -176,6 +185,8 @@
 <div class="relative w-full select-none">
 	<canvas
 		bind:this={canvas}
+		data-playfield
+		dir="ltr"
 		class="block aspect-[640/420] w-full touch-none rounded-[14px_8px_16px_10px] border-3 border-ink shadow-[4px_4px_0_var(--color-ink)]"
 		aria-label={m.curling_playfield_label()}
 		onpointerdown={onDown}
