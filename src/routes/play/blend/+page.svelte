@@ -29,6 +29,10 @@
 	import IconDroplet from '~icons/lucide/droplet';
 	import IconMinus from '~icons/lucide/minus';
 	import IconPlus from '~icons/lucide/plus';
+	import IconFlame from '~icons/lucide/flame';
+	import IconTruck from '~icons/lucide/truck';
+	import IconTriangleAlert from '~icons/lucide/triangle-alert';
+	import IconCheck from '~icons/lucide/check';
 
 	const KEY = ['blend', 'score'] as const;
 	const modeName = m.mode_blend_name();
@@ -155,40 +159,65 @@
 				<span dir="auto">{m.blend_tanks({ tanks: game.tanks })} / {TANK_QUOTA}</span>
 			</div>
 
+			<!-- The loading terminal: the customer's console, the two pumps and the blend tank -->
 			<div
-				class="relative flex flex-col gap-3 overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-3 shadow-(--shadow-hard)"
+				class="relative flex flex-col gap-2 overflow-hidden rounded-[18px_10px_16px_8px] border-3 border-ink bg-[linear-gradient(180deg,#cfe0e8,#e8e1bc)] p-3 shadow-(--shadow-hard)"
 			>
-				<!-- The quality gauge: the customer's band and the needle of the mix -->
-				<div class="relative h-16" aria-hidden="true">
-					<div class="absolute inset-x-0 top-9 h-4 rounded-full border-2 border-ink bg-paper">
+				<!-- The quality console -->
+				<div class="rounded-lg border-2 border-ink bg-paper px-2.5 pt-1.5 pb-2">
+					<div class="flex items-center gap-2 font-display text-xs font-bold tabular-nums">
+						<span class="flex items-center gap-1" dir="auto">
+							<IconDroplet class="size-4" aria-hidden="true" />
+							{m.blend_quality({ value: round(game.quality) })}
+						</span>
+						<span class="opacity-70" dir="auto">
+							{m.blend_target({ target: round(game.target) })}
+						</span>
 						<span
-							class="absolute inset-y-0 bg-explosion-yellow/80"
-							style:left={at(clamp(game.target - game.bandHalf, 0, SCALE))}
-							style:width={at(Math.min(SCALE, game.bandHalf * 2))}
-						></span>
-						<span class="absolute inset-y-0 w-0.5 bg-ink/60" style:left={at(game.target)}></span>
+							class="ms-auto grid size-6 place-items-center rounded-full border-2 border-ink {game.inBand
+								? 'bg-khaki'
+								: 'blend-alarm bg-tie-red text-paper'}"
+							aria-hidden="true"
+						>
+							{#if game.inBand}
+								<IconCheck class="size-4" />
+							{:else}
+								<IconTriangleAlert class="size-4" />
+							{/if}
+						</span>
 					</div>
-					<div
-						class="absolute top-1 -translate-x-1/2 transition-[left] duration-150"
-						style:left={at(clamp(game.quality, 0, SCALE))}
-					>
-						<span
-							class="block h-12 w-1.5 rounded-full {game.inBand
-								? 'bg-explosion-yellow'
-								: 'bg-tie-red'} shadow-[0_0_0_2px_var(--color-ink)]"
-						></span>
+					<!-- The gauge: the customer's band and the mix's needle -->
+					<div class="relative mt-1 h-14">
+						<div class="absolute inset-x-0 top-6 h-5 rounded-full border-2 border-ink bg-sand">
+							<span
+								class="absolute inset-y-0 bg-explosion-yellow/80"
+								style:left={at(clamp(game.target - game.bandHalf, 0, SCALE))}
+								style:width={at(Math.min(SCALE, game.bandHalf * 2))}
+							></span>
+							<span class="absolute inset-y-0 w-0.5 bg-ink/60" style:left={at(game.target)}></span>
+						</div>
+						<div
+							class="absolute top-1 -translate-x-1/2 transition-[left] duration-150"
+							style:left={at(clamp(game.quality, 0, SCALE))}
+						>
+							<span
+								class="block h-11 w-1.5 rounded-full {game.inBand
+									? 'bg-explosion-yellow'
+									: 'bg-tie-red'} shadow-[0_0_0_2px_var(--color-ink)]"
+							></span>
+						</div>
+						<span class="absolute bottom-0 left-0 text-[0.65rem] font-bold opacity-70"
+							>{m.blend_heavy()} {HEAVY}°</span
+						>
+						<span class="absolute right-0 bottom-0 text-[0.65rem] font-bold opacity-70"
+							>{m.blend_light()} {LIGHT}°</span
+						>
 					</div>
-					<span class="absolute bottom-0 left-0 text-[0.65rem] font-bold opacity-70"
-						>{m.blend_heavy()} {HEAVY}°</span
-					>
-					<span class="absolute right-0 bottom-0 text-[0.65rem] font-bold opacity-70"
-						>{m.blend_light()} {LIGHT}°</span
-					>
 				</div>
 
-				<!-- The two pumps -->
+				<!-- The two pumps, feeding the tank below -->
 				<div class="flex gap-3">
-					{#each [{ pump: 'crude' as const, value: game.crude, title: m.blend_crude(), color: 'bg-ink' }, { pump: 'diluent' as const, value: game.diluent, title: m.blend_diluent(), color: 'bg-flag-blue' }] as entry (entry.pump)}
+					{#each [{ pump: 'crude' as const, value: game.crude, title: m.blend_crude(), color: '#2a2a2a' }, { pump: 'diluent' as const, value: game.diluent, title: m.blend_diluent(), color: '#4fa8d8' }] as entry (entry.pump)}
 						<div class="flex flex-1 flex-col items-center gap-1">
 							<p class="text-xs font-bold">{entry.title}</p>
 							<div
@@ -196,10 +225,26 @@
 								aria-hidden="true"
 							>
 								<span
-									class="absolute inset-x-0 bottom-0 {entry.color}"
+									class="absolute inset-x-0 bottom-0 {entry.pump === 'crude'
+										? 'bg-[#2a2a2a]'
+										: 'bg-[#4fa8d8]'}"
 									style:height="{entry.value * 100}%"
 								></span>
+								<!-- bubbles rising in the liquid -->
+								{#each [0, 1, 2, 3] as bubble (bubble)}
+									<span
+										class="blend-bubble absolute bottom-1 size-1.5 rounded-full bg-white/50"
+										style:left="{18 + bubble * 22}%"
+										style:animation-delay="{bubble * 0.45}s"
+										style:animation-duration="{1.6 + bubble * 0.3}s"
+									></span>
+								{/each}
 								<span class="absolute inset-x-0 bottom-0 h-1 bg-ink/30"></span>
+								<span
+									class="absolute top-1 right-1 rounded-full border border-ink bg-paper px-1 text-[0.6rem] font-bold tabular-nums"
+								>
+									{Math.round(entry.value * 100)}%
+								</span>
 							</div>
 							<div class="flex w-full gap-1">
 								<button
@@ -225,19 +270,36 @@
 					{/each}
 				</div>
 
-				<!-- Tank and patience -->
-				<div class="flex flex-col gap-1">
+				<!-- The blend tank, the loaded ones and the customer's patience burning down -->
+				<div class="flex flex-col gap-1.5">
 					<div class="flex items-center gap-2 text-xs font-bold">
+						<IconTruck class="size-4 shrink-0" aria-hidden="true" />
 						<span class="w-20 shrink-0">{m.blend_tank_label()}</span>
-						<div class="h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-paper">
-							<div class="h-full bg-khaki" style:width="{game.filled * 100}%"></div>
+						<div class="h-4 flex-1 overflow-hidden rounded-full border-2 border-ink bg-paper">
+							<div
+								class="h-full"
+								style:width="{game.filled * 100}%"
+								style:background="linear-gradient(90deg, #2a2a2a {game.crude * 60}%, #4fa8d8)"
+							></div>
 						</div>
+						<span class="shrink-0 tabular-nums">{game.tanks} / {TANK_QUOTA}</span>
+					</div>
+					<!-- one porthole per loaded tank -->
+					<div class="flex gap-1" aria-hidden="true">
+						{#each Array.from({ length: TANK_QUOTA }, (_, index) => index) as index (index)}
+							<span
+								class="h-2 flex-1 rounded-full border border-ink {index < game.tanks
+									? 'bg-khaki'
+									: 'bg-paper'}"
+							></span>
+						{/each}
 					</div>
 					<div class="flex items-center gap-2 text-xs font-bold">
+						<IconFlame class="size-4 shrink-0 text-tie-red" aria-hidden="true" />
 						<span class="w-20 shrink-0">{m.blend_patience_label()}</span>
-						<div class="h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-paper">
+						<div class="relative h-3 flex-1 rounded-full border-2 border-ink bg-paper">
 							<div
-								class="h-full {game.patience < 0.3 ? 'bg-tie-red' : 'bg-mustard'}"
+								class="h-full rounded-full {game.patience < 0.3 ? 'bg-tie-red' : 'bg-mustard'}"
 								style:width="{game.patience * 100}%"
 							></div>
 						</div>
@@ -273,3 +335,41 @@
 		</p>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	.blend-bubble {
+		animation: blend-bubble 2s ease-in infinite;
+	}
+	.blend-alarm {
+		animation: blend-alarm 0.7s ease-in-out infinite alternate;
+	}
+
+	@keyframes blend-bubble {
+		0% {
+			opacity: 0;
+			translate: 0 0;
+		}
+		20% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			translate: 0 -7rem;
+		}
+	}
+	@keyframes blend-alarm {
+		from {
+			opacity: 0.5;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.blend-bubble,
+		.blend-alarm {
+			animation: none;
+		}
+	}
+</style>
