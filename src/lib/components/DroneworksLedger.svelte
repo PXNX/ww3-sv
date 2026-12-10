@@ -66,8 +66,7 @@
 			></div>
 			<div
 				class="absolute inset-0 opacity-25"
-				style:background-image="repeating-linear-gradient(90deg, transparent 0 5px,
-				var(--color-paper) 5px 6px)"
+				style:background-image="repeating-linear-gradient(90deg, transparent 0 5px, var(--color-paper) 5px 6px)"
 			></div>
 		</div>
 	</div>
