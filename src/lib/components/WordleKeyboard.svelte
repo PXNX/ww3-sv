@@ -1,8 +1,10 @@
 <!--
 	On-screen keyboard of Sanctions Wordle, laid out for the language of the page (QWERTY, QWERTZ,
-	the Russian and Ukrainian JCUKEN layouts, and the Persian and Arabic layouts). Each key shows what
-	its letter has been so far in the same two ways as the tiles: colour and a corner symbol. In
-	Persian and Arabic the rows read from right to left, so the first key of a row is on the right.
+	the Russian and Ukrainian JCUKEN layouts, and the Persian and Arabic layouts). It sits in a dark
+	ink pad like a rack of rubber stamps: each key is an inked block with an engraved letter, and
+	each key shows what its letter has been so far in the same two ways as the tiles: colour and a
+	corner symbol. In Persian and Arabic the rows read from right to left, so the first key of a row
+	is on the right.
 -->
 <script lang="ts">
 	import { KEYBOARDS, arrangeRow } from '#lib/game/wordle/locales.js';
@@ -54,72 +56,129 @@
 </script>
 
 <div
-	class="mx-auto flex w-full max-w-xl flex-col gap-1.5"
+	class="wordle-inkpad relative mx-auto w-full max-w-xl rounded-[14px_8px_16px_10px] border-3 border-ink p-1.5 shadow-[3px_3px_0_var(--color-ink)] sm:p-2.5"
 	role="group"
 	aria-label={m.wordle_keyboard_label()}
 >
-	{#each rows as row, rowIndex (rowIndex)}
-		<div class="flex justify-center gap-1 sm:gap-1.5">
-			{#each row as key (key.kind === 'letter' ? key.letter : key.kind)}
-				{#if key.kind === 'letter'}
-					{@const keyState = states.get(key.letter) ?? 'unused'}
-					<button
-						type="button"
-						class="wordle-key"
-						data-state={keyState}
-						data-wordle-key
-						aria-label={keyLabel(key.letter)}
-						disabled={!game.typing}
-						onclick={(event) => {
-							release(event);
-							onletter(key.letter);
-						}}
-					>
-						<span aria-hidden="true">{key.letter}</span>
-						{#if keyState === 'correct'}
-							<IconCheck class="wordle-key-badge" aria-hidden="true" />
-						{:else if keyState === 'present'}
-							<IconCircle class="wordle-key-badge" aria-hidden="true" />
-						{:else if keyState === 'absent'}
-							<IconX class="wordle-key-badge" aria-hidden="true" />
-						{/if}
-					</button>
-				{:else if key.kind === 'enter'}
-					<button
-						type="button"
-						class="wordle-key wordle-key-wide"
-						data-wordle-key
-						aria-label={m.wordle_key_enter()}
-						disabled={!game.typing}
-						onclick={(event) => {
-							release(event);
-							onenter();
-						}}
-					>
-						<IconCornerDownLeft class="size-5 rtl:-scale-x-100" aria-hidden="true" />
-						<span class="hidden text-xs sm:inline">{m.wordle_key_enter()}</span>
-					</button>
-				{:else}
-					<button
-						type="button"
-						class="wordle-key wordle-key-wide"
-						data-wordle-key
-						aria-label={m.wordle_key_delete()}
-						disabled={!game.typing}
-						onclick={(event) => {
-							release(event);
-							ondelete();
-						}}
-					>
-						<IconDelete class="size-5 rtl:-scale-x-100" aria-hidden="true" />
-					</button>
-				{/if}
-			{/each}
-		</div>
-	{/each}
+	<span class="wordle-inkpad-felt" aria-hidden="true"></span>
+	<span class="wordle-inkpad-smudge wordle-inkpad-smudge-a" aria-hidden="true"></span>
+	<span class="wordle-inkpad-smudge wordle-inkpad-smudge-b" aria-hidden="true"></span>
+
+	<div class="relative z-10 flex flex-col gap-1.5">
+		{#each rows as row, rowIndex (rowIndex)}
+			<div class="flex justify-center gap-1 sm:gap-1.5">
+				{#each row as key, keyIndex (key.kind === 'letter' ? key.letter : key.kind)}
+					{#if key.kind === 'letter'}
+						{@const keyState = states.get(key.letter) ?? 'unused'}
+						<button
+							type="button"
+							class="wordle-key"
+							data-state={keyState}
+							data-wordle-key
+							style:--key-tilt="{(((rowIndex * 3 + keyIndex) % 5) - 2) * 0.22}deg"
+							aria-label={keyLabel(key.letter)}
+							disabled={!game.typing}
+							onclick={(event) => {
+								release(event);
+								onletter(key.letter);
+							}}
+						>
+							<span class="wordle-key-letter" aria-hidden="true">{key.letter}</span>
+							{#if keyState === 'correct'}
+								<IconCheck class="wordle-key-badge" aria-hidden="true" />
+							{:else if keyState === 'present'}
+								<IconCircle class="wordle-key-badge" aria-hidden="true" />
+							{:else if keyState === 'absent'}
+								<IconX class="wordle-key-badge" aria-hidden="true" />
+							{/if}
+						</button>
+					{:else if key.kind === 'enter'}
+						<button
+							type="button"
+							class="wordle-key wordle-key-wide"
+							data-wordle-key
+							aria-label={m.wordle_key_enter()}
+							disabled={!game.typing}
+							onclick={(event) => {
+								release(event);
+								onenter();
+							}}
+						>
+							<IconCornerDownLeft class="size-5 rtl:-scale-x-100" aria-hidden="true" />
+							<span class="hidden text-xs sm:inline">{m.wordle_key_enter()}</span>
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="wordle-key wordle-key-wide"
+							data-wordle-key
+							aria-label={m.wordle_key_delete()}
+							disabled={!game.typing}
+							onclick={(event) => {
+								release(event);
+								ondelete();
+							}}
+						>
+							<IconDelete class="size-5 rtl:-scale-x-100" aria-hidden="true" />
+						</button>
+					{/if}
+				{/each}
+			</div>
+		{/each}
+	</div>
 </div>
 
 <style>
+	/* The pad: near-black felt with a red ink sheen, whatever the page theme */
+	.wordle-inkpad {
+		background-color: var(--color-stage);
+		background-image:
+			radial-gradient(ellipse at 25% 0%, rgb(229 72 77 / 0.22), transparent 55%),
+			radial-gradient(ellipse at 82% 100%, rgb(245 200 58 / 0.08), transparent 60%);
+		box-shadow:
+			3px 3px 0 var(--color-ink),
+			inset 0 2px 0 rgb(255 255 255 / 0.06),
+			inset 0 -6px 14px rgb(0 0 0 / 0.45);
+	}
+
+	.wordle-inkpad-felt {
+		position: absolute;
+		inset: 0.28rem;
+		border-radius: 10px 5px 9px 6px / 6px 9px 5px 10px;
+		background-image: radial-gradient(
+			circle at 1px 1px,
+			rgb(255 255 255 / 0.045) 1px,
+			transparent 1.2px
+		);
+		background-size: 5px 5px;
+		box-shadow: inset 0 0 16px rgb(0 0 0 / 0.55);
+		pointer-events: none;
+	}
+
+	.wordle-inkpad-smudge {
+		position: absolute;
+		width: 3.5rem;
+		height: 1.1rem;
+		border-radius: 50%;
+		background: radial-gradient(ellipse, rgb(229 72 77 / 0.5), transparent 70%);
+		filter: blur(1px);
+		pointer-events: none;
+	}
+
+	.wordle-inkpad-smudge-a {
+		top: 0.2rem;
+		left: 1.2rem;
+		rotate: -8deg;
+	}
+
+	.wordle-inkpad-smudge-b {
+		bottom: 0.15rem;
+		right: 2rem;
+		rotate: 6deg;
+		opacity: 0.7;
+	}
+
+	/* Keys: rubber stamp blocks with an engraved face and a hard bottom edge */
 	.wordle-key {
 		position: relative;
 		display: grid;
@@ -136,7 +195,11 @@
 		font-size: clamp(0.9rem, 3.6vw, 1.15rem);
 		font-weight: 700;
 		line-height: 1;
-		box-shadow: 2px 2px 0 var(--color-ink);
+		rotate: var(--key-tilt, 0deg);
+		box-shadow:
+			0 3px 0 var(--color-ink),
+			inset 0 2px 0 color-mix(in oklab, var(--color-paper) 55%, white),
+			inset 0 -2px 0 color-mix(in oklab, var(--color-ink) 14%, transparent);
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
@@ -144,9 +207,19 @@
 			box-shadow 120ms ease-out;
 	}
 
+	.wordle-key:hover:not(:disabled) {
+		translate: 0 -1px;
+		box-shadow:
+			0 4px 0 var(--color-ink),
+			inset 0 2px 0 color-mix(in oklab, var(--color-paper) 55%, white),
+			inset 0 -2px 0 color-mix(in oklab, var(--color-ink) 14%, transparent);
+	}
+
 	.wordle-key:active:not(:disabled) {
-		translate: 1px 1px;
-		box-shadow: 1px 1px 0 var(--color-ink);
+		translate: 0 2px;
+		box-shadow:
+			0 1px 0 var(--color-ink),
+			inset 0 2px 0 color-mix(in oklab, var(--color-ink) 14%, transparent);
 	}
 
 	.wordle-key:focus-visible {
@@ -159,10 +232,15 @@
 		opacity: 0.6;
 	}
 
+	.wordle-key-letter {
+		text-shadow: 0 1px 0 color-mix(in oklab, var(--color-paper) 60%, transparent);
+	}
+
 	.wordle-key-wide {
 		flex: 1.5 1 0;
 		grid-auto-flow: column;
 		gap: 0.25rem;
+		border-radius: 6px 10px 5px 9px / 9px 5px 10px 6px;
 		background: var(--color-sand);
 	}
 
@@ -180,7 +258,7 @@
 
 	.wordle-key[data-state='absent'] {
 		background: var(--color-sky);
-		color: color-mix(in oklab, var(--color-ink) 70%, var(--color-sky));
+		color: color-mix(in oklab, #111111 72%, var(--color-sky));
 	}
 
 	:global(.wordle-key-badge) {
@@ -190,5 +268,16 @@
 		width: 0.6rem;
 		height: 0.6rem;
 		stroke-width: 4;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.wordle-key {
+			transition: none;
+		}
+
+		.wordle-key:hover:not(:disabled),
+		.wordle-key:active:not(:disabled) {
+			translate: none;
+		}
 	}
 </style>
