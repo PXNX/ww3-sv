@@ -219,6 +219,8 @@
 		onpointercancel={(event) => drag.pointerCancel(event)}
 		oncontextmenu={(event) => event.preventDefault()}
 	></canvas>
+	<!-- A soft night vignette over the water; purely decorative, so it never takes a pointer -->
+	<div class="convoy-vignette pointer-events-none absolute inset-0" aria-hidden="true"></div>
 	{#if children}
 		<!-- Kept below the floating controls and inside the safe areas, as the canvas fills the screen -->
 		<div
@@ -228,3 +230,18 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	/* Darkens the edges of the strait so the HUD and the ships read against the night sea */
+	.convoy-vignette {
+		background:
+			radial-gradient(ellipse at 50% 42%, transparent 52%, rgb(3 10 18 / 0.4) 100%),
+			linear-gradient(
+				to bottom,
+				rgb(3 10 18 / 0.22),
+				transparent 16%,
+				transparent 84%,
+				rgb(3 10 18 / 0.35)
+			);
+	}
+</style>
