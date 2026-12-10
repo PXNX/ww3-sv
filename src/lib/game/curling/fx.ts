@@ -38,11 +38,40 @@ export interface TrailPoint {
 	age: number;
 }
 
+export type ShockwaveTone = 'ice' | 'gold' | 'splash' | 'red';
+
+/** An expanding ring left by an impact, a splash or a scored end */
+export interface Shockwave {
+	x: number;
+	y: number;
+	life: number;
+	max: number;
+	strength: number;
+	tone: ShockwaveTone;
+}
+
+/** A brushed arc the sweepers leave on the ice in front of the stone */
+export interface SweepMark {
+	x: number;
+	y: number;
+	side: number;
+	tilt: number;
+	length: number;
+	life: number;
+	max: number;
+}
+
 export interface Fx {
 	reduced: boolean;
 	particles: Particle[];
 	trails: Record<number, TrailPoint[]>;
 	popups: Popup[];
+	/** Expanding rings of takeouts, splashes and scored ends */
+	rings: Shockwave[];
+	/** Fading broom marks behind a swept stone */
+	sweepMarks: SweepMark[];
+	/** Seconds left of the golden glow around the house after an end was scored */
+	housePulse: number;
 	/** Squash of a stone after an impact: strength 0 to 1 along the impact direction */
 	squash: Record<number, { amount: number; nx: number; ny: number }>;
 	/** Seconds left of the bump reaction of each seal */
@@ -71,6 +100,9 @@ export function createFx(reduced = false): Fx {
 		particles: [],
 		trails: {},
 		popups: [],
+		rings: [],
+		sweepMarks: [],
+		housePulse: 0,
 		squash: {},
 		sealReact: [],
 		penguinHurt: 0,
@@ -152,6 +184,14 @@ export function absorbEvents(fx: Fx, state: CurlState, events: readonly CurlEven
 					0.45,
 					2.2
 				);
+				fx.rings.push({
+					x: event.x,
+					y: event.y,
+					life: 0.5,
+					max: 0.5,
+					strength,
+					tone: event.kind === 'seal' ? 'gold' : event.kind === 'penguin' ? 'red' : 'ice'
+				});
 				kick(fx, 0.15 + strength * 0.6);
 				if (strength > 0.55 && !fx.reduced) fx.hitStop = 0.05 + strength * 0.04;
 				if (event.kind === 'seal' && event.index !== undefined) {
@@ -195,10 +235,26 @@ export function absorbEvents(fx: Fx, state: CurlState, events: readonly CurlEven
 				fx.penguinHurt = 1.1;
 				fx.penguinAlarm = 1.4;
 				burst(fx, event.x, event.y, 14, 'star', 80, 0.7, 3);
+				fx.rings.push({
+					x: event.x,
+					y: event.y,
+					life: 0.6,
+					max: 0.6,
+					strength: 0.8,
+					tone: 'red'
+				});
 				kick(fx, 0.4);
 				break;
 			case 'sunk':
 				burst(fx, event.x, event.y, 26, 'splash', 90, 0.8, 3);
+				fx.rings.push({
+					x: event.x,
+					y: event.y,
+					life: 0.8,
+					max: 0.8,
+					strength: 0.5,
+					tone: 'splash'
+				});
 				kick(fx, 0.3);
 				fx.flash = 0;
 				break;
@@ -208,6 +264,17 @@ export function absorbEvents(fx: Fx, state: CurlState, events: readonly CurlEven
 						burst(fx, HOUSE.x, HOUSE.y, 18, 'star', 150, 1.2, 4);
 					}
 					fx.flash = 0.35;
+					fx.housePulse = 1;
+					fx.rings.push({
+						x: HOUSE.x,
+						y: HOUSE.y,
+						life: 0.9,
+						max: 0.9,
+						strength: 0.4 + event.result.stars * 0.2,
+						tone: 'gold'
+					});
+				} else if (event.result.points > 0) {
+					fx.housePulse = 0.55;
 				}
 				if (event.result.sold) fx.sold = 0;
 				break;
@@ -217,6 +284,9 @@ export function absorbEvents(fx: Fx, state: CurlState, events: readonly CurlEven
 				fx.trails = {};
 				fx.squash = {};
 				fx.sealReact = [];
+				fx.rings = [];
+				fx.sweepMarks = [];
+				fx.housePulse = 0;
 				break;
 			default:
 				break;
@@ -232,6 +302,11 @@ export function stepFx(fx: Fx, state: CurlState, dt: number) {
 	fx.flash = Math.max(0, fx.flash - dt * 1.6);
 	fx.hitStop = Math.max(0, fx.hitStop - dt);
 	if (fx.sold >= 0) fx.sold += dt;
+	fx.housePulse = Math.max(0, fx.housePulse - dt * 1.1);
+	for (const ring of fx.rings) ring.life -= dt;
+	fx.rings = fx.rings.filter((ring) => ring.life > 0);
+	for (const mark of fx.sweepMarks) mark.life -= dt;
+	fx.sweepMarks = fx.sweepMarks.filter((mark) => mark.life > 0);
 	for (let i = 0; i < fx.sealReact.length; i++) {
 		if (fx.sealReact[i] > 0) fx.sealReact[i] = Math.max(0, fx.sealReact[i] - dt);
 	}
@@ -273,6 +348,20 @@ export function stepFx(fx: Fx, state: CurlState, dt: number) {
 
 	// Sweeping flurries: snow thrown sideways just in front of the stone
 	if (active && state.sweeping && state.sweepEnergy > 0) {
+		// Brushed arcs left behind: a few, fading, so the ice shows the work
+		const cadence = fx.reduced ? 0.16 : 0.07;
+		if (fx.time % cadence < dt) {
+			const side = Math.random() < 0.5 ? -1 : 1;
+			fx.sweepMarks.push({
+				x: active.x + side * (STONE_R + 3),
+				y: active.y - STONE_R - 3 + Math.random() * 5,
+				side,
+				tilt: (Math.random() - 0.5) * 0.5,
+				length: 7 + Math.random() * 9,
+				life: 0.9,
+				max: 0.9
+			});
+		}
 		const amount = fx.reduced ? 1 : 3;
 		for (let i = 0; i < amount; i++) {
 			const side = Math.random() < 0.5 ? -1 : 1;
