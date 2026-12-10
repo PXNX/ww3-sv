@@ -6,11 +6,14 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-10
 
+An art pass across the catalogue: more modes get hand-drawn scenes
+
 Seven more modes get an art pass: Wordle, Maze, Parking, Tug, Veto, Sondage and Petrobras
 
 ### New
 #### tycoon
 - A pumping derrick, an honest badge and harder reset points
+- A living oil field, staged crises and an achievements wall
 
 #### gpugrid
 - A real cluster board with racks, fans and heat
@@ -47,6 +50,49 @@ Seven more modes get an art pass: Wordle, Maze, Parking, Tug, Veto, Sondage and 
 
 #### petrobras
 - A boardroom and a feed eye with tension meters
+
+#### dragonstack
+- A dusk Shanghai port with skyline, crane and water
+
+#### fleethunt
+- A Black Sea ops chart with radar and ship silhouettes
+
+#### beltroad
+- A maritime atlas with rhumb lines and harbor seals
+
+#### falklands
+- A South Atlantic chart with fleets, fronts and the talks fork
+
+#### killswitch
+- A mission-control constellation over the refinery
+
+#### suez
+- A desert canal with excavator, queue moods and a freeing celebration
+
+#### droneworks
+- A hangar floor with belts, stations and a budget ledger
+
+#### flamingo
+- A dawn steppe with weather, particles and a living bird
+
+#### shootdown
+- A dawn airspace with radar scope and layered explosions
+
+#### grain
+- A black sea crossing with wheat coast and port skyline
+
+#### convoy
+- A night ocean with lighthouse, poster ships and depth-charge blooms
+
+#### balloon
+- A parallax cross-country drift with wind chips and photo spots
+
+#### curling
+- A polar rink with icebergs, seals and sweeping effects
+
+### Fixed
+#### ui
+- Rejoin gradient strings that svelte-check cannot parse
 
 ## 2026-12-09
 
