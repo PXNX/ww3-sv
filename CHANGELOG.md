@@ -22,6 +22,9 @@ section. The in-app version history and public `/changelog` page read this file.
 #### modelhearing
 - A hearing room around the testimony
 
+#### blend
+- A loading terminal with a gauge, bubbling pumps and a tank
+
 ## 2026-12-09
 
 A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grinder redrawn, About folded into the settings, and fixes across a dozen modes
