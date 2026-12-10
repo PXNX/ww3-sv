@@ -1,8 +1,11 @@
 /*
  * Canvas drawing for Flamingo Flight. All art is generic, original flat placeholder shapes in the
- * app's style (thick ink outlines, flat fills, no gradients) unless owner art is supplied.
- * Destruction is a flat cartoon fireball with black smoke only; no people appear anywhere.
- * Visual effects use their own seeded random, so they never touch the game logic.
+ * app's style (thick ink outlines, flat fills) unless owner art is supplied. The scene is built in
+ * parallax layers: a flat-banded sky, far ridges, a silhouetted skyline with lit windows and
+ * chimney smoke, two depths of cloud, rolling hills, weather, drifting motes, and a near field of
+ * grass in front of the ground band. Destruction is a flat cartoon fireball with black smoke only;
+ * no people appear anywhere. Visual effects use their own seeded random, so they never touch the
+ * game logic.
  */
 import { createRandom, type Random } from '../random';
 import type { FlamingoAssetId } from './assets';
@@ -40,7 +43,12 @@ const BRIDGE_GREY = '#9aa3ad';
 const ASPHALT = '#4a525c';
 const SMOKE = '#1c1c1c';
 const PINK = '#f28db2';
+const PINK_LIGHT = '#ffc6da';
+const PINK_WING = '#f7a6c4';
 const PINK_DARK = '#d9608e';
+const BEAK = '#f8f2e2';
+const GRASS = '#8a9a5b';
+const GRASS_DARK = '#5f6d44';
 const UKRAINE_BLUE = '#0057b7';
 const UKRAINE_YELLOW = '#ffd700';
 const LINE = 3;
@@ -131,6 +139,31 @@ interface Puff {
 	rise: number;
 	age: number;
 	life: number;
+	/** Black smoke by default; dust and sea spray get their own colors */
+	tone?: 'smoke' | 'dust' | 'splash';
+}
+
+/** An expanding shockwave ring from an impact */
+interface Ring {
+	x: number;
+	y: number;
+	radius: number;
+	color: string;
+	age: number;
+	life: number;
+}
+
+/** A little shard of debris thrown out by an impact */
+interface Spark {
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	color: string;
+	age: number;
+	life: number;
+	spin: number;
+	size: number;
 }
 
 interface Popup {
@@ -150,13 +183,18 @@ interface Feather {
 	age: number;
 }
 
-/** Fireballs, smoke, score pop-ups and feathers, driven by game events */
+/** Fireballs, smoke, shockwave rings, sparks, score pop-ups and feathers, driven by game events */
 export class FlamingoEffects {
 	fireballs: Fireball[] = [];
 	puffs: Puff[] = [];
 	popups: Popup[] = [];
 	feathers: Feather[] = [];
+	rings: Ring[] = [];
+	sparks: Spark[] = [];
 	shake = 0;
+	/** A brief full-screen tint on big moments, fading in update */
+	flash = 0;
+	flashTone: 'warm' | 'red' | 'blue' = 'warm';
 	private random: Random;
 	private smokeTimer = 0;
 
@@ -167,17 +205,43 @@ export class FlamingoEffects {
 		this.random = createRandom(seed);
 	}
 
-	private puff(x: number, y: number, size: number) {
+	private puff(x: number, y: number, size: number, tone: Puff['tone'] = 'smoke') {
 		const r = this.random;
 		this.puffs.push({
 			x: x + (r() - 0.5) * size,
 			y: y - r() * size * 0.4,
 			radius: size * (0.25 + r() * 0.2),
 			growth: size * (0.5 + r() * 0.4),
-			rise: 30 + r() * 30,
+			rise: tone === 'dust' ? 14 + r() * 12 : 30 + r() * 30,
 			age: 0,
-			life: this.reducedMotion ? 0.8 : 1.4 + r() * 0.6
+			life: this.reducedMotion ? 0.8 : 1.4 + r() * 0.6,
+			tone
 		});
+	}
+
+	private ring(x: number, y: number, radius: number, color: string) {
+		// Expanding rings are exactly the kind of motion reduced motion asks us to skip
+		if (this.reducedMotion) return;
+		this.rings.push({ x, y, radius, color, age: 0, life: 0.6 });
+	}
+
+	private burst(x: number, y: number, colors: readonly string[], count: number, speed = 190) {
+		const r = this.random;
+		for (let i = 0; i < count; i++) {
+			const angle = (i / count) * Math.PI * 2 + r() * 0.6;
+			const power = speed * (0.45 + r() * 0.75);
+			this.sparks.push({
+				x,
+				y,
+				vx: Math.cos(angle) * power,
+				vy: Math.sin(angle) * power - 60,
+				color: colors[i % colors.length],
+				age: 0,
+				life: 0.5 + r() * 0.5,
+				spin: r() * Math.PI * 2,
+				size: 2 + r() * 3
+			});
+		}
 	}
 
 	handle(events: readonly FlamingoEvent[], state: FlamingoState, labels: RenderLabels): void {
@@ -198,6 +262,18 @@ export class FlamingoEffects {
 					});
 					const puffs = this.reducedMotion ? 2 : 5;
 					for (let i = 0; i < puffs; i++) this.puff(tank.x, GROUND_Y - tank.height, size * 0.6);
+				}
+				this.ring(event.x, event.y - 12, event.result.biggestHit ? 120 : 80, YELLOW);
+				this.ring(event.x, event.y - 12, event.result.biggestHit ? 84 : 54, PAPER);
+				this.burst(
+					event.x,
+					event.y - 14,
+					[UKRAINE_BLUE, UKRAINE_YELLOW, PAPER],
+					this.reducedMotion ? 4 : event.result.biggestHit ? 18 : 12
+				);
+				if (!this.reducedMotion) {
+					this.flash = event.result.biggestHit ? 0.3 : 0.18;
+					this.flashTone = 'warm';
 				}
 				this.popups.push({ x: event.x, y: event.y - 30, text: `+${event.result.points}`, age: 0 });
 				const tanks = refinery.kind === 'refinery';
@@ -234,6 +310,21 @@ export class FlamingoEffects {
 				}
 				const puffs = this.reducedMotion ? 2 : 6;
 				for (let i = 0; i < puffs; i++) this.puff(middle, deckY, width * 0.6);
+				for (let i = 0; i < (this.reducedMotion ? 2 : 5); i++)
+					this.puff(middle + (this.random() - 0.5) * width, deckY + 18, width * 0.3, 'splash');
+				this.ring(middle, deckY - 8, 150, PAPER);
+				this.ring(middle, deckY - 8, 110, UKRAINE_BLUE);
+				this.burst(
+					middle,
+					deckY - 8,
+					[UKRAINE_BLUE, UKRAINE_YELLOW, PAPER],
+					this.reducedMotion ? 5 : 20,
+					230
+				);
+				if (!this.reducedMotion) {
+					this.flash = 0.32;
+					this.flashTone = 'blue';
+				}
 				this.popups.push({ x: middle, y: deckY - 50, text: `+${event.points}`, age: 0 });
 				this.popups.push({ x: middle, y: deckY - 80, text: labels.strikeBridge, age: 0 });
 				this.popups.push({
@@ -257,7 +348,21 @@ export class FlamingoEffects {
 					});
 				}
 				if (state.crash === 'flare' || state.crash === 'mast') this.puff(state.x, state.y, 30);
-				if (!this.reducedMotion) this.shake = 5;
+				this.ring(state.x, state.y + 4, 46, TIE_RED);
+				this.burst(state.x, state.y, [PINK, PINK_DARK, PAPER], this.reducedMotion ? 3 : 9, 150);
+				if (!this.reducedMotion) {
+					this.shake = 5;
+					this.flash = 0.4;
+					this.flashTone = 'red';
+				}
+			} else if (event.type === 'gap') {
+				// A little trail of sparks behind the bird for every column cleared
+				if (!this.reducedMotion) this.burst(state.x - 22, state.y + 4, [YELLOW, PAPER], 3, 80);
+			} else if (event.type === 'landed') {
+				const dust = this.reducedMotion ? 2 : 5;
+				for (let i = 0; i < dust; i++)
+					this.puff(state.x + (this.random() - 0.5) * 40, GROUND_Y, 18, 'dust');
+				this.ring(state.x, GROUND_Y - 3, 40, SAND_DARK);
 			}
 		}
 	}
@@ -284,7 +389,19 @@ export class FlamingoEffects {
 			feather.spin += dt * 5;
 		}
 		this.feathers = this.feathers.filter((f) => f.age < 2.5);
+		for (const ring of this.rings) ring.age += dt;
+		this.rings = this.rings.filter((r) => r.age < r.life);
+		for (const spark of this.sparks) {
+			spark.age += dt;
+			spark.vy += 340 * dt;
+			spark.x += spark.vx * dt;
+			spark.y += spark.vy * dt;
+			spark.vx *= 0.985;
+			spark.spin += dt * 9;
+		}
+		this.sparks = this.sparks.filter((s) => s.age < s.life);
 		this.shake = Math.max(0, this.shake - dt * 30);
+		this.flash = Math.max(0, this.flash - dt * 2.4);
 
 		// Struck refineries keep smouldering while they are on screen
 		this.smokeTimer += dt;
@@ -538,9 +655,22 @@ function drawCloud(
 /** The sun, high at noon and low and big at dawn and dusk */
 function drawSun(context: CanvasRenderingContext2D, time: number, fill = YELLOW, height = 1) {
 	context.save();
+	const baseAlpha = context.globalAlpha;
 	context.translate(WORLD_WIDTH - 66, GROUND_Y - 110 - height * 402);
 	const size = 1 + (1 - height) * 0.35;
 	context.scale(size, size);
+	// Flat halo rings around the disc
+	context.fillStyle = fill;
+	for (const [radius, alpha] of [
+		[56, 0.1],
+		[44, 0.16]
+	] as const) {
+		context.globalAlpha = baseAlpha * alpha;
+		context.beginPath();
+		context.arc(0, 0, radius, 0, Math.PI * 2);
+		context.fill();
+	}
+	context.globalAlpha = baseAlpha;
 	context.rotate(time * 0.25);
 	context.lineWidth = LINE;
 	context.strokeStyle = INK;
@@ -578,8 +708,33 @@ function drawNightSky(
 		context.globalAlpha = palette.night * (0.55 + 0.45 * Math.sin(time * 2 + i * 1.7));
 		context.fillRect(x, y, size, size);
 	}
+	// A shooting star now and then, streaking across the top of the sky
+	const shooting = (time % 11) / 11;
+	if (shooting < 0.08) {
+		const p = shooting / 0.08;
+		context.globalAlpha = palette.night * Math.sin(p * Math.PI) * 0.9;
+		context.strokeStyle = PAPER;
+		context.lineWidth = 2;
+		context.lineCap = 'round';
+		context.beginPath();
+		context.moveTo(WORLD_WIDTH - 150 - p * 130, 70 + p * 34);
+		context.lineTo(WORLD_WIDTH - 116 - p * 130, 58 + p * 34);
+		context.stroke();
+	}
 	context.globalAlpha = palette.night;
 	context.translate(WORLD_WIDTH - 70, 84);
+	// A flat halo, then the moon
+	context.fillStyle = palette.sun;
+	for (const [radius, alpha] of [
+		[34, 0.12],
+		[27, 0.18]
+	] as const) {
+		context.globalAlpha = palette.night * alpha;
+		context.beginPath();
+		context.arc(0, 0, radius, 0, Math.PI * 2);
+		context.fill();
+	}
+	context.globalAlpha = palette.night;
 	context.beginPath();
 	context.arc(0, 0, 20, 0, Math.PI * 2);
 	outlined(context, palette.sun);
@@ -591,8 +746,18 @@ function drawNightSky(
 	context.restore();
 }
 
-/** A far skyline of steppe, silos, chimneys, pylons and cranes, in one flat color */
-function drawSkyline(context: CanvasRenderingContext2D, cameraX: number, fill: string, view: View) {
+/**
+ * A far skyline of steppe, silos, chimneys, pylons and cranes, in one flat color. At night tiny
+ * windows light up, and the chimneys keep a thin plume of smoke drifting.
+ */
+function drawSkyline(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	fill: string,
+	view: View,
+	night = 0,
+	time = 0
+) {
 	const offset = cameraX * 0.18;
 	const tile = 90;
 	const first = Math.floor((offset + view.left - tile) / tile);
@@ -617,16 +782,58 @@ function drawSkyline(context: CanvasRenderingContext2D, cameraX: number, fill: s
 			context.rect(x + 16, base - 54, 7, 54);
 			context.rect(x - 6, base - 20, 36, 20);
 			context.fill();
+			// A thin, flat plume drifting off each chimney
+			context.save();
+			context.globalAlpha = 0.4;
+			for (const [chimneyX, chimneyTop] of [
+				[x + 3.5, base - 70],
+				[x + 19.5, base - 54]
+			] as const) {
+				for (let i = 0; i < 3; i++) {
+					const drift = wrap(time * 7 + i * 11, 40);
+					context.beginPath();
+					context.arc(
+						chimneyX + 4 + drift * 0.8,
+						chimneyTop - 6 - i * 7 - drift * 0.2,
+						3 + i * 1.6,
+						0,
+						Math.PI * 2
+					);
+					context.fill();
+				}
+			}
+			context.restore();
 		} else if (roll < 0.58) {
-			// A power pylon
-			context.moveTo(x - 10, base);
-			context.lineTo(x, base - 66);
-			context.lineTo(x + 10, base);
-			context.moveTo(x - 12, base - 50);
-			context.lineTo(x + 12, base - 50);
-			context.moveTo(x - 9, base - 36);
-			context.lineTo(x + 9, base - 36);
-			context.stroke();
+			if (hash(k + 930) < 0.45) {
+				// A wind turbine, its three blades turning
+				const mast = 58 + hash(k + 931) * 26;
+				context.rect(x, base - mast, 3.5, mast);
+				context.fill();
+				const hubX = x + 1.75;
+				const hubY = base - mast;
+				for (let blade = 0; blade < 3; blade++) {
+					const a = time * 1.1 + blade * ((Math.PI * 2) / 3) + hash(k + 932) * 6;
+					context.beginPath();
+					context.moveTo(hubX, hubY);
+					context.lineTo(hubX + Math.cos(a) * 24, hubY + Math.sin(a) * 24);
+					context.lineTo(hubX + Math.cos(a + 0.16) * 5, hubY + Math.sin(a + 0.16) * 5);
+					context.closePath();
+					context.fill();
+				}
+				context.beginPath();
+				context.arc(hubX, hubY, 2.2, 0, Math.PI * 2);
+				context.fill();
+			} else {
+				// A power pylon
+				context.moveTo(x - 10, base);
+				context.lineTo(x, base - 66);
+				context.lineTo(x + 10, base);
+				context.moveTo(x - 12, base - 50);
+				context.lineTo(x + 12, base - 50);
+				context.moveTo(x - 9, base - 36);
+				context.lineTo(x + 9, base - 36);
+				context.stroke();
+			}
 		} else if (roll < 0.72) {
 			// A harbor crane
 			context.rect(x, base - 58, 6, 58);
@@ -639,7 +846,241 @@ function drawSkyline(context: CanvasRenderingContext2D, cameraX: number, fill: s
 			context.quadraticCurveTo(x + 15, base - 26 - hash(k + 920) * 20, x + 60, base);
 			context.fill();
 		}
+
+		// Lit windows: a scatter of warm dots that blink out now and then
+		if (night > 0.08) {
+			context.save();
+			context.globalAlpha = night * 0.85;
+			context.fillStyle = YELLOW;
+			const windows = roll < 0.4 ? 5 : roll < 0.58 ? 0 : 3;
+			for (let w = 0; w < windows; w++) {
+				const lit = Math.sin(time * 0.6 + k * 3.1 + w * 1.9) > -0.7;
+				if (!lit) continue;
+				context.fillRect(x + 6 + w * 9, base - 16 - hash(k + w * 13) * 26, 2.5, 2.5);
+			}
+			context.restore();
+		}
 	}
+}
+
+/** Stepped flat bands of sky, a touch lighter towards the horizon, in the app's banded style */
+function drawSkyBands(context: CanvasRenderingContext2D, palette: SkyPalette, view: View) {
+	const width = view.right - view.left;
+	const horizon = mixColor(palette.sky, palette.cloud, 0.4);
+	// A darker lid at the very top gives the sky some depth
+	context.globalAlpha = 0.07;
+	context.fillStyle = mixColor(palette.sky, '#1b2438', 0.6);
+	context.fillRect(view.left, view.top, width, 180);
+	// Widen bands of lighter air towards the ground
+	for (let i = 6; i >= 0; i--) {
+		const t = (i + 1) / 7;
+		context.globalAlpha = 0.035 + t * 0.03;
+		context.fillStyle = mixColor(palette.sky, horizon, t);
+		context.fillRect(view.left, GROUND_Y - 40 - i * 24, width, 40 + i * 24);
+	}
+	// A warm band low in the sky at dawn and dusk, and a faint town glow at night
+	if (palette.sunHeight < 0.6) {
+		context.globalAlpha = 0.1 * (1 - palette.sunHeight);
+		context.fillStyle = palette.sun;
+		context.fillRect(view.left, GROUND_Y - 90, width, 90);
+	}
+	if (palette.night > 0.05) {
+		for (let i = 0; i < 3; i++) {
+			context.globalAlpha = palette.night * (0.05 - i * 0.012);
+			context.fillStyle = '#f6c96b';
+			context.fillRect(view.left, GROUND_Y - 70 - i * 28, width, 40 + i * 28);
+		}
+	}
+	context.globalAlpha = 1;
+}
+
+/** A faraway ridge of steppe, a flat silhouette that barely moves as the world scrolls */
+function drawFarRidge(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	fill: string,
+	view: View,
+	parallax: number,
+	tile: number,
+	height: number,
+	salt: number
+) {
+	const offset = cameraX * parallax;
+	const first = Math.floor((offset + view.left - tile) / tile);
+	const last = Math.ceil((offset + view.right + tile) / tile);
+	context.fillStyle = fill;
+	context.beginPath();
+	context.moveTo(first * tile - offset, GROUND_Y);
+	for (let k = first; k <= last; k++) {
+		const x = k * tile - offset;
+		const h = height * (0.45 + hash(k + salt) * 0.75);
+		context.quadraticCurveTo(x + tile * 0.3, GROUND_Y - h, x + tile * 0.58, GROUND_Y - h * 0.6);
+		context.quadraticCurveTo(x + tile * 0.82, GROUND_Y - h * 0.18, x + tile, GROUND_Y);
+	}
+	context.lineTo(last * tile - offset, GROUND_Y + 20);
+	context.lineTo(first * tile - offset, GROUND_Y + 20);
+	context.closePath();
+	context.fill();
+}
+
+/** A few distant birds, small v strokes drifting with the far scenery */
+function drawBirds(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	time: number,
+	view: View,
+	color: string,
+	alpha: number
+) {
+	if (alpha <= 0.02) return;
+	const width = view.right - view.left;
+	context.save();
+	context.globalAlpha = alpha;
+	context.strokeStyle = color;
+	context.lineWidth = 1.6;
+	context.lineCap = 'round';
+	context.beginPath();
+	for (let i = 0; i < 4; i++) {
+		const speed = 6 + hash(i + 61) * 8;
+		const x = view.left + wrap(hash(i + 62) * width - cameraX * 0.1 - time * speed, width);
+		const y = 80 + hash(i + 63) * 150 + Math.sin(time * 0.5 + i * 2) * 5;
+		const s = 3.5 + hash(i + 64) * 3;
+		const flap = Math.sin(time * 3 + i) * 0.35;
+		context.moveTo(x - s, y);
+		context.quadraticCurveTo(x - s / 2, y - s * (0.5 + flap), x, y);
+		context.quadraticCurveTo(x + s / 2, y - s * (0.5 + flap), x + s, y);
+	}
+	context.stroke();
+	context.restore();
+}
+
+/** A second, further layer of clouds: flat pale lumps with no outline, moving slower */
+function drawFarClouds(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	view: View,
+	fill: string
+) {
+	const offset = cameraX * 0.12;
+	const tile = 250;
+	const first = Math.floor((offset + view.left - tile) / tile);
+	const last = Math.ceil((offset + view.right + tile) / tile);
+	context.save();
+	context.globalAlpha = 0.45;
+	context.fillStyle = fill;
+	for (let k = first; k <= last; k++) {
+		const x = k * tile - offset + hash(k + 210) * 90;
+		const y = 40 + hash(k + 220) * 150;
+		const scale = 0.55 + hash(k + 230) * 0.5;
+		context.beginPath();
+		context.ellipse(x, y, 46 * scale, 13 * scale, 0, 0, Math.PI * 2);
+		context.ellipse(x + 28 * scale, y - 6 * scale, 30 * scale, 12 * scale, 0, 0, Math.PI * 2);
+		context.ellipse(x - 26 * scale, y + 2 * scale, 24 * scale, 9 * scale, 0, 0, Math.PI * 2);
+		context.fill();
+	}
+	context.restore();
+}
+
+/** A scrappy row of sunflowers along the near horizon, heads nodding in the wind */
+function drawSunflowers(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	time: number,
+	view: View,
+	palette: SkyPalette
+) {
+	const offset = cameraX * 0.78;
+	const step = 26;
+	const first = Math.floor((offset + view.left) / step) - 1;
+	const last = Math.ceil((offset + view.right) / step) + 1;
+	const leaf = mixColor(GRASS_DARK, '#20261a', palette.night * 0.5);
+	const petal = mixColor(YELLOW, '#8a8160', palette.night * 0.55);
+	const heart = mixColor('#6b4a2b', '#2f2a24', palette.night * 0.5);
+	context.save();
+	context.lineWidth = 1.8;
+	context.lineCap = 'round';
+	for (let k = first; k <= last; k++) {
+		if (hash(k + 600) > 0.42) continue;
+		const x = k * step - offset + hash(k + 601) * 12;
+		const h = 15 + hash(k + 602) * 20;
+		const sway = Math.sin(time * 1.4 + k * 1.7) * 1.8;
+		const headY = GROUND_Y - h;
+		context.strokeStyle = leaf;
+		context.beginPath();
+		context.moveTo(x, GROUND_Y);
+		context.quadraticCurveTo(x + 2, GROUND_Y - h * 0.6, x + sway, headY);
+		context.stroke();
+		// Two little leaves on the stalk
+		context.fillStyle = leaf;
+		for (const side of [-1, 1]) {
+			context.beginPath();
+			context.ellipse(x + side * 3, GROUND_Y - h * 0.45, 3.2, 1.4, side * 0.6, 0, Math.PI * 2);
+			context.fill();
+		}
+		// Petals around a dark seed head
+		context.fillStyle = petal;
+		for (let p = 0; p < 7; p++) {
+			const a = (p / 7) * Math.PI * 2 + sway * 0.05;
+			context.beginPath();
+			context.ellipse(
+				x + sway + Math.cos(a) * 3.4,
+				headY + Math.sin(a) * 3.4,
+				2.2,
+				1.2,
+				a,
+				0,
+				Math.PI * 2
+			);
+			context.fill();
+		}
+		context.beginPath();
+		context.arc(x + sway, headY, 2.4, 0, Math.PI * 2);
+		context.fillStyle = heart;
+		context.fill();
+	}
+	context.restore();
+}
+
+/** A soft band of mist where the hills meet the plain */
+function drawHorizonMist(context: CanvasRenderingContext2D, palette: SkyPalette, view: View) {
+	const width = view.right - view.left;
+	context.save();
+	context.fillStyle = mixColor(palette.hill, palette.sky, 0.55);
+	for (let i = 0; i < 3; i++) {
+		context.globalAlpha = 0.1 - i * 0.025;
+		context.fillRect(view.left, GROUND_Y - 46 - i * 16, width, 20 + i * 16);
+	}
+	context.restore();
+}
+
+/** Pollen by day, drifting embers of dust by dusk, and low blinking fireflies at night */
+function drawMotes(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	time: number,
+	view: View,
+	palette: SkyPalette
+) {
+	const width = view.right - view.left;
+	const night = palette.night > 0.45;
+	const count = Math.ceil((26 * width) / WORLD_WIDTH);
+	context.save();
+	for (let i = 0; i < count; i++) {
+		const speed = 6 + hash(i + 1100) * 12;
+		const x =
+			view.left + wrap(hash(i + 1110) * width - cameraX * 0.85 - time * speed * 0.35, width);
+		const span = night ? 170 : GROUND_Y - view.top - 60;
+		const base = night ? GROUND_Y - 190 : view.top + 30;
+		const y = base + wrap(hash(i + 1120) * span - time * speed * 0.5, span);
+		const size = hash(i + 1130) < 0.25 ? 2.5 : 1.5;
+		const blink = night
+			? Math.max(0, Math.sin(time * 1.6 + i * 2.3)) * 0.7 + 0.1
+			: 0.16 + 0.18 * Math.sin(time * 0.9 + i);
+		context.globalAlpha = Math.max(0, blink);
+		context.fillStyle = night ? '#f6e79b' : PAPER;
+		context.fillRect(x, y, size, size);
+	}
+	context.restore();
 }
 
 /** Fog, wind-blown sand, rain and snow, drawn behind the obstacles so they never hide what can be hit */
@@ -739,6 +1180,29 @@ function drawWeather(
 			context.lineTo(x - 4, y + 13);
 		}
 		context.stroke();
+		// Splashes where the drops meet the ground
+		context.globalAlpha = 0.4 * weather.rain;
+		context.strokeStyle = PAPER;
+		context.lineWidth = 1.2;
+		context.beginPath();
+		const splashes = Math.ceil((22 * weather.rain * width) / WORLD_WIDTH);
+		for (let i = 0; i < splashes; i++) {
+			const phase = wrap(time * 2.2 + hash(i + 330), 1);
+			const x = view.left + hash(i + 340) * width;
+			const y = GROUND_Y - 2;
+			context.moveTo(x - 4, y - phase * 3);
+			context.lineTo(x - 1, y - 3 - phase * 4);
+			context.moveTo(x + 4, y - phase * 3);
+			context.lineTo(x + 1, y - 3 - phase * 4);
+		}
+		context.stroke();
+		// A rare lightning flash washes the whole sky pale
+		const strike = Math.max(0, Math.sin(time * 0.8 + 2.1) - 0.97) * 33 * weather.rain;
+		if (strike > 0.01) {
+			context.globalAlpha = Math.min(0.45, strike);
+			context.fillStyle = '#eef2ff';
+			context.fillRect(view.left, view.top, width, sky);
+		}
 	}
 	if (weather.snow > 0.01) {
 		context.fillStyle = '#d8dde6';
@@ -771,6 +1235,7 @@ function drawBackdrop(
 ) {
 	context.fillStyle = palette.sky;
 	context.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
+	drawSkyBands(context, palette, view);
 
 	// The sun and moon only show through when it is neither raining nor hazy nor overcast
 	const clearSky = 1 - Math.min(1, weather.rain + weather.haze * 0.6 + weather.overcast);
@@ -782,7 +1247,19 @@ function drawBackdrop(
 		context.globalAlpha = 1;
 	}
 
-	drawSkyline(context, cameraX, palette.far, view);
+	// Two barely-moving ridges, a far cloud layer, birds, then the skyline they sit behind
+	drawFarRidge(context, cameraX, mixColor(palette.far, palette.sky, 0.55), view, 0.06, 360, 52, 40);
+	drawFarRidge(context, cameraX, mixColor(palette.far, palette.sky, 0.24), view, 0.12, 280, 34, 80);
+	drawFarClouds(context, cameraX, view, palette.cloud);
+	drawBirds(
+		context,
+		cameraX,
+		time,
+		view,
+		mixColor(palette.far, INK, 0.35),
+		(1 - palette.night) * 0.55
+	);
+	drawSkyline(context, cameraX, palette.far, view, palette.night, time);
 
 	const cloudFill = mixColor(
 		palette.cloud,
@@ -815,7 +1292,118 @@ function drawBackdrop(
 		outlined(context, palette.hill);
 	}
 
+	drawSunflowers(context, cameraX, time, view, palette);
+	drawHorizonMist(context, palette, view);
 	drawWeather(context, weather, cameraX, time, view);
+	drawMotes(context, cameraX, time, view, palette);
+}
+
+/** A tuft of grass blades, a pebble or a crack on the ground band, all from one seeded roll */
+function drawGroundTexture(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	view: View,
+	palette: SkyPalette,
+	weather: Weather
+) {
+	const span = view.bottom - GROUND_Y;
+	if (span < 8) return;
+	const tuft = mixColor(OLIVE_DARK, '#3f4630', palette.night * 0.5);
+	const pebble = mixColor(SAND_DARK, '#8e8f99', palette.night * 0.4);
+	const step = 24;
+	const first = Math.floor((cameraX + view.left) / step) - 1;
+	const last = Math.ceil((cameraX + view.right) / step) + 1;
+	context.save();
+	context.lineCap = 'round';
+	for (let k = first; k <= last; k++) {
+		const x = k * step - cameraX + hash(k + 40) * 18;
+		const y = GROUND_Y + 8 + hash(k + 41) * Math.max(10, span - 14);
+		const roll = hash(k + 42);
+		if (roll < 0.42) {
+			const h = 4 + hash(k + 43) * 7;
+			context.globalAlpha = 0.55;
+			context.strokeStyle = tuft;
+			context.lineWidth = 1.5;
+			context.beginPath();
+			context.moveTo(x, y);
+			context.quadraticCurveTo(x - 2, y - h * 0.6, x - 4, y - h);
+			context.moveTo(x, y);
+			context.lineTo(x + 1, y - h * 1.2);
+			context.moveTo(x, y);
+			context.quadraticCurveTo(x + 3, y - h * 0.5, x + 5, y - h * 0.9);
+			context.stroke();
+		} else if (roll < 0.58) {
+			context.globalAlpha = 0.5;
+			context.fillStyle = pebble;
+			context.beginPath();
+			context.ellipse(x, y, 2.6, 1.5, hash(k + 44) * 2, 0, Math.PI * 2);
+			context.fill();
+		}
+	}
+	// Snow lies in flat patches, rain leaves small mirror puddles
+	if (weather.snow > 0.15) {
+		context.globalAlpha = 0.7 * weather.snow;
+		context.fillStyle = PAPER;
+		for (let k = first; k <= last; k += 2) {
+			if (hash(k + 50) > 0.5) continue;
+			context.beginPath();
+			context.ellipse(
+				k * step - cameraX,
+				GROUND_Y + 10 + hash(k + 51) * (span - 20),
+				14 + hash(k + 52) * 16,
+				3 + hash(k + 53) * 3,
+				0,
+				0,
+				Math.PI * 2
+			);
+			context.fill();
+		}
+	} else if (weather.rain > 0.15) {
+		context.globalAlpha = 0.4 * weather.rain;
+		context.fillStyle = mixColor(palette.sky, PAPER, 0.25);
+		context.strokeStyle = PAPER;
+		context.lineWidth = 1;
+		for (let k = first; k <= last; k += 3) {
+			if (hash(k + 54) > 0.55) continue;
+			const px = k * step - cameraX;
+			const py = GROUND_Y + 12 + hash(k + 55) * (span - 24);
+			context.beginPath();
+			context.ellipse(px, py, 9 + hash(k + 56) * 8, 2.5, 0, 0, Math.PI * 2);
+			context.fill();
+			context.stroke();
+		}
+	}
+	context.restore();
+}
+
+/** Tall, dark grass along the very bottom of a tall screen, the nearest layer of all */
+function drawForegroundGrass(
+	context: CanvasRenderingContext2D,
+	cameraX: number,
+	view: View,
+	palette: SkyPalette
+) {
+	if (view.bottom < GROUND_Y + 40) return;
+	const offset = cameraX * 1.35;
+	const base = view.bottom + 2;
+	const color = mixColor(GRASS_DARK, '#20261a', 0.3 + palette.night * 0.35);
+	const first = Math.floor((offset + view.left) / 30) - 1;
+	const last = Math.ceil((offset + view.right) / 30) + 1;
+	context.save();
+	context.fillStyle = color;
+	context.globalAlpha = 0.8;
+	for (let k = first; k <= last; k++) {
+		const x = k * 30 - offset + hash(k + 70) * 16;
+		const h = 10 + hash(k + 71) * 24;
+		const lean = (hash(k + 72) - 0.5) * 12;
+		context.beginPath();
+		context.moveTo(x - 3, base);
+		context.quadraticCurveTo(x - 2 + lean * 0.4, base - h * 0.6, x + lean, base - h);
+		context.quadraticCurveTo(x + 2 + lean * 0.2, base - h * 0.5, x + 3, base);
+		context.closePath();
+		context.fill();
+	}
+	context.restore();
 }
 
 function drawGround(
@@ -841,6 +1429,32 @@ function drawGround(
 			context.fillRect(x, GROUND_Y + 16 + row * 48, 20, 5);
 		}
 	}
+	drawGroundTexture(context, cameraX, view, palette, weather);
+
+	// A fringe of grass right on the ground line, in front of the obstacles' feet
+	const fringe = mixColor(GRASS, '#20261a', palette.night * 0.4);
+	const offset = cameraX * 1.15;
+	const first = Math.floor((offset + view.left) / 17) - 1;
+	const last = Math.ceil((offset + view.right) / 17) + 1;
+	context.save();
+	context.strokeStyle = fringe;
+	context.globalAlpha = 0.75;
+	context.lineWidth = 1.6;
+	context.lineCap = 'round';
+	context.beginPath();
+	for (let k = first; k <= last; k++) {
+		if (hash(k + 80) > 0.55) continue;
+		const x = k * 17 - offset + hash(k + 81) * 9;
+		const h = 2.5 + hash(k + 82) * 5;
+		context.moveTo(x, GROUND_Y);
+		context.quadraticCurveTo(x - 1, GROUND_Y - h * 0.7, x - 3, GROUND_Y - h);
+		context.moveTo(x + 2, GROUND_Y);
+		context.quadraticCurveTo(x + 3, GROUND_Y - h * 0.6, x + 5, GROUND_Y - h * 0.8);
+	}
+	context.stroke();
+	context.restore();
+
+	drawForegroundGrass(context, cameraX, view, palette);
 }
 
 function drawLattice(
@@ -1390,7 +2004,7 @@ function drawColumn(
 }
 
 /** A charred, crumpled stump with a jagged top: what is left of any building */
-function drawStump(context: CanvasRenderingContext2D, tank: Tank) {
+function drawStump(context: CanvasRenderingContext2D, tank: Tank, time = 0) {
 	const left = tank.x - tank.halfWidth;
 	const width = tank.halfWidth * 2;
 	const stump = GROUND_Y - tank.height * 0.5;
@@ -1403,6 +2017,23 @@ function drawStump(context: CanvasRenderingContext2D, tank: Tank) {
 	context.lineTo(left + width, GROUND_Y);
 	context.closePath();
 	outlined(context, CHAR);
+	// Embers still glowing along the torn rim
+	context.fillStyle = TIE_RED;
+	for (let i = 1; i <= 5; i += 2) {
+		const x = left + (width * i) / 6;
+		const y = stump + (i % 2 === 0 ? 8 : -6);
+		context.globalAlpha = 0.45 + 0.45 * Math.sin(time * 4 + i + tank.x);
+		context.fillRect(x - 1.5, y - 3, 3, 3);
+	}
+	context.globalAlpha = 1;
+	// A crack running down the stump
+	context.strokeStyle = INK;
+	context.lineWidth = 1.4;
+	context.beginPath();
+	context.moveTo(tank.x - width * 0.1, stump + 2);
+	context.lineTo(tank.x + width * 0.04, stump + 16);
+	context.lineTo(tank.x - width * 0.02, stump + 28);
+	context.stroke();
 }
 
 function drawStorageTank(
@@ -1416,12 +2047,33 @@ function drawStorageTank(
 	const top = GROUND_Y - tank.height;
 	const image = assets.supplied.tank;
 	if (image) return context.drawImage(image, left, top, width, tank.height);
+	// A concrete pad grounds the tank, then the white shell
+	box(context, left - 4, GROUND_Y - 6, width + 8, 6, '#cfc9b8');
 	box(context, left, top + 8, width, tank.height - 8, PAPER);
+	// A flat shaded side and a few rivets give the shell some roundness
+	context.fillStyle = 'rgba(17,17,17,0.09)';
+	context.fillRect(left + width * 0.68, top + 9, width * 0.3, tank.height - 9);
+	context.fillStyle = INK;
+	for (let y = top + 22; y < GROUND_Y - 8; y += 18) {
+		context.beginPath();
+		context.arc(left + 5, y, 1.4, 0, Math.PI * 2);
+		context.fill();
+	}
 	context.fillStyle = isBiggest ? TIE_RED : KHAKI;
 	context.fillRect(left + LINE / 2, top + tank.height * 0.45, width - LINE, 10);
 	context.lineWidth = 2;
 	context.strokeStyle = INK;
 	context.strokeRect(left, top + tank.height * 0.45, width, 10);
+	// A valve wheel on the near side
+	context.beginPath();
+	context.arc(left + 10, top + tank.height * 0.45 + 24, 4.5, 0, Math.PI * 2);
+	context.stroke();
+	context.beginPath();
+	context.moveTo(left + 10, top + tank.height * 0.45 + 19);
+	context.lineTo(left + 10, top + tank.height * 0.45 + 29);
+	context.moveTo(left + 5, top + tank.height * 0.45 + 24);
+	context.lineTo(left + 15, top + tank.height * 0.45 + 24);
+	context.stroke();
 	// Ladder
 	context.beginPath();
 	for (const railX of [left + width - 14, left + width - 6]) {
@@ -1433,9 +2085,16 @@ function drawStorageTank(
 		context.lineTo(left + width - 6, y);
 	}
 	context.stroke();
+	// The domed roof, with a rim and a little vent
 	context.beginPath();
 	context.ellipse(tank.x, top + 8, tank.halfWidth, 8, 0, 0, Math.PI * 2);
 	outlined(context, PAPER);
+	context.lineWidth = 1.5;
+	context.beginPath();
+	context.moveTo(left + 6, top + 8);
+	context.quadraticCurveTo(tank.x, top - 2, left + width - 6, top + 8);
+	context.stroke();
+	box(context, tank.x - 3, top - 3, 6, 7, STEEL);
 }
 
 /** White letters with a dark edge, so they read on any wall */
@@ -1559,7 +2218,7 @@ function drawTank(
 				tank.height
 			);
 		}
-		return drawStump(context, tank);
+		return drawStump(context, tank, time);
 	}
 	if (kind === 'warehouse') drawWarehouse(context, tank);
 	else if (kind === 'datacenter') drawDatacenter(context, tank, isBiggest, time);
@@ -1576,19 +2235,69 @@ function drawFlare(
 	const image = assets.supplied.flareStack;
 	if (image) return context.drawImage(image, rect.x, rect.y, rect.width, rect.height);
 	const stackTop = rect.y + 24;
+	// Rising embers and a thin plume, drawn behind the stack
+	context.save();
+	const embers = 6;
+	for (let i = 0; i < embers; i++) {
+		const t = (time * 0.5 + i / embers) % 1;
+		context.globalAlpha = (1 - t) * 0.8;
+		context.fillStyle = i % 2 === 0 ? YELLOW : TIE_RED;
+		context.beginPath();
+		context.arc(
+			flare.x + Math.sin(time * 2 + i * 2.1) * 6 * (0.4 + t),
+			stackTop - 18 - t * 60,
+			1.5 + t * 1.5,
+			0,
+			Math.PI * 2
+		);
+		context.fill();
+	}
+	context.globalAlpha = 0.22;
+	context.fillStyle = SMOKE;
+	for (let i = 0; i < 3; i++) {
+		const t = (time * 0.25 + i / 3) % 1;
+		context.beginPath();
+		context.arc(flare.x + t * 20, stackTop - 30 - t * 70, 5 + t * 12, 0, Math.PI * 2);
+		context.fill();
+	}
+	context.restore();
 	box(context, rect.x, stackTop, rect.width, GROUND_Y - stackTop, STEEL);
 	context.fillStyle = PAPER;
 	for (let y = stackTop + 20; y < GROUND_Y - 10; y += 40)
 		context.fillRect(rect.x + 2, y, rect.width - 4, 12);
-	// Flickering flat flame
+	// Flickering layered flame: yellow outside, orange, then a red heart
 	const flicker = 1 + Math.sin(time * 18) * 0.12;
+	const lean = Math.sin(time * 7) * 2;
 	const flameX = flare.x;
+	context.save();
+	context.globalAlpha = 0.16;
+	context.fillStyle = YELLOW;
+	context.beginPath();
+	context.arc(flameX, stackTop - 14, 22 + flicker * 4, 0, Math.PI * 2);
+	context.fill();
+	context.restore();
 	context.beginPath();
 	context.moveTo(flameX - 9, stackTop);
-	context.quadraticCurveTo(flameX - 12, stackTop - 16 * flicker, flameX, stackTop - 26 * flicker);
-	context.quadraticCurveTo(flameX + 12, stackTop - 16 * flicker, flameX + 9, stackTop);
+	context.quadraticCurveTo(
+		flameX - 12 + lean,
+		stackTop - 16 * flicker,
+		flameX + lean,
+		stackTop - 28 * flicker
+	);
+	context.quadraticCurveTo(flameX + 12 + lean, stackTop - 16 * flicker, flameX + 9, stackTop);
 	context.closePath();
 	outlined(context, YELLOW);
+	context.beginPath();
+	context.moveTo(flameX - 6, stackTop);
+	context.quadraticCurveTo(
+		flameX - 7 + lean * 0.6,
+		stackTop - 12 * flicker,
+		flameX + lean * 0.6,
+		stackTop - 19 * flicker
+	);
+	context.quadraticCurveTo(flameX + 7 + lean * 0.6, stackTop - 12 * flicker, flameX + 6, stackTop);
+	context.closePath();
+	outlined(context, '#f59e0b');
 	context.beginPath();
 	context.moveTo(flameX - 4, stackTop);
 	context.quadraticCurveTo(flameX, stackTop - 14 * flicker, flameX + 4, stackTop);
@@ -1625,6 +2334,15 @@ function drawMast(
 		context.stroke();
 	}
 	const on = Math.sin(time * 6) > -0.3;
+	if (on) {
+		context.save();
+		context.globalAlpha = 0.22;
+		context.fillStyle = color;
+		context.beginPath();
+		context.arc(flare.x, rect.y + 6, 14, 0, Math.PI * 2);
+		context.fill();
+		context.restore();
+	}
 	context.beginPath();
 	context.arc(flare.x, rect.y + 6, 6, 0, Math.PI * 2);
 	outlined(context, on ? color : PAPER);
@@ -1726,14 +2444,19 @@ function drawRefinery(
 
 export type FlamingoFrame = 'flap' | 'glide' | 'fall';
 
-/** The placeholder flamingo: pink, flat, long trailing legs; facing right, centered on (0, 0) */
+/**
+ * The placeholder flamingo: pink, flat and long-legged, facing right, centered on (0, 0). The
+ * optional time drives the little life it has: wing beats, a breathing bob, a neck sway and a
+ * blink; without it the pose is drawn still.
+ */
 export function drawFlamingo(
 	context: CanvasRenderingContext2D,
 	x: number,
 	y: number,
 	angle: number,
 	frame: FlamingoFrame,
-	assets?: RenderAssets
+	assets?: RenderAssets,
+	time = 0
 ) {
 	context.save();
 	context.translate(x, y);
@@ -1748,92 +2471,239 @@ export function drawFlamingo(
 
 	context.lineCap = 'round';
 	context.lineJoin = 'round';
-	// Long trailing legs: ink outline under a pink line
-	const legs: [number, number][][] = [
-		[
-			[-8, 6],
-			[-24, 12],
-			[-42, 9]
-		],
-		[
-			[-6, 8],
-			[-20, 16],
-			[-38, 16]
-		]
+	const flap = Math.sin(time * 16) * 0.5 + 0.5;
+	const bob = Math.sin(time * 4.2) * 0.7;
+
+	// Long trailing legs, ink outline under a pink line, with a knee and a webbed foot each
+	const legs: { points: [number, number][]; foot: number }[] = [
+		{
+			points: [
+				[-10, 6],
+				[-22, 11],
+				[-28, 8],
+				[-41, 6]
+			],
+			foot: -1
+		},
+		{
+			points: [
+				[-8, 8],
+				[-19, 15],
+				[-25, 13],
+				[-36, 14]
+			],
+			foot: 1
+		}
 	];
-	for (const [width, color] of [
-		[6, INK],
-		[2.5, PINK_DARK]
-	] as const) {
-		context.lineWidth = width;
-		context.strokeStyle = color;
-		for (const leg of legs) {
+	for (const leg of legs) {
+		for (const [width, color] of [
+			[5, INK],
+			[2.2, PINK_DARK]
+		] as const) {
+			context.lineWidth = width;
+			context.strokeStyle = color;
 			context.beginPath();
-			context.moveTo(leg[0][0], leg[0][1]);
-			for (const [px, py] of leg.slice(1)) context.lineTo(px, py);
+			context.moveTo(leg.points[0][0], leg.points[0][1]);
+			for (const [px, py] of leg.points.slice(1)) context.lineTo(px, py);
 			context.stroke();
 		}
+		const knee = leg.points[2];
+		context.beginPath();
+		context.arc(knee[0], knee[1], 2.2, 0, Math.PI * 2);
+		context.fillStyle = PINK_DARK;
+		context.fill();
+		context.lineWidth = 1.2;
+		context.strokeStyle = INK;
+		context.stroke();
+		const [tx, ty] = leg.points[leg.points.length - 1];
+		context.beginPath();
+		context.moveTo(tx, ty);
+		context.lineTo(tx - 5, ty + leg.foot * 1.5);
+		context.lineTo(tx - 1, ty + 3.5);
+		context.closePath();
+		outlined(context, PINK_DARK);
 	}
-	// Tail
+
+	context.save();
+	context.translate(0, bob);
+
+	// Tail: a fan of three feathers
+	for (let i = 0; i < 3; i++) {
+		context.beginPath();
+		context.moveTo(-12, -3 + i * 3);
+		context.lineTo(-30 - i * 2, -10 + i * 6);
+		context.lineTo(-20, 2 + i * 3);
+		context.closePath();
+		outlined(context, i === 1 ? PINK_DARK : PINK);
+	}
+
+	// Body, with a soft belly and a scalloped feather line
 	context.beginPath();
-	context.moveTo(-14, -3);
-	context.lineTo(-24, -8);
-	context.lineTo(-22, 4);
+	context.ellipse(0, 0, 18, 11.5, -0.08, 0, Math.PI * 2);
+	outlined(context, PINK);
+	context.save();
+	context.beginPath();
+	context.ellipse(0, 0, 18, 11.5, -0.08, 0, Math.PI * 2);
+	context.clip();
+	context.fillStyle = PINK_LIGHT;
+	context.beginPath();
+	context.ellipse(-2, 6, 12, 5, 0.1, 0, Math.PI * 2);
+	context.fill();
+	context.restore();
+	context.strokeStyle = PINK_DARK;
+	context.lineWidth = 1.3;
+	context.beginPath();
+	for (let i = 0; i < 3; i++) context.arc(-6 + i * 7, 7.5, 3.2, 0.2, Math.PI - 0.2);
+	context.stroke();
+
+	// Wing: raised when flapping, stretched back when gliding, tucked when falling or diving
+	context.beginPath();
+	if (frame === 'flap') {
+		const lift = 22 + flap * 10;
+		context.moveTo(-8, -5);
+		context.quadraticCurveTo(-18, -lift, 1, -13);
+		context.quadraticCurveTo(12, -9, 10, -2);
+		context.quadraticCurveTo(0, 3, -8, -5);
+	} else if (frame === 'glide') {
+		const sway = Math.sin(time * 5) * 1.2;
+		context.moveTo(-7, -4);
+		context.quadraticCurveTo(-20, -14 + sway, -31, -11 + sway);
+		context.lineTo(-25, -1 + sway);
+		context.quadraticCurveTo(-12, 3, 5, -1);
+		context.quadraticCurveTo(11, -3, 8, -6);
+	} else {
+		context.moveTo(-6, -2);
+		context.lineTo(-29, -5);
+		context.lineTo(-25, 5);
+		context.lineTo(-8, 6);
+	}
+	context.closePath();
+	outlined(context, PINK_WING);
+	context.strokeStyle = PINK_DARK;
+	context.lineWidth = 1.2;
+	context.beginPath();
+	if (frame === 'glide') {
+		context.moveTo(-24, -5);
+		context.lineTo(-13, -2);
+		context.moveTo(-21, 0);
+		context.lineTo(-10, 1);
+	} else if (frame === 'flap') {
+		context.moveTo(-6, -6);
+		context.quadraticCurveTo(-8, -13, -1, -11);
+	} else {
+		context.moveTo(-22, -1);
+		context.lineTo(-10, 2);
+	}
+	context.stroke();
+
+	// Neck: a thick S curve, ink under pink, with a lighter lit edge
+	const sway = Math.sin(time * 2.6) * 1.6;
+	context.strokeStyle = INK;
+	context.lineWidth = 10;
+	context.beginPath();
+	context.moveTo(9, -3);
+	context.bezierCurveTo(21, -3, 13, -17, 22 + sway * 0.2, -23);
+	context.stroke();
+	context.strokeStyle = PINK;
+	context.lineWidth = 5.5;
+	context.stroke();
+	context.strokeStyle = PINK_LIGHT;
+	context.lineWidth = 1.3;
+	context.beginPath();
+	context.moveTo(10, -6);
+	context.bezierCurveTo(19, -7, 13, -17, 21 + sway * 0.2, -22);
+	context.stroke();
+
+	// Head, cheek, crest
+	const hx = 24 + sway * 0.2;
+	const hy = -26;
+	context.beginPath();
+	context.arc(hx, hy, 7, 0, Math.PI * 2);
+	outlined(context, PINK);
+	context.beginPath();
+	context.arc(hx - 2, hy + 3, 2.4, 0, Math.PI * 2);
+	context.fillStyle = PINK_DARK;
+	context.fill();
+	context.beginPath();
+	context.moveTo(hx - 4, hy - 6);
+	context.quadraticCurveTo(hx - 11, hy - 13, hx - 3, hy - 12);
+	context.quadraticCurveTo(hx, hy - 9, hx + 2, hy - 6);
 	context.closePath();
 	outlined(context, PINK_DARK);
-	// Neck
-	for (const [width, color] of [
-		[9, INK],
-		[4.5, PINK]
-	] as const) {
-		context.lineWidth = width;
-		context.strokeStyle = color;
+
+	// Eye: a determined brow, a blink now and then, and crossed out when falling
+	context.strokeStyle = INK;
+	context.lineWidth = 1.4;
+	if (frame === 'fall') {
 		context.beginPath();
-		context.moveTo(10, -4);
-		context.quadraticCurveTo(22, -8, 22, -20);
+		context.moveTo(hx + 1, hy - 3);
+		context.lineTo(hx + 4.5, hy + 0.5);
+		context.moveTo(hx + 4.5, hy - 3);
+		context.lineTo(hx + 1, hy + 0.5);
 		context.stroke();
+	} else if (time % 4.6 > 4.45) {
+		context.beginPath();
+		context.moveTo(hx + 1, hy - 1);
+		context.lineTo(hx + 4, hy - 1);
+		context.stroke();
+	} else {
+		context.beginPath();
+		context.moveTo(hx + 1, hy - 5);
+		context.lineTo(hx + 5.5, hy - 4.2);
+		context.stroke();
+		context.beginPath();
+		context.arc(hx + 2.4, hy - 1.5, 2.6, 0, Math.PI * 2);
+		context.fillStyle = PAPER;
+		context.fill();
+		context.lineWidth = 1;
+		context.strokeStyle = INK;
+		context.stroke();
+		context.beginPath();
+		context.arc(hx + 3, hy - 1.5, 1.3, 0, Math.PI * 2);
+		context.fillStyle = INK;
+		context.fill();
+		context.beginPath();
+		context.arc(hx + 3.6, hy - 2.1, 0.5, 0, Math.PI * 2);
+		context.fillStyle = PAPER;
+		context.fill();
 	}
-	// Body
+
+	// The bent beak, pale with a black tip
 	context.beginPath();
-	context.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2);
-	outlined(context, PINK);
-	// Head and beak
-	context.beginPath();
-	context.arc(24, -22, 6.5, 0, Math.PI * 2);
-	outlined(context, PINK);
-	context.beginPath();
-	context.moveTo(29, -25);
-	context.lineTo(40, -19);
-	context.lineTo(30, -17);
+	context.moveTo(hx + 4, hy - 3);
+	context.quadraticCurveTo(hx + 13, hy - 2, hx + 14, hy + 3);
+	context.quadraticCurveTo(hx + 14, hy + 8, hx + 9, hy + 8);
+	context.quadraticCurveTo(hx + 6, hy + 8, hx + 5, hy + 3);
+	context.quadraticCurveTo(hx + 4, hy, hx + 2, hy + 1);
 	context.closePath();
-	outlined(context, PAPER);
+	outlined(context, BEAK);
 	context.beginPath();
-	context.moveTo(36, -21);
-	context.lineTo(40, -19);
-	context.lineTo(35, -18);
+	context.moveTo(hx + 14, hy + 3);
+	context.quadraticCurveTo(hx + 14, hy + 8, hx + 9, hy + 8);
+	context.lineTo(hx + 10, hy + 2);
 	context.closePath();
 	context.fillStyle = INK;
 	context.fill();
-	context.beginPath();
-	context.arc(25, -24, 1.8, 0, Math.PI * 2);
-	context.fill();
-	// Wing: raised when flapping, level when gliding, swept back when falling or diving
-	context.beginPath();
-	if (frame === 'flap') {
-		context.moveTo(-6, -5);
-		context.lineTo(-14, -28);
-		context.lineTo(8, -7);
-	} else if (frame === 'glide') {
-		context.moveTo(-8, -3);
-		context.lineTo(-22, -12);
-		context.lineTo(8, -4);
-	} else {
-		context.moveTo(-4, -2);
-		context.lineTo(-26, -2);
-		context.lineTo(8, 3);
+
+	// Speed lines trailing off a diving bird
+	if (frame === 'fall') {
+		context.globalAlpha = 0.6;
+		context.strokeStyle = PINK_DARK;
+		context.lineWidth = 1.4;
+		context.beginPath();
+		for (const [dy, length] of [
+			[-8, 8],
+			[0, 14],
+			[8, 10]
+		] as const) {
+			context.moveTo(-31, dy);
+			context.lineTo(-31 - length, dy - 2);
+		}
+		context.stroke();
+		context.globalAlpha = 1;
 	}
-	context.closePath();
-	outlined(context, PINK_DARK);
+
+	context.restore();
 	context.restore();
 }
 
@@ -1860,11 +2730,25 @@ function drawEffects(
 ) {
 	for (const puff of effects.puffs) {
 		const t = puff.age / puff.life;
-		context.globalAlpha = 0.85 * (1 - t);
-		context.fillStyle = SMOKE;
+		context.globalAlpha = (puff.tone === 'dust' ? 0.55 : 0.85) * (1 - t);
+		context.fillStyle =
+			puff.tone === 'dust' ? SAND_DARK : puff.tone === 'splash' ? '#dff0ff' : SMOKE;
 		context.beginPath();
 		context.arc(puff.x, puff.y, puff.radius + puff.growth * t, 0, Math.PI * 2);
 		context.fill();
+	}
+	context.globalAlpha = 1;
+
+	// Shockwave rings: a flat bright ring that widens and thins out
+	for (const ring of effects.rings) {
+		const t = ring.age / ring.life;
+		const eased = 1 - (1 - t) * (1 - t);
+		context.globalAlpha = (1 - t) * 0.9;
+		context.beginPath();
+		context.arc(ring.x, ring.y, ring.radius * eased, 0, Math.PI * 2);
+		context.lineWidth = 6 * (1 - t) + 1;
+		context.strokeStyle = ring.color;
+		context.stroke();
 	}
 	context.globalAlpha = 1;
 
@@ -1894,6 +2778,19 @@ function drawEffects(
 		context.restore();
 	}
 
+	// Debris sparks thrown out by an impact
+	for (const spark of effects.sparks) {
+		const t = spark.age / spark.life;
+		context.save();
+		context.translate(spark.x, spark.y);
+		context.rotate(spark.spin);
+		context.globalAlpha = 1 - t;
+		context.fillStyle = spark.color;
+		context.fillRect(-spark.size / 2, -spark.size / 4, spark.size, spark.size / 2);
+		context.restore();
+	}
+	context.globalAlpha = 1;
+
 	for (const feather of effects.feathers) {
 		context.save();
 		context.translate(feather.x, feather.y);
@@ -1909,17 +2806,23 @@ function drawEffects(
 		context.restore();
 	}
 
-	context.font = `700 20px ${DISPLAY_FONT}`;
 	context.textAlign = 'center';
 	context.textBaseline = 'middle';
 	for (const popup of effects.popups) {
+		// Score pops overshoot slightly as they appear, then fade as they rise
+		const grow = Math.min(1, 0.45 + popup.age * 6);
+		context.save();
+		context.translate(popup.x, popup.y);
+		context.scale(grow, grow);
 		context.globalAlpha = Math.min(1, 2.4 - popup.age * 2);
+		context.font = `700 ${popup.tone === 'slogan' ? 21 : 20}px ${DISPLAY_FONT}`;
 		context.lineWidth = 5;
 		context.strokeStyle = popup.tone === 'slogan' ? UKRAINE_BLUE : INK;
-		context.strokeText(popup.text, popup.x, popup.y);
+		context.strokeText(popup.text, 0, 0);
 		context.fillStyle =
 			popup.tone === 'slogan' ? UKRAINE_YELLOW : popup.text.startsWith('+') ? TIE_RED : YELLOW;
-		context.fillText(popup.text, popup.x, popup.y);
+		context.fillText(popup.text, 0, 0);
+		context.restore();
 	}
 	context.globalAlpha = 1;
 }
@@ -1958,6 +2861,20 @@ function drawDizzyStars(context: CanvasRenderingContext2D, x: number, y: number,
 		context.strokeStyle = INK;
 		context.stroke();
 	}
+}
+
+/** A soft darkening at the edges of the screen, stronger at night, for a bit of depth */
+function drawVignette(context: CanvasRenderingContext2D, view: View, palette: SkyPalette) {
+	const width = view.right - view.left;
+	const height = view.bottom - view.top;
+	const cx = view.left + width / 2;
+	const cy = view.top + height * 0.46;
+	const radius = Math.hypot(width, height) * 0.62;
+	const gradient = context.createRadialGradient(cx, cy, radius * 0.35, cx, cy, radius);
+	gradient.addColorStop(0, 'rgba(17,17,17,0)');
+	gradient.addColorStop(1, `rgba(17,17,17,${0.1 + palette.night * 0.14})`);
+	context.fillStyle = gradient;
+	context.fillRect(view.left, view.top, width, height);
 }
 
 /**
@@ -2007,10 +2924,40 @@ export function drawScene(
 	context.save();
 	context.translate(-cameraX, 0);
 	const pose = flamingoPose(state);
-	drawFlamingo(context, state.x, state.y, pose.angle, pose.frame, assets);
-	if (state.landedSeconds !== null) drawDizzyStars(context, state.x, state.y, state.time);
+	// A small shadow on the ground, shrinking as the bird climbs
+	const altitude = Math.max(0, GROUND_Y - state.y);
+	const closeness = Math.max(0.25, 1 - altitude / 620);
+	context.save();
+	context.globalAlpha = 0.16 * closeness;
+	context.fillStyle = INK;
+	context.beginPath();
+	context.ellipse(
+		state.x + 8,
+		GROUND_Y - 2,
+		20 * closeness + 6,
+		3.5 * closeness + 1,
+		0,
+		0,
+		Math.PI * 2
+	);
+	context.fill();
+	context.restore();
+	drawFlamingo(context, state.x, state.y, pose.angle, pose.frame, assets, state.time);
+	if (state.landedSeconds !== null)
+		drawDizzyStars(context, state.x, state.y, effects.reducedMotion ? 0 : state.time);
 	drawEffects(context, effects, assets);
 	context.restore();
+
+	// A brief tint on big impacts, in screen space
+	if (effects.flash > 0) {
+		context.save();
+		context.globalAlpha = Math.min(0.4, effects.flash);
+		context.fillStyle =
+			effects.flashTone === 'red' ? TIE_RED : effects.flashTone === 'blue' ? UKRAINE_BLUE : YELLOW;
+		context.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
+		context.restore();
+	}
+	drawVignette(context, view, palette);
 
 	context.restore();
 }
@@ -2046,6 +2993,29 @@ export function drawShareScene(
 	context.save();
 	context.translate(tank.x, GROUND_Y - 70);
 	drawStarburst(context, 110);
+	context.restore();
+	// A shockwave ring and a few sparks, frozen at their brightest
+	context.save();
+	context.globalAlpha = 0.85;
+	context.strokeStyle = YELLOW;
+	context.lineWidth = 5;
+	context.beginPath();
+	context.arc(tank.x, GROUND_Y - 64, 66, 0, Math.PI * 2);
+	context.stroke();
+	context.strokeStyle = PAPER;
+	context.lineWidth = 2.5;
+	context.beginPath();
+	context.arc(tank.x, GROUND_Y - 64, 48, 0, Math.PI * 2);
+	context.stroke();
+	for (const [dx, dy, color] of [
+		[-54, -104, UKRAINE_BLUE],
+		[62, -130, UKRAINE_YELLOW],
+		[38, -60, PAPER],
+		[-72, -46, YELLOW]
+	] as const) {
+		context.fillStyle = color;
+		context.fillRect(tank.x + dx, GROUND_Y + dy, 6, 3);
+	}
 	context.restore();
 	drawGround(context, 0);
 	context.save();

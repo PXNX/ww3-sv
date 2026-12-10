@@ -23,6 +23,7 @@
 	} from '#lib/game/flamingo/render.js';
 	import { explosionFrames, loadImage } from '#lib/theme/sprites.js';
 	import type { FlamingoGame } from '#lib/stores/flamingoGame.svelte.js';
+	import IconChevronUp from '~icons/lucide/chevron-up';
 	import PauseOverlay from './PauseOverlay.svelte';
 
 	let { game, showTutorial = false }: { game: FlamingoGame; showTutorial?: boolean } = $props();
@@ -45,6 +46,16 @@
 		warehouse: m.flamingo_approach_warehouse,
 		datacenter: m.flamingo_approach_datacenter
 	};
+
+	// One pip per column of the current segment, filled once it is behind the bird. Purely
+	// decorative: the text pill beside it carries the real count. It re-reads the simulation
+	// whenever the reactive gaps-left count changes.
+	const gapPips = $derived.by(() => {
+		const left = game.gapsLeft;
+		const segment = game.sim.segments[game.sim.segments.length - 1];
+		const passed = segment.columns.length - left;
+		return segment.columns.map((_, index) => index < passed);
+	});
 
 	const labels: RenderLabels = {
 		refineryNames: [
@@ -209,9 +220,21 @@
 					{approachText[game.site]()}
 				</p>
 			{:else}
-				<p dir="auto" class="rounded-md border-2 border-ink bg-paper px-2 py-0.5 text-sm font-bold">
-					{m.flamingo_gaps_left({ count: game.gapsLeft })}
-				</p>
+				<div class="flex flex-col items-center gap-1">
+					<p
+						dir="auto"
+						class="rounded-md border-2 border-ink bg-paper px-2 py-0.5 text-sm font-bold"
+					>
+						{m.flamingo_gaps_left({ count: game.gapsLeft })}
+					</p>
+					<div class="flex items-center gap-1" aria-hidden="true">
+						{#each gapPips as passed, index (index)}
+							<span
+								class="h-1.5 w-3 rounded-full border border-ink {passed ? 'bg-ink' : 'bg-paper/80'}"
+							></span>
+						{/each}
+					</div>
+				</div>
 			{/if}
 		</div>
 	{/if}
@@ -220,6 +243,10 @@
 		<div
 			class="pointer-events-none absolute inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] flex flex-col items-center gap-2 text-center"
 		>
+			<IconChevronUp
+				class="size-7 animate-bounce text-ink drop-shadow-[0_2px_0_rgba(255,255,255,0.5)] motion-reduce:animate-none"
+				aria-hidden="true"
+			/>
 			<p
 				dir="auto"
 				class="pop-in sticker px-4 py-1 font-display text-2xl font-bold"

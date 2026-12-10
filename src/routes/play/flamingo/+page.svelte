@@ -27,6 +27,19 @@
 		overshoot: m.flamingo_crash_overshoot
 	};
 
+	/** The little diamond beside the crash line takes the color of what got the bird */
+	const CRASH_TONE: Record<CrashCause, string> = {
+		net: 'bg-sky',
+		balloon: 'bg-sky',
+		radar: 'bg-khaki',
+		pantsir: 'bg-khaki',
+		ground: 'bg-sand',
+		flare: 'bg-explosion-yellow',
+		mast: 'bg-explosion-yellow',
+		missed: 'bg-mustard',
+		overshoot: 'bg-mustard'
+	};
+
 	onMount(() => {
 		game.loadBests();
 		showTutorial = firstPlay('flamingo');
@@ -76,7 +89,13 @@
 	onRevive={() => game.revive()}
 >
 	{#if game.crash}
-		<p class="mb-2 italic">{CRASH_LINES[game.crash]()}</p>
+		<p class="pop-in mb-2 flex items-center justify-center gap-2 italic">
+			<span
+				class="inline-block size-2.5 rotate-45 border-2 border-ink {CRASH_TONE[game.crash]}"
+				aria-hidden="true"
+			></span>
+			<span dir="auto">{CRASH_LINES[game.crash]()}</span>
+		</p>
 	{/if}
 	<dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-start text-sm">
 		<dt class="font-bold">{m.flamingo_stat_gaps()}</dt>
