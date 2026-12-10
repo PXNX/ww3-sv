@@ -1,14 +1,27 @@
 <!--
-	Falklands sea: the animated chart. Two ships ride sprung waves towards the islands (momentum,
-	overshoot, buoyancy, pitch), the zones ahead hold mines, submarines, air raids and pickups, and
-	every hit, pickup and streak throws particles, a shake and a readable popup. Layers scroll with
-	parallax and the weather fades in and out. prefers-reduced-motion switches off the shake,
-	flashes and overshoot and keeps the picture readable.
+	Falklands sea: the campaign chart. A South Atlantic chart with depth tones, a graticule and a
+	compass rose; the islands at the far end and the home port at the near one; the route with its
+	waypoints and leg pennants; the task force and the other fleet as ringed ship tokens riding
+	springs along the route; drifting weather fronts and wind arrows over the water; the zones ahead
+	holding mines, submarines, air raids and pickups; and every hit, pickup and streak throwing
+	particles, a shake and a readable popup. The weather fades in and out and
+	prefers-reduced-motion switches off the shake, flashes, drift and overshoot while keeping the
+	picture readable.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { DISTANCE } from '#lib/game/falklands/config.js';
-	import { drawIslands, drawShip, drawUnknown, drawZoneItem } from '#lib/game/falklands/draw.js';
+	import {
+		drawCompass,
+		drawFront,
+		drawGraticule,
+		drawIslands,
+		drawPort,
+		drawToken,
+		drawUnknown,
+		drawWindArrow,
+		drawZoneItem
+	} from '#lib/game/falklands/draw.js';
 	import {
 		approach,
 		criticalDamping,
@@ -17,6 +30,7 @@
 		Popups,
 		springStep
 	} from '#lib/game/falklands/fx.js';
+	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import type { FalklandsEvent } from '#lib/game/falklands/state.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { FalklandsGame } from '#lib/stores/falklandsGame.svelte.js';
@@ -52,7 +66,7 @@
 	let w = 0;
 	let h = 0;
 	let dpr = 1;
-	let reduced = false;
+	let reduced = prefersReducedMotion();
 	let raf = 0;
 	let last = 0;
 	let time = 0;
@@ -76,13 +90,41 @@
 	const popups = new Popups();
 	let later: Array<{ at: number; run: () => void }> = [];
 
-	const lane = (kind: 'player' | 'enemy') => (kind === 'player' ? h * 0.64 : h * 0.86);
-	const horizon = () => h * 0.3;
-	const zoneX = (zone: number) => 26 + (zone / DISTANCE) * (w - 26 - 52);
-	const unit = () => Math.min(1.4, Math.max(0.75, w / 400));
-	const waveAmp = () => (reduced ? 0.8 : 2 + 3 * stormAmt);
-	const waveAt = (x: number) =>
-		waveAmp() * (Math.sin(x / 45 + time * 1.6) + 0.5 * Math.sin(x / 23 - time * 1.1));
+	// ----- Chart geometry -----
+
+	const routeT = (zone: number) => Math.max(0, Math.min(1, zone / DISTANCE));
+	const port = () => ({ x: Math.max(24, w * 0.05), y: h * 0.76 });
+	const island = () => ({ x: w - Math.max(48, w * 0.09), y: h * 0.38 });
+
+	/** A point on the swept route, from the home port up and across to the islands */
+	function routePoint(zone: number) {
+		const t = routeT(zone);
+		const quay = port();
+		const a = { x: quay.x + 10, y: quay.y - 2 };
+		const isle = island();
+		// Stop just off the western shore, so the token does not sail over the land
+		const b = { x: isle.x - 34 * unit() - 10, y: isle.y + 3 };
+		return {
+			x: a.x + (b.x - a.x) * t,
+			y: a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * h * 0.1
+		};
+	}
+
+	/** Heading of the route at a zone, for the tokens and the arrowheads */
+	function routeAngle(zone: number) {
+		const p = routePoint(Math.max(0, zone - 0.25));
+		const q = routePoint(Math.min(DISTANCE, zone + 0.25));
+		return Math.atan2(q.y - p.y, q.x - p.x);
+	}
+
+	const zoneX = (zone: number) => routePoint(zone).x;
+	const tokenY = (kind: 'player' | 'enemy', zone: number) =>
+		routePoint(zone).y + (kind === 'player' ? 12 : -15);
+	const lane = (kind: 'player' | 'enemy') =>
+		tokenY(kind, kind === 'player' ? game.playerAt : game.enemyAt);
+	const horizon = () => island().y;
+	const unit = () => Math.min(1.25, Math.max(0.8, w / 460));
+	const waveAt = (x: number) => (reduced ? 0.6 : 1.4) * Math.sin(x / 26 + time * 1.8);
 
 	function place() {
 		if (w === 0) return;
@@ -90,9 +132,18 @@
 			[player, 'player', game.playerAt],
 			[enemy, 'enemy', game.enemyAt]
 		] as const) {
-			ship.x = zoneX(zone);
-			ship.y = lane(kind);
-			Object.assign(ship, { vx: 0, vy: 0, a: 0, va: 0, flash: 0, sink: 0, sinkV: 0 });
+			const point = routePoint(zone);
+			ship.x = point.x;
+			ship.y = point.y + (kind === 'player' ? 12 : -15);
+			Object.assign(ship, {
+				vx: 0,
+				vy: 0,
+				a: routeAngle(zone),
+				va: 0,
+				flash: 0,
+				sink: 0,
+				sinkV: 0
+			});
 		}
 		sparks.list = [];
 		popups.list = [];
@@ -102,7 +153,7 @@
 		placed = true;
 	}
 
-	// A new run puts both ships back on the start line
+	// A new run puts both fleets back on the start line
 	let seenStatus = '';
 	$effect(() => {
 		const status = game.status;
@@ -154,13 +205,13 @@
 	function stepShip(ship: Ship, kind: 'player' | 'enemy', target: number, dt: number) {
 		const k = kind === 'player' ? 40 : 22;
 		const c = reduced ? criticalDamping(k) : kind === 'player' ? 9 : 8;
-		[ship.x, ship.vx] = springStep(ship.x, ship.vx, target, k, c, dt);
-		// Buoyancy: the hull rides the wave and a hit or sinking pushes it under
-		const ty = lane(kind) + waveAt(ship.x) + ship.sink;
+		const point = routePoint(target);
+		const tx = point.x;
+		// Buoyancy: the token bobs on the chart and a hit or sinking pushes it off
+		const ty = point.y + (kind === 'player' ? 12 : -15) + waveAt(point.x) + ship.sink;
+		[ship.x, ship.vx] = springStep(ship.x, ship.vx, tx, k, c, dt);
 		[ship.y, ship.vy] = springStep(ship.y, ship.vy, ty, 90, reduced ? criticalDamping(90) : 9, dt);
-		const slope = (waveAt(ship.x + 4) - waveAt(ship.x - 4)) / 8;
-		const ta =
-			Math.atan(slope) * 0.9 - (reduced ? 0 : ship.vx * 0.0007) + (ship.sink > 20 ? 0.5 : 0);
+		const ta = routeAngle(target) + (reduced ? 0 : ship.vx * 0.0004) + (ship.sink > 20 ? 0.35 : 0);
 		[ship.a, ship.va] = springStep(ship.a, ship.va, ta, 60, reduced ? criticalDamping(60) : 7, dt);
 		ship.flash = Math.max(0, ship.flash - dt * 2.5);
 		const sinking = kind === 'player' && game.outcome === 'sunk';
@@ -171,23 +222,26 @@
 		time += dt;
 		fogAmt = approach(fogAmt, game.weather === 'fog' ? 1 : 0, 2, dt);
 		stormAmt = approach(stormAmt, game.weather === 'storm' ? 1 : 0, 2, dt);
-		stepShip(player, 'player', zoneX(game.playerAt), dt);
-		stepShip(enemy, 'enemy', zoneX(game.enemyAt), dt);
-		scroll += (reduced ? 0 : 5 + Math.abs(player.vx) * 0.6) * dt;
+		stepShip(player, 'player', game.playerAt, dt);
+		stepShip(enemy, 'enemy', game.enemyAt, dt);
+		scroll += (reduced ? 0 : 4 + Math.abs(player.vx) * 0.3) * dt;
 
 		// Timed effects, such as a blast that waits until the ship reaches its zone
 		const due = later.filter((entry) => (entry.at -= dt) <= 0);
 		later = later.filter((entry) => entry.at > 0);
 		for (const entry of due) entry.run();
 
-		// Wake behind a moving ship, smoke from a hurt one
+		// Wake behind a moving token, smoke from a hurt one
 		wakeIn -= dt;
 		if (wakeIn <= 0) {
-			wakeIn = 0.04;
-			for (const ship of [player, enemy]) {
+			wakeIn = 0.05;
+			for (const [ship, kind] of [
+				[player, 'player'],
+				[enemy, 'enemy']
+			] as const) {
 				if (Math.abs(ship.vx) > 25 && !reduced) {
 					sparks.spawn({
-						x: ship.x - 15 * unit(),
+						x: ship.x - 14 * unit(),
 						y: ship.y + 5 * unit(),
 						vx: -Math.abs(ship.vx) * 0.15 - 6,
 						vy: -4,
@@ -195,7 +249,7 @@
 						size: 2.4 * unit(),
 						grow: -2,
 						drag: 1.5,
-						color: '#f4f1de',
+						color: kind === 'player' ? '#f4f1de' : '#f0d7cd',
 						kind: 'foam'
 					});
 				}
@@ -206,7 +260,7 @@
 			smokeIn = 0.09 + game.hull / 400;
 			sparks.spawn({
 				x: player.x - 2 * unit(),
-				y: player.y - 16 * unit(),
+				y: player.y - 12 * unit(),
 				vx: -8,
 				vy: -22,
 				life: 1.2,
@@ -261,22 +315,30 @@
 		if (shake > 0.3 && !reduced) {
 			ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
 		}
-		drawSky(ctx);
-		const u = unit();
+		drawChart(ctx);
+		drawWeatherFronts(ctx);
+		const isle = island();
 		drawIslands(
 			ctx,
-			zoneX(DISTANCE) + 6,
-			horizon() + 10,
-			u,
+			isle.x,
+			isle.y,
+			unit(),
 			flag === 'player' ? '#2f5d8a' : flag === 'enemy' ? '#a34a3a' : null
 		);
-		drawSea(ctx);
-		drawLaneMarks(ctx, 'player');
-		drawLaneMarks(ctx, 'enemy');
+		const quay = port();
+		drawPort(ctx, quay.x, quay.y, unit());
+		drawRoute(ctx);
 		drawZoneItems(ctx);
 		for (const ship of [enemy, player]) {
-			const color = ship === player ? '#2f5d8a' : '#a34a3a';
-			drawShip(ctx, ship.x, ship.y, ship.a, u, color, ship.flash);
+			drawToken(
+				ctx,
+				ship.x,
+				ship.y,
+				ship.a,
+				unit() * 0.95,
+				ship === player ? '#2f5d8a' : '#a34a3a',
+				ship.flash
+			);
 		}
 		sparks.draw(ctx);
 		rain.draw(ctx);
@@ -294,104 +356,195 @@
 		}
 	}
 
-	function drawSky(ctx: CanvasRenderingContext2D) {
-		const top = mix([191, 227, 242], [88, 98, 108], stormAmt, [196, 202, 205], fogAmt);
-		const bottom = mix([232, 244, 248], [138, 147, 154], stormAmt, [214, 218, 220], fogAmt);
-		const gradient = ctx.createLinearGradient(0, 0, 0, horizon() + 12);
-		gradient.addColorStop(0, top);
-		gradient.addColorStop(1, bottom);
-		ctx.fillStyle = gradient;
-		ctx.fillRect(0, 0, w, horizon() + 12);
-		const clear = 1 - Math.max(fogAmt, stormAmt);
-		if (clear > 0.05) {
-			ctx.globalAlpha = clear;
-			ctx.fillStyle = '#ffe9a3';
+	function drawChart(ctx: CanvasRenderingContext2D) {
+		const sea = ctx.createLinearGradient(0, 0, 0, h);
+		sea.addColorStop(0, '#b9d8e4');
+		sea.addColorStop(0.45, '#8db6cb');
+		sea.addColorStop(1, '#5d8ba3');
+		ctx.fillStyle = sea;
+		ctx.fillRect(0, 0, w, h);
+		// Deeper water toward the open sea, a paler shelf around the islands
+		ctx.fillStyle = 'rgba(49,95,122,0.16)';
+		ctx.beginPath();
+		ctx.ellipse(w * 0.32, h * 0.82, w * 0.55, h * 0.42, 0, 0, Math.PI * 2);
+		ctx.fill();
+		const isle = island();
+		const shelf = ctx.createRadialGradient(isle.x, isle.y, 8, isle.x, isle.y, w * 0.42);
+		shelf.addColorStop(0, 'rgba(207,231,226,0.5)');
+		shelf.addColorStop(1, 'rgba(207,231,226,0)');
+		ctx.fillStyle = shelf;
+		ctx.fillRect(0, 0, w, h);
+		// Long current lines drifting across the chart
+		ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+		ctx.lineWidth = 1.1;
+		for (let i = 0; i < 4; i++) {
+			const y = h * (0.3 + i * 0.16);
 			ctx.beginPath();
-			ctx.arc(w * 0.18, horizon() * 0.5, 11 * unit(), 0, Math.PI * 2);
-			ctx.fill();
+			for (let x = -20; x <= w + 20; x += 10) {
+				const yy = y + Math.sin((x + time * (8 + i * 3) + scroll * 0.4) / (40 + i * 12)) * 4;
+				if (x === -20) ctx.moveTo(x, yy);
+				else ctx.lineTo(x, yy);
+			}
+			ctx.stroke();
+		}
+		drawGraticule(ctx, w, h, Math.max(28, w / 16), 0.07);
+		drawCompass(ctx, w - 22, 20, 12);
+		// A little scale bar in the bottom corner
+		ctx.save();
+		ctx.translate(w - 66, h - 13);
+		ctx.strokeStyle = 'rgba(17,17,17,0.55)';
+		ctx.fillStyle = 'rgba(17,17,17,0.55)';
+		ctx.lineWidth = 1.2;
+		ctx.beginPath();
+		ctx.moveTo(0, 0);
+		ctx.lineTo(48, 0);
+		ctx.stroke();
+		for (let i = 0; i <= 4; i++) {
+			ctx.beginPath();
+			ctx.moveTo(i * 12, -3);
+			ctx.lineTo(i * 12, 3);
+			ctx.stroke();
+		}
+		ctx.fillRect(0, -2, 12, 2);
+		ctx.fillRect(24, -2, 12, 2);
+		ctx.restore();
+	}
+
+	function drawWeatherFronts(ctx: CanvasRenderingContext2D) {
+		const drift = ((time * (reduced ? 0 : 7) + scroll * 0.3) % (w + 240)) - 120;
+		const clear = 1 - Math.max(fogAmt, stormAmt);
+		// A warm front high over the chart and a cold front behind it
+		drawFront(
+			ctx,
+			drift,
+			h * 0.16,
+			w * 0.45,
+			'warm',
+			`rgba(163,74,58,${0.18 + 0.28 * clear + 0.12 * fogAmt})`,
+			time * 12
+		);
+		drawFront(
+			ctx,
+			w - drift - w * 0.3,
+			h * 0.24,
+			w * 0.5,
+			'cold',
+			`rgba(47,93,138,${0.2 + 0.35 * stormAmt + 0.18 * clear})`,
+			-time * 14
+		);
+		// Wind arrows, longer and steadier in a storm
+		const angle = game.weather === 'storm' ? -1.15 : game.weather === 'fog' ? 2.7 : 0.35;
+		const strength = game.weather === 'storm' ? 1 : game.weather === 'fog' ? 0.35 : 0.55;
+		for (let i = 0; i < 3; i++) {
+			const span = w + 80;
+			const x = ((((i * 0.37 * w + time * (12 + i * 4)) % span) + span) % span) - 40;
+			const y = h * (0.11 + i * 0.06);
+			ctx.globalAlpha = 0.3 + 0.25 * strength;
+			drawWindArrow(
+				ctx,
+				x,
+				y,
+				angle + Math.sin(time + i) * 0.15,
+				strength,
+				'#111111',
+				time + i * 2
+			);
 			ctx.globalAlpha = 1;
 		}
-		// Far clouds drift slowly and shift a little with the ship
-		ctx.fillStyle = `rgba(255,255,255,${0.75 - stormAmt * 0.35})`;
-		for (let i = 0; i < 5; i++) {
-			const span = w + 140;
-			const cx = (((((i * span) / 5 + time * 5 + scroll * 0.06) % span) + span) % span) - 70;
-			const cy = horizon() * (0.25 + ((i * 37) % 50) / 100);
-			ctx.beginPath();
-			ctx.ellipse(cx, cy, 26 * unit(), 7 * unit(), 0, 0, Math.PI * 2);
-			ctx.ellipse(cx + 14, cy - 4, 16 * unit(), 6 * unit(), 0, 0, Math.PI * 2);
-			ctx.fill();
+	}
+
+	function drawRoute(ctx: CanvasRenderingContext2D) {
+		ctx.save();
+		ctx.lineCap = 'round';
+		// The whole route as a dotted sailing line
+		ctx.beginPath();
+		for (let zone = 0; zone <= DISTANCE; zone += 0.25) {
+			const point = routePoint(zone);
+			if (zone === 0) ctx.moveTo(point.x, point.y);
+			else ctx.lineTo(point.x, point.y);
 		}
-	}
-
-	function mix(
-		base: number[],
-		storm: number[],
-		stormK: number,
-		fog: number[],
-		fogK: number
-	): string {
-		const rgb = base.map((channel, i) => {
-			let value = channel + (storm[i] - channel) * stormK;
-			value += (fog[i] - value) * fogK;
-			return Math.round(value);
-		});
-		return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-	}
-
-	const SEA = ['#a9cfe0', '#8fb4c9', '#7aa2b9', '#6590a8'];
-
-	function drawSea(ctx: CanvasRenderingContext2D) {
-		const top = horizon() + 10;
-		for (let layer = 0; layer < 4; layer++) {
-			const y0 = top + ((h - top) * (0.02 + layer * 0.24)) / 1;
-			const amp = (reduced ? 1 : 1.5 + layer * 0.9) * (1 + stormAmt * 0.8);
-			const length = 38 + layer * 22;
-			const parallax = 0.25 + layer * 0.3;
+		ctx.strokeStyle = 'rgba(17,17,17,0.26)';
+		ctx.lineWidth = 2;
+		ctx.setLineDash([3, 5]);
+		ctx.stroke();
+		ctx.setLineDash([]);
+		// The stretch already covered, in the task force's blue
+		if (game.playerAt > 0) {
 			ctx.beginPath();
-			ctx.moveTo(0, h);
-			for (let x = 0; x <= w + 8; x += 8) {
-				const phase = (x + scroll * parallax * 20) / length + time * (0.6 + layer * 0.25);
-				ctx.lineTo(x, y0 + amp * Math.sin(phase) + amp * 0.4 * Math.sin(phase * 2.3));
+			for (let zone = 0; zone <= game.playerAt; zone += 0.25) {
+				const point = routePoint(zone);
+				if (zone === 0) ctx.moveTo(point.x, point.y);
+				else ctx.lineTo(point.x, point.y);
 			}
-			ctx.lineTo(w, h);
-			ctx.closePath();
-			ctx.fillStyle = SEA[layer];
-			ctx.fill();
-			// A foam highlight along the crest of the nearer layers
-			if (layer > 0) {
-				ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-				ctx.lineWidth = 1;
-				ctx.stroke();
-			}
+			const end = routePoint(game.playerAt);
+			ctx.lineTo(end.x, end.y);
+			ctx.strokeStyle = '#2f5d8a';
+			ctx.lineWidth = 2.4;
+			ctx.stroke();
 		}
-	}
-
-	function drawLaneMarks(ctx: CanvasRenderingContext2D, kind: 'player' | 'enemy') {
-		const y = lane(kind);
-		const at = kind === 'player' ? game.playerAt : game.enemyAt;
-		const color = kind === 'player' ? '#2f5d8a' : '#a34a3a';
+		// Waypoints
 		for (let zone = 0; zone <= DISTANCE; zone++) {
-			const x = zoneX(zone);
+			const point = routePoint(zone);
 			ctx.beginPath();
-			ctx.arc(x, y + 9 * unit() + waveAt(x) * 0.5, zone <= at ? 2 : 1.4, 0, Math.PI * 2);
-			ctx.fillStyle = zone <= at ? color : 'rgba(244,241,222,0.8)';
+			ctx.arc(point.x, point.y, zone === DISTANCE ? 4 : 2.6, 0, Math.PI * 2);
+			ctx.fillStyle = zone <= game.playerAt ? '#2f5d8a' : 'rgba(244,241,222,0.9)';
+			ctx.strokeStyle = 'rgba(17,17,17,0.55)';
+			ctx.lineWidth = 1;
 			ctx.fill();
+			ctx.stroke();
 		}
+		// Leg boundaries with a small pennant
+		for (const zone of [4, 8]) {
+			const point = routePoint(zone);
+			ctx.strokeStyle = 'rgba(17,17,17,0.35)';
+			ctx.setLineDash([2, 3]);
+			ctx.beginPath();
+			ctx.moveTo(point.x, point.y - 10);
+			ctx.lineTo(point.x, point.y + 10);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.beginPath();
+			ctx.moveTo(point.x, point.y - 17);
+			ctx.lineTo(point.x + 8, point.y - 14);
+			ctx.lineTo(point.x, point.y - 11);
+			ctx.closePath();
+			ctx.fillStyle = '#e5484d';
+			ctx.fill();
+			ctx.strokeStyle = '#111111';
+			ctx.lineWidth = 1;
+			ctx.stroke();
+		}
+		// Arrowheads pointing the way
+		for (const zone of [3, 6, 9]) {
+			const point = routePoint(zone);
+			ctx.save();
+			ctx.translate(point.x, point.y);
+			ctx.rotate(routeAngle(zone));
+			ctx.beginPath();
+			ctx.moveTo(4, 0);
+			ctx.lineTo(-3, -3.2);
+			ctx.lineTo(-3, 3.2);
+			ctx.closePath();
+			ctx.fillStyle = 'rgba(17,17,17,0.3)';
+			ctx.fill();
+			ctx.restore();
+		}
+		ctx.restore();
 	}
 
 	function drawZoneItems(ctx: CanvasRenderingContext2D) {
 		const u = unit();
-		const y = lane('player');
 		for (let zone = 1; zone < DISTANCE; zone++) {
 			const kind = game.zones[zone];
 			if (!kind || zone <= game.playerAt) continue;
-			const x = zoneX(zone);
-			const bob = waveAt(x);
+			const point = routePoint(zone);
+			// Alternate above and below the route so the tokens stay readable
+			const side = zone % 2 === 0 ? -1 : 1;
+			const y = point.y + side * 26 + waveAt(point.x) * 0.5;
 			if (game.weather === 'fog' && zone - game.playerAt > 2) {
-				drawUnknown(ctx, x, y + bob - 8 * u, u);
+				drawUnknown(ctx, point.x, y - 6, u);
 			} else {
-				drawZoneItem(ctx, kind, x, y + bob, u, time + zone);
+				drawZoneItem(ctx, kind, point.x, y, u * 0.9, time + zone);
 			}
 		}
 	}
@@ -403,7 +556,7 @@
 			for (let i = 0; i < 4; i++) {
 				const span = w + 240;
 				const cx = (((((i * span) / 4 + time * 9 + scroll * 0.4) % span) + span) % span) - 120;
-				const cy = horizon() + 6 + i * (h * 0.17);
+				const cy = h * (0.12 + i * 0.22);
 				const gradient = ctx.createRadialGradient(cx, cy, 4, cx, cy, 120);
 				gradient.addColorStop(0, `rgba(236,239,240,${fogAmt * 0.55})`);
 				gradient.addColorStop(1, 'rgba(236,239,240,0)');
@@ -498,7 +651,7 @@
 					break;
 				case 'hit': {
 					const x = zoneX(event.zone);
-					const y = lane('player');
+					const y = tokenY('player', event.zone);
 					later.push({
 						at: delayTo(event.zone),
 						run: () => {
@@ -549,13 +702,14 @@
 				}
 				case 'chaff': {
 					const x = zoneX(event.zone);
+					const y = tokenY('player', event.zone);
 					later.push({
 						at: delayTo(event.zone),
 						run: () => {
 							for (let i = 0; i < 16; i++) {
 								sparks.spawn({
 									x,
-									y: lane('player') - 20 * u,
+									y: y - 20 * u,
 									vx: (Math.random() - 0.5) * 120,
 									vy: (Math.random() - 0.6) * 60,
 									life: 1,
@@ -565,29 +719,30 @@
 									color: '#ffffff'
 								});
 							}
-							popups.add(x, lane('player') - 34 * u, m.falklands_pop_chaff(), '#e8f4f8', 15);
+							popups.add(x, y - 34 * u, m.falklands_pop_chaff(), '#e8f4f8', 15);
 						}
 					});
 					break;
 				}
 				case 'swept': {
 					const x = zoneX(event.zone);
+					const y = tokenY('player', event.zone);
 					later.push({
 						at: delayTo(event.zone),
 						run: () => {
-							ring(x, lane('player') + 6, '#e8f4f8');
-							splash(x, lane('player'), 5);
-							popups.add(x, lane('player') - 28 * u, m.falklands_pop_swept(), '#9fe3f2', 13);
+							ring(x, y + 6, '#e8f4f8');
+							splash(x, y, 5);
+							popups.add(x, y - 28 * u, m.falklands_pop_swept(), '#9fe3f2', 13);
 						}
 					});
 					break;
 				}
 				case 'pickup': {
 					const x = zoneX(event.zone);
+					const y = tokenY('player', event.zone);
 					later.push({
 						at: delayTo(event.zone),
 						run: () => {
-							const y = lane('player');
 							burst(x, y - 8, 14, ['#ffe27a', '#ffffff', '#8fd19e'], 90);
 							ring(x, y + 4, '#ffe27a');
 							const text =
@@ -686,6 +841,6 @@
 
 <canvas
 	bind:this={canvas}
-	class="block h-56 w-full touch-none rounded-md border-3 border-ink sm:h-64"
+	class="block h-52 w-full touch-none rounded-md border-3 border-ink sm:h-64"
 	aria-hidden="true"
 ></canvas>
