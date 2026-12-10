@@ -14,6 +14,16 @@
 	import { createRandom, randomSeed } from '#lib/game/random.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';
+	import IconLandmark from '~icons/lucide/landmark';
+	import IconGavel from '~icons/lucide/gavel';
+	import IconMic from '~icons/lucide/mic';
+	import IconBan from '~icons/lucide/ban';
+	import IconKey from '~icons/lucide/key-round';
+	import IconMicroscope from '~icons/lucide/microscope';
+	import IconPause from '~icons/lucide/pause';
+	import IconHourglass from '~icons/lucide/hourglass';
+	import IconFolderOpen from '~icons/lucide/folder-open';
+	import IconStar from '~icons/lucide/star';
 
 	const KEY = ['modelhearing', 'score'] as const;
 	const modeName = m.mode_modelhearing_name();
@@ -37,6 +47,12 @@
 		access: m.hearing_action_access,
 		investigate: m.hearing_action_investigate,
 		hold: m.hearing_action_hold
+	};
+	const ACTION_LOOK = {
+		ban: { icon: IconBan, tint: '#e5484d' },
+		access: { icon: IconKey, tint: '#4fa8d8' },
+		investigate: { icon: IconMicroscope, tint: '#8a5a9e' },
+		hold: { icon: IconPause, tint: '#aeb4be' }
 	};
 
 	function choose(action: keyof typeof actionText) {
@@ -63,79 +79,188 @@
 			{m.hearing_goal({ low: BAND_LOW, high: BAND_HIGH })}
 		</p>
 
+		<!-- The hearing room: the committee, the witness stand and the bench -->
 		<div
-			class="flex flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-3 shadow-[3px_3px_0_var(--color-ink)]"
+			class="relative overflow-hidden rounded-[16px_9px_18px_8px] border-3 border-ink bg-[linear-gradient(180deg,#243447,#17202e)] px-3 pt-3 text-paper shadow-[4px_4px_0_var(--color-ink)]"
 		>
+			<IconLandmark
+				class="pointer-events-none absolute -top-3 right-1 size-24 opacity-10"
+				aria-hidden="true"
+			/>
+			<div class="relative flex items-end justify-center gap-5">
+				<div class="flex flex-col items-center gap-1">
+					<img
+						src="/assets/cameos/huang.svg"
+						alt=""
+						class="size-14 rounded-full border-3 border-ink bg-paper object-cover"
+					/>
+					<span class="rounded-full bg-paper/15 px-2 text-[0.6rem] leading-4 font-bold">
+						{m.leader_huang_name()}
+					</span>
+				</div>
+				<div class="flex flex-col items-center gap-1">
+					<span
+						class="grid size-16 place-items-center rounded-full border-3 border-ink bg-sand text-ink"
+					>
+						<IconMic class="size-8" aria-hidden="true" />
+					</span>
+					<span
+						class="rounded-full bg-explosion-yellow px-2 text-[0.6rem] leading-4 font-bold text-ink"
+					>
+						{m.hearing_round({ round: game.round + 1, total: ROUNDS })}
+					</span>
+				</div>
+				<div class="flex flex-col items-center gap-1">
+					<img
+						src="/assets/cameos/amodei.svg"
+						alt=""
+						class="size-14 rounded-full border-3 border-ink bg-paper object-cover"
+					/>
+					<span class="rounded-full bg-paper/15 px-2 text-[0.6rem] leading-4 font-bold">
+						{m.leader_amodei_name()}
+					</span>
+				</div>
+			</div>
+			<!-- the bench -->
 			<div
-				class="flex items-center justify-between gap-2 font-display text-xs font-bold tabular-nums"
+				class="relative -mx-3 mt-2 flex h-6 items-center justify-center border-t-3 border-ink bg-[#6a4a2a]"
 			>
-				<span dir="auto">{m.hearing_round({ round: game.round + 1, total: ROUNDS })}</span>
-				<span dir="auto">{m.hearing_briefings({ count: game.briefings })}</span>
-				<span dir="auto">{m.hearing_credibility({ value: Math.round(game.credibility) })}</span>
+				<IconGavel class="size-5 text-paper/80" aria-hidden="true" />
+			</div>
+			<div class="flex items-center justify-between gap-2 py-1.5 text-[0.65rem] font-bold">
+				<span class="flex items-center gap-1" dir="auto">
+					<IconFolderOpen class="size-3.5" aria-hidden="true" />
+					{m.hearing_briefings({ count: game.briefings })} / {BRIEFINGS}
+				</span>
+				<span class="flex items-center gap-1" dir="auto">
+					<IconStar class="size-3.5 text-explosion-yellow" aria-hidden="true" />
+					{m.hearing_credibility({ value: Math.round(game.credibility) })}
+				</span>
+			</div>
+		</div>
+
+		<!-- The policy dial: where the room's mood sits, and the band that counts -->
+		<div
+			class="flex flex-col gap-1.5 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-3 shadow-[3px_3px_0_var(--color-ink)]"
+		>
+			<div class="flex items-center justify-between font-display text-xs font-bold tabular-nums">
+				<span dir="auto">{m.hearing_policy({ value: Math.round(game.policy) })}</span>
+				<span class="opacity-70" dir="auto">
+					{m.hearing_goal_band({ low: BAND_LOW, high: BAND_HIGH })}
+				</span>
 			</div>
 			<div
-				class="relative h-4 overflow-hidden rounded-md border-2 border-ink bg-sand"
+				class="relative h-6 overflow-hidden rounded-md border-2 border-ink bg-sand"
 				role="meter"
 				aria-label={m.hearing_policy({ value: Math.round(game.policy) })}
 				aria-valuemin={0}
 				aria-valuemax={100}
 				aria-valuenow={Math.round(game.policy)}
 			>
+				<!-- ticks -->
+				{#each Array.from({ length: 9 }, (_, index) => index + 1) as tick (tick)}
+					<span class="absolute inset-y-1 w-px bg-ink/15" style:left="{tick * 10}%"></span>
+				{/each}
 				<div
-					class="absolute inset-y-0 bg-khaki/50"
+					class="absolute inset-y-0 border-x-2 border-ink/50 bg-khaki/60"
 					style:left="{BAND_LOW}%"
 					style:width="{BAND_HIGH - BAND_LOW}%"
 				></div>
-				<div class="absolute inset-y-0 w-1 bg-ink" style:left="{game.policy}%"></div>
+				<!-- the needle -->
+				<div
+					class="absolute -top-0.5 -bottom-0.5 w-1 -translate-x-1/2 bg-ink transition-[left]"
+					style:left="{game.policy}%"
+				></div>
+				<span
+					class="absolute -top-1 size-3 -translate-x-1/2 rotate-45 border border-ink bg-tie-red"
+					style:left="{game.policy}%"
+					aria-hidden="true"
+				></span>
 			</div>
-			<p class="text-center text-xs font-bold tabular-nums" dir="auto">
-				{m.hearing_policy({ value: Math.round(game.policy) })} · {m.hearing_goal_band({
-					low: BAND_LOW,
-					high: BAND_HIGH
-				})}
-			</p>
+			<div class="flex justify-between text-[0.6rem] font-bold tabular-nums opacity-60">
+				<span>0</span>
+				<span>50</span>
+				<span>100</span>
+			</div>
 		</div>
 
 		{#if game.status === 'playing' && game.event}
-			<div
-				class="sticker rounded-[18px_10px_16px_8px] border-3 border-ink bg-sand p-4 shadow-(--shadow-hard)"
-			>
-				<p class="text-lg leading-snug font-bold" dir="auto">
-					{witnessText[game.event.line as keyof typeof witnessText]?.() ?? game.event.line}
-				</p>
+			<!-- What the witness says -->
+			<div class="flex items-start gap-2">
+				<span
+					class="grid size-10 shrink-0 place-items-center rounded-full border-3 border-ink bg-sand"
+					aria-hidden="true"
+				>
+					<IconMic class="size-5" />
+				</span>
+				<div
+					class="relative flex-1 rounded-[14px_10px_14px_4px] border-3 border-ink bg-paper px-4 py-3 shadow-[3px_3px_0_var(--color-ink)]"
+				>
+					<p class="text-lg leading-snug font-bold" dir="auto">
+						{witnessText[game.event.line as keyof typeof witnessText]?.() ?? game.event.line}
+					</p>
+				</div>
 			</div>
+
+			<!-- What the committee does about it -->
 			<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 				{#each Object.keys(actionText) as action (action)}
+					{@const look = ACTION_LOOK[action as keyof typeof ACTION_LOOK]}
+					{@const ActionIcon = look.icon}
 					<button
 						type="button"
-						class="btn-chunky bg-paper px-2 py-2 text-xs {action === 'hold' ? 'opacity-70' : ''}"
+						class="btn-chunky flex flex-col items-center gap-1 bg-paper px-2 py-2 text-xs {action ===
+						'hold'
+							? 'opacity-70'
+							: ''}"
 						disabled={action !== 'hold' && game.briefings <= 0}
 						onclick={() => choose(action as keyof typeof actionText)}
 					>
+						<span
+							class="grid size-8 place-items-center rounded-full border-2 border-ink"
+							style:background={look.tint}
+							aria-hidden="true"
+						>
+							<ActionIcon class="size-4.5 text-paper" />
+						</span>
 						{actionText[action as keyof typeof actionText]()}
 					</button>
 				{/each}
 			</div>
-			<div class="flex justify-end">
+
+			<div class="flex items-center justify-between gap-2">
+				{#if game.spyRevealed}
+					<p class="text-sm font-bold text-tie-red" dir="auto">{m.hearing_spy()}</p>
+				{:else}
+					<span></span>
+				{/if}
 				<button
 					type="button"
-					class="btn-chunky bg-khaki px-2 py-1 text-xs"
+					class="btn-chunky flex items-center gap-1 bg-khaki px-2 py-1 text-xs"
 					disabled={game.filibusters <= 0}
 					onclick={() => (game = filibuster(game, createRandom(randomSeed())))}
 				>
+					<IconHourglass class="size-3.5" aria-hidden="true" />
 					{m.hearing_filibuster({ count: game.filibusters })}
 				</button>
 			</div>
-			{#if game.spyRevealed}
-				<p class="text-sm font-bold text-tie-red" dir="auto">{m.hearing_spy()}</p>
-			{/if}
 		{:else}
 			<div
 				class="sticker flex flex-col gap-3 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-5 shadow-(--shadow-hard)"
 			>
-				<h2 class="font-display text-2xl font-bold" dir="auto">
-					{game.status === 'won' ? m.hearing_result_win() : m.hearing_result_lose()}
-				</h2>
+				<div class="flex items-center gap-3">
+					<span
+						class="grid size-14 place-items-center rounded-full border-3 border-ink {game.status ===
+						'won'
+							? 'bg-khaki'
+							: 'bg-tie-red text-paper'}"
+					>
+						<IconGavel class="size-8" aria-hidden="true" />
+					</span>
+					<h2 class="font-display text-2xl leading-tight font-bold" dir="auto">
+						{game.status === 'won' ? m.hearing_result_win() : m.hearing_result_lose()}
+					</h2>
+				</div>
 				{#if isNewBest}
 					<p class="text-sm font-bold text-khaki" dir="auto">{m.game_best()}: {best}</p>
 				{/if}
