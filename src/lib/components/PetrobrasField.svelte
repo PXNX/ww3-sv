@@ -1,8 +1,11 @@
 <!--
-	Petrobras playfield: the two fronts (the boardroom and the society feed) as bars, the problem on
-	the front in play with its clock, the two calls, the fixed-step loop and the overlays (start card,
-	pause card, the verdict toast, the quiet note about the ignored front, the red flash for a lost
-	point). The playfield stays left to right and never scrolls. Reduced motion: no shake, the toasts
+	Petrobras playfield: the two fronts as a pair of scenes - the boardroom with its long table,
+	suits, takeover shark and vulture, and the society feed as a glowing phone under the algorithm's
+	eye - each with its tension meter, the round ticker above them, the problem on the front in play
+	with its clock and a spotlight on the algorithm's round, the two calls, and the fixed-step loop.
+	The overlays stay: start card, pause card, the verdict toast, the quiet note about the ignored
+	front, the red flash for a lost point and the stamp on a settled prompt. The playfield stays
+	left to right and never scrolls. Reduced motion: no shark drift, tape, blink or sway; the toasts
 	simply fade.
 -->
 <script lang="ts">
@@ -12,10 +15,21 @@
 	import type { PetrobrasGame } from '#lib/stores/petrobrasGame.svelte.js';
 	import type { Choice } from '#lib/game/petrobras/scenarios.js';
 	import PauseOverlay from './PauseOverlay.svelte';
+	import PetrobrasBoardroom from './PetrobrasBoardroom.svelte';
+	import PetrobrasFeed from './PetrobrasFeed.svelte';
+	import PetrobrasRoundTicker from './PetrobrasRoundTicker.svelte';
+	import PetrobrasTension from './PetrobrasTension.svelte';
 	import { choiceName, frontName, scenarioText } from './petrobrasText.js';
-	import IconBriefcase from '~icons/lucide/briefcase';
+	import IconBriefcase from '~icons/lucide/briefcase-business';
+	import IconCheck from '~icons/lucide/check';
+	import IconClock from '~icons/lucide/clock';
+	import IconEye from '~icons/lucide/eye';
+	import IconFlame from '~icons/lucide/flame';
 	import IconMegaphone from '~icons/lucide/megaphone';
 	import IconPlay from '~icons/lucide/play';
+	import IconShieldCheck from '~icons/lucide/shield-check';
+	import IconTriangleAlert from '~icons/lucide/triangle-alert';
+	import IconX from '~icons/lucide/x';
 
 	let { game }: { game: PetrobrasGame } = $props();
 
@@ -64,6 +78,12 @@
 	const clockClass = $derived(
 		game.clock > 0.5 ? 'bg-[#6f8d4b]' : game.clock > 0.25 ? 'bg-explosion-yellow' : 'bg-tie-red'
 	);
+	const boardNeglected = $derived(neglected === 'board' && game.status === 'playing');
+	const societyNeglected = $derived(neglected === 'society' && game.status === 'playing');
+	const boardActive = $derived(game.front === 'board' && game.status === 'playing');
+	const societyActive = $derived(game.front === 'society' && game.status === 'playing');
+	const verdict = $derived(game.phase === 'feedback' ? game.last : null);
+	const feedSeed = $derived(game.round * 7 + game.scenarioIndex);
 
 	function onKey(event: KeyboardEvent) {
 		if (game.status === 'over' || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -94,87 +114,164 @@
 	bind:this={field}
 	data-playfield
 	dir="ltr"
-	class="relative flex w-full touch-none flex-col gap-3 overflow-hidden rounded-[14px_8px_16px_10px] border-3 border-ink bg-sand p-2 shadow-[4px_4px_0_var(--color-ink)] select-none sm:p-3"
+	class="field-room relative flex w-full touch-none flex-col gap-2 overflow-hidden rounded-[14px_8px_16px_10px] border-3 border-ink bg-sand p-2 shadow-[4px_4px_0_var(--color-ink)] select-none sm:p-3"
 	style:touch-action="none"
 >
-	<!-- Round, front and, on every fifth round, the feed algorithm -->
-	<div
-		class="flex items-center justify-between gap-2 rounded-md border-3 border-ink bg-paper px-3 py-1.5 shadow-[2px_2px_0_var(--color-ink)]"
-	>
-		<p
-			dir="auto"
-			class="min-w-0 truncate font-display text-sm leading-tight font-bold sm:text-base"
-		>
-			{m.petrobras_hud_round({ round: game.round })}
-		</p>
-		<p
-			dir="auto"
-			class="shrink-0 font-display text-sm leading-tight font-bold sm:text-base"
-			class:text-tie-red={game.boss}
-		>
-			{game.boss ? m.petrobras_hud_boss() : m.petrobras_hud_front({ front: frontName(game.front) })}
-		</p>
-	</div>
+	<PetrobrasRoundTicker
+		round={game.round}
+		boss={game.boss}
+		frontLabel={frontName(game.front)}
+		reducedMotion={game.reducedMotion}
+	/>
 
-	<!-- The two fronts, scored by the lower one -->
+	<!-- The two fronts, side by side, scored by the lower one -->
 	<div class="grid grid-cols-2 gap-2">
-		{#each [{ key: 'board', value: game.board }, { key: 'society', value: game.society }] as track (track.key)}
-			<div
-				class="rounded-md border-3 border-ink bg-paper px-2 py-1.5 shadow-[2px_2px_0_var(--color-ink)]"
-				class:opacity-60={neglected === track.key && game.status === 'playing'}
-			>
-				<div class="flex items-baseline justify-between gap-1">
-					<p
-						dir="auto"
-						class="flex min-w-0 items-center gap-1 truncate font-display text-xs font-bold sm:text-sm"
-					>
-						{#if track.key === 'board'}
-							<IconBriefcase class="size-3.5 shrink-0" aria-hidden="true" />
-						{:else}
-							<IconMegaphone class="size-3.5 shrink-0" aria-hidden="true" />
-						{/if}
-						<span class="truncate">
-							{track.key === 'board' ? m.petrobras_front_board() : m.petrobras_front_society()}
-						</span>
-					</p>
-					<p class="shrink-0 font-display text-sm font-bold tabular-nums">{track.value}</p>
-				</div>
-				<div class="mt-1 h-2 overflow-hidden rounded-sm border-2 border-ink bg-sand">
-					<div
-						class="h-full {track.key === 'board' ? 'bg-banner-slate' : 'bg-[#6f8d4b]'}"
-						style:width="{Math.max(0, Math.min(100, track.value))}%"
-					></div>
-				</div>
-				{#if neglected === track.key && game.status === 'playing'}
-					<p
-						dir="auto"
-						class="mt-0.5 truncate text-[11px] leading-tight font-semibold text-tie-red"
-					>
-						{m.petrobras_neglected()}
-					</p>
-				{/if}
-			</div>
-		{/each}
+		<div
+			class="flex min-w-0 flex-col gap-1 rounded-md border-3 border-ink bg-paper p-1.5 shadow-[2px_2px_0_var(--color-ink)]"
+			class:front-neglected={boardNeglected}
+		>
+			<PetrobrasBoardroom
+				value={game.board}
+				neglected={boardNeglected}
+				active={boardActive}
+				boss={game.boss}
+				reducedMotion={game.reducedMotion}
+			/>
+			<PetrobrasTension
+				label={m.petrobras_front_board()}
+				value={game.board}
+				kind="board"
+				neglected={boardNeglected}
+				reducedMotion={game.reducedMotion}
+			/>
+			{#if boardNeglected}
+				<p dir="auto" class="truncate text-[11px] leading-tight font-semibold text-tie-red">
+					{m.petrobras_neglected()}
+				</p>
+			{/if}
+		</div>
+
+		<div
+			class="flex min-w-0 flex-col gap-1 rounded-md border-3 border-ink bg-paper p-1.5 shadow-[2px_2px_0_var(--color-ink)]"
+			class:front-neglected={societyNeglected}
+		>
+			<PetrobrasFeed
+				value={game.society}
+				seed={feedSeed}
+				neglected={societyNeglected}
+				active={societyActive}
+				boss={game.boss}
+				reducedMotion={game.reducedMotion}
+			/>
+			<PetrobrasTension
+				label={m.petrobras_front_society()}
+				value={game.society}
+				kind="society"
+				neglected={societyNeglected}
+				reducedMotion={game.reducedMotion}
+			/>
+			{#if societyNeglected}
+				<p dir="auto" class="truncate text-[11px] leading-tight font-semibold text-tie-red">
+					{m.petrobras_neglected()}
+				</p>
+			{/if}
+		</div>
 	</div>
 
-	<!-- The problem on the front in play, with the clock -->
+	<!-- The problem on the front in play, with the clock; the algorithm's round gets the spotlight -->
 	<div
-		class="flex min-h-24 flex-col justify-between gap-2 rounded-md border-3 border-ink bg-paper p-2 shadow-[2px_2px_0_var(--color-ink)] sm:min-h-28 sm:p-3"
-		class:bg-[#f6d9d9]={game.boss}
+		class="relative flex min-h-24 flex-col justify-between gap-2 overflow-hidden rounded-md border-3 {game.boss
+			? 'border-tie-red'
+			: 'border-ink'} bg-paper p-2 shadow-[2px_2px_0_var(--color-ink)] sm:min-h-28 sm:p-3"
+		class:boss-card={game.boss}
 	>
-		<p
-			dir="auto"
-			class="font-display text-sm leading-snug font-bold sm:text-base"
-			aria-live="polite"
-		>
-			{scenarioText(game.front, game.scenarioIndex)}
-		</p>
-		<div class="h-2 overflow-hidden rounded-sm border-2 border-ink bg-sand" aria-hidden="true">
-			<div
-				class="h-full transition-[width] duration-100 ease-linear {clockClass}"
-				style:width="{game.clock * 100}%"
-			></div>
+		{#if game.boss}
+			<div class="boss-spot pointer-events-none absolute inset-0" aria-hidden="true">
+				<div class="spot-beam"></div>
+				<div class="spot-vignette"></div>
+				<svg
+					class="spot-eye absolute top-1/2 -right-1 w-16 -translate-y-1/2 opacity-30 sm:w-20"
+					viewBox="0 0 80 44"
+				>
+					<path
+						d="M4 22 Q40 -6 76 22 Q40 50 4 22 Z"
+						fill="#f2ecda"
+						stroke="#111"
+						stroke-width="3"
+					/>
+					<circle cx="40" cy="22" r="13" fill="#e5484d" stroke="#111" stroke-width="2.5" />
+					<circle cx="40" cy="22" r="6" fill="#111" />
+					<circle cx="36" cy="18" r="2" fill="#f2ecda" />
+				</svg>
+				{#each [12, 28, 46, 64, 82] as left, index (left)}
+					<span class="spot-mote" style:left="{left}%" style:animation-delay="{index * 400}ms"
+					></span>
+				{/each}
+			</div>
+		{/if}
+
+		<div class="relative z-10 flex items-start gap-2">
+			<span
+				class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sand"
+				aria-hidden="true"
+			>
+				{#if game.front === 'board'}
+					<IconBriefcase class="size-3.5" />
+				{:else if game.front === 'society'}
+					<IconMegaphone class="size-3.5" />
+				{:else}
+					<IconEye class="size-3.5" />
+				{/if}
+			</span>
+			<p
+				dir="auto"
+				class="font-display text-sm leading-snug font-bold sm:text-base"
+				class:pr-10={game.boss}
+				aria-live="polite"
+			>
+				{scenarioText(game.front, game.scenarioIndex)}
+			</p>
 		</div>
+
+		<div class="relative z-10 flex flex-col gap-1">
+			<div
+				class="relative h-2.5 overflow-hidden rounded-sm border-2 border-ink bg-sand"
+				aria-hidden="true"
+			>
+				<div
+					class="h-full transition-[width] duration-100 ease-linear motion-reduce:transition-none {clockClass}"
+					class:clock-low={game.clock <= 0.25 && game.status === 'playing'}
+					style:width="{game.clock * 100}%"
+				></div>
+				<div class="absolute inset-0 flex">
+					{#each Array(8) as _, index (index)}
+						<span class="flex-1 border-r border-ink/20 last:border-r-0"></span>
+					{/each}
+				</div>
+			</div>
+		</div>
+
+		{#if verdict}
+			{#key verdict}
+				<div
+					class="verdict-stamp absolute right-2 bottom-10 z-10 flex size-10 items-center justify-center rounded-md border-3 border-ink text-[#141414] shadow-[2px_2px_0_var(--color-ink)] sm:size-12"
+					class:bg-[#8fd19e]={verdict.kind === 'correct'}
+					class:bg-explosion-yellow={verdict.kind === 'timeout'}
+					class:bg-tie-red={verdict.kind === 'wrong' || verdict.kind === 'neglect'}
+					aria-hidden="true"
+				>
+					{#if verdict.kind === 'correct'}
+						<IconCheck class="size-6 sm:size-8" />
+					{:else if verdict.kind === 'timeout'}
+						<IconClock class="size-6 sm:size-8" />
+					{:else if verdict.kind === 'wrong'}
+						<IconX class="size-6 sm:size-8" />
+					{:else}
+						<IconTriangleAlert class="size-6 sm:size-8" />
+					{/if}
+				</div>
+			{/key}
+		{/if}
 	</div>
 
 	<!-- The two calls -->
@@ -182,17 +279,34 @@
 		{#each CALLS as call (call.choice)}
 			<button
 				type="button"
-				class="btn-chunky min-h-14 flex-col gap-0.5 px-2 py-2 text-sm leading-tight disabled:opacity-60 sm:text-base"
+				class="btn-chunky group relative min-h-14 flex-col gap-0.5 overflow-hidden px-2 py-2 text-sm leading-tight disabled:opacity-60 sm:text-base"
 				class:bg-[#8fd19e]={promptUp && call.choice === 'firm'}
 				class:bg-explosion-yellow={promptUp && call.choice === 'loose'}
 				aria-keyshortcuts={call.key === 'Digit1' ? '1' : '2'}
 				disabled={!promptUp}
 				onclick={() => game.choose(call.choice)}
 			>
-				<span class="font-display text-[11px] font-bold tabular-nums opacity-70 sm:text-xs">
-					{call.key === 'Digit1' ? '1' : '2'}
+				<span
+					class="pointer-events-none absolute inset-0 opacity-[0.07]"
+					style:background="repeating-linear-gradient(135deg, var(--color-ink) 0 2px, transparent
+					2px 8px)"
+					aria-hidden="true"
+				></span>
+				<span
+					class="relative flex items-center gap-1 font-display text-[10px] font-bold tabular-nums opacity-70 sm:text-xs"
+				>
+					<kbd class="rounded-sm border border-ink bg-paper px-1 leading-none">
+						{call.key === 'Digit1' ? '1' : '2'}
+					</kbd>
 				</span>
-				<span dir="auto">{choiceName(game.front, call.choice)}</span>
+				<span class="relative flex items-center gap-1">
+					{#if call.choice === 'firm'}
+						<IconShieldCheck class="size-4 shrink-0" aria-hidden="true" />
+					{:else}
+						<IconFlame class="size-4 shrink-0" aria-hidden="true" />
+					{/if}
+					<span dir="auto">{choiceName(game.front, call.choice)}</span>
+				</span>
 			</button>
 		{/each}
 	</div>
@@ -201,7 +315,7 @@
 		{#key game.toast.id}
 			<p
 				dir="auto"
-				class="notice pointer-events-none absolute inset-x-2 top-[38%] z-10 text-center font-display text-xl leading-tight font-bold text-paper [-webkit-text-stroke:5px_var(--color-ink)] [paint-order:stroke] sm:text-2xl"
+				class="notice pointer-events-none absolute inset-x-2 top-[42%] z-10 text-center font-display text-xl leading-tight font-bold text-[#f2ecda] [-webkit-text-stroke:5px_#111] [paint-order:stroke] sm:text-2xl"
 				aria-live="polite"
 			>
 				{game.toast.text}
@@ -213,7 +327,7 @@
 		{#key game.neglectNote.id}
 			<p
 				dir="auto"
-				class="notice pointer-events-none absolute inset-x-2 top-[54%] z-10 text-center font-display text-sm leading-tight font-bold text-paper [-webkit-text-stroke:4px_var(--color-ink)] [paint-order:stroke] sm:text-base"
+				class="notice pointer-events-none absolute inset-x-2 top-[56%] z-10 text-center font-display text-sm leading-tight font-bold text-[#f2ecda] [-webkit-text-stroke:4px_#111] [paint-order:stroke] sm:text-base"
 			>
 				{game.neglectNote.text}
 			</p>
@@ -229,7 +343,7 @@
 
 	{#if game.status === 'ready'}
 		<div
-			class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-ink/35 p-4"
+			class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-ink/40 p-4"
 		>
 			<div
 				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
@@ -251,12 +365,115 @@
 </div>
 
 <style>
+	.field-room::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: radial-gradient(ellipse 90% 55% at 50% 0%, rgb(245 200 58 / 0.14), transparent 70%);
+	}
+
+	.front-neglected {
+		outline: 2px dashed var(--color-tie-red);
+		outline-offset: 2px;
+	}
+
+	.boss-card {
+		box-shadow:
+			var(--shadow-hard-small),
+			0 0 0 2px rgb(245 200 58 / 0.45),
+			0 0 22px 4px rgb(245 200 58 / 0.25);
+	}
+
+	.spot-beam {
+		position: absolute;
+		inset: -35% -10% auto;
+		height: 165%;
+		transform-origin: 50% 0;
+		background: radial-gradient(ellipse at 50% 0%, rgb(245 200 58 / 0.55), transparent 62%);
+		clip-path: polygon(46% 0, 54% 0, 94% 100%, 6% 100%);
+		animation: spot-sway 5.5s ease-in-out infinite alternate;
+	}
+
+	.boss-spot {
+		animation: spot-in 380ms ease-out both;
+	}
+
+	.spot-vignette {
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(ellipse at 50% 0%, transparent 38%, rgb(7 13 25 / 0.45));
+	}
+
+	.spot-mote {
+		position: absolute;
+		bottom: 30%;
+		width: 3px;
+		height: 3px;
+		border-radius: 9999px;
+		background: #f5c83a;
+		opacity: 0;
+		animation: spot-mote 3.2s ease-in-out infinite;
+	}
+
+	.clock-low {
+		animation: clock-low 700ms ease-in-out infinite alternate;
+	}
+
+	.verdict-stamp {
+		animation: verdict-stamp 260ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+	}
+
 	.notice {
 		animation: notice 1300ms ease-out forwards;
 	}
 
 	.hurt {
 		animation: hurt 420ms ease-out forwards;
+	}
+
+	@keyframes spot-sway {
+		to {
+			transform: rotate(2.2deg) scaleX(1.06);
+		}
+	}
+
+	@keyframes spot-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@keyframes spot-mote {
+		0%,
+		100% {
+			opacity: 0;
+			translate: 0 0;
+		}
+		35% {
+			opacity: 0.8;
+		}
+		80% {
+			opacity: 0;
+			translate: 0 -26px;
+		}
+	}
+
+	@keyframes clock-low {
+		to {
+			filter: brightness(1.35);
+		}
+	}
+
+	@keyframes verdict-stamp {
+		from {
+			transform: rotate(-16deg) scale(1.9);
+			opacity: 0;
+		}
+		to {
+			transform: rotate(-10deg) scale(1);
+			opacity: 1;
+		}
 	}
 
 	@keyframes notice {
@@ -290,6 +507,14 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
+		.spot-beam,
+		.spot-mote,
+		.boss-spot,
+		.clock-low,
+		.verdict-stamp {
+			animation: none;
+		}
+
 		.notice {
 			animation: none;
 		}
