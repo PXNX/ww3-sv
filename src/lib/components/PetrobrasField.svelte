@@ -288,8 +288,7 @@
 			>
 				<span
 					class="pointer-events-none absolute inset-0 opacity-[0.07]"
-					style:background="repeating-linear-gradient(135deg, var(--color-ink) 0 2px, transparent
-					2px 8px)"
+					style:background="repeating-linear-gradient(135deg, var(--color-ink) 0 2px, transparent 2px 8px)"
 					aria-hidden="true"
 				></span>
 				<span
