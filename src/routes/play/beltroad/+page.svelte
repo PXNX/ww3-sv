@@ -14,6 +14,7 @@
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { type PortId } from '#lib/game/beltroad/board.js';
+	import { compassStar } from '#lib/game/beltroad/chart.js';
 	import { portStyle } from '#lib/game/beltroad/ports.js';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -72,14 +73,31 @@
 		}[game.level.tier]
 	);
 
-	/** Draws the filled grid into the share card */
+	/** Draws the filled grid into the share card: parchment, graticule, shipping lanes, ports */
 	function drawBoard(context: CanvasRenderingContext2D, x: number, y: number, size: number) {
 		const { width, height, pairs } = game.level;
 		const cell = size / Math.max(width, height);
 		const left = x + (size - cell * width) / 2;
 		const top = y + (size - cell * height) / 2;
+
+		// The chart: parchment and a faint graticule
 		context.fillStyle = '#f4efd8';
 		context.fillRect(left, top, cell * width, cell * height);
+		context.strokeStyle = 'rgba(17, 17, 17, 0.13)';
+		context.lineWidth = Math.max(1, cell / 60);
+		for (let col = 1; col < width; col++) {
+			context.beginPath();
+			context.moveTo(left + col * cell, top);
+			context.lineTo(left + col * cell, top + cell * height);
+			context.stroke();
+		}
+		for (let row = 1; row < height; row++) {
+			context.beginPath();
+			context.moveTo(left, top + row * cell);
+			context.lineTo(left + cell * width, top + row * cell);
+			context.stroke();
+		}
+
 		context.lineCap = 'round';
 		context.lineJoin = 'round';
 		game.paths.forEach((path, index) => {
@@ -100,10 +118,41 @@
 			context.strokeStyle = portStyle(pairs[index].port).color;
 			context.lineWidth = cell * 0.4;
 			trace();
+			// The dashed heading line of the lane
+			context.strokeStyle = '#f4efd8';
+			context.lineWidth = cell * 0.08;
+			context.setLineDash([cell * 0.16, cell * 0.24]);
+			trace();
+			context.setLineDash([]);
 		});
-		context.lineWidth = 4;
+
+		// Port seals at both ends of every pair
+		for (const pair of pairs) {
+			const color = portStyle(pair.port).color;
+			for (const [row, col] of [pair.a, pair.b]) {
+				const px = left + (col + 0.5) * cell;
+				const py = top + (row + 0.5) * cell;
+				context.beginPath();
+				context.arc(px, py, cell * 0.22, 0, Math.PI * 2);
+				context.fillStyle = color;
+				context.fill();
+				context.lineWidth = Math.max(1, cell * 0.05);
+				context.strokeStyle = '#111111';
+				context.stroke();
+			}
+		}
+
+		// A double chart frame
+		context.lineWidth = Math.max(2, cell * 0.07);
 		context.strokeStyle = '#111111';
 		context.strokeRect(left, top, cell * width, cell * height);
+		context.lineWidth = Math.max(1, cell * 0.025);
+		context.strokeRect(
+			left + cell * 0.12,
+			top + cell * 0.12,
+			cell * (width - 0.24),
+			cell * (height - 0.24)
+		);
 	}
 </script>
 
@@ -135,10 +184,38 @@
 			<div
 				class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1.5 shadow-[3px_3px_0_var(--color-ink)]"
 			>
-				<p class="text-sm font-bold">
-					<span class="block text-xs tracking-wide uppercase">{tierName}</span>
-					<span class="sr-only">{m.beltroad_level_label({ number: game.levelIndex + 1 })}</span>
-				</p>
+				<div class="flex items-center gap-2">
+					<svg class="size-8 shrink-0 -rotate-6" viewBox="0 0 24 24" aria-hidden="true">
+						<circle
+							cx="12"
+							cy="12"
+							r="11"
+							fill="var(--color-paper)"
+							stroke="var(--color-ink)"
+							stroke-width="1.6"
+						/>
+						<path
+							d={compassStar(12, 12, 8.4)}
+							fill="var(--color-explosion-yellow)"
+							stroke="var(--color-ink)"
+							stroke-width="1.1"
+							stroke-linejoin="round"
+						/>
+						<path
+							d={compassStar(12, 12, 4.2)}
+							fill="var(--color-tie-red)"
+							stroke="var(--color-ink)"
+							stroke-width="0.9"
+							stroke-linejoin="round"
+							transform="rotate(45 12 12)"
+						/>
+						<circle cx="12" cy="12" r="1.3" fill="var(--color-ink)" />
+					</svg>
+					<p class="text-sm font-bold">
+						<span class="block text-xs tracking-wide uppercase">{tierName}</span>
+						<span class="sr-only">{m.beltroad_level_label({ number: game.levelIndex + 1 })}</span>
+					</p>
+				</div>
 				<p role="status" class="flex items-baseline gap-3 font-display font-bold tabular-nums">
 					<span class="text-2xl leading-none">{m.beltroad_moves_count({ moves: game.moves })}</span>
 					<span class="text-sm">{m.beltroad_par_count({ par: game.par })}</span>
@@ -153,27 +230,31 @@
 
 			<BeltRoadBoard {game} />
 
-			<p class="text-sm font-bold tabular-nums" role="status">
+			<p class="chart-note text-sm font-bold tabular-nums" role="status">
 				{m.beltroad_filled({ filled: game.covered, total: game.cells })}
 			</p>
 
 			<ul
-				class="flex w-full flex-wrap justify-center gap-x-3 gap-y-1"
+				class="flex w-full flex-wrap justify-center gap-1.5"
 				aria-label={m.beltroad_ports_title()}
 			>
 				{#each game.level.pairs as pair, index (pair.port)}
 					{@const style = portStyle(pair.port)}
 					{@const joined = game.connected(index)}
 					<li
-						class="flex items-center gap-1 text-sm font-bold"
+						class="flex items-center gap-1 rounded-[8px_5px_9px_6px] border-2 border-ink bg-paper px-1.5 py-0.5 text-xs font-bold shadow-[2px_2px_0_var(--color-ink)]"
+						class:opacity-70={joined}
+						style="border-inline-start: 4px solid {style.color}"
 						aria-label={joined
 							? m.beltroad_port_connected({ port: portName[pair.port]() })
 							: m.beltroad_port_open({ port: portName[pair.port]() })}
 					>
-						<BeltRoadPortIcon glyph={style.glyph} color={style.color} class="size-6" />
-						<span class={joined ? 'line-through decoration-2' : ''}>{portName[pair.port]()}</span>
+						<BeltRoadPortIcon glyph={style.glyph} color={style.color} class="size-5" />
+						<span dir="auto" class={joined ? 'line-through decoration-2' : ''}
+							>{portName[pair.port]()}</span
+						>
 						{#if joined}
-							<IconCheck class="size-4" aria-hidden="true" />
+							<IconCheck class="size-3.5 text-khaki" aria-hidden="true" />
 						{/if}
 					</li>
 				{/each}
@@ -238,3 +319,10 @@
 	onRetry={() => game.retry()}
 	onLevels={() => game.backToSelect()}
 />
+
+<style>
+	/* A dotted rule under a chart note, as if written on the margin of the map */
+	.chart-note {
+		border-bottom: 2px dotted color-mix(in srgb, var(--color-ink) 35%, transparent);
+	}
+</style>
