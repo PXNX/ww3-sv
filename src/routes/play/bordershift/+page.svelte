@@ -9,6 +9,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BorderShiftField from '#lib/components/BorderShiftField.svelte';
+	import BorderShiftMood from '#lib/components/BorderShiftMood.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
@@ -82,7 +83,15 @@
 			class="flex w-full flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 		>
 			<div class="flex w-full items-center justify-between gap-2">
-				<LivesBar lives={game.reputation} max={STARTING_REPUTATION} class="shrink-0 text-xl" />
+				<div class="flex items-center gap-1">
+					<LivesBar lives={game.reputation} max={STARTING_REPUTATION} class="shrink-0 text-xl" />
+					<BorderShiftMood
+						reputation={game.reputation}
+						max={STARTING_REPUTATION}
+						destabilisation={game.destabilisation}
+						reducedMotion={game.reducedMotion}
+					/>
+				</div>
 				<p
 					dir="auto"
 					data-tutorial="hud-convoy"
