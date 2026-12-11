@@ -8,6 +8,8 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
+	import PipelineField from '#lib/components/PipelineField.svelte';
+	import PipelineGauge from '#lib/components/PipelineGauge.svelte';
 	import PipelineGrid from '#lib/components/PipelineGrid.svelte';
 	import PipelineDifficultyPicker, {
 		LEVEL_NAMES
@@ -126,19 +128,36 @@
 
 	{#if picking}
 		<div class="mx-auto flex w-full max-w-xl flex-col gap-4 px-2 py-2">
+			<!-- The oil field is the start screen's hero: derricks, tanks and a burning flare -->
+			<div
+				class="relative overflow-hidden rounded-[16px_8px_18px_10px] border-3 border-ink bg-sand shadow-[3px_3px_0_var(--color-ink)]"
+				aria-hidden="true"
+			>
+				<PipelineField class="block h-28 w-full sm:h-44" {reducedMotion} />
+				<span
+					class="absolute inset-x-0 bottom-0 h-1.5"
+					style:background="repeating-linear-gradient(115deg, var(--color-mustard) 0 9px,
+					var(--color-ink) 9px 18px)"
+				></span>
+			</div>
 			{#if showTutorial}
 				<p class="text-sm leading-snug opacity-80">{m.pipeline_controls_hint()}</p>
 			{/if}
-			<h2 class="text-2xl font-bold">{m.pipeline_difficulty_label()}</h2>
-			<PipelineDifficultyPicker selected={game.difficulty} onpick={pick} />
+			<PipelineDifficultyPicker selected={game.difficulty} onpick={pick} {reducedMotion} />
 		</div>
 	{:else}
 		<!-- One slim status bar: interceptor charges, the tanker filling up, and the streak bonus -->
 		<div
-			class="flex items-center gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
+			class="relative flex items-center gap-3 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
 		>
+			<span
+				class="absolute inset-y-0 start-0 w-1.5 border-e-2 border-ink"
+				style:background="repeating-linear-gradient(0deg, var(--color-mustard) 0 6px,
+				var(--color-ink) 6px 12px)"
+				aria-hidden="true"
+			></span>
 			<div
-				class="flex shrink-0 items-center gap-1"
+				class="flex shrink-0 items-center gap-1 ps-1"
 				role="img"
 				aria-label="{m.pipeline_charges_label()}: {view.charges}/{config.maxCharges}"
 			>
@@ -164,7 +183,7 @@
 					/>
 				</div>
 				<div
-					class="h-3.5 min-w-0 flex-1 overflow-hidden rounded-full border-2 border-ink bg-paper"
+					class="relative h-3.5 min-w-0 flex-1 overflow-hidden rounded-full border-2 border-ink bg-paper"
 					role="progressbar"
 					aria-label={m.pipeline_tanker_label()}
 					aria-valuemin={0}
@@ -172,9 +191,22 @@
 					aria-valuenow={tankerPercent}
 				>
 					<div class="h-full bg-flag-blue" style:width="{tankerPercent}%"></div>
+					<!-- Segment ticks, so the bar reads like a tank gauge -->
+					<div
+						class="pointer-events-none absolute inset-0 opacity-25"
+						style:background="repeating-linear-gradient(90deg, transparent 0 9px, var(--color-ink)
+						9px 10px)"
+						aria-hidden="true"
+					></div>
 				</div>
 				<span class="font-display text-base font-bold tabular-nums" dir="ltr">{tankerPercent}%</span
 				>
+				<PipelineGauge
+					value={tankerPercent / 100}
+					active={running && !cut}
+					{reducedMotion}
+					class="hidden size-8 shrink-0 min-[400px]:block"
+				/>
 			</div>
 
 			{#if multiplier > 1}
@@ -242,8 +274,22 @@
 		</div>
 
 		{#if view.phase === 'setup'}
-			<div class="rounded-lg border-3 border-ink bg-paper px-3 py-2 text-sm">
-				<p class="font-semibold">{m.pipeline_setup_hint()}</p>
+			<div
+				class="relative overflow-hidden rounded-[10px_6px_12px_8px] border-3 border-ink bg-paper px-3 py-2 ps-4 text-sm shadow-[3px_3px_0_var(--color-ink)]"
+			>
+				<span
+					class="absolute inset-y-0 start-0 w-1.5 border-e-2 border-ink"
+					style:background="repeating-linear-gradient(0deg, var(--color-mustard) 0 6px,
+					var(--color-ink) 6px 12px)"
+					aria-hidden="true"
+				></span>
+				<p class="flex items-center gap-2 font-semibold">
+					<span
+						class="size-2 shrink-0 animate-pulse rounded-full border border-ink bg-explosion-yellow motion-reduce:animate-none"
+						aria-hidden="true"
+					></span>
+					{m.pipeline_setup_hint()}
+				</p>
 				{#if showTutorial}
 					<p class="mt-1">{m.pipeline_controls_hint()}</p>
 					<p class="mt-1 opacity-80">{m.pipeline_repair_toggle_hint()}</p>

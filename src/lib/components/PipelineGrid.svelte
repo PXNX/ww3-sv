@@ -1,6 +1,8 @@
 <!--
 	Pipeline Panic board (requirements Section 7): the pumping station above the grid, the pipe
 	tiles, the export terminal below, warning markers for incoming strikes, and hit effects.
+	The whole rig sits in a steel control-room console: hazard tape, rivets and gauge cells in the
+	landmark rows, with a refinery prop or two beside the station and the terminal.
 	Input: tap a tile to turn it, hold a broken tile to repair it, tap a warning marker to
 	intercept. Keyboard: arrow keys move between tiles, Enter or Space turns, holding R (or Enter
 	or Space) on a broken tile repairs, I intercepts the strike on the focused tile.
@@ -9,12 +11,28 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { cellCol, cellRow, neighbor, stationCell } from '#lib/game/pipeline/pipeGrid.js';
+	import {
+		cellCol,
+		cellRow,
+		neighbor,
+		stationCell,
+		terminalCell
+	} from '#lib/game/pipeline/pipeGrid.js';
 	import type { Strike } from '#lib/game/pipeline/strikes.js';
-	import { NORTH, openings, type Direction, type TileKind } from '#lib/game/pipeline/tiles.js';
+	import {
+		NORTH,
+		SOUTH,
+		hasOpening,
+		openings,
+		opposite,
+		type Direction,
+		type TileKind
+	} from '#lib/game/pipeline/tiles.js';
 	import type { PipelineView } from '#lib/stores/pipelineGame.svelte.js';
 	import { explosionFrames, spriteSrc } from '#lib/theme/sprites.js';
+	import PipelineGauge from './PipelineGauge.svelte';
 	import PipelineLandmark from './PipelineLandmark.svelte';
+	import PipelineScenery from './PipelineScenery.svelte';
 	import PipelineStrikeIcon from './PipelineStrikeIcon.svelte';
 	import PipelineTile from './PipelineTile.svelte';
 
@@ -51,6 +69,10 @@
 	const strikeByCell = $derived(new Map(view.strikes.map((strike) => [strike.cell, strike])));
 	const canIntercept = $derived(view.charges > 0 && !disabled);
 	const explosion = explosionFrames()[0];
+	const flowing = $derived(view.flow.filled.some(Boolean));
+	// Line pressure for the decorative gauges: high on a full route, low on a dead-end flow
+	const pressure = $derived(view.flow.reachesTerminal ? 0.82 : flowing ? 0.46 : 0.14);
+	const tankerLevel = $derived(view.tankerFill / view.config.tankerCapacity);
 
 	const KIND_NAMES: Record<TileKind, () => string> = {
 		straight: m.pipeline_kind_straight,
@@ -96,6 +118,22 @@
 			if (distance === 0) return direction === NORTH;
 			const next = neighbor(grid, cell, direction);
 			return next !== null && view.flow.distance[next] === distance - 1;
+		});
+	}
+
+	/** Per arm of the unrotated shape: the neighboring segment is attached and intact */
+	function linkedArms(cell: number): boolean[] {
+		const tile = grid.tiles[cell];
+		if (tile.broken) return openings(tile.kind, 0).map(() => false);
+		return openings(tile.kind, 0).map((base) => {
+			const direction = ((base + tile.rotation) % 4) as Direction;
+			// The station and the terminal are attached at the two ends of the board
+			if (cell === stationCell(grid) && direction === NORTH) return true;
+			if (cell === terminalCell(grid) && direction === SOUTH) return true;
+			const next = neighbor(grid, cell, direction);
+			if (next === null) return false;
+			const other = grid.tiles[next];
+			return !other.broken && hasOpening(other.kind, other.rotation, opposite(direction));
 		});
 	}
 
@@ -173,6 +211,13 @@
 	}
 
 	const markerRing = 2 * Math.PI * 44;
+	/** Corner rivets of the console frame: [vertical, horizontal] utility pairs */
+	const RIVETS: [string, string][] = [
+		['top-1', 'left-1'],
+		['top-1', 'right-1'],
+		['bottom-1', 'left-1'],
+		['bottom-1', 'right-1']
+	];
 </script>
 
 <div
@@ -182,148 +227,204 @@
 >
 	{@render overlay?.()}
 
-	<div class="grid gap-1 px-2" style:grid-template-columns={columns}>
-		{#each { length: grid.cols }, col (col)}
-			<div class="aspect-[5/4]">
-				{#if col === grid.stationCol}
-					<PipelineLandmark
-						kind="station"
-						active={view.flow.filled[stationCell(grid)]}
-						label={m.pipeline_station()}
-						{reducedMotion}
-					/>
-				{/if}
-			</div>
-		{/each}
-	</div>
-
+	<!-- The steel console that holds the whole rig -->
 	<div
-		bind:this={board}
-		role="group"
-		aria-label={m.pipeline_board_label()}
-		class="grid gap-1 rounded-[14px_8px_16px_10px] border-3 border-ink bg-khaki p-2 shadow-[4px_4px_0_var(--color-ink)]"
-		style:grid-template-columns={columns}
+		class="relative rounded-[20px_11px_22px_13px] border-3 border-ink bg-banner-slate p-1.5 pt-3.5 shadow-[5px_5px_0_var(--color-ink)]"
 	>
-		{#each grid.tiles as tile, cell (`${gameId}:${cell}`)}
-			{@const strike = strikeByCell.get(cell)}
-			<div class="relative aspect-square">
-				<button
-					type="button"
-					data-cell={cell}
-					class="tile size-full touch-manipulation rounded-[8px_5px_9px_6px] border-2 border-ink focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-tie-red focus-visible:outline-dashed {tile.broken
-						? 'border-dashed bg-skin'
-						: 'bg-sand'}"
-					aria-label={tileLabel(cell)}
-					aria-disabled={disabled}
-					onclick={() => onClick(cell)}
-					onpointerdown={(event) => onPointerDown(event, cell)}
-					onpointerup={onRepairEnd}
-					onpointercancel={onRepairEnd}
-					onlostpointercapture={onRepairEnd}
-					oncontextmenu={(event) => event.preventDefault()}
-					onkeydown={(event) => onKeyDown(event, cell)}
-					onkeyup={onKeyUp}
-				>
-					<PipelineTile
-						kind={tile.kind}
-						rotation={tile.rotation}
-						filled={view.flow.filled[cell]}
-						broken={tile.broken}
-						repair={tile.repair}
-						repairing={view.repairing === cell}
-						{reducedMotion}
-						inbound={inboundArms(cell)}
-						delayMs={Math.min(view.flow.distance[cell], 14) * 45}
-					/>
-				</button>
+		<div
+			class="absolute inset-x-3 top-1 h-1.5 rounded-full opacity-80"
+			style:background="repeating-linear-gradient(115deg, var(--color-mustard) 0 9px,
+			var(--color-ink) 9px 18px)"
+			aria-hidden="true"
+		></div>
+		{#each RIVETS as [v, h] (v + h)}
+			<span
+				class="absolute {v} {h} size-2.5 rounded-full border-2 border-ink bg-sky"
+				aria-hidden="true"
+			></span>
+		{/each}
 
-				{#if strike}
-					{@const progress = approach(strike)}
-					<!-- The button fills the whole tile so the tap target stays comfortable even on a
-						 small hard-difficulty board; only the ring, icon and badge inside are visually inset. -->
-					<button
-						type="button"
-						class="marker absolute inset-0 touch-manipulation rounded-full focus-visible:outline-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
-						style:pointer-events={canIntercept ? 'auto' : 'none'}
-						tabindex={canIntercept ? 0 : -1}
-						aria-label={strike.kind === 'drone'
-							? m.pipeline_intercept_drone()
-							: m.pipeline_intercept_rocket()}
-						onclick={() => onIntercept(strike.id)}
-					>
-						<span class="pointer-events-none absolute inset-[8%]" aria-hidden="true">
-							<svg viewBox="0 0 100 100" class="absolute inset-0 size-full">
-								<circle
-									cx="50"
-									cy="50"
-									r="44"
-									fill="rgb(229 72 77 / 0.25)"
-									stroke="#e5484d"
-									stroke-width="6"
-									stroke-dasharray="10 7"
-								/>
-								<circle
-									cx="50"
-									cy="50"
-									r="44"
-									fill="none"
-									stroke="#111111"
-									stroke-width="4"
-									stroke-dasharray="{markerRing * (1 - progress)} {markerRing}"
-									transform="rotate(-90 50 50)"
-								/>
-								<path d="M50 30 V70 M30 50 H70" stroke="#111111" stroke-width="4" />
-							</svg>
-							<PipelineStrikeIcon
-								kind={strike.kind}
-								class="absolute inset-[18%] size-[64%] drop-shadow-none"
+		<div class="relative rounded-[12px_7px_14px_9px] border-2 border-ink bg-sand p-1.5">
+			<!-- Pumping station row: the station plus console gauges and a valve stand -->
+			<div class="mb-1 grid gap-1 px-2" style:grid-template-columns={columns}>
+				{#each { length: grid.cols }, col (col)}
+					<div class="aspect-[5/4]">
+						{#if col === grid.stationCol}
+							<PipelineLandmark
+								kind="station"
+								active={view.flow.filled[stationCell(grid)]}
+								label={m.pipeline_station()}
+								{reducedMotion}
 							/>
-							<span
-								class="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full border-2 border-ink bg-explosion-yellow text-xs leading-none font-bold"
-								>!</span
-							>
-							{#if canIntercept}
-								<img
-									src={spriteSrc('patriotLauncher')}
-									alt=""
-									class="absolute -bottom-1 -left-1 w-6 rounded-sm border-2 border-ink bg-paper"
-									draggable="false"
+						{:else if col === grid.stationCol - 1}
+							<div class="size-full p-1.5" aria-hidden="true">
+								<PipelineGauge
+									value={pressure}
+									active={flowing}
+									{reducedMotion}
+									class="size-full drop-shadow-[1px_1px_0_var(--color-ink)]"
 								/>
-							{/if}
-						</span>
-					</button>
-					{#if !reducedMotion}
-						<!-- The incoming machine drops towards the target as the warning runs out -->
-						<div
-							class="pointer-events-none absolute inset-x-[25%] top-0 aspect-square"
-							style:translate="0 {-90 + progress * 60}%"
-							style:opacity={0.35 + progress * 0.5}
-							aria-hidden="true"
-						>
-							<PipelineStrikeIcon kind={strike.kind} class="size-full" />
-						</div>
-					{/if}
-				{/if}
-				{#each view.effects.filter((effect) => effect.cell === cell) as effect (effect.id)}
-					<div
-						class="pointer-events-none absolute inset-0 z-10 grid place-items-center"
-						aria-hidden="true"
-					>
-						{#if effect.kind === 'impact'}
-							<img src={explosion} alt="" class="pop-in absolute inset-0 size-full" />
-							<span
-								class="pop-in relative -rotate-6 rounded-md border-2 border-ink bg-paper px-1 text-xs font-bold"
-								>{m.pipeline_effect_hit()}</span
-							>
-						{:else}
-							<span
-								class="pop-in relative rotate-3 rounded-md border-2 border-ink bg-flag-blue px-1 text-xs font-bold"
-								>{m.pipeline_effect_intercepted()}</span
-							>
+							</div>
+						{:else if col === grid.stationCol + 1}
+							<PipelineScenery kind="valve" {reducedMotion} />
 						{/if}
 					</div>
 				{/each}
 			</div>
-		{/each}
+
+			<div
+				bind:this={board}
+				role="group"
+				aria-label={m.pipeline_board_label()}
+				class="relative grid gap-1 rounded-[10px_5px_12px_7px] border-2 border-ink bg-khaki p-1.5 shadow-[inset_0_0_0_2px_rgb(255_255_255/0.14)]"
+				style:grid-template-columns={columns}
+			>
+				{#each grid.tiles as tile, cell (`${gameId}:${cell}`)}
+					{@const strike = strikeByCell.get(cell)}
+					<div class="relative aspect-square">
+						<button
+							type="button"
+							data-cell={cell}
+							class="tile size-full touch-manipulation rounded-[8px_5px_9px_6px] border-2 border-ink focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-tie-red focus-visible:outline-dashed {tile.broken
+								? 'border-dashed bg-skin'
+								: 'bg-sand'}"
+							aria-label={tileLabel(cell)}
+							aria-disabled={disabled}
+							onclick={() => onClick(cell)}
+							onpointerdown={(event) => onPointerDown(event, cell)}
+							onpointerup={onRepairEnd}
+							onpointercancel={onRepairEnd}
+							onlostpointercapture={onRepairEnd}
+							oncontextmenu={(event) => event.preventDefault()}
+							onkeydown={(event) => onKeyDown(event, cell)}
+							onkeyup={onKeyUp}
+						>
+							<PipelineTile
+								kind={tile.kind}
+								rotation={tile.rotation}
+								filled={view.flow.filled[cell]}
+								broken={tile.broken}
+								repair={tile.repair}
+								repairing={view.repairing === cell}
+								{reducedMotion}
+								inbound={inboundArms(cell)}
+								linked={linkedArms(cell)}
+								delayMs={Math.min(view.flow.distance[cell], 14) * 45}
+							/>
+						</button>
+
+						{#if strike}
+							{@const progress = approach(strike)}
+							<!-- The button fills the whole tile so the tap target stays comfortable even on a
+								 small hard-difficulty board; only the ring, icon and badge inside are visually inset. -->
+							<button
+								type="button"
+								class="marker absolute inset-0 touch-manipulation rounded-full focus-visible:outline-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
+								style:pointer-events={canIntercept ? 'auto' : 'none'}
+								tabindex={canIntercept ? 0 : -1}
+								aria-label={strike.kind === 'drone'
+									? m.pipeline_intercept_drone()
+									: m.pipeline_intercept_rocket()}
+								onclick={() => onIntercept(strike.id)}
+							>
+								<span class="pointer-events-none absolute inset-[8%]" aria-hidden="true">
+									<svg viewBox="0 0 100 100" class="absolute inset-0 size-full">
+										<circle
+											cx="50"
+											cy="50"
+											r="44"
+											fill="rgb(229 72 77 / 0.25)"
+											stroke="#e5484d"
+											stroke-width="6"
+											stroke-dasharray="10 7"
+										/>
+										<circle
+											cx="50"
+											cy="50"
+											r="44"
+											fill="none"
+											stroke="#111111"
+											stroke-width="4"
+											stroke-dasharray="{markerRing * (1 - progress)} {markerRing}"
+											transform="rotate(-90 50 50)"
+										/>
+										<path d="M50 30 V70 M30 50 H70" stroke="#111111" stroke-width="4" />
+									</svg>
+									<PipelineStrikeIcon
+										kind={strike.kind}
+										class="absolute inset-[18%] size-[64%] drop-shadow-none"
+									/>
+									<span
+										class="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full border-2 border-ink bg-explosion-yellow text-xs leading-none font-bold"
+										>!</span
+									>
+									{#if canIntercept}
+										<img
+											src={spriteSrc('patriotLauncher')}
+											alt=""
+											class="absolute -bottom-1 -left-1 w-6 rounded-sm border-2 border-ink bg-paper"
+											draggable="false"
+										/>
+									{/if}
+								</span>
+							</button>
+							{#if !reducedMotion}
+								<!-- The incoming machine drops towards the target as the warning runs out -->
+								<div
+									class="pointer-events-none absolute inset-x-[25%] top-0 aspect-square"
+									style:translate="0 {-90 + progress * 60}%"
+									style:opacity={0.35 + progress * 0.5}
+									aria-hidden="true"
+								>
+									<PipelineStrikeIcon kind={strike.kind} class="size-full" />
+								</div>
+							{/if}
+						{/if}
+						{#each view.effects.filter((effect) => effect.cell === cell) as effect (effect.id)}
+							<div
+								class="pointer-events-none absolute inset-0 z-10 grid place-items-center"
+								aria-hidden="true"
+							>
+								{#if effect.kind === 'impact'}
+									<img src={explosion} alt="" class="pop-in absolute inset-0 size-full" />
+									<span
+										class="pop-in relative -rotate-6 rounded-md border-2 border-ink bg-paper px-1 text-xs font-bold"
+										>{m.pipeline_effect_hit()}</span
+									>
+								{:else}
+									<span
+										class="pop-in relative rotate-3 rounded-md border-2 border-ink bg-flag-blue px-1 text-xs font-bold"
+										>{m.pipeline_effect_intercepted()}</span
+									>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/each}
+			</div>
+
+			<!-- Export terminal row: the terminal plus a column and a storage tank -->
+			<div class="mt-1 grid gap-1 px-2" style:grid-template-columns={columns}>
+				{#each { length: grid.cols }, col (col)}
+					<div class="aspect-[5/4]">
+						{#if col === grid.terminalCol}
+							<PipelineLandmark
+								kind="terminal"
+								active={view.flow.reachesTerminal}
+								label={m.pipeline_terminal()}
+								level={tankerLevel}
+								{reducedMotion}
+							/>
+						{:else if col === grid.terminalCol - 1}
+							<PipelineScenery kind="column" {reducedMotion} />
+						{:else if col === grid.terminalCol + 1}
+							<PipelineScenery kind="tank" {reducedMotion} />
+						{:else if col === grid.terminalCol + 2}
+							<PipelineScenery kind="flare" {reducedMotion} />
+						{/if}
+					</div>
+				{/each}
+			</div>
+		</div>
 	</div>
 </div>
