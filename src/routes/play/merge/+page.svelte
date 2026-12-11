@@ -5,6 +5,7 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import MergeGrid from '#lib/components/MergeGrid.svelte';
+	import MergeHarborScene from '#lib/components/MergeHarborScene.svelte';
 	import MergeShip from '#lib/components/MergeShip.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { MAX_TIER, type Direction } from '#lib/game/merge/mergeBoard.js';
@@ -234,6 +235,11 @@
 			{/if}
 		</div>
 
+		<!-- The shipyard strip: a postcard of the harbor the ships come from -->
+		<div class="harbor-strip sticker mx-auto w-full overflow-hidden p-0" style:--tilt="-0.5deg">
+			<MergeHarborScene class="block w-full" />
+		</div>
+
 		<div
 			class="relative rounded-[16px_10px_18px_12px]"
 			data-tutorial="board"
@@ -306,23 +312,28 @@
 	onRetry={() => game.restart()}
 	onRevive={() => game.revive()}
 >
-	<dl class="grid grid-cols-3 gap-2 text-sm">
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
-			<dt class="font-bold">{m.merge_stat_biggest_ship()}</dt>
-			<dd class="flex flex-col items-center leading-tight">
-				<MergeShip tier={Math.max(game.state.highestTier, 1)} class="w-10" />
-				{shipName(game.state.highestTier)}
-			</dd>
+	<div class="flex w-full flex-col gap-2">
+		<div class="sticker overflow-hidden p-0" style:--tilt="1deg">
+			<MergeHarborScene class="block w-full" />
 		</div>
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
-			<dt class="font-bold">{m.merge_stat_moves()}</dt>
-			<dd class="font-display text-2xl font-bold">{game.state.moves}</dd>
-		</div>
-		<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
-			<dt class="font-bold">{m.merge_stat_mines_cleared()}</dt>
-			<dd class="font-display text-2xl font-bold">{game.state.minesDestroyed}</dd>
-		</div>
-	</dl>
+		<dl class="grid grid-cols-3 gap-2 text-sm">
+			<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
+				<dt class="font-bold">{m.merge_stat_biggest_ship()}</dt>
+				<dd class="flex flex-col items-center leading-tight">
+					<MergeShip tier={Math.max(game.state.highestTier, 1)} class="w-10" />
+					{shipName(game.state.highestTier)}
+				</dd>
+			</div>
+			<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
+				<dt class="font-bold">{m.merge_stat_moves()}</dt>
+				<dd class="font-display text-2xl font-bold">{game.state.moves}</dd>
+			</div>
+			<div class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-sand p-2">
+				<dt class="font-bold">{m.merge_stat_mines_cleared()}</dt>
+				<dd class="font-display text-2xl font-bold">{game.state.minesDestroyed}</dd>
+			</div>
+		</dl>
+	</div>
 </GameOverModal>
 
 <style>
@@ -537,6 +548,15 @@
 	@media (prefers-reduced-motion: reduce) {
 		.board-bump {
 			animation: none;
+		}
+	}
+	/* The harbor postcard is a luxury: on a landscape phone's sliver of height the board keeps the room */
+	.harbor-strip {
+		display: block;
+	}
+	@container (max-height: 440px) {
+		.harbor-strip {
+			display: none;
 		}
 	}
 </style>
