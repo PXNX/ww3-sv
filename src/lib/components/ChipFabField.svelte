@@ -96,6 +96,16 @@
 			: 'stage-merge'}"
 		aria-hidden="true"
 	></div>
+	<!-- Cleanroom chrome: a soft vignette, corner bolts and a hazard strip along the floor -->
+	<div class="field-vignette pointer-events-none absolute inset-0 z-[2]" aria-hidden="true"></div>
+	<span class="bolt top-1.5 left-1.5" aria-hidden="true"></span>
+	<span class="bolt top-1.5 right-1.5" aria-hidden="true"></span>
+	<span class="bolt bottom-1.5 left-1.5" aria-hidden="true"></span>
+	<span class="bolt right-1.5 bottom-1.5" aria-hidden="true"></span>
+	<div
+		class="hazard pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-1.5"
+		aria-hidden="true"
+	></div>
 	<div
 		class="pointer-events-none absolute top-1.5 left-2 z-[5] rounded-full border-2 border-ink bg-paper/90 px-2 py-0.5 font-display text-[0.6rem] font-black tracking-wide uppercase"
 		aria-hidden="true"
@@ -208,13 +218,38 @@
 		transition: background 400ms ease-out;
 	}
 	.stage-stack {
-		/* The wafer stage gets a faint scanline texture, like a machine under inspection */
+		/* The litho bay: warm light from the ceiling and fine inspection scanlines */
 		background:
-			radial-gradient(ellipse at 50% 0%, rgb(79 168 216 / 0.16), transparent 62%),
+			radial-gradient(ellipse at 50% 0%, rgb(255 236 160 / 0.32), transparent 62%),
 			repeating-linear-gradient(0deg, rgb(17 17 17 / 0.035) 0 2px, transparent 2px 4px);
 	}
 	.stage-merge {
-		background: radial-gradient(ellipse at 50% 100%, rgb(245 200 58 / 0.16), transparent 62%);
+		/* The memory test bay: a cool glow rising from the sockets */
+		background:
+			radial-gradient(ellipse at 50% 100%, rgb(79 168 216 / 0.22), transparent 64%),
+			repeating-linear-gradient(90deg, rgb(17 17 17 / 0.03) 0 2px, transparent 2px 5px);
+	}
+	.field-vignette {
+		background: radial-gradient(ellipse at 50% 45%, transparent 58%, rgb(17 17 17 / 0.2));
+	}
+	.bolt {
+		position: absolute;
+		z-index: 4;
+		width: 0.42rem;
+		height: 0.42rem;
+		border: 1.5px solid var(--color-ink);
+		border-radius: 999px;
+		background: var(--color-mustard);
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+	}
+	.hazard {
+		border-top: 2px solid var(--color-ink);
+		background: repeating-linear-gradient(
+			-45deg,
+			var(--color-explosion-yellow) 0 6px,
+			var(--color-ink) 6px 12px
+		);
+		opacity: 0.9;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.stage-tint {
