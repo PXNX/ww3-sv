@@ -11,6 +11,8 @@
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import MazeStars from '#lib/components/MazeStars.svelte';
 	import ShuffleBoard from '#lib/components/ShuffleBoard.svelte';
+	import ShuffleHarborScene from '#lib/components/ShuffleHarborScene.svelte';
+	import ShuffleRadar from '#lib/components/ShuffleRadar.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { MAX_PINGS, STARTING_LIVES, TOTAL_ROUNDS } from '#lib/game/shuffle/config.js';
@@ -95,27 +97,33 @@
 	{/snippet}
 
 	<section class="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3">
+		<!-- The harbor command card: the night port above, the round's numbers below -->
 		<div
-			class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper shadow-[3px_3px_0_var(--color-ink)]"
 		>
-			<p
-				dir="auto"
-				data-tutorial="hud-round"
-				class="font-display text-base font-bold tabular-nums sm:text-lg"
+			<ShuffleHarborScene class="block w-full" />
+			<div
+				class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-[3px] border-ink px-3 py-2"
 			>
-				{m.shuffle_hud_round({ round: game.round, total: TOTAL_ROUNDS })}
-			</p>
-			<p
-				dir="auto"
-				data-tutorial="hud-streak"
-				class="font-display text-sm font-bold tabular-nums"
-				class:text-tie-red={game.streak >= 2}
-			>
-				{m.shuffle_hud_streak({ streak: game.streak, multiplier: game.multiplier })}
-			</p>
-			<span data-tutorial="hud-lives" class="inline-flex">
-				<LivesBar lives={game.lives} max={STARTING_LIVES} class="text-xl" />
-			</span>
+				<p
+					dir="auto"
+					data-tutorial="hud-round"
+					class="font-display text-base font-bold tabular-nums sm:text-lg"
+				>
+					{m.shuffle_hud_round({ round: game.round, total: TOTAL_ROUNDS })}
+				</p>
+				<p
+					dir="auto"
+					data-tutorial="hud-streak"
+					class="font-display text-sm font-bold tabular-nums"
+					class:text-tie-red={game.streak >= 2}
+				>
+					{m.shuffle_hud_streak({ streak: game.streak, multiplier: game.multiplier })}
+				</p>
+				<span data-tutorial="hud-lives" class="inline-flex">
+					<LivesBar lives={game.lives} max={STARTING_LIVES} class="text-xl" />
+				</span>
+			</div>
 		</div>
 
 		<div data-tutorial="board">
@@ -131,6 +139,11 @@
 		</div>
 
 		<div class="flex items-center justify-between gap-3">
+			<ShuffleRadar
+				class="hidden size-14 shrink-0 sm:block"
+				sweeping={game.phase === 'shuffling' || game.phase === 'guessing'}
+				pinged={game.pinged}
+			/>
 			<p dir="auto" class="min-w-0 flex-1 font-display text-lg font-bold" aria-live="polite">
 				{message}
 			</p>
