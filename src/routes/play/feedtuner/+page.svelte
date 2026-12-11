@@ -1,6 +1,7 @@
 <!-- Meta's ranking console: promote the posts that pay without pushing the timeline into a flame war. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import FeedtunerControlRoom from '#lib/components/FeedtunerControlRoom.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import {
 		ACTIONS,
@@ -82,6 +83,11 @@
 		<p class="text-sm leading-snug" dir="auto">
 			{m.feedtuner_goal({ low: MIN_REACH, high: MAX_OUTRAGE })}
 		</p>
+
+		<!-- The control room is decoration: on a short screen the cards get the room instead -->
+		<div class="room-frame sticker overflow-hidden p-1" style:--tilt="0.6deg">
+			<FeedtunerControlRoom class="block w-full rounded-[4px_2px_5px_3px]" />
+		</div>
 
 		<!-- The timeline's two dials, with the floor and the ceiling marked -->
 		<div
@@ -168,7 +174,7 @@
 				<div class="flex justify-end">
 					<button
 						type="button"
-						class="btn-chunky flex items-center gap-1 bg-khaki px-2 py-1 text-xs"
+						class="btn-chunky flex items-center gap-1 bg-khaki px-2.5 py-1.5 text-xs"
 						disabled={game.factChecks <= 0}
 						onclick={() => (game = factCheck(game))}
 					>
@@ -250,3 +256,12 @@
 		{/if}
 	</section>
 </GameShell>
+
+<style>
+	/* The control room is decoration: on a short screen the cards get the room instead */
+	@media (max-height: 620px) {
+		.room-frame {
+			display: none;
+		}
+	}
+</style>
