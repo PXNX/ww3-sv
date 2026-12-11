@@ -43,6 +43,7 @@
 <style>
 	.tremble {
 		animation: tremble 110ms steps(2, jump-none) infinite alternate;
+		animation-play-state: var(--play, running);
 	}
 
 	@keyframes tremble {
