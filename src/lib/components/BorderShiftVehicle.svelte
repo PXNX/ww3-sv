@@ -75,8 +75,8 @@
 		<path d="M120 80 l8 -7 l6 8 l-7 6 z" fill="#6b7078" stroke={INK} stroke-width="2" />
 		<path d="M104 72 v30 M120 72 v30" stroke={INK} stroke-width="2" opacity="0.55" />
 		<path d="M58 86 h132" stroke={tone.accent} stroke-width="4" opacity="0.85" />
-		<use href="#{uid}-wheel" x="71" y="87" />
-		<use href="#{uid}-wheel" x="151" y="87" />
+		<use href="#{uid}-wheel" x="84" y="99" />
+		<use href="#{uid}-wheel" x="164" y="99" />
 		<use href="#{uid}-lamp" x="187" y="88" />
 	{:else if kind === 1}
 		<!-- A refrigerated truck with the cooling unit switched off -->
@@ -114,9 +114,9 @@
 		/>
 		<path d="M150 56 h22 v16 h-24 z" fill="#9fb7cc" stroke={INK} stroke-width="2" />
 		<path d="M34 92 h106" stroke={tone.accent} stroke-width="3" opacity="0.7" />
-		<use href="#{uid}-wheel" x="47" y="87" />
-		<use href="#{uid}-wheel" x="87" y="87" />
-		<use href="#{uid}-wheel" x="155" y="87" />
+		<use href="#{uid}-wheel" x="60" y="99" />
+		<use href="#{uid}-wheel" x="100" y="99" />
+		<use href="#{uid}-wheel" x="168" y="99" />
 		<use href="#{uid}-lamp" x="192" y="88" />
 	{:else if kind === 2}
 		<!-- A coach with one working headlight and no timetable -->
@@ -147,8 +147,8 @@
 		/>
 		<path d="M30 88 h162" stroke={tone.accent} stroke-width="4" opacity="0.8" />
 		<rect x="190" y="92" width="6" height="7" rx="2" fill="#39414d" stroke={INK} stroke-width="2" />
-		<use href="#{uid}-wheel" x="63" y="87" />
-		<use href="#{uid}-wheel" x="145" y="87" />
+		<use href="#{uid}-wheel" x="76" y="99" />
+		<use href="#{uid}-wheel" x="158" y="99" />
 		<use href="#{uid}-lamp" x="193" y="84" />
 	{:else if kind === 3}
 		<!-- Two tractors towing a trailer full of bicycles -->
@@ -184,10 +184,10 @@
 		<path d="M148 62 h20 v12 h-22 z" fill="#a9c2d6" stroke={INK} stroke-width="2" />
 		<path d="M176 58 v-12 h4 v12" fill="none" stroke={INK} stroke-width="3" />
 		<path d="M140 80 h42" stroke={tone.accent} stroke-width="3" />
-		<g transform="translate(48 96) scale(0.7)"><use href="#{uid}-wheel" /></g>
-		<g transform="translate(112 96) scale(0.7)"><use href="#{uid}-wheel" /></g>
-		<g transform="translate(150 96) scale(1.3)"><use href="#{uid}-wheel" /></g>
-		<g transform="translate(178 100) scale(0.77)"><use href="#{uid}-wheel" /></g>
+		<g transform="translate(48 103) scale(0.7)"><use href="#{uid}-wheel" /></g>
+		<g transform="translate(112 103) scale(0.7)"><use href="#{uid}-wheel" /></g>
+		<g transform="translate(150 95) scale(1.3)"><use href="#{uid}-wheel" /></g>
+		<g transform="translate(178 103) scale(0.77)"><use href="#{uid}-wheel" /></g>
 		<use href="#{uid}-lamp" x="182" y="84" />
 	{:else if kind === 4}
 		<!-- A military-surplus van, painted over in a hurry -->
@@ -220,8 +220,8 @@
 			stroke-width="2"
 			opacity="0.8"
 		/>
-		<use href="#{uid}-wheel" x="71" y="87" />
-		<use href="#{uid}-wheel" x="151" y="87" />
+		<use href="#{uid}-wheel" x="84" y="99" />
+		<use href="#{uid}-wheel" x="164" y="99" />
 		<use href="#{uid}-lamp" x="188" y="88" />
 	{:else}
 		<!-- A hatchback with a mattress tied to the roof -->
@@ -250,8 +250,8 @@
 			/>
 		</g>
 		<path d="M62 92 h128" stroke={tone.accent} stroke-width="3" opacity="0.7" />
-		<use href="#{uid}-wheel" x="79" y="87" />
-		<use href="#{uid}-wheel" x="149" y="87" />
+		<use href="#{uid}-wheel" x="92" y="99" />
+		<use href="#{uid}-wheel" x="162" y="99" />
 		<use href="#{uid}-lamp" x="188" y="86" />
 	{/if}
 </svg>

@@ -286,9 +286,9 @@
 		<ellipse cx="150" cy="238" rx="30" ry="4" fill="#f5c83a" opacity="0.1" />
 
 		<!-- Light cones falling on the road -->
-		<path d="M358 82 L296 202 L426 202 Z" fill="url(#{uid}-light)" opacity="0.5" />
-		<path d="M380 82 L322 202 L452 202 Z" fill="url(#{uid}-light)" opacity="0.32" />
-		<path d="M132 100 L88 202 L186 202 Z" fill="url(#{uid}-light)" opacity="0.32" />
+		<path d="M358 82 L280 252 L440 252 Z" fill="url(#{uid}-light)" opacity="0.45" />
+		<path d="M380 82 L310 252 L470 252 Z" fill="url(#{uid}-light)" opacity="0.28" />
+		<path d="M132 100 L70 252 L200 252 Z" fill="url(#{uid}-light)" opacity="0.28" />
 
 		<!-- The convoy's headlights reaching for the barrier -->
 		<path d="M248 210 L404 198 L404 238 Z" fill="url(#{uid}-beam)" opacity="0.45" />
@@ -515,13 +515,25 @@
 		}
 	}
 
+	@keyframes bs-roll-in {
+		from {
+			opacity: 0.2;
+			transform: translateX(-16%);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
 	.calm .bs-star,
 	.calm .bs-search,
 	.calm .bs-fog,
 	.calm .bs-beacon,
 	.calm .bs-flood,
 	.calm .bs-alarm,
-	.calm .bs-inspect-in {
+	.calm .bs-inspect-in,
+	.calm .bs-roll-in {
 		animation: none;
 	}
 
@@ -536,7 +548,8 @@
 		.bs-beacon,
 		.bs-flood,
 		.bs-alarm,
-		.bs-inspect-in {
+		.bs-inspect-in,
+		.bs-roll-in {
 			animation: none;
 		}
 
