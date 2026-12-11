@@ -19,13 +19,20 @@
 	import { ReconGame } from '#lib/stores/reconGame.svelte.js';
 	import IconCircleHelp from '~icons/lucide/circle-help';
 	import IconCrosshair from '~icons/lucide/crosshair';
+	import IconEye from '~icons/lucide/eye';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
+	import IconRadar from '~icons/lucide/radar';
 	import IconShieldCheck from '~icons/lucide/shield-check';
+	import IconThermometer from '~icons/lucide/thermometer';
 	import { tutorialSteps } from './tutorial.js';
 
 	const game = new ReconGame();
 	const modeName = RECON_TEXT.title;
+
+	/** The colour each sensor gets across the page, matching the scope palette */
+	const SENSOR_ACCENT = { eo: '#ffd84a', ir: '#ffffff', sar: '#7dffb0' } as const;
+	const SENSOR_ICON = { eo: IconEye, ir: IconThermometer, sar: IconRadar } as const;
 
 	let showTutorial = $state(false);
 	onMount(() => {
@@ -121,7 +128,7 @@
 			<div class="flex flex-col justify-between gap-0.5 leading-tight">
 				<span class="text-[0.65rem] font-bold uppercase opacity-70">{RECON_TEXT.hud.hull}</span>
 				<div
-					class="h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand"
+					class="relative h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand"
 					role="meter"
 					aria-label={RECON_TEXT.hud.hull}
 					aria-valuemin="0"
@@ -132,12 +139,16 @@
 						class="h-full {game.integrity < 35 || game.threatened ? 'bg-tie-red' : 'bg-chartreuse'}"
 						style:width="{game.integrity}%"
 					></div>
+					<div
+						class="pointer-events-none absolute inset-0 [background:repeating-linear-gradient(90deg,transparent_0_6px,rgba(17,17,17,0.22)_6px_7px)]"
+						aria-hidden="true"
+					></div>
 				</div>
 				<span class="text-[0.65rem] font-bold uppercase opacity-70"
 					>{RECON_TEXT.hud.escalation}</span
 				>
 				<div
-					class="h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand"
+					class="relative h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand"
 					role="meter"
 					aria-label={RECON_TEXT.hud.escalation}
 					aria-valuemin="0"
@@ -147,6 +158,10 @@
 					<div
 						class="h-full {game.escalation >= 60 ? 'bg-tie-red' : 'bg-explosion-yellow'}"
 						style:width="{game.escalation}%"
+					></div>
+					<div
+						class="pointer-events-none absolute inset-0 [background:repeating-linear-gradient(90deg,transparent_0_6px,rgba(17,17,17,0.22)_6px_7px)]"
+						aria-hidden="true"
 					></div>
 				</div>
 			</div>
@@ -166,9 +181,10 @@
 			aria-label={RECON_TEXT.hud.sortie}
 		>
 			{#each SENSORS as sensor, index (sensor)}
+				{@const SensorIcon = SENSOR_ICON[sensor]}
 				<button
 					type="button"
-					class="btn-chunky flex-col justify-center gap-0 px-2 py-1 leading-tight {game.sensor ===
+					class="btn-chunky relative flex-col justify-center gap-0 overflow-hidden px-2 py-1 leading-tight {game.sensor ===
 					sensor
 						? 'bg-explosion-yellow'
 						: 'bg-paper'}"
@@ -176,7 +192,15 @@
 					disabled={game.status !== 'playing'}
 					onclick={() => game.chooseSensor(sensor)}
 				>
-					<span class="text-lg font-bold">{RECON_TEXT.sensors[sensor].name}</span>
+					<span
+						class="absolute inset-x-1 top-0.5 h-0.5 rounded-full"
+						style:background={SENSOR_ACCENT[sensor]}
+						aria-hidden="true"
+					></span>
+					<span class="flex items-center gap-1 text-lg font-bold">
+						<SensorIcon class="size-4" aria-hidden="true" />
+						{RECON_TEXT.sensors[sensor].name}
+					</span>
 					<span
 						class="text-[0.65rem] font-bold uppercase opacity-70 [@media(max-height:520px)]:hidden"
 						>{RECON_TEXT.sensors[sensor].caption}<span class="hidden [@media(hover:hover)]:inline">
@@ -205,9 +229,13 @@
 								? 'bg-sand'
 								: 'bg-explosion-yellow'}"
 						>
-							<span class="text-[0.6rem] font-bold uppercase"
-								>{RECON_TEXT.sensors[row.sensor].name}</span
-							>
+							<span class="flex items-center gap-1 text-[0.6rem] font-bold uppercase">
+								<span
+									class="size-1.5 rounded-full border border-ink"
+									style:background={SENSOR_ACCENT[row.sensor]}
+								></span>
+								{RECON_TEXT.sensors[row.sensor].name}
+							</span>
 							<span class="truncate text-xs font-bold">
 								{row.reading === null ? '–' : RECON_TEXT.readings[row.reading]}
 							</span>
@@ -217,6 +245,21 @@
 			</div>
 			{#if confidenceLine}
 				<p class="text-xs font-bold opacity-70" dir="auto">{confidenceLine}</p>
+			{/if}
+			<!-- One segment per sensor: filled once that sensor has logged a reading -->
+			<div class="flex gap-1" aria-hidden="true">
+				{#each SENSORS as sensor (sensor)}
+					{@const read = game.dossier?.[sensor] ?? null}
+					<span
+						class="h-1.5 flex-1 rounded-full border border-ink {read ? '' : 'bg-sand'}"
+						style:background={read ? SENSOR_ACCENT[sensor] : undefined}
+					></span>
+				{/each}
+			</div>
+			{#if game.locking}
+				<div class="h-1 overflow-hidden rounded-full border border-ink bg-sand" aria-hidden="true">
+					<div class="recon-scan h-full w-1/3 bg-explosion-yellow"></div>
+				</div>
 			{/if}
 			<p
 				class="min-h-5 text-sm leading-tight font-semibold"
@@ -284,3 +327,24 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	.recon-scan {
+		animation: recon-scan-move 1.1s ease-in-out infinite;
+	}
+
+	@keyframes recon-scan-move {
+		from {
+			transform: translateX(-110%);
+		}
+		to {
+			transform: translateX(330%);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.recon-scan {
+			animation: none;
+		}
+	}
+</style>

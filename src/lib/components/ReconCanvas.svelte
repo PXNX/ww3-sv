@@ -48,7 +48,8 @@
 				timeMs: game.timeMs,
 				switchMs: game.switchMs,
 				flashMs: game.flashMs,
-				flashBad: game.flashBad
+				flashBad: game.flashBad,
+				reducedMotion: game.reducedMotion
 			},
 			{ x: (Math.random() - 0.5) * 8 * k, y: (Math.random() - 0.5) * 8 * k }
 		);
@@ -224,6 +225,16 @@
 		oncontextmenu={(event) => event.preventDefault()}
 	></canvas>
 
+	<!-- Glass sheen and an inner bezel line over the scope; purely decorative -->
+	<div
+		class="pointer-events-none absolute inset-[3px] rounded-[11px_5px_13px_7px] [background:linear-gradient(115deg,rgba(255,255,255,0.09),transparent_30%,transparent_70%,rgba(255,255,255,0.04))]"
+		aria-hidden="true"
+	></div>
+	<div
+		class="pointer-events-none absolute inset-[3px] rounded-[11px_5px_13px_7px] border border-white/10"
+		aria-hidden="true"
+	></div>
+
 	<!-- Warnings, also read out by screen readers -->
 	<div
 		class="pointer-events-none absolute inset-x-0 top-12 flex justify-center px-3"
@@ -250,6 +261,15 @@
 				style:--tilt="-1.5deg"
 			>
 				<h2 class="text-2xl font-bold">{RECON_TEXT.debrief.next(1)}</h2>
+				<!-- The three sensor bands, EO / IR / SAR, as a film-strip divider -->
+				<div
+					class="flex h-1.5 w-32 overflow-hidden rounded-full border border-ink"
+					aria-hidden="true"
+				>
+					<span class="h-full flex-1 bg-[#ffd84a]"></span>
+					<span class="h-full flex-1 bg-white"></span>
+					<span class="h-full flex-1 bg-[#7dffb0]"></span>
+				</div>
 				<p class="text-sm leading-snug font-semibold">{brief(1)}</p>
 				<button type="button" class="btn-chunky bg-tie-red text-lg" onclick={() => game.start()}>
 					<IconPlay class="size-5" aria-hidden="true" />
