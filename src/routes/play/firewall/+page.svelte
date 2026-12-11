@@ -7,6 +7,10 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import FirewallCheckpoint from '#lib/components/FirewallCheckpoint.svelte';
+	import FirewallCrate from '#lib/components/FirewallCrate.svelte';
+	import FirewallSuspicionGauge from '#lib/components/FirewallSuspicionGauge.svelte';
+	import FirewallTunnel from '#lib/components/FirewallTunnel.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
@@ -483,6 +487,15 @@
 			{m.firewall_goal({ quota: QUOTA, turns: MAX_TURNS })}
 		</p>
 
+		<!-- The checkpoint itself: tower, lanterns, tunnel mouths, censor drones and quota board -->
+		<FirewallCheckpoint
+			swept={game.swept}
+			suspicion={game.suspicion}
+			delivered={game.delivered}
+			quota={QUOTA}
+			proxies={game.proxies}
+		/>
+
 		{#if !started}
 			<StartCard
 				title={m.firewall_start_title()}
@@ -524,24 +537,11 @@
 					<span dir="auto">{m.firewall_suspicion({ value: Math.round(game.suspicion) })}</span>
 					<span>{MAX_SUSPICION}%</span>
 				</div>
-				<div
-					class="h-3 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
-					role="meter"
-					aria-label={m.firewall_suspicion({ value: Math.round(game.suspicion) })}
-					aria-valuemin={0}
-					aria-valuemax={MAX_SUSPICION}
-					aria-valuenow={Math.round(game.suspicion)}
-				>
-					<div
-						class="h-full transition-[width] {game.suspicion >= 70
-							? 'bg-tie-red'
-							: 'bg-[#39d98a]'} {game.suspicion > 70 && game.suspicion < 85
-							? 'motion-safe:animate-pulse'
-							: ''}"
-						class:danger-glow={game.suspicion >= 85}
-						style:width="{game.suspicion}%"
-					></div>
-				</div>
+				<FirewallSuspicionGauge
+					value={game.suspicion}
+					max={MAX_SUSPICION}
+					label={m.firewall_suspicion({ value: Math.round(game.suspicion) })}
+				/>
 			</div>
 
 			{#if game.status === 'playing' && game.crate}
@@ -552,17 +552,27 @@
 							? 'crate-hot'
 							: ''}"
 					>
-						<p class="text-lg leading-snug font-bold" dir="auto">
-							{m.firewall_crate({
-								kind: kindText[game.crate.kind](),
-								count: game.crate.size,
-								value: game.crate.points,
-								heat: game.crate.heat
-							})}
-						</p>
-						<p class="text-sm font-bold text-tie-red" dir="auto">
-							{m.firewall_ttl({ count: game.crate.ttl })}
-						</p>
+						<div class="flex items-start gap-3">
+							<FirewallCrate
+								kind={game.crate.kind}
+								size={game.crate.size}
+								heat={game.crate.heat}
+								class="w-20 shrink-0 sm:w-24"
+							/>
+							<div class="min-w-0 flex-1">
+								<p class="text-lg leading-snug font-bold" dir="auto">
+									{m.firewall_crate({
+										kind: kindText[game.crate.kind](),
+										count: game.crate.size,
+										value: game.crate.points,
+										heat: game.crate.heat
+									})}
+								</p>
+								<p class="text-sm font-bold text-tie-red" dir="auto">
+									{m.firewall_ttl({ count: game.crate.ttl })}
+								</p>
+							</div>
+						</div>
 						{#if game.crate.kind === 'winnie'}
 							<div
 								class="mt-2 flex items-center gap-2 rounded-[10px_6px_12px_8px] border-2 border-tie-red bg-tie-red/10 p-2"
@@ -609,9 +619,15 @@
 							})}
 							onclick={() => choose(lane)}
 						>
-							<span class="font-display text-lg font-bold">{lane + 1}</span>
-							<span class="text-xs">{m.firewall_tier({ tier })}</span>
-							<span class="text-xs">+{deliveryHeat(tier, game.crate)}</span>
+							<FirewallTunnel
+								{tier}
+								{swept}
+								heat={deliveryHeat(tier, game.crate)}
+								class="w-full max-w-16 sm:max-w-20"
+							/>
+							<span class="font-display text-lg leading-none font-bold">{lane + 1}</span>
+							<span class="text-xs leading-none">{m.firewall_tier({ tier })}</span>
+							<span class="text-xs leading-none">+{deliveryHeat(tier, game.crate)}</span>
 							{#if swept}<span class="rounded border border-current px-1 text-[10px] font-bold"
 									>{m.firewall_scan()}</span
 								>{/if}
@@ -826,7 +842,6 @@
 		.speech-bubble,
 		.float-score,
 		.streak-pop,
-		.danger-glow,
 		.deliver-flash,
 		.bust-flash,
 		.wait-pulse {
@@ -860,21 +875,6 @@
 		100% {
 			opacity: 0.95;
 			transform: translate(-50%, 0) scale(1);
-		}
-	}
-	.danger-glow {
-		animation: danger-glow 600ms ease-in-out infinite;
-		box-shadow: 0 0 10px rgba(196, 58, 49, 0.9);
-	}
-	@keyframes danger-glow {
-		0%,
-		100% {
-			filter: brightness(1);
-			transform: scaleY(1);
-		}
-		50% {
-			filter: brightness(1.35);
-			transform: scaleY(1.2);
 		}
 	}
 	.proxy-flash {
