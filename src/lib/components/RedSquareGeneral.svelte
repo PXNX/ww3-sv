@@ -149,7 +149,7 @@
 	<g stroke="var(--color-ink)" stroke-width="2.2" stroke-linejoin="round">
 		<path d="M13.5 11 Q24 3 34.5 11 L34.5 13 L13.5 13 Z" fill="#3f4a33" />
 		<rect x="13.5" y="11" width="21" height="3" fill="var(--color-tie-red)" />
-		<path d="M13 14 Q24 19 35 14 L35 12 L13 12 Z" fill="var(--color-ink)" />
+		<path d="M13 13 Q24 14.8 35 13 L35 11.8 L13 11.8 Z" fill="var(--color-ink)" />
 		<path
 			d="M24 5 L25.2 8 L28.4 8 L25.8 10 L26.8 13 L24 11.2 L21.2 13 L22.2 10 L19.6 8 L22.8 8 Z"
 			fill="var(--color-explosion-yellow)"
