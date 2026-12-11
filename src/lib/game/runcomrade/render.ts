@@ -1,11 +1,15 @@
 /*
- * Canvas drawing for Run Comrade: a sunny sunflower field in perspective with the runner at the
+ * Canvas drawing for Run Comrade: a sunrise sunflower field in perspective with the runner at the
  * bottom, obstacles and pickups coming down the three lanes, rows of sunflowers along the lane
  * borders (thicker the further you run), the chasing drone peeking in at the bottom edge and short
  * cartoon effects. Everything is in screen units (see config.ts WORLD_WIDTH x WORLD_HEIGHT).
+ *
+ * Background scenery lives in scenery.ts and cosmetic particles in particles.ts; this file
+ * composes them with the course objects and the feedback effects the store emits.
  */
 import {
 	JUMP_MS,
+	MAX_SPEED,
 	STUMBLE_ANIM_MS,
 	STUMBLE_GRACE_MS,
 	VIEW_AHEAD,
@@ -14,7 +18,6 @@ import {
 	type Lane
 } from './config';
 import {
-	DIRT,
 	INK,
 	PAPER,
 	SAND,
@@ -23,10 +26,13 @@ import {
 	drawCoin,
 	drawDitch,
 	drawDrone,
+	drawDustPuff,
 	drawHelmet,
 	drawMine,
 	drawRiceBowl,
 	drawRunner,
+	drawSparkle,
+	drawStar,
 	drawSunflower,
 	drawTractorArm,
 	type RunnerPose
@@ -36,6 +42,10 @@ import { glanceAmount } from './glance';
 import { opacityAt, visibility } from './weather';
 import { HORIZON_Y, RUNNER_Y, groundY, laneX, scaleAt } from './projection';
 import { isAirborne, isDucking, type RunState } from './state';
+import { drawLandscape } from './scenery';
+import { drawParticles, type Particle } from './particles';
+
+export { mixColor } from './art';
 
 const DISPLAY_FONT = "'Baloo 2', system-ui, sans-serif";
 
@@ -56,6 +66,8 @@ export interface SceneExtras {
 	effects: readonly Effect[];
 	/** Skip the swaying flowers and the camera bob */
 	reducedMotion: boolean;
+	/** Short-lived cosmetic particles spawned by the canvas (dust, sparks, shock rings) */
+	particles?: readonly Particle[];
 }
 
 const NO_EXTRAS: SceneExtras = { effects: [], reducedMotion: true };
@@ -73,16 +85,6 @@ function hash(a: number, b: number): number {
 	h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
 	h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
 	return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-}
-
-/** Blends two #rrggbb colors */
-export function mixColor(from: string, to: string, amount: number): string {
-	const t = Math.min(1, Math.max(0, amount));
-	const channel = (hex: string, index: number) =>
-		parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16);
-	const part = (index: number) =>
-		Math.round(channel(from, index) + (channel(to, index) - channel(from, index)) * t);
-	return '#' + [0, 1, 2].map((index) => part(index).toString(16).padStart(2, '0')).join('');
 }
 
 /** A long, soft morning shadow stretching away from the low sun (to the left) */
@@ -122,7 +124,8 @@ export function runnerPose(state: RunState, reducedMotion = true): RunnerPose {
 	const stumbling = runner.stumbleMs > 0;
 	const grace = runner.graceMs > 0 && !stumbling;
 	return {
-		stride: state.distance * 1.5,
+		// Reduced motion keeps one still mid-stride pose instead of a cycling run
+		stride: reducedMotion ? 1.15 : state.distance * 1.5,
 		lift: isAirborne(runner) ? hop * 96 : 0,
 		crouch: isDucking(runner) ? 1 : 0,
 		tilt: stumbling ? Math.sin((runner.stumbleMs / STUMBLE_ANIM_MS) * Math.PI * 5) * 0.32 : 0,
@@ -132,7 +135,9 @@ export function runnerPose(state: RunState, reducedMotion = true): RunnerPose {
 		// With reduced motion the glance is a still shocked pose instead of a turn
 		glance: reducedMotion ? (glanceAmount(state.glance) > 0 ? 1 : 0) : glanceAmount(state.glance),
 		still: reducedMotion,
-		time: reducedMotion ? 0 : state.timeMs / 1000
+		time: reducedMotion ? 0 : state.timeMs / 1000,
+		speed: Math.min(1, state.speed / MAX_SPEED),
+		surge: state.surge.leftMs > 0
 	};
 }
 
@@ -199,85 +204,40 @@ function collectItems(state: RunState): Item[] {
 	return items;
 }
 
-function drawGround(ctx: CanvasRenderingContext2D, state: RunState) {
-	// Sky
-	const { dawn, fog } = state.weather;
-	const sky = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
-	sky.addColorStop(0, mixColor(mixColor('#7cc7ea', '#e58aa8', dawn), '#7c8591', fog));
-	sky.addColorStop(1, mixColor(mixColor('#e9f1cf', '#ffc98a', dawn), '#aeb5bb', fog));
-	ctx.fillStyle = sky;
-	ctx.fillRect(0, 0, WORLD_WIDTH, HORIZON_Y + 1);
-	// Sun
-	ctx.beginPath();
+/** A soft aura under a pickup, with a couple of orbiting sparkles */
+function drawPickupAura(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	s: number,
+	time: number,
+	color: string
+) {
 	ctx.save();
-	ctx.globalAlpha = 1 - fog * 0.85;
-	ctx.arc(WORLD_WIDTH - 70, 52 + dawn * (HORIZON_Y - 74), 24 + dawn * 10, 0, Math.PI * 2);
-	ctx.fillStyle = mixColor(YELLOW, '#ff8f45', dawn);
+	const fade = ctx.globalAlpha;
+	ctx.globalAlpha = fade * 0.5;
+	ctx.beginPath();
+	ctx.ellipse(x, y, 24 * s, 7 * s, 0, 0, Math.PI * 2);
+	ctx.fillStyle = 'rgba(0,0,0,0.14)';
 	ctx.fill();
-	ctx.lineWidth = 3;
-	ctx.strokeStyle = INK;
-	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(x, y - 16 * s, (22 + Math.sin(time * 3) * 3) * s, 0, Math.PI * 2);
+	ctx.fillStyle = color;
+	ctx.globalAlpha = fade * 0.14;
+	ctx.fill();
+	ctx.globalAlpha = fade * 0.8;
+	for (let i = 0; i < 3; i++) {
+		const angle = time * 1.6 + (i / 3) * Math.PI * 2;
+		drawSparkle(
+			ctx,
+			x + Math.cos(angle) * 20 * s,
+			y - 18 * s + Math.sin(angle) * 9 * s,
+			2.4 * s,
+			i % 2 ? PAPER : YELLOW,
+			0.7
+		);
+	}
 	ctx.restore();
-	// Clouds
-	ctx.fillStyle = mixColor(PAPER, '#ffd6c4', dawn);
-	for (const [cx, cy, r] of [
-		[70, 48, 17],
-		[96, 54, 13],
-		[48, 56, 12]
-	]) {
-		ctx.beginPath();
-		ctx.arc(cx, cy, r, 0, Math.PI * 2);
-		ctx.fill();
-	}
-	// Far hills
-	ctx.beginPath();
-	ctx.moveTo(0, HORIZON_Y);
-	ctx.quadraticCurveTo(90, HORIZON_Y - 34, 190, HORIZON_Y - 8);
-	ctx.quadraticCurveTo(280, HORIZON_Y - 30, WORLD_WIDTH, HORIZON_Y - 6);
-	ctx.lineTo(WORLD_WIDTH, HORIZON_Y);
-	ctx.closePath();
-	ctx.fillStyle = '#9db27a';
-	ctx.fill();
-
-	// Field
-	const field = ctx.createLinearGradient(0, HORIZON_Y, 0, WORLD_HEIGHT);
-	field.addColorStop(0, '#b4b765');
-	field.addColorStop(1, '#7f9340');
-	ctx.fillStyle = field;
-	ctx.fillRect(0, HORIZON_Y, WORLD_WIDTH, WORLD_HEIGHT - HORIZON_Y);
-
-	// Scrolling bands, so speed can be felt
-	const BAND = 3;
-	const startBand = Math.floor((state.distance - 4) / BAND);
-	for (let band = startBand; band * BAND < state.distance + VIEW_AHEAD; band++) {
-		if (band % 2 !== 0) continue;
-		const near = groundY(band * BAND - state.distance);
-		const far = groundY((band + 1) * BAND - state.distance);
-		if (near < HORIZON_Y || far > WORLD_HEIGHT) continue;
-		ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
-		ctx.fillRect(0, far, WORLD_WIDTH, near - far);
-	}
-
-	// The dirt track the three lanes run along
-	const farAhead = VIEW_AHEAD;
-	const nearAhead = -3.5;
-	ctx.beginPath();
-	ctx.moveTo(laneX(-0.5, farAhead), groundY(farAhead));
-	ctx.lineTo(laneX(2.5, farAhead), groundY(farAhead));
-	ctx.lineTo(laneX(2.5, nearAhead), groundY(nearAhead));
-	ctx.lineTo(laneX(-0.5, nearAhead), groundY(nearAhead));
-	ctx.closePath();
-	ctx.fillStyle = DIRT;
-	ctx.fill();
-	// Furrows down the middle of each lane
-	ctx.strokeStyle = 'rgba(90, 62, 28, 0.35)';
-	for (const lane of [0, 1, 2]) {
-		ctx.lineWidth = 3;
-		ctx.beginPath();
-		ctx.moveTo(laneX(lane, farAhead), groundY(farAhead));
-		ctx.lineTo(laneX(lane, nearAhead), groundY(nearAhead));
-		ctx.stroke();
-	}
 }
 
 function drawItem(ctx: CanvasRenderingContext2D, state: RunState, item: Item, extras: SceneExtras) {
@@ -295,30 +255,41 @@ function drawItem(ctx: CanvasRenderingContext2D, state: RunState, item: Item, ex
 	// Fog fades things out, but never closer than a runner needs to see them
 	const fade = opacityAt(ahead, visibility(state.weather, speedAt(state.distance)));
 	if (fade <= 0) return;
-	drawLongShadow(ctx, laneX(item.lane, ahead), y, s, dawn, item.kind === 'flower' ? 24 : 38);
 	if (fade < 1) ctx.globalAlpha = fade;
+	drawLongShadow(ctx, laneX(item.lane, ahead), y, s, dawn, item.kind === 'flower' ? 24 : 38);
 	if (item.kind === 'flower') {
 		const x = laneX(item.lane, ahead);
-		drawSunflower(ctx, x, y, s, item.height, Math.sin(time * 1.6 + item.seed * 6.28) * 0.28);
+		drawSunflower(
+			ctx,
+			x,
+			y,
+			s,
+			item.height,
+			Math.sin(time * 1.6 + item.seed * 6.28) * 0.28,
+			item.seed
+		);
 	} else {
 		const x = laneX(item.lane, ahead);
 		switch (item.kind) {
 			case 'ditch':
-				drawDitch(ctx, x, y, s);
+				drawDitch(ctx, x, y, s, time + item.z);
 				break;
 			case 'arm':
-				drawTractorArm(ctx, x, y, s);
+				drawTractorArm(ctx, x, y, s, time + item.z);
 				break;
 			case 'mine':
-				drawMine(ctx, x, y, s, Math.sin(time * 9) > 0);
+				drawMine(ctx, x, y, s, Math.sin(time * 9 + item.z) > 0);
 				break;
 			case 'helmet':
+				drawPickupAura(ctx, x, y, s, time + item.z, YELLOW);
 				drawHelmet(ctx, x, y - (16 + Math.sin(time * 4 + item.z) * 4) * s, s, 1);
 				break;
 			case 'rice':
+				drawPickupAura(ctx, x, y, s, time + item.z, '#8fd0ff');
 				drawRiceBowl(ctx, x, y - (16 + Math.sin(time * 4 + item.z) * 4) * s, s, time);
 				break;
 			case 'coin':
+				drawPickupAura(ctx, x, y, s, time * 1.4 + item.z, YELLOW);
 				drawCoin(ctx, x, y - (12 + Math.sin(time * 5 + item.z) * 4) * s, s, time * 2.4 + item.z);
 				break;
 		}
@@ -333,6 +304,7 @@ function drawItem(ctx: CanvasRenderingContext2D, state: RunState, item: Item, ex
  */
 function drawAtmosphere(ctx: CanvasRenderingContext2D, state: RunState, extras: SceneExtras) {
 	const { dawn, fog } = state.weather;
+	const time = extras.reducedMotion ? 0 : state.timeMs / 1000;
 	if (fog > 0.01) {
 		// A slow drift in the density, skipped for reduced motion
 		const drift = extras.reducedMotion ? 1 : 1 + 0.06 * Math.sin(state.timeMs / 1100);
@@ -344,12 +316,42 @@ function drawAtmosphere(ctx: CanvasRenderingContext2D, state: RunState, extras: 
 		haze.addColorStop(1, 'rgba(186, 193, 202, 0)');
 		ctx.fillStyle = haze;
 		ctx.fillRect(0, 0, WORLD_WIDTH, reach);
+		// Low banks of fog drifting across the field
+		ctx.save();
+		ctx.globalAlpha = 0.18 * fog;
+		ctx.fillStyle = '#dfe5ea';
+		for (let i = 0; i < 4; i++) {
+			const x = ((i * 137 + state.distance * (2 + i * 0.4)) % (WORLD_WIDTH + 160)) - 80;
+			const y = HORIZON_Y + 30 + i * 46;
+			ctx.beginPath();
+			ctx.ellipse(x, y, 90 + i * 18, 12 + i * 3, 0, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
 		ctx.fillStyle = `rgba(10, 16, 34, ${0.5 * fog})`;
 		ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 	}
 	if (dawn > 0.01) {
-		ctx.fillStyle = `rgba(255, 140, 80, ${0.16 * dawn})`;
+		const warm = ctx.createLinearGradient(0, HORIZON_Y, 0, WORLD_HEIGHT);
+		warm.addColorStop(0, `rgba(255, 150, 90, ${0.24 * dawn})`);
+		warm.addColorStop(0.5, `rgba(255, 140, 80, ${0.1 * dawn})`);
+		warm.addColorStop(1, 'rgba(255, 140, 80, 0)');
+		ctx.fillStyle = warm;
 		ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+		// Light rays fanning from the low sun, very soft
+		ctx.save();
+		ctx.globalAlpha = 0.1 * dawn;
+		ctx.fillStyle = '#ffe3a3';
+		for (let i = 0; i < 4; i++) {
+			const spread = 0.16 + i * 0.09;
+			ctx.beginPath();
+			ctx.moveTo(WORLD_WIDTH - 72, 54 + dawn * (HORIZON_Y - 82));
+			ctx.lineTo(WORLD_WIDTH - 72 - Math.cos(spread + time * 0.01) * 520, HORIZON_Y + 260);
+			ctx.lineTo(WORLD_WIDTH - 72 - Math.cos(spread + 0.04) * 520, HORIZON_Y + 260);
+			ctx.closePath();
+			ctx.fill();
+		}
+		ctx.restore();
 	}
 }
 
@@ -366,15 +368,75 @@ export function dronePlacement(state: RunState): { x: number; y: number; scale: 
 	};
 }
 
+/** The drone's pursuit: a red sight line, motion streaks and a pulsing danger vignette */
+function drawChase(
+	ctx: CanvasRenderingContext2D,
+	state: RunState,
+	drone: { x: number; y: number; scale: number }
+) {
+	const close = Math.min(1, Math.max(0, (9 - state.drone.gap) / 9));
+	if (close <= 0.02) return;
+	const runnerX = laneX(state.runner.x, 0);
+	// The red sight line from the lens to the runner's heels
+	ctx.save();
+	const beam = ctx.createLinearGradient(drone.x, drone.y, runnerX, RUNNER_Y);
+	beam.addColorStop(0, `rgba(255, 70, 70, ${0.42 * close})`);
+	beam.addColorStop(1, `rgba(255, 70, 70, 0)`);
+	ctx.strokeStyle = beam;
+	ctx.lineWidth = 2 + close * 2;
+	ctx.setLineDash([5, 7]);
+	ctx.beginPath();
+	ctx.moveTo(drone.x, drone.y - 8);
+	ctx.lineTo(runnerX, RUNNER_Y - 4);
+	ctx.stroke();
+	ctx.setLineDash([]);
+	// A pulsing dot right behind the heels
+	const pulse = 0.5 + Math.sin(state.drone.phase * 9) * 0.5;
+	ctx.beginPath();
+	ctx.arc(runnerX, RUNNER_Y - 4, 2 + pulse * 2.4, 0, Math.PI * 2);
+	ctx.fillStyle = `rgba(255, 80, 80, ${0.5 + pulse * 0.4})`;
+	ctx.fill();
+	// Speed streaks either side of the drone
+	ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 + close * 0.3})`;
+	ctx.lineCap = 'round';
+	for (let i = 0; i < 5; i++) {
+		const side = i % 2 ? 1 : -1;
+		const y = drone.y + (hash(i, 3) - 0.5) * 70;
+		const length = 14 + hash(i, 4) * 26 + close * 20;
+		ctx.lineWidth = 1.4 + hash(i, 5) * 1.6;
+		ctx.beginPath();
+		ctx.moveTo(drone.x + side * (30 + hash(i, 6) * 30), y);
+		ctx.lineTo(drone.x + side * (30 + hash(i, 6) * 30 + length), y - length * 0.4);
+		ctx.stroke();
+	}
+	ctx.restore();
+	// Red vignette while it is close
+	if (close > 0.35) {
+		const edge = ctx.createRadialGradient(
+			WORLD_WIDTH / 2,
+			WORLD_HEIGHT * 0.7,
+			140,
+			WORLD_WIDTH / 2,
+			WORLD_HEIGHT * 0.7,
+			360
+		);
+		const strength = (close - 0.35) / 0.65;
+		edge.addColorStop(0, 'rgba(229, 72, 77, 0)');
+		edge.addColorStop(1, `rgba(229, 72, 77, ${0.22 * strength})`);
+		ctx.fillStyle = edge;
+		ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+	}
+}
+
 function drawCover(ctx: CanvasRenderingContext2D, state: RunState, extras: SceneExtras) {
 	// Tall stalks in the foreground while the runner is among tall sunflowers: the drone is behind them
 	const time = extras.reducedMotion ? 0 : state.timeMs / 1000;
 	const center = laneX(state.runner.x, 0);
-	for (const [dx, scale, height] of [
-		[-150, 1.5, 190],
-		[-88, 1.3, 130],
-		[92, 1.3, 140],
-		[152, 1.5, 200]
+	for (const [dx, scale, height, seed] of [
+		[-150, 1.5, 190, 0.2],
+		[-88, 1.3, 130, 0.6],
+		[92, 1.3, 140, 0.4],
+		[152, 1.5, 200, 0.8]
 	]) {
 		drawSunflower(
 			ctx,
@@ -382,9 +444,41 @@ function drawCover(ctx: CanvasRenderingContext2D, state: RunState, extras: Scene
 			WORLD_HEIGHT + 24,
 			scale,
 			height / scale,
-			Math.sin(time * 2 + dx) * 0.3
+			Math.sin(time * 2 + dx) * 0.3,
+			seed
 		);
 	}
+}
+
+/** A jagged comic burst behind a big popup */
+function drawComicBurst(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	radius: number,
+	fill: string,
+	alpha: number
+) {
+	ctx.save();
+	ctx.globalAlpha *= alpha;
+	ctx.beginPath();
+	const points = 12;
+	for (let i = 0; i < points * 2; i++) {
+		const angle = (i / (points * 2)) * Math.PI * 2;
+		const r = i % 2 === 0 ? radius : radius * 0.68;
+		const px = x + Math.cos(angle) * r * 1.25;
+		const py = y + Math.sin(angle) * r * 0.62;
+		if (i === 0) ctx.moveTo(px, py);
+		else ctx.lineTo(px, py);
+	}
+	ctx.closePath();
+	ctx.fillStyle = fill;
+	ctx.fill();
+	ctx.lineWidth = 3.5;
+	ctx.strokeStyle = INK;
+	ctx.lineJoin = 'round';
+	ctx.stroke();
+	ctx.restore();
 }
 
 function drawEffects(ctx: CanvasRenderingContext2D, effects: readonly Effect[]) {
@@ -392,13 +486,16 @@ function drawEffects(ctx: CanvasRenderingContext2D, effects: readonly Effect[]) 
 		const progress = Math.min(1, effect.ageMs / effect.durationMs);
 		ctx.save();
 		if (effect.kind === 'popup') {
+			const y = effect.y - progress * 40;
+			if (effect.big) {
+				drawComicBurst(ctx, effect.x, y - 6, 30 + (1 - progress) * 8, PAPER, (1 - progress) * 0.65);
+			}
 			ctx.globalAlpha = 1 - progress * progress;
 			ctx.font = `700 ${effect.big ? 26 : 19}px ${DISPLAY_FONT}`;
 			ctx.textAlign = 'center';
 			ctx.lineJoin = 'round';
 			ctx.lineWidth = 5;
 			ctx.strokeStyle = INK;
-			const y = effect.y - progress * 40;
 			ctx.strokeText(effect.text, effect.x, y);
 			ctx.fillStyle = effect.big ? YELLOW : PAPER;
 			ctx.fillText(effect.text, effect.x, y);
@@ -421,6 +518,19 @@ function drawEffects(ctx: CanvasRenderingContext2D, effects: readonly Effect[]) 
 				ctx.strokeStyle = INK;
 				ctx.stroke();
 			}
+			// A few chips and stars flying out of the puff
+			for (let i = 0; i < 5; i++) {
+				const angle = (i / 5) * Math.PI * 2 + 0.9;
+				const reach = 8 + progress * 52;
+				drawStar(
+					ctx,
+					effect.x + Math.cos(angle) * reach,
+					effect.y + Math.sin(angle) * reach * 0.65,
+					3 + (1 - progress) * 3,
+					i % 2 ? YELLOW : TIE_RED,
+					angle
+				);
+			}
 		} else {
 			ctx.globalAlpha = 1 - progress;
 			ctx.beginPath();
@@ -428,6 +538,21 @@ function drawEffects(ctx: CanvasRenderingContext2D, effects: readonly Effect[]) 
 			ctx.lineWidth = 6 * (1 - progress) + 1;
 			ctx.strokeStyle = TIE_RED;
 			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(effect.x, effect.y, 8 + progress * 34, 0, Math.PI * 2);
+			ctx.lineWidth = 3 * (1 - progress) + 0.5;
+			ctx.strokeStyle = PAPER;
+			ctx.stroke();
+			for (let i = 0; i < 6; i++) {
+				const angle = (i / 6) * Math.PI * 2 + progress * 2;
+				drawSparkle(
+					ctx,
+					effect.x + Math.cos(angle) * (12 + progress * 48),
+					effect.y + Math.sin(angle) * (12 + progress * 48) * 0.7,
+					3 * (1 - progress) + 1,
+					i % 2 ? YELLOW : PAPER
+				);
+			}
 		}
 		ctx.restore();
 	}
@@ -457,7 +582,35 @@ function drawDebris(ctx: CanvasRenderingContext2D, state: RunState) {
 				break;
 		}
 		ctx.restore();
+		// A little dust where the chunk is now
+		drawDustPuff(ctx, x, y + 4, 5 * s, 0.16 * (1 - piece.ageMs / 850));
 	}
+}
+
+/** Wind streaks that sell a boost or a tailwind, drawn over the field but under the text */
+function drawSpeedLines(ctx: CanvasRenderingContext2D, state: RunState, extras: SceneExtras) {
+	const boost = state.power.boostMs > 0;
+	const surge = state.surge.leftMs > 0;
+	if (!boost && !surge) return;
+	const strength = boost ? 1 : 0.55;
+	const time = extras.reducedMotion ? 0 : state.timeMs / 1000;
+	ctx.save();
+	ctx.lineCap = 'round';
+	for (let i = 0; i < 9; i++) {
+		const x =
+			((hash(i, 1) * WORLD_WIDTH + state.distance * (14 + hash(i, 2) * 18)) % (WORLD_WIDTH + 120)) -
+			60;
+		const y = 190 + hash(i, 3) * 330 + Math.sin(time * 3 + i) * 8;
+		const length = (18 + hash(i, 4) * 42) * (boost ? 1.4 : 1);
+		const alpha = (0.14 + hash(i, 5) * 0.18) * strength;
+		ctx.strokeStyle = boost ? `rgba(255, 232, 120, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
+		ctx.lineWidth = 1.2 + hash(i, 6) * 2;
+		ctx.beginPath();
+		ctx.moveTo(x, y);
+		ctx.lineTo(x - length, y + length * 0.22);
+		ctx.stroke();
+	}
+	ctx.restore();
 }
 
 /** Draws the whole scene; the caller sets the transform so one unit is one world unit */
@@ -470,22 +623,26 @@ export function drawScene(
 	ctx.beginPath();
 	ctx.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 	ctx.clip();
-	drawGround(ctx, state);
+	drawLandscape(ctx, state, extras.reducedMotion);
 	for (const item of collectItems(state)) drawItem(ctx, state, item, extras);
 	drawDebris(ctx, state);
 	drawAtmosphere(ctx, state, extras);
+	drawSpeedLines(ctx, state, extras);
+	if (extras.particles) drawParticles(ctx, extras.particles);
 
 	const drone = dronePlacement(state);
 	if (drone) {
 		// A red glow at the bottom edge warns that the drone is nearly there
 		const danger = Math.min(1, Math.max(0, 1 - state.drone.gap / 4));
 		if (danger > 0) {
-			const glow = ctx.createLinearGradient(0, WORLD_HEIGHT - 90, 0, WORLD_HEIGHT);
+			const pulse = 0.75 + Math.sin(state.drone.phase * 8) * 0.25;
+			const glow = ctx.createLinearGradient(0, WORLD_HEIGHT - 110, 0, WORLD_HEIGHT);
 			glow.addColorStop(0, 'rgba(229, 72, 77, 0)');
-			glow.addColorStop(1, `rgba(229, 72, 77, ${0.45 * danger})`);
+			glow.addColorStop(1, `rgba(229, 72, 77, ${0.5 * danger * pulse})`);
 			ctx.fillStyle = glow;
-			ctx.fillRect(0, WORLD_HEIGHT - 90, WORLD_WIDTH, 90);
+			ctx.fillRect(0, WORLD_HEIGHT - 110, WORLD_WIDTH, 110);
 		}
+		drawChase(ctx, state, drone);
 		ctx.globalAlpha = 1 - state.weather.fog * 0.35;
 		drawDrone(ctx, drone.x, drone.y, drone.scale, state.drone.phase);
 		ctx.globalAlpha = 1;
