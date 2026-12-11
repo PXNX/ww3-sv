@@ -58,6 +58,12 @@ More catalogue art: Maginot, Pfand, Pipeline, Meat Grinder, Iron Dome, Recon, Ru
 #### whack
 - Impact effects and richer art
 
+#### agifoundry
+- A foundry floor with GPU racks, coolant and the AGI eye
+
+#### firewall
+- A Shenzhen checkpoint with tunnels, censors and GPU crates
+
 ## 2026-12-10
 
 An art pass across the catalogue: more modes get hand-drawn scenes
