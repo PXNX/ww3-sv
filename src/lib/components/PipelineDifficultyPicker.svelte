@@ -64,8 +64,7 @@
 					<!-- Hazard tape along the top edge of the plate -->
 					<span
 						class="absolute inset-x-0 top-0 h-2 border-b-2 border-ink"
-						style:background="repeating-linear-gradient(115deg, var(--color-mustard) 0 8px,
-						var(--color-ink) 8px 16px)"
+						style:background={'repeating-linear-gradient(115deg, var(--color-mustard) 0 8px, var(--color-ink) 8px 16px)'}
 						aria-hidden="true"
 					></span>
 					<!-- Corner screws -->
