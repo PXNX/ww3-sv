@@ -6,6 +6,9 @@
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import BlendGauge from '#lib/components/BlendGauge.svelte';
+	import BlendTerminalScene from '#lib/components/BlendTerminalScene.svelte';
+	import BlendValveWheel from '#lib/components/BlendValveWheel.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import StartCard from '#lib/components/StartCard.svelte';
@@ -134,8 +137,6 @@
 		trim(pump, minus ? -0.1 : 0.1);
 	}
 
-	const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-	const at = (steps: number) => `${(steps / SCALE) * 100}%`;
 	const round = (value: number) => Math.round(value * 10) / 10;
 </script>
 
@@ -143,6 +144,10 @@
 
 <GameShell title={modeName} score={Math.round(game.score)} {best} compact>
 	<section class="mx-auto flex w-full max-w-xl flex-col gap-2">
+		<div class="sticker overflow-hidden p-1" style:--tilt="-0.6deg">
+			<BlendTerminalScene class="w-full rounded-[4px_2px_5px_3px]" />
+		</div>
+
 		{#if !started}
 			<StartCard
 				title={m.blend_start_title()}
@@ -187,49 +192,49 @@
 						</span>
 					</div>
 					<!-- The gauge: the customer's band and the mix's needle -->
-					<div class="relative mt-1 h-14">
-						<div class="absolute inset-x-0 top-6 h-5 rounded-full border-2 border-ink bg-sand">
-							<span
-								class="absolute inset-y-0 bg-explosion-yellow/80"
-								style:left={at(clamp(game.target - game.bandHalf, 0, SCALE))}
-								style:width={at(Math.min(SCALE, game.bandHalf * 2))}
-							></span>
-							<span class="absolute inset-y-0 w-0.5 bg-ink/60" style:left={at(game.target)}></span>
-						</div>
-						<div
-							class="absolute top-1 -translate-x-1/2 transition-[left] duration-150"
-							style:left={at(clamp(game.quality, 0, SCALE))}
-						>
-							<span
-								class="block h-11 w-1.5 rounded-full {game.inBand
-									? 'bg-explosion-yellow'
-									: 'bg-tie-red'} shadow-[0_0_0_2px_var(--color-ink)]"
-							></span>
-						</div>
-						<span class="absolute bottom-0 left-0 text-[0.65rem] font-bold opacity-70"
-							>{m.blend_heavy()} {HEAVY}°</span
-						>
-						<span class="absolute right-0 bottom-0 text-[0.65rem] font-bold opacity-70"
-							>{m.blend_light()} {LIGHT}°</span
-						>
-					</div>
+					<BlendGauge
+						quality={game.quality}
+						target={game.target}
+						bandHalf={game.bandHalf}
+						inBand={game.inBand}
+						scale={SCALE}
+						heavy={HEAVY}
+						light={LIGHT}
+						heavyLabel={m.blend_heavy()}
+						lightLabel={m.blend_light()}
+					/>
 				</div>
 
 				<!-- The two pumps, feeding the tank below -->
 				<div class="flex gap-3">
-					{#each [{ pump: 'crude' as const, value: game.crude, title: m.blend_crude(), color: '#2a2a2a' }, { pump: 'diluent' as const, value: game.diluent, title: m.blend_diluent(), color: '#4fa8d8' }] as entry (entry.pump)}
+					{#each [{ pump: 'crude' as const, value: game.crude, angle: game.crude * 270, title: m.blend_crude(), color: 'var(--color-stage)' }, { pump: 'diluent' as const, value: game.diluent, angle: game.diluent * 270, title: m.blend_diluent(), color: 'var(--color-flag-blue)' }] as entry (entry.pump)}
 						<div class="flex flex-1 flex-col items-center gap-1">
-							<p class="text-xs font-bold">{entry.title}</p>
+							<div class="flex items-center justify-center gap-1">
+								<svg
+									viewBox="-14 -14 28 28"
+									class="size-5 shrink-0"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<BlendValveWheel angle={entry.angle} />
+								</svg>
+								<p class="text-xs font-bold">{entry.title}</p>
+							</div>
 							<div
-								class="relative h-36 w-full overflow-hidden rounded-lg border-2 border-ink bg-paper"
+								class="relative h-36 w-full overflow-hidden rounded-[8px_4px_9px_5px] border-2 border-ink bg-paper"
 								aria-hidden="true"
 							>
 								<span
-									class="absolute inset-x-0 bottom-0 {entry.pump === 'crude'
-										? 'bg-[#2a2a2a]'
-										: 'bg-[#4fa8d8]'}"
+									class="absolute inset-x-0 bottom-0 transition-[height] duration-200"
 									style:height="{entry.value * 100}%"
+									style:background={entry.color}
 								></span>
+								<span class="absolute inset-x-0 h-0.5 bg-ink/30" style:bottom="{entry.value * 100}%"
+								></span>
+								<!-- the sight-glass ticks -->
+								{#each [20, 40, 60, 80] as tick (tick)}
+									<span class="absolute right-1 h-px w-2.5 bg-ink/35" style:bottom="{tick}%"></span>
+								{/each}
 								<!-- bubbles rising in the liquid -->
 								{#each [0, 1, 2, 3] as bubble (bubble)}
 									<span
@@ -239,9 +244,13 @@
 										style:animation-duration="{1.6 + bubble * 0.3}s"
 									></span>
 								{/each}
-								<span class="absolute inset-x-0 bottom-0 h-1 bg-ink/30"></span>
+								<!-- the brass caps of the sight glass -->
+								<span class="absolute inset-x-0 top-0 h-1.5 border-b-2 border-ink bg-mustard"
+								></span>
+								<span class="absolute inset-x-0 bottom-0 h-1.5 border-t-2 border-ink bg-mustard"
+								></span>
 								<span
-									class="absolute top-1 right-1 rounded-full border border-ink bg-paper px-1 text-[0.6rem] font-bold tabular-nums"
+									class="absolute top-2.5 right-1 rounded-full border border-ink bg-paper px-1 text-[0.6rem] font-bold tabular-nums"
 								>
 									{Math.round(entry.value * 100)}%
 								</span>
@@ -249,7 +258,7 @@
 							<div class="flex w-full gap-1">
 								<button
 									type="button"
-									class="btn-chunky flex-1 justify-center px-1 py-0.5 disabled:opacity-50"
+									class="btn-chunky flex-1 justify-center px-1 py-1.5 disabled:opacity-50"
 									aria-label="{entry.title} −"
 									disabled={game.status !== 'playing' || entry.value <= 0}
 									onclick={() => trim(entry.pump, -0.1)}
@@ -258,7 +267,7 @@
 								</button>
 								<button
 									type="button"
-									class="btn-chunky flex-1 justify-center px-1 py-0.5 disabled:opacity-50"
+									class="btn-chunky flex-1 justify-center px-1 py-1.5 disabled:opacity-50"
 									aria-label="{entry.title} +"
 									disabled={game.status !== 'playing' || entry.value >= 1}
 									onclick={() => trim(entry.pump, 0.1)}
@@ -279,7 +288,8 @@
 							<div
 								class="h-full"
 								style:width="{game.filled * 100}%"
-								style:background="linear-gradient(90deg, #2a2a2a {game.crude * 60}%, #4fa8d8)"
+								style:background="linear-gradient(90deg, var(--color-stage) {game.crude * 60}%,
+								var(--color-flag-blue))"
 							></div>
 						</div>
 						<span class="shrink-0 tabular-nums">{game.tanks} / {TANK_QUOTA}</span>
