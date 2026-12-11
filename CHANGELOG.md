@@ -64,6 +64,34 @@ More catalogue art: Maginot, Pfand, Pipeline, Meat Grinder, Iron Dome, Recon, Ru
 #### firewall
 - A Shenzhen checkpoint with tunnels, censors and GPU crates
 
+#### slider
+- A press parlour with clock, trophies and microphone
+
+#### vault
+- A marble bank hall with a vault door and alarm
+
+#### leakpatrol
+- A night refinery with pipes, truck and gauge
+
+#### shuffle
+- A shadow-fleet harbor with radar
+
+#### rareearth
+- An open-pit mine with haul trucks, magnet and port crane
+
+#### blocks
+- A toy workshop with shelf and metronome
+
+### Fixed
+#### pipeline
+- Keep the hazard-stripe gradients parseable
+
+#### runcomrade
+- Drop the redundant canvas role
+
+#### rareearth
+- Derive the magnet glow from its element prop
+
 ## 2026-12-10
 
 An art pass across the catalogue: more modes get hand-drawn scenes
