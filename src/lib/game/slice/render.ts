@@ -682,6 +682,24 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect) {
 	}
 }
 
+/** A soft edge vignette that keeps the eye on the middle of the field */
+function drawVignette(ctx: CanvasRenderingContext2D) {
+	const cx = WORLD_WIDTH / 2;
+	const cy = WORLD_HEIGHT * 0.45;
+	const vignette = ctx.createRadialGradient(
+		cx,
+		cy,
+		WORLD_HEIGHT * 0.28,
+		cx,
+		cy,
+		WORLD_HEIGHT * 0.8
+	);
+	vignette.addColorStop(0, 'rgba(17, 17, 17, 0)');
+	vignette.addColorStop(1, 'rgba(17, 17, 17, 0.14)');
+	ctx.fillStyle = vignette;
+	ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+}
+
 export function drawScene(ctx: CanvasRenderingContext2D, state: SliceState, extras: SceneExtras) {
 	const calm = extras.reducedMotion;
 	ctx.save();
@@ -695,6 +713,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: SliceState, extr
 	for (const half of state.halves) drawHalf(ctx, half, poseAt(state.timeMs, true));
 
 	drawSea(ctx, state.timeMs, calm);
+	drawVignette(ctx);
 	for (const effect of extras.effects) drawEffect(ctx, effect);
 	drawFocus(ctx, extras.focus, state.timeMs, calm);
 	drawRibbon(ctx, extras.ribbon, state.timeMs, extras.focus, extras.combo ?? 0);
