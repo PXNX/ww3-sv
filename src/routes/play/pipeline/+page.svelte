@@ -136,8 +136,7 @@
 				<PipelineField class="block h-28 w-full sm:h-44" {reducedMotion} />
 				<span
 					class="absolute inset-x-0 bottom-0 h-1.5"
-					style:background="repeating-linear-gradient(115deg, var(--color-mustard) 0 9px,
-					var(--color-ink) 9px 18px)"
+					style:background={'repeating-linear-gradient(115deg, var(--color-mustard) 0 9px, var(--color-ink) 9px 18px)'}
 				></span>
 			</div>
 			{#if showTutorial}
@@ -152,8 +151,7 @@
 		>
 			<span
 				class="absolute inset-y-0 start-0 w-1.5 border-e-2 border-ink"
-				style:background="repeating-linear-gradient(0deg, var(--color-mustard) 0 6px,
-				var(--color-ink) 6px 12px)"
+				style:background={'repeating-linear-gradient(0deg, var(--color-mustard) 0 6px, var(--color-ink) 6px 12px)'}
 				aria-hidden="true"
 			></span>
 			<div
@@ -194,8 +192,7 @@
 					<!-- Segment ticks, so the bar reads like a tank gauge -->
 					<div
 						class="pointer-events-none absolute inset-0 opacity-25"
-						style:background="repeating-linear-gradient(90deg, transparent 0 9px, var(--color-ink)
-						9px 10px)"
+						style:background={'repeating-linear-gradient(90deg, transparent 0 9px, var(--color-ink) 9px 10px)'}
 						aria-hidden="true"
 					></div>
 				</div>
@@ -279,8 +276,7 @@
 			>
 				<span
 					class="absolute inset-y-0 start-0 w-1.5 border-e-2 border-ink"
-					style:background="repeating-linear-gradient(0deg, var(--color-mustard) 0 6px,
-					var(--color-ink) 6px 12px)"
+					style:background={'repeating-linear-gradient(0deg, var(--color-mustard) 0 6px, var(--color-ink) 6px 12px)'}
 					aria-hidden="true"
 				></span>
 				<p class="flex items-center gap-2 font-semibold">
