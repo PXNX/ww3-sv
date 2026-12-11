@@ -238,7 +238,7 @@
 					onclick={() => game.press()}
 				>
 					<span class="plunger-ring"><span class="plunger-cap"></span></span>
-					<span class="plunger-label">{m.centrifuge_stabilize()}</span>
+					<span dir="auto" class="plunger-label">{m.centrifuge_stabilize()}</span>
 				</button>
 			</div>
 
@@ -264,6 +264,7 @@
 			>
 				{#each game.popups as popup (popup.id)}
 					<span
+						dir="auto"
 						class="popup rounded-md border-2 border-ink px-2 py-0.5 font-display text-base font-bold shadow-[2px_2px_0_var(--color-ink)]"
 						class:popup-still={game.reducedMotion}
 						class:bg-explosion-yellow={popup.kind === 'fix' || popup.kind === 'calm'}
@@ -419,8 +420,8 @@
 		border-top: 3px solid var(--color-ink);
 		background: linear-gradient(
 			to bottom,
-			color-mix(in srgb, var(--color-paper) 92%, transparent),
-			color-mix(in srgb, var(--color-sand) 60%, transparent)
+			color-mix(in srgb, var(--color-banner-slate) 94%, transparent),
+			color-mix(in srgb, var(--color-sand) 70%, transparent)
 		);
 		box-shadow: inset 0 6px 0 rgb(255 255 255 / 0.08);
 	}
