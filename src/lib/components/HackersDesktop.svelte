@@ -19,6 +19,7 @@
 	} from '#lib/game/hackers/lore.js';
 	import { DOCUMENTS } from '#lib/game/hackers/documents.js';
 	import { networkName } from '#lib/stores/hackersGame.svelte.js';
+	import HackersCameraFeed from './HackersCameraFeed.svelte';
 	import { awayText, castName } from './hackersCast';
 	import { mailBody, mailSubject } from './hackersMail';
 	import IconMail from '~icons/lucide/mail';
@@ -282,7 +283,7 @@
 				<ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 					{#each desktop.cameras as camera, index (camera)}
 						<li class="hk-cam">
-							<img src="/cards/{camera}.webp" alt="" loading="lazy" />
+							<HackersCameraFeed mode={camera} />
 							<span class="hk-cam-rec" aria-hidden="true">● REC</span>
 							<span class="hk-cam-stamp" aria-hidden="true">CAM {index + 1} · {stamp(index)}</span>
 							<p class="hk-cam-caption">{CAMERA_CAPTION[camera]()}</p>
