@@ -12,6 +12,7 @@
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import PurrFinalePanel from '#lib/components/PurrFinalePanel.svelte';
 	import PurrPentagramBoard from '#lib/components/PurrPentagramBoard.svelte';
+	import PurrPentagramParlour from '#lib/components/PurrPentagramParlour.svelte';
 	import PurrRiddleCard from '#lib/components/PurrRiddleCard.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { litCount } from '#lib/game/purrpentagram/candles.js';
@@ -197,6 +198,8 @@
 		<PurrPentagramBoard {game}>
 			<PurrFinalePanel {banner} calm={game.reducedMotion} />
 		</PurrPentagramBoard>
+
+		<PurrPentagramParlour class="mx-auto mt-1 w-full max-w-md rotate-[0.4deg]" />
 	</section>
 
 	<InteractiveTutorial
