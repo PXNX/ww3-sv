@@ -7,7 +7,7 @@
 	import WhackCanvas from '#lib/components/WhackCanvas.svelte';
 	import WhackIcon from '#lib/components/WhackIcon.svelte';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
-	import { STARTING_LIVES } from '#lib/game/whack/config.js';
+	import { COMBO_WINDOW_MS, STARTING_LIVES } from '#lib/game/whack/config.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { WhackGame } from '#lib/stores/whackGame.svelte.js';
@@ -99,7 +99,7 @@
 				{#if game.streak > 0}
 					{#key game.streak}
 						<span
-							class="combo-burst inline-flex items-center gap-1 rounded-[8px_5px_9px_6px] border-2 border-ink px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)] {game.multiplier >=
+							class="combo-burst relative inline-flex items-center gap-1 overflow-hidden rounded-[8px_5px_9px_6px] border-2 border-ink px-2 py-0.5 font-display text-sm font-bold tabular-nums shadow-[2px_2px_0_var(--color-ink)] {game.multiplier >=
 							3
 								? 'hot-combo bg-tie-red text-paper'
 								: 'bg-explosion-yellow'}"
@@ -108,6 +108,11 @@
 								<IconSparkles class="size-4" aria-hidden="true" />
 							{/if}
 							<span>x{game.multiplier}</span>
+							<span
+								class="combo-clock"
+								aria-hidden="true"
+								style:animation-duration="{COMBO_WINDOW_MS}ms"
+							></span>
 						</span>
 					{/key}
 				{/if}
@@ -209,6 +214,32 @@
 	}
 	.combo-burst {
 		animation: combo-burst 420ms cubic-bezier(0.2, 1.4, 0.4, 1);
+	}
+	/* The little bar that drains over the combo window, keyed to each new streak */
+	.combo-clock {
+		position: absolute;
+		right: 4px;
+		bottom: 1px;
+		left: 4px;
+		height: 2px;
+		border-radius: 2px;
+		background: currentColor;
+		opacity: 0.55;
+		transform-origin: left;
+		animation: combo-clock linear forwards;
+	}
+	@keyframes combo-clock {
+		from {
+			transform: scaleX(1);
+		}
+		to {
+			transform: scaleX(0);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.combo-clock {
+			display: none;
+		}
 	}
 	@keyframes combo-burst {
 		0% {
