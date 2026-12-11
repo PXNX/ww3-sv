@@ -107,7 +107,7 @@
 		aria-hidden="true"
 	></div>
 	<div
-		class="pointer-events-none absolute top-1.5 left-2 z-[5] rounded-full border-2 border-ink bg-paper/90 px-2 py-0.5 font-display text-[0.6rem] font-black tracking-wide uppercase"
+		class="pointer-events-none absolute top-1.5 left-4 z-[5] rounded-full border-2 border-ink bg-paper/90 px-2 py-0.5 font-display text-[0.6rem] font-black tracking-wide uppercase"
 		aria-hidden="true"
 	>
 		{game.stage === 'stack' ? m.chipfab_hud_stage_stack() : m.chipfab_hud_stage_merge()}
