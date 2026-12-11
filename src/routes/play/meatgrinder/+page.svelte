@@ -1,6 +1,8 @@
 <!--
 	Meat Grinder: 3-lane defense. Soviet soldiers march down, you send your soldiers up through
-	gates that modify the batch. Defend the base, survive waves.
+	gates that modify the batch. Defend the base, survive waves. The field is drawn on the canvas
+	by MeatGrinderRenderer (mud, trenches, wire, gate banners, marching sprites, weather), while
+	the send buttons below it mirror each lane's gate effect.
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
@@ -8,6 +10,7 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
+	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import {
 		BASE_HP,
 		LANES,
@@ -28,20 +31,22 @@
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { MeatGrinderGame } from '#lib/stores/meatgrinderGame.svelte.js';
 	import IconArrowUp from '~icons/lucide/arrow-up';
+	import IconDivide from '~icons/lucide/divide';
 	import IconFlag from '~icons/lucide/flag';
 	import IconFlame from '~icons/lucide/flame';
 	import IconHeart from '~icons/lucide/heart';
 	import IconHelp from '~icons/lucide/circle-help';
+	import IconMinus from '~icons/lucide/minus';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlane from '~icons/lucide/plane';
 	import IconPlay from '~icons/lucide/play';
+	import IconPlus from '~icons/lucide/plus';
 	import IconRotate from '~icons/lucide/rotate-ccw';
 	import IconUsers from '~icons/lucide/users';
+	import IconX from '~icons/lucide/x';
 	import { tutorialSteps } from './tutorial.js';
 
-	const reducedMotion =
-		typeof window !== 'undefined' &&
-		window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+	const reducedMotion = typeof window !== 'undefined' && prefersReducedMotion();
 	const game = new MeatGrinderGame({ reducedMotion });
 	const renderer = new MeatGrinderRenderer(reducedMotion);
 	const modeName = m.mode_meatgrinder_name();
@@ -94,6 +99,13 @@
 	const hpRatio = $derived(Math.max(0, game.baseHp / BASE_HP));
 	// Lines the send buttons up under the lanes: same padding as the field, a trench-wide gap
 	const laneGrid = `padding-inline: ${FIELD_PAD + DIVIDER / 2}px; column-gap: ${DIVIDER}px;`;
+	// One little icon per gate effect, so a lane's outcome reads at a glance
+	const GATE_ICONS = {
+		add: IconPlus,
+		subtract: IconMinus,
+		multiply: IconX,
+		divide: IconDivide
+	};
 
 	function openHelp() {
 		game.pause();
@@ -358,13 +370,14 @@
 			<!-- One send button under each lane: what the gate turns the ready troops into -->
 			<div
 				data-tutorial="gates"
-				class="grid grid-cols-3 border-t-3 border-[#111] bg-[#3a2e1f] pt-2 pb-2.5"
+				class="trench-strip grid grid-cols-3 border-t-3 border-[#111] pt-2 pb-2.5"
 				style={laneGrid}
 			>
 				{#each { length: LANES }, lane}
 					{@const g = game.gates[lane]}
 					{@const positive = g ? isPositiveGate(g) : true}
 					{@const result = g ? applyGate(game.ready, g) : game.ready}
+					{@const GateIcon = g ? GATE_ICONS[g.kind] : IconPlus}
 					<button
 						type="button"
 						class="send-btn btn-chunky relative flex min-w-0 flex-col items-center gap-0 px-1 py-1 leading-none {positive
@@ -388,10 +401,13 @@
 							<span class="tabular-nums">{compactCount(result)}</span>
 						</span>
 						<span
-							class="font-display text-xs font-bold tabular-nums opacity-90"
+							class="flex items-center justify-center gap-0.5 font-display text-xs font-bold tabular-nums opacity-90"
 							dir="ltr"
-							aria-hidden="true">{compactCount(game.ready)} {g ? gateText(g) : ''}</span
+							aria-hidden="true"
 						>
+							{#if g}<GateIcon class="size-3 shrink-0" />{/if}
+							<span>{compactCount(game.ready)} {g ? gateText(g) : ''}</span>
+						</span>
 					</button>
 				{/each}
 			</div>
@@ -487,6 +503,13 @@
 	.hp-fill,
 	.strike-fill {
 		transition: width 200ms ease-out;
+	}
+	/* The strip under the field: dark trench mud with plank shadows */
+	.trench-strip {
+		background-color: #3a2e1f;
+		background-image:
+			repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.045) 0 2px, transparent 2px 9px),
+			repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 7px);
 	}
 	/* The lane buttons sit on the dark trench strip, so their ink stays ink in both themes */
 	.send-btn {
