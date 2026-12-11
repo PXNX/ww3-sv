@@ -21,6 +21,11 @@
 		context.scale(ratio, ratio);
 		context.translate(24, 45);
 		context.scale(0.52, 0.52);
+		// A soft shadow so the figure stands somewhere
+		context.beginPath();
+		context.ellipse(0, 1, 24, 6, 0, 0, Math.PI * 2);
+		context.fillStyle = 'rgba(17, 17, 17, 0.16)';
+		context.fill();
 		drawFigure(context, kind, {
 			...CALM_POSE,
 			talking: !isDecoy(kind)
