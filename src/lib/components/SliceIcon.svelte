@@ -36,6 +36,26 @@
 		canvas.height = 48 * ratio;
 		const fit = FIT[kind];
 		context.scale(ratio, ratio);
+		// A faint radar dial behind the silhouette, so the legend matches the playfield's mood
+		context.beginPath();
+		context.arc(24, 24, 22, 0, Math.PI * 2);
+		context.fillStyle = 'rgba(79, 168, 216, 0.12)';
+		context.fill();
+		context.beginPath();
+		context.arc(24, 24, 22, 0, Math.PI * 2);
+		context.setLineDash([3, 4]);
+		context.lineWidth = 1;
+		context.strokeStyle = 'rgba(79, 168, 216, 0.45)';
+		context.stroke();
+		context.setLineDash([]);
+		context.beginPath();
+		context.moveTo(24, 3);
+		context.lineTo(24, 45);
+		context.moveTo(3, 24);
+		context.lineTo(45, 24);
+		context.lineWidth = 0.6;
+		context.strokeStyle = 'rgba(79, 168, 216, 0.3)';
+		context.stroke();
 		context.translate(24 + fit.dx, 24 + fit.dy);
 		drawSilhouette(context, kind, fit.r, { seconds: 0, calm: true });
 	});

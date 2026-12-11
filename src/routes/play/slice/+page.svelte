@@ -13,6 +13,7 @@
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { SliceGame } from '#lib/stores/sliceGame.svelte.js';
 	import IconHelp from '~icons/lucide/circle-help';
+	import IconFlame from '~icons/lucide/flame';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
 	import { tutorialSteps } from './tutorial.js';
@@ -72,23 +73,39 @@
 		style:max-width="max(17rem, min(100%, calc(100dvh - 8rem)))"
 	>
 		<div
-			class="flex w-full items-center justify-between gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
+			class="hud-panel flex w-full items-center justify-between gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)] sm:gap-3"
 		>
-			<p
-				dir="auto"
-				class="min-h-8 flex-1 font-display text-base leading-tight font-bold sm:text-lg"
-				aria-live="off"
-			>
-				{m.slice_hud_wave({ wave: game.wave, total: WAVE_COUNT })}
-			</p>
+			<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+				<p
+					dir="auto"
+					class="min-h-6 font-display text-base leading-tight font-bold sm:text-lg"
+					aria-live="off"
+				>
+					{m.slice_hud_wave({ wave: game.wave, total: WAVE_COUNT })}
+				</p>
+				<span class="flex max-w-40 gap-1" aria-hidden="true">
+					{#each Array.from({ length: WAVE_COUNT }, (_, index) => index + 1) as pip (pip)}
+						<span
+							class="h-1 flex-1 rounded-full border border-ink/30 {pip < game.wave
+								? 'bg-tie-red'
+								: pip === game.wave
+									? 'bg-explosion-yellow'
+									: 'bg-ink/10'}"
+						></span>
+					{/each}
+				</span>
+			</div>
 			{#if game.focus > 0}
 				<span
-					class="h-3 w-12 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-paper"
+					class="relative h-3.5 w-12 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-paper sm:w-14"
 					role="img"
 					aria-label={m.slice_hud_focus()}
 				>
-					<span class="block h-full bg-sky-500" style:width="{Math.round(game.focus * 100)}%"
+					<span
+						class="focus-fill block h-full rounded-full"
+						style:width="{Math.round(game.focus * 100)}%"
 					></span>
+					<span class="focus-sheen pointer-events-none absolute inset-0"></span>
 				</span>
 			{/if}
 			<span class="shrink-0" data-tutorial="hud-lives">
@@ -96,12 +113,16 @@
 			</span>
 			{#key game.streak}
 				<span
-					class="min-w-12 shrink-0 text-end font-display text-sm font-bold tabular-nums {game.multiplier >
+					class="streak-badge shrink-0 font-display text-sm font-bold tabular-nums {game.multiplier >
 					1
-						? 'pop-in text-tie-red'
+						? 'pop-in'
 						: ''}"
+					class:is-hot={game.multiplier > 1}
 					title={m.slice_hud_streak()}
 				>
+					{#if game.multiplier > 1}
+						<IconFlame class="size-3.5" aria-hidden="true" />
+					{/if}
 					{game.streak}{game.multiplier > 1 ? ` x${game.multiplier}` : ''}
 				</span>
 			{/key}
@@ -161,3 +182,48 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	.hud-panel {
+		position: relative;
+	}
+
+	.focus-fill {
+		background: linear-gradient(90deg, #38bdf8, #6366f1);
+		transition: width 120ms linear;
+	}
+
+	.focus-sheen {
+		background: repeating-linear-gradient(
+			115deg,
+			transparent 0 6px,
+			rgba(255, 255, 255, 0.4) 6px 8px
+		);
+		animation: focus-sheen 900ms linear infinite;
+	}
+
+	@keyframes focus-sheen {
+		to {
+			transform: translateX(8px);
+		}
+	}
+
+	.streak-badge {
+		display: inline-flex;
+		min-width: 3rem;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 2px;
+	}
+
+	.is-hot {
+		color: var(--color-tie-red);
+		text-shadow: 0 0 8px rgba(245, 200, 58, 0.7);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.focus-sheen {
+			animation: none;
+		}
+	}
+</style>
