@@ -52,7 +52,7 @@
 <div
 	class="scene pointer-events-none absolute inset-0 overflow-hidden"
 	class:calm={reducedMotion}
-	class:alert
+	class:air-alert={alert}
 	aria-hidden="true"
 >
 	<!-- The dusk sky -->
@@ -270,7 +270,7 @@
 	}
 
 	/* An air target is up: the beams brighten and turn warm */
-	.alert .beam {
+	.air-alert .beam {
 		fill: url(#rs-beam-alert);
 		opacity: 1;
 	}

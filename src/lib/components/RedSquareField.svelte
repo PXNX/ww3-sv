@@ -296,7 +296,7 @@
 		{#if flak}
 			{#key flak.id}
 				<span
-					class="flak absolute top-[24%] z-10 block size-14 -translate-x-1/2 -translate-y-1/2"
+					class="flak pointer-events-none absolute top-[24%] z-10 block size-14 -translate-x-1/2 -translate-y-1/2"
 					style:left="{flak.x * 100}%"
 					aria-hidden="true"
 				></span>
@@ -365,7 +365,7 @@
 		{#if game.waveNote && game.status === 'playing'}
 			{#key game.waveNote.id}
 				<div
-					class="notice pointer-events-none radio absolute inset-x-2 top-2 z-20 flex items-center gap-2 rounded-md border-3 border-ink bg-paper px-2 py-1 shadow-[2px_2px_0_var(--color-ink)]"
+					class="notice radio-line pointer-events-none absolute inset-x-2 top-2 z-20 flex items-center gap-2 rounded-md border-3 border-ink bg-paper px-2 py-1 shadow-[2px_2px_0_var(--color-ink)]"
 				>
 					<span
 						class="flex h-6 w-7 shrink-0 items-center justify-center rounded-[3px_2px_3px_2px] border-2 border-ink bg-sand"
@@ -435,7 +435,7 @@
 		animation: notice 1200ms ease-out forwards;
 	}
 
-	.radio {
+	.radio-line {
 		animation: radio-in 1200ms ease-out forwards;
 	}
 
@@ -526,6 +526,7 @@
 		height: 4.5rem;
 		border: 3px solid var(--color-explosion-yellow);
 		border-radius: 50%;
+		opacity: 0;
 		animation: hit-burst 520ms ease-out forwards;
 		box-shadow:
 			0 0 0 2px rgb(17 17 17 / 0.35),
@@ -570,6 +571,7 @@
 	.wave-burst {
 		width: 5rem;
 		height: 5rem;
+		opacity: 0;
 		border-radius: 50%;
 		background:
 			radial-gradient(circle, #fff4c9 0 8%, transparent 9%),
@@ -598,6 +600,7 @@
 
 	.flak {
 		border-radius: 50%;
+		opacity: 0;
 		background: radial-gradient(
 			circle,
 			#fff4c9 0 12%,
@@ -757,7 +760,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.notice,
-		.radio {
+		.radio-line {
 			animation: none;
 		}
 
