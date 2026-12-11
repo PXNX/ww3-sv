@@ -44,6 +44,7 @@
 	class="card relative aspect-[10/11] w-full rounded-lg"
 	class:wrong
 	class:shuffled
+	class:matched={card.state === 'matched'}
 	aria-label={label}
 	disabled={locked || card.state !== 'down'}
 	onclick={onflip}
@@ -52,16 +53,46 @@
 		<span
 			class="face back absolute inset-0 flex items-center justify-center rounded-lg border-3 border-ink bg-banner-slate shadow-[2px_2px_0_var(--color-ink)]"
 		>
-			<svg viewBox="0 0 40 40" class="size-3/5" aria-hidden="true">
-				<circle cx="20" cy="20" r="15" fill="#aeb4be" stroke="#111" stroke-width="2.5" />
-				<circle cx="20" cy="20" r="6" fill="#6a7c9b" stroke="#111" stroke-width="2.5" />
-				<path
-					d="M20 5 V10 M20 30 V35 M5 20 H10 M30 20 H35"
-					stroke="#111"
+			<svg viewBox="0 0 40 40" class="size-3/5" aria-hidden="true" focusable="false">
+				<!-- the deposit door plate, its corner rivets and the wheel -->
+				<rect
+					x="2"
+					y="2"
+					width="36"
+					height="36"
+					rx="5"
+					fill="var(--color-sky)"
+					stroke="var(--color-ink)"
 					stroke-width="2.5"
+				/>
+				<circle cx="7" cy="7" r="1.4" fill="var(--color-ink)" />
+				<circle cx="33" cy="7" r="1.4" fill="var(--color-ink)" />
+				<circle cx="7" cy="33" r="1.4" fill="var(--color-ink)" />
+				<circle cx="33" cy="33" r="1.4" fill="var(--color-ink)" />
+				<circle
+					cx="20"
+					cy="19"
+					r="12.5"
+					fill="var(--color-banner-slate)"
+					stroke="var(--color-ink)"
+					stroke-width="2.5"
+				/>
+				<circle cx="20" cy="19" r="8.5" stroke="var(--color-ink)" stroke-width="2" />
+				<path
+					d="M20 10.5 V27.5 M11.5 19 H28.5 M14 13 L26 25 M26 13 L14 25"
+					stroke="var(--color-ink)"
+					stroke-width="1.6"
 					stroke-linecap="round"
 				/>
-				<path d="M20 20 L25 15" stroke="#111" stroke-width="2.5" stroke-linecap="round" />
+				<circle
+					cx="20"
+					cy="19"
+					r="3.4"
+					fill="var(--color-explosion-yellow)"
+					stroke="var(--color-ink)"
+					stroke-width="1.8"
+				/>
+				<circle cx="20" cy="33" r="1.6" fill="var(--color-ink)" />
 			</svg>
 		</span>
 		<span
@@ -121,6 +152,28 @@
 		animation: wobble 800ms ease-in-out;
 	}
 
+	.matched {
+		animation: match-pop 340ms var(--ease-spring);
+	}
+
+	@keyframes match-pop {
+		0% {
+			scale: 1;
+		}
+		40% {
+			scale: 1.08;
+			rotate: -1.5deg;
+		}
+		70% {
+			scale: 0.97;
+			rotate: 1deg;
+		}
+		100% {
+			scale: 1;
+			rotate: 0deg;
+		}
+	}
+
 	@keyframes shake {
 		0%,
 		100% {
@@ -166,7 +219,8 @@
 		}
 
 		.wrong .inner,
-		.shuffled {
+		.shuffled,
+		.matched {
 			animation: none;
 		}
 	}

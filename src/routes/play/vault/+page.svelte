@@ -10,7 +10,9 @@
 	import GameShell from '#lib/components/GameShell.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
+	import VaultAlarm from '#lib/components/VaultAlarm.svelte';
 	import VaultBanker from '#lib/components/VaultBanker.svelte';
+	import VaultDepositBoxes from '#lib/components/VaultDepositBoxes.svelte';
 	import VaultField from '#lib/components/VaultField.svelte';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { bankerFile, bankerPortrait } from '#lib/game/vault/banker.js';
@@ -116,10 +118,28 @@
 	>
 		<div
 			data-tutorial="hud"
-			class="flex w-full gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="relative flex w-full gap-3 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 		>
+			<div
+				class="pointer-events-none absolute inset-x-0 top-0 h-4 overflow-hidden opacity-15"
+				aria-hidden="true"
+			>
+				<VaultDepositBoxes cols={14} rows={1} class="w-full" />
+			</div>
 			<div class="relative shrink-0 self-center">
-				<VaultBanker eyebrows={game.eyebrows} mood={game.mood} class="size-16 sm:size-20" />
+				<div
+					class="relative overflow-hidden rounded-t-[14px_10px] rounded-b-[5px] border-3 border-ink bg-paper shadow-[2px_2px_0_var(--color-ink)]"
+				>
+					<VaultBanker eyebrows={game.eyebrows} mood={game.mood} class="size-16 sm:size-20" />
+					<span
+						class="grille pointer-events-none absolute inset-x-0 bottom-0 h-4"
+						aria-hidden="true"
+					></span>
+					<span
+						class="pointer-events-none absolute inset-x-0 bottom-0 h-1 border-t border-ink bg-mustard"
+						aria-hidden="true"
+					></span>
+				</div>
 				{#if game.tell}
 					{@const direction = game.tell}
 					<span
@@ -147,11 +167,14 @@
 					</span>
 				{/if}
 			</div>
-			<div class="flex min-w-0 flex-1 flex-col gap-1">
+			<div class="relative z-10 flex min-w-0 flex-1 flex-col gap-1">
 				<div class="flex items-center justify-between gap-3">
-					<p dir="auto" class="font-display text-base font-bold sm:text-lg">
-						{m.vault_hud_level({ level: game.level })}
-					</p>
+					<div class="flex min-w-0 items-center gap-2">
+						<p dir="auto" class="truncate font-display text-base font-bold sm:text-lg">
+							{m.vault_hud_level({ level: game.level })}
+						</p>
+						<VaultAlarm on={game.ringing || game.timeMs < TIME_LOW_MS} class="size-5 shrink-0" />
+					</div>
 					<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
 				</div>
 				<div class="flex items-center gap-2">
@@ -224,3 +247,11 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* The brass teller grille in front of the banker's desk */
+	.grille {
+		border-top: 2px solid var(--color-ink);
+		background: repeating-linear-gradient(90deg, var(--color-mustard) 0 2px, transparent 2px 7px);
+	}
+</style>
