@@ -630,6 +630,7 @@ function iskander(ctx: CanvasRenderingContext2D, r: number, pose: Pose) {
 		ctx.beginPath();
 		ctx.roundRect(-r * 0.55, -r * 0.5, r * 1.3, r * 1.0, r * 0.2);
 		ctx.clip();
+		ctx.globalAlpha = 0.55;
 		ctx.fillStyle = YELLOW;
 		for (let i = -3; i < 6; i++) {
 			ctx.beginPath();
