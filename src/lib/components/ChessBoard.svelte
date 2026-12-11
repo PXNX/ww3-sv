@@ -405,8 +405,10 @@
 		transition: filter 140ms ease;
 	}
 
-	.square:hover {
-		filter: brightness(1.06);
+	@media (hover: hover) {
+		.square:hover {
+			filter: brightness(1.06);
+		}
 	}
 
 	.square-light {
