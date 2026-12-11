@@ -8,6 +8,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import ChipFabField from '#lib/components/ChipFabField.svelte';
 	import ChipFabJacket from '#lib/components/ChipFabJacket.svelte';
+	import ChipFabShortageGauge from '#lib/components/ChipFabShortageGauge.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import RunModifierBadge from '#lib/components/RunModifierBadge.svelte';
@@ -157,8 +158,11 @@
 	>
 		<div
 			data-tutorial="hud"
-			class="flex w-full flex-col gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="hud-console relative flex w-full flex-col gap-2 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 pt-2 pb-3 shadow-[3px_3px_0_var(--color-ink)]"
 		>
+			<span class="hud-bolt top-1 left-1" aria-hidden="true"></span>
+			<span class="hud-bolt top-1 right-1" aria-hidden="true"></span>
+			<span class="hud-hazard absolute inset-x-0 bottom-0 h-1" aria-hidden="true"></span>
 			<div class="flex items-center gap-2">
 				<ChipFabJacket pose={game.pose} class="size-14 shrink-0 self-start sm:size-16" />
 				<div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -186,7 +190,10 @@
 							<RunModifierBadge modifier={game.modifier} />
 						{/if}
 					</div>
-					<p dir="auto" class="truncate font-display text-xs font-semibold italic opacity-75">
+					<p
+						dir="auto"
+						class="speech min-w-0 truncate rounded-md border-2 border-ink/20 bg-sand/70 px-1.5 py-0.5 font-display text-xs font-semibold italic"
+					>
 						{captions[game.pose]()}
 					</p>
 				</div>
@@ -194,25 +201,19 @@
 
 			<div class="flex items-center gap-2" data-tutorial="hud-shortage">
 				<span
-					class="shrink-0 text-sm {alarming ? 'shortage-alarm text-tie-red' : 'opacity-50'}"
+					class="shrink-0 text-sm {alarming ? 'alarm-icon text-tie-red' : 'opacity-50'}"
 					aria-hidden="true">⚠</span
 				>
-				<div
-					class="h-3.5 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
-					role="progressbar"
-					aria-label={m.chipfab_shortage_label()}
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={game.shortage}
-				>
-					<div
-						class="shortage-fill h-full {alarming ? 'shortage-stripes bg-tie-red' : 'bg-mustard'}"
-						style:width="{game.shortage}%"
-					></div>
-				</div>
+				<ChipFabShortageGauge
+					value={game.shortage}
+					{alarming}
+					label={m.chipfab_shortage_label()}
+					danger={SULK_SHORTAGE}
+					class="min-w-0 flex-1"
+				/>
 				<p
 					dir="auto"
-					class="w-24 shrink-0 text-end font-display text-xs font-bold tabular-nums"
+					class="w-20 shrink-0 text-end font-display text-xs font-bold tabular-nums"
 					class:text-tie-red={alarming}
 				>
 					{m.chipfab_hud_shortage({ percent: game.shortage })}
@@ -316,3 +317,52 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* The HUD is the fab's little control console: a lit top edge, bolts and a hazard strip */
+	.hud-console {
+		background-image: radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.45), transparent 60%);
+	}
+
+	.hud-bolt {
+		position: absolute;
+		z-index: 2;
+		width: 0.38rem;
+		height: 0.38rem;
+		border: 1.5px solid var(--color-ink);
+		border-radius: 999px;
+		background: var(--color-mustard);
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+	}
+
+	.hud-hazard {
+		background: repeating-linear-gradient(
+			-45deg,
+			var(--color-explosion-yellow) 0 6px,
+			var(--color-ink) 6px 12px
+		);
+		opacity: 0.85;
+	}
+
+	.speech {
+		position: relative;
+	}
+
+	.alarm-icon {
+		display: inline-block;
+		animation: alarm-blink 700ms steps(2, end) infinite;
+	}
+
+	@keyframes alarm-blink {
+		50% {
+			opacity: 0.35;
+			transform: scale(1.15);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.alarm-icon {
+			animation: none;
+		}
+	}
+</style>
