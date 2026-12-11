@@ -10,6 +10,9 @@
 	import type { VaultGame } from '#lib/stores/vaultGame.svelte.js';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import VaultCard from './VaultCard.svelte';
+	import VaultDoor from './VaultDoor.svelte';
+	import VaultMarbleFloor from './VaultMarbleFloor.svelte';
+	import VaultScene from './VaultScene.svelte';
 	import { symbolName } from './vaultText.js';
 	import IconPhone from '~icons/lucide/phone-call';
 	import IconPlay from '~icons/lucide/play';
@@ -59,10 +62,12 @@
 	style:touch-action="none"
 	style:aspect-ratio="{game.cols * 10} / {game.rows * 11}"
 >
+	<VaultMarbleFloor class="pointer-events-none absolute inset-0 size-full opacity-55" />
+	<VaultDoor class="pointer-events-none absolute -end-10 -bottom-12 w-3/5 opacity-[0.07]" />
 	<div
 		role="group"
 		aria-label={m.vault_board_label({ cols: game.cols, rows: game.rows })}
-		class="grid size-full content-stretch gap-1.5 sm:gap-2"
+		class="relative z-10 grid size-full content-stretch gap-1.5 sm:gap-2"
 		style:grid-template-columns="repeat({game.cols}, minmax(0, 1fr))"
 		style:grid-template-rows="repeat({game.rows}, minmax(0, 1fr))"
 	>
@@ -109,12 +114,13 @@
 
 	{#if game.status === 'ready'}
 		<div
-			class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-ink/35 p-4"
+			class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-ink/35 p-4"
 		>
 			<div
-				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
+				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-2 p-3 text-center sm:max-w-sm sm:p-4"
 				style:--tilt="-1.5deg"
 			>
+				<VaultScene class="mx-auto max-h-28 w-full" />
 				<p dir="auto" class="text-sm leading-snug font-semibold">{m.vault_ready_hint()}</p>
 				{#if game.best !== null}
 					<p class="text-sm font-semibold">{m.vault_best({ score: game.best })}</p>
