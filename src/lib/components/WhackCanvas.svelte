@@ -10,8 +10,20 @@
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import { clientToLocal, type Rect } from '#lib/game/pointerDrag.js';
 	import { WORLD_HEIGHT, WORLD_WIDTH, BOARD_IDS, type BoardId } from '#lib/game/whack/config.js';
-	import { holeForDigit } from '#lib/game/whack/layout.js';
-	import { drawScene } from '#lib/game/whack/render.js';
+	import {
+		STRIKE_MS,
+		drawParticles,
+		drawStrike,
+		spawnComboBurst,
+		spawnDust,
+		spawnHitBurst,
+		spawnMissBurst,
+		stepParticles,
+		type Particle,
+		type Strike
+	} from '#lib/game/whack/fx.js';
+	import { holeBase, holeForDigit } from '#lib/game/whack/layout.js';
+	import { drawScene, type Effect } from '#lib/game/whack/render.js';
 	import type { WhackGame } from '#lib/stores/whackGame.svelte.js';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import WhackBoardThumb from './WhackBoardThumb.svelte';
@@ -31,10 +43,49 @@
 	/** CSS pixels per world unit */
 	let scale = 1;
 	let shakeMs = 0;
+	let shakeTotal = 320;
+	let shakePower = 5;
 	let shakeX = 0;
 	let shakeY = 0;
 	let prevHurt = 0;
 	let lastFrame = 0;
+	/** Impact particles and mallet swings, purely visual and owned by this canvas */
+	let particles: Particle[] = [];
+	let strikes: Strike[] = [];
+	const seenEffects = new WeakSet<Effect>();
+
+	function addShake(durationMs: number, power: number) {
+		if (game.reducedMotion || durationMs < shakeMs) return;
+		shakeMs = durationMs;
+		shakeTotal = durationMs;
+		shakePower = power;
+	}
+
+	/** Turns new store effects into a mallet swing and matching particles, once per effect */
+	function reactToEffects(now: number) {
+		for (const effect of game.effects) {
+			if (seenEffects.has(effect)) continue;
+			seenEffects.add(effect);
+			if (effect.kind === 'bonk') {
+				strikes.push({ x: effect.x, y: effect.y, at: now, tone: 'hit' });
+				spawnHitBurst(particles, effect.x, effect.y, game.reducedMotion);
+				addShake(130, 2.4);
+			} else if (effect.kind === 'ring') {
+				strikes.push({ x: effect.x, y: effect.y, at: now, tone: 'miss' });
+				spawnMissBurst(particles, effect.x, effect.y, game.reducedMotion);
+			} else if (effect.kind === 'popup' && effect.big && effect.text.startsWith('x')) {
+				spawnComboBurst(particles, effect.x, effect.y, game.reducedMotion);
+				addShake(160, 3);
+			}
+		}
+	}
+
+	/** A tap on bare wood: a small mallet thud and a puff of dust */
+	function thud(x: number, y: number) {
+		strikes.push({ x, y, at: performance.now(), tone: 'miss' });
+		spawnDust(particles, x, y, game.reducedMotion);
+		addShake(90, 1.6);
+	}
 
 	function draw() {
 		if (!canvas || !context) return;
@@ -42,17 +93,20 @@
 		const dt = lastFrame ? Math.min(50, now - lastFrame) : 16;
 		lastFrame = now;
 		if (game.hurtCount > prevHurt) {
-			shakeMs = 320;
+			addShake(320, 5);
 			prevHurt = game.hurtCount;
 		} else if (game.hurtCount < prevHurt) {
 			prevHurt = game.hurtCount;
 		}
+		reactToEffects(now);
+		stepParticles(particles, dt / 1000);
+		strikes = strikes.filter((strike) => now - strike.at < STRIKE_MS);
 		if (shakeMs > 0) {
-			shakeMs -= dt;
-			const t = Math.max(0, shakeMs / 320);
-			const m = t * t * 5;
-			shakeX = (Math.random() - 0.5) * m;
-			shakeY = (Math.random() - 0.5) * m;
+			shakeMs = Math.max(0, shakeMs - dt);
+			const t = shakeMs / shakeTotal;
+			const magnitude = t * t * shakePower;
+			shakeX = (Math.random() - 0.5) * magnitude;
+			shakeY = (Math.random() - 0.5) * magnitude;
 		} else {
 			shakeX = 0;
 			shakeY = 0;
@@ -63,6 +117,8 @@
 		context.setTransform(scale * ratio, 0, 0, scale * ratio, tx, ty);
 		context.clearRect(-10, -10, WORLD_WIDTH + 20, WORLD_HEIGHT + 20);
 		drawScene(context, game.state, game.sceneExtras());
+		for (const strike of strikes) drawStrike(context, strike, now, game.reducedMotion);
+		drawParticles(context, particles);
 	}
 
 	function resize() {
@@ -90,12 +146,21 @@
 		};
 	});
 
+	/** The status seen on the previous effect run, to spot a fresh run starting */
+	let lastStatus: string | null = null;
+
 	$effect(() => {
 		if (game.status === 'playing') {
 			loop.start();
 		} else {
 			loop.pause();
 		}
+		// A fresh run starts with a clean effect layer
+		if (game.status === 'playing' && lastStatus !== 'playing' && lastStatus !== 'paused') {
+			particles = [];
+			strikes = [];
+		}
+		lastStatus = game.status;
 		// Redraw when the state changes while the loop is stopped (pause, a new game, game over,
 		// another board)
 		void game.status;
@@ -124,7 +189,16 @@
 			{ x: event.clientX, y: event.clientY },
 			{ width: WORLD_WIDTH, height: WORLD_HEIGHT }
 		);
+		const emptyBefore = game.state.emptyTaps;
+		const checkBefore = game.state.factCheck;
 		game.pointerDown(point.x, point.y);
+		if (game.state.emptyTaps > emptyBefore) thud(point.x, point.y);
+		else if (!checkBefore && game.state.factCheck) {
+			// The press starts a fact-check: let the mallet come down on that podium
+			const check = game.state.factCheck;
+			const base = holeBase(check.hole);
+			strikes.push({ x: base.x, y: base.y - 40, at: performance.now(), tone: 'hit' });
+		}
 		event.preventDefault();
 	}
 
@@ -140,7 +214,14 @@
 			game.togglePause();
 		} else if (!event.repeat && !isInteractive(event.target)) {
 			const hole = holeForDigit(event.key);
-			if (hole !== null) game.pressHole(hole);
+			if (hole !== null) {
+				const emptyBefore = game.state.emptyTaps;
+				game.pressHole(hole);
+				if (game.state.emptyTaps > emptyBefore) {
+					const base = holeBase(hole);
+					thud(base.x, base.y - 30);
+				}
+			}
 		}
 	}
 </script>
