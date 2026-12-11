@@ -95,7 +95,7 @@
 		class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col items-center gap-2"
 	>
 		<div
-			class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
+			class="dome-hud flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 		>
 			<LivesBar lives={game.lives} max={STARTING_LIVES} class="shrink-0 text-xl" />
 			<div class="flex items-center gap-2" data-tutorial="hud-ammo">
@@ -113,8 +113,8 @@
 							<span
 								class="relative h-5 w-3 overflow-hidden rounded-[3px] border-2 border-ink {pip <
 								game.loaded
-									? 'bg-explosion-yellow'
-									: 'bg-sand'}"
+									? 'bg-explosion-yellow shadow-[0_0_7px_rgba(245,200,58,0.8)]'
+									: 'bg-sand/80'}"
 							>
 								{#if pip === game.loaded}
 									<span
@@ -212,6 +212,26 @@
 </GameShell>
 
 <style>
+	/* A faint radar grid and a warm scope glow behind the command bar */
+	.dome-hud {
+		background-image:
+			radial-gradient(circle at 94% 12%, rgba(245, 200, 58, 0.18), transparent 34%),
+			repeating-linear-gradient(
+				0deg,
+				rgba(17, 17, 17, 0.045) 0,
+				rgba(17, 17, 17, 0.045) 1px,
+				transparent 1px,
+				transparent 7px
+			),
+			repeating-linear-gradient(
+				90deg,
+				rgba(17, 17, 17, 0.045) 0,
+				rgba(17, 17, 17, 0.045) 1px,
+				transparent 1px,
+				transparent 7px
+			);
+	}
+
 	/* A quick spring pop when the wave, the combo or the loaded interceptors change */
 	.dome-pop {
 		animation: dome-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
