@@ -233,8 +233,7 @@
 	>
 		<div
 			class="absolute inset-x-3 top-1 h-1.5 rounded-full opacity-80"
-			style:background="repeating-linear-gradient(115deg, var(--color-mustard) 0 9px,
-			var(--color-ink) 9px 18px)"
+			style:background={'repeating-linear-gradient(115deg, var(--color-mustard) 0 9px, var(--color-ink) 9px 18px)'}
 			aria-hidden="true"
 		></div>
 		{#each RIVETS as [v, h] (v + h)}
