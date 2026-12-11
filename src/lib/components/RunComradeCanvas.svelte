@@ -59,6 +59,19 @@
 
 	function detectFeedback() {
 		if (game.reducedMotion) return;
+		// A fresh run starts at distance 0: forget the last run's counts instead of firing on them
+		if (game.distance === 0) {
+			seen = {
+				helmets: 0,
+				bowls: 0,
+				coins: 0,
+				lives: STARTING_LIVES,
+				boost: 0,
+				shield: false,
+				airborne: false
+			};
+			return;
+		}
 		const x = laneX(game.state.runner.x, 0);
 		const y = RUNNER_Y;
 		const now = {
