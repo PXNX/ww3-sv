@@ -14,6 +14,7 @@
 	import { TOOLS, type ToolKind } from '#lib/game/leakpatrol/tools.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LeakPatrolGame } from '#lib/stores/leakpatrolGame.svelte.js';
+	import LeakPatrolPipe from './LeakPatrolPipe.svelte';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import { roomName, toolName } from './leakpatrolText.js';
 	import IconDroplet from '~icons/lucide/droplet';
@@ -225,15 +226,12 @@
 				})}
 			>
 				<div
-					class="absolute inset-x-0 bottom-0 {meterClass(level)}"
+					class="water absolute inset-x-0 bottom-0 {meterClass(level)}"
 					style:height="{percent(level)}%"
 					aria-hidden="true"
 				></div>
 				<!-- The pipe along the ceiling -->
-				<div
-					class="absolute inset-x-0 top-5 h-2 border-y-2 border-ink bg-khaki sm:top-6"
-					aria-hidden="true"
-				></div>
+				<LeakPatrolPipe class="absolute inset-x-0 top-4 h-4 sm:top-5" />
 				<p
 					class="relative z-10 flex items-center justify-between gap-1 px-1.5 pt-0.5 font-display text-[0.6rem] leading-tight font-bold sm:text-xs"
 				>
@@ -325,6 +323,9 @@
 			</div>
 		{/each}
 	</div>
+
+	<!-- A strip of hazard tape between the rooms and the tool tray -->
+	<div class="hazard-tape h-2 w-full rounded-full border-2 border-ink" aria-hidden="true"></div>
 
 	<!-- The tool tray: the Sharpie and the tape are armed and then applied, the folder works alone -->
 	<div role="group" aria-label={m.leakpatrol_tray_label()} class="grid grid-cols-3 gap-2 sm:gap-3">
@@ -435,6 +436,24 @@
 		-webkit-touch-callout: none;
 		-webkit-user-select: none;
 		user-select: none;
+	}
+
+	/* The water in a room: a bright surface line and a few drifting bubbles */
+	.water {
+		background-image:
+			linear-gradient(rgb(255 255 255 / 0.4), transparent 5px),
+			radial-gradient(circle, rgb(255 255 255 / 0.3) 1.3px, transparent 1.8px);
+		background-size:
+			100% 100%,
+			22px 22px;
+	}
+
+	.hazard-tape {
+		background: repeating-linear-gradient(
+			115deg,
+			var(--color-mustard) 0 9px,
+			var(--color-ink) 9px 18px
+		);
 	}
 
 	.leak.drip {
