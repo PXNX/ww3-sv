@@ -79,45 +79,62 @@
 	<!-- The HUD and the playfield share one width, as wide as the height allows -->
 	<section
 		data-tutorial="playfield"
-		class="mx-auto flex w-full flex-col items-center gap-2"
+		class="run-stage relative isolate mx-auto flex w-full flex-col items-center gap-2"
 		style:max-width="max(17rem, min(100%, calc((100dvh - 14rem) * 0.643)))"
 	>
 		<div
-			class="flex w-full items-center justify-between gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
+			class="relative flex w-full items-center justify-between gap-3 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-1 shadow-[3px_3px_0_var(--color-ink)]"
 		>
-			<div class="flex min-h-8 flex-1 items-center gap-2">
+			<span
+				aria-hidden="true"
+				class="pointer-events-none absolute inset-1 rounded-[8px_3px_9px_5px] border border-dashed border-ink/15"
+			></span>
+			<div class="relative flex min-h-8 flex-1 items-center gap-2">
 				{#if game.boostLeft > 0}
 					<span
 						class="pop-in flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 font-display text-xs font-bold"
 						title={m.runcomrade_status_boost()}
 					>
-						<RunComradeIcon kind="helmet" class="size-6" />
+						<RunComradeIcon kind="helmet" class="size-6" glow={true} />
 						<span class="sr-only">{m.runcomrade_status_boost()}</span>
 						<span
 							class="block h-2 w-10 overflow-hidden rounded-full border border-ink bg-paper"
 							aria-hidden="true"
 						>
-							<span class="block h-full bg-tie-red" style:width="{game.boostLeft * 100}%"></span>
+							<span class="boost-fill block h-full" style:width="{game.boostLeft * 100}%"></span>
 						</span>
 					</span>
 				{/if}
 				{#if game.shield}
 					<span
-						class="pop-in flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-1.5 py-0.5 font-display text-xs font-bold"
+						class="shield-badge pop-in flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-1.5 py-0.5 font-display text-xs font-bold"
 						title={m.runcomrade_status_shield()}
 					>
-						<RunComradeIcon kind="rice" class="size-6" />
+						<RunComradeIcon kind="rice" class="size-6" glow={true} />
 						<span class="sr-only">{m.runcomrade_status_shield()}</span>
 					</span>
 				{/if}
 				{#if game.boostLeft === 0 && !game.shield}
-					<p dir="auto" class="font-display text-base leading-tight font-bold sm:text-lg">
-						{m.runcomrade_hud_hint()}
+					<p
+						dir="auto"
+						class="flex items-center gap-1.5 font-display text-base leading-tight font-bold sm:text-lg"
+					>
+						<RunComradeIcon kind="runner" class="hidden size-7 shrink-0 sm:block" />
+						<span>{m.runcomrade_hud_hint()}</span>
 					</p>
 				{/if}
 			</div>
-			<div data-tutorial="lives" class="shrink-0">
-				<LivesBar lives={game.lives} max={STARTING_LIVES} class="text-xl" />
+			<div class="relative flex shrink-0 items-center gap-1.5">
+				{#key game.hurtCount}
+					<span aria-hidden="true" class="inline-flex" class:drone-jolt={game.hurtCount > 0}>
+						<span class="drone-chase inline-flex" class:drone-chase-hot={game.lives <= 1}>
+							<RunComradeIcon kind="drone" class="size-6" />
+						</span>
+					</span>
+				{/key}
+				<div data-tutorial="lives">
+					<LivesBar lives={game.lives} max={STARTING_LIVES} class="text-xl" />
+				</div>
 			</div>
 		</div>
 
@@ -170,3 +187,93 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* A warm sunflower glow behind the playfield, so the game sits in the field, not on a flat page */
+	.run-stage::before {
+		content: '';
+		position: absolute;
+		inset: -1rem 0 -0.5rem;
+		z-index: -1;
+		border-radius: 2rem;
+		background:
+			radial-gradient(
+				ellipse at 50% 0%,
+				color-mix(in srgb, var(--color-explosion-yellow) 18%, transparent),
+				transparent 62%
+			),
+			radial-gradient(
+				ellipse at 50% 100%,
+				color-mix(in srgb, var(--color-khaki) 16%, transparent),
+				transparent 68%
+			);
+		pointer-events: none;
+	}
+
+	.boost-fill {
+		background: repeating-linear-gradient(
+			-45deg,
+			var(--color-tie-red) 0 4px,
+			var(--color-explosion-yellow) 4px 8px
+		);
+		transition: width 140ms linear;
+		animation: boost-stripes 0.7s linear infinite;
+	}
+
+	.shield-badge {
+		animation: shield-glow 2.2s ease-in-out infinite;
+	}
+
+	.drone-chase {
+		animation: drone-hover 2.8s ease-in-out infinite;
+	}
+
+	.drone-chase-hot {
+		animation-duration: 0.85s;
+	}
+
+	.drone-jolt {
+		animation: drone-jolt 340ms ease-out;
+	}
+
+	@keyframes boost-stripes {
+		to {
+			background-position: 11.3px 0;
+		}
+	}
+
+	@keyframes shield-glow {
+		0%,
+		100% {
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-flag-blue) 0%, transparent);
+		}
+		50% {
+			box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-flag-blue) 30%, transparent);
+		}
+	}
+
+	@keyframes drone-hover {
+		0%,
+		100% {
+			transform: translate(0, 0) rotate(0);
+		}
+		25% {
+			transform: translate(-1px, -2px) rotate(-5deg);
+		}
+		75% {
+			transform: translate(1px, -1px) rotate(4deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.boost-fill,
+		.shield-badge,
+		.drone-chase,
+		.drone-chase-hot {
+			animation: none;
+		}
+		.boost-fill {
+			transition: none;
+		}
+	}
+</style>

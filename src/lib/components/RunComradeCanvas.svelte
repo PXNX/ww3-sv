@@ -4,14 +4,28 @@
 	tap on or below them ducks (the shared PointerDrag helper tracks the finger). Arrow keys, WASD
 	and Space do the same from a keyboard. The playfield never mirrors in right-to-left languages and
 	never scrolls (touch-action: none).
+
+	The canvas also keeps a small, purely cosmetic particle system: it watches the reactive counts
+	(pickups, hearts, boost, shield) and throws sparks, dust and shock rings at the runner when
+	something happens. The particles never feed back into the game, and are skipped entirely under
+	reduced motion.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import { PointerDrag, type Rect } from '#lib/game/pointerDrag.js';
-	import { WORLD_HEIGHT, WORLD_WIDTH } from '#lib/game/runcomrade/config.js';
+	import { STARTING_LIVES, WORLD_HEIGHT, WORLD_WIDTH } from '#lib/game/runcomrade/config.js';
 	import { createGesture, type Gesture } from '#lib/game/runcomrade/input.js';
+	import {
+		PARTICLE_COLORS,
+		spawnBurst,
+		spawnDust,
+		spawnRing,
+		stepParticles,
+		type Particle
+	} from '#lib/game/runcomrade/particles.js';
+	import { RUNNER_Y, laneX } from '#lib/game/runcomrade/projection.js';
 	import { drawScene } from '#lib/game/runcomrade/render.js';
 	import type { Command } from '#lib/game/runcomrade/step.js';
 	import type { RunComradeGame } from '#lib/stores/runcomradeGame.svelte.js';
@@ -30,6 +44,112 @@
 	let prevHurt = 0;
 	let lastFrame = 0;
 
+	/** Cosmetic particles, in world units; they never touch the simulation */
+	let particles: Particle[] = [];
+	/** The last seen chrome values, so an increase can throw a burst once */
+	let seen = {
+		helmets: 0,
+		bowls: 0,
+		coins: 0,
+		lives: STARTING_LIVES,
+		boost: 0,
+		shield: false,
+		airborne: false
+	};
+
+	function detectFeedback() {
+		if (game.reducedMotion) return;
+		const x = laneX(game.state.runner.x, 0);
+		const y = RUNNER_Y;
+		const now = {
+			helmets: game.helmets,
+			bowls: game.bowls,
+			coins: game.coins,
+			lives: game.lives,
+			boost: game.boostLeft,
+			shield: game.shield,
+			airborne: game.state.runner.jumpMs >= 0
+		};
+		if (now.helmets > seen.helmets) {
+			spawnBurst(particles, x, y - 64, 'spark', {
+				count: 16,
+				speed: 180,
+				size: 4.5,
+				color: PARTICLE_COLORS.helmet,
+				lifeMs: 720,
+				gravity: 140
+			});
+			spawnRing(particles, x, y - 46, '#f5c83a', 14);
+		}
+		if (now.bowls > seen.bowls) {
+			spawnBurst(particles, x, y - 60, 'spark', {
+				count: 14,
+				speed: 150,
+				size: 4,
+				color: PARTICLE_COLORS.shield,
+				lifeMs: 760,
+				gravity: 80
+			});
+			spawnRing(particles, x, y - 46, '#8fd0ff', 16);
+		}
+		if (now.coins > seen.coins) {
+			spawnBurst(particles, x, y - 52, 'star', {
+				count: 10,
+				speed: 190,
+				size: 5,
+				color: PARTICLE_COLORS.coin,
+				lifeMs: 620,
+				gravity: 320
+			});
+		}
+		if (now.lives < seen.lives) {
+			spawnBurst(particles, x, y - 54, 'star', {
+				count: 12,
+				speed: 200,
+				size: 5.5,
+				color: PARTICLE_COLORS.hurt,
+				lifeMs: 560,
+				gravity: 380,
+				spread: Math.PI
+			});
+			spawnDust(particles, x, y - 2, 8, 4);
+			spawnRing(particles, x, y - 40, '#e5484d', 10);
+		}
+		if (now.shield && !seen.shield) {
+			spawnRing(particles, x, y - 44, '#8fd0ff', 20);
+			spawnBurst(particles, x, y - 44, 'spark', {
+				count: 12,
+				speed: 130,
+				size: 3.5,
+				color: PARTICLE_COLORS.shield,
+				lifeMs: 640,
+				gravity: 40
+			});
+		}
+		if (!now.shield && seen.shield) {
+			// The shield soaked a hit: a blue ring where it broke
+			spawnRing(particles, x, y - 44, '#8fd0ff', 16);
+		}
+		if (now.airborne !== seen.airborne) {
+			// Take-off and landing kick up a little dust at the boots
+			spawnDust(particles, x, y, now.airborne ? 5 : 8, now.airborne ? 3 : 6);
+		}
+		if (now.boost > seen.boost + 0.2) {
+			spawnBurst(particles, x, y - 30, 'chip', {
+				count: 10,
+				speed: 220,
+				size: 5,
+				color: PARTICLE_COLORS.boost,
+				lifeMs: 480,
+				gravity: 260,
+				angle: Math.PI / 2,
+				spread: Math.PI / 3
+			});
+		}
+		seen = now;
+		if (particles.length > 160) particles.splice(0, particles.length - 160);
+	}
+
 	function draw() {
 		if (!canvas || !context) return;
 		const now = performance.now();
@@ -41,13 +161,16 @@
 		} else if (game.hurtCount < prevHurt) prevHurt = game.hurtCount;
 		if (shakeMs > 0) {
 			shakeMs -= dt;
-			const m = (shakeMs / 260) * 3;
-			shakeX = (Math.random() - 0.5) * m;
-			shakeY = (Math.random() - 0.5) * m;
+			const amount = (shakeMs / 260) * 3;
+			shakeX = (Math.random() - 0.5) * amount;
+			shakeY = (Math.random() - 0.5) * amount;
 		} else {
 			shakeX = 0;
 			shakeY = 0;
 		}
+		// Reading the reactive chrome values here must not turn the draw effect into a dependency
+		untrack(detectFeedback);
+		stepParticles(particles, dt);
 		const ratio = window.devicePixelRatio || 1;
 		context.setTransform(
 			scale * ratio,
@@ -58,7 +181,7 @@
 			shakeY * scale * ratio
 		);
 		context.clearRect(-10, -10, WORLD_WIDTH + 20, WORLD_HEIGHT + 20);
-		drawScene(context, game.state, game.sceneExtras());
+		drawScene(context, game.state, { ...game.sceneExtras(), particles });
 	}
 
 	function resize() {
@@ -176,6 +299,10 @@
 
 <div data-playfield class="flex w-full flex-col gap-3 select-none">
 	<div class="relative">
+		<span
+			aria-hidden="true"
+			class="pointer-events-none absolute -inset-1.5 rounded-[18px_10px_20px_12px] border-2 border-dashed border-ink/15"
+		></span>
 		<canvas
 			bind:this={canvas}
 			class="block aspect-[36/56] w-full touch-none rounded-[14px_8px_16px_10px] border-3 border-ink shadow-[4px_4px_0_var(--color-ink)]"
@@ -213,6 +340,9 @@
 						<IconPlay class="size-5" aria-hidden="true" />
 						{m.runcomrade_start()}
 					</button>
+					<p class="text-xs leading-snug font-semibold opacity-70" dir="auto">
+						{m.runcomrade_keyboard_hint()}
+					</p>
 				</div>
 			</div>
 		{:else if game.status === 'paused'}
