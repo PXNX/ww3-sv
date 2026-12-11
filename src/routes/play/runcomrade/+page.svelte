@@ -265,11 +265,27 @@
 		}
 	}
 
+	@keyframes drone-jolt {
+		0% {
+			transform: translate(0, 0) scale(1);
+		}
+		30% {
+			transform: translate(-2px, -3px) scale(1.18) rotate(-9deg);
+		}
+		60% {
+			transform: translate(2px, 1px) scale(0.94) rotate(7deg);
+		}
+		100% {
+			transform: translate(0, 0) scale(1);
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.boost-fill,
 		.shield-badge,
 		.drone-chase,
-		.drone-chase-hot {
+		.drone-chase-hot,
+		.drone-jolt {
 			animation: none;
 		}
 		.boost-fill {
