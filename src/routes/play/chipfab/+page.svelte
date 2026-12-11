@@ -159,6 +159,7 @@
 		<div
 			data-tutorial="hud"
 			class="hud-console relative flex w-full flex-col gap-2 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 pt-2 pb-3 shadow-[3px_3px_0_var(--color-ink)]"
+			class:hud-alarm={alarming}
 		>
 			<span class="hud-bolt top-1 left-1" aria-hidden="true"></span>
 			<span class="hud-bolt top-1 right-1" aria-hidden="true"></span>
@@ -324,6 +325,17 @@
 		background-image: radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.45), transparent 60%);
 	}
 
+	.hud-alarm::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: inherit;
+		pointer-events: none;
+		box-shadow: inset 0 0 16px rgb(229 72 77 / 0.35);
+		animation: hud-alarm 1.2s ease-in-out infinite;
+	}
+
 	.hud-bolt {
 		position: absolute;
 		z-index: 2;
@@ -360,8 +372,18 @@
 		}
 	}
 
+	@keyframes hud-alarm {
+		50% {
+			opacity: 0.4;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.alarm-icon {
+			animation: none;
+		}
+
+		.hud-alarm::after {
 			animation: none;
 		}
 	}
