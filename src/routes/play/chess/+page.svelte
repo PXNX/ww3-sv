@@ -127,13 +127,16 @@
 	<div class="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-2 px-1">
 		<!-- Putin comments on the game, a rookie mistake is always sold as a master plan; you play as Zelensky -->
 		<div class="flex min-h-14 items-center gap-3">
-			<img
-				data-tutorial="putin"
-				src={putinPortrait}
-				alt={putinAlt}
-				class="size-14 shrink-0 -rotate-2 rounded-lg border-3 border-ink bg-paper object-cover"
-				style:background="url({putinFlag}) center / 100% 100%"
-			/>
+			<span class="relative shrink-0">
+				<img
+					data-tutorial="putin"
+					src={putinPortrait}
+					alt={putinAlt}
+					class="size-14 -rotate-2 rounded-lg border-3 border-ink bg-paper object-cover shadow-[2px_2px_0_var(--color-ink)]"
+					style:background="url({putinFlag}) center / 100% 100%"
+				/>
+				<span class="tape -rotate-6" aria-hidden="true"></span>
+			</span>
 			<div class="flex-1" role="status" aria-live="polite">
 				{#if game.thinking}
 					<p class="sticker px-3 py-1.5 text-sm leading-snug font-bold" style:--tilt="1deg">
@@ -144,28 +147,36 @@
 						<p
 							class="sticker pop-in px-3 py-1.5 text-sm leading-snug font-bold"
 							style:--tilt="1deg"
+							dir="auto"
 						>
 							{quipText(game.quip)}
 						</p>
 					{/key}
 				{/if}
 			</div>
-			<img
-				src={zelenskyPortrait}
-				alt={zelenskyAlt}
-				class="size-14 shrink-0 rotate-2 rounded-lg border-3 border-ink bg-paper object-cover"
-				style:background="url({zelenskyFlag}) center / 100% 100%"
-			/>
+			<span class="relative shrink-0">
+				<img
+					src={zelenskyPortrait}
+					alt={zelenskyAlt}
+					class="size-14 rotate-2 rounded-lg border-3 border-ink bg-paper object-cover shadow-[2px_2px_0_var(--color-ink)]"
+					style:background="url({zelenskyFlag}) center / 100% 100%"
+				/>
+				<span class="tape rotate-6" aria-hidden="true"></span>
+			</span>
 		</div>
 
 		<!-- A size container: the board is the biggest square that fits its width and height -->
-		<div class="relative mx-auto min-h-24 w-full flex-1" style:container-type="size">
+		<div
+			class="relative mx-auto min-h-24 w-full flex-1"
+			style:container-type="size"
+			style:background="radial-gradient(ellipse at center, rgb(221 185 60 / 0.16), transparent 70%)"
+		>
 			<div data-tutorial="board" class="relative mx-auto size-[min(100cqw,100cqh)]">
 				<ChessBoard {game} />
 
 				{#if game.vance !== null}
 					<div
-						class="absolute inset-0 z-20 flex items-center justify-center rounded-[16px_10px_18px_8px] bg-ink/50 p-2"
+						class="absolute inset-0 z-20 flex items-center justify-center rounded-[16px_10px_18px_8px] bg-stage/60 p-2"
 						role="alertdialog"
 						aria-labelledby="vance-title"
 					>
@@ -181,7 +192,7 @@
 								class="size-14 rotate-2 rounded-lg border-3 border-ink bg-paper object-cover"
 							/>
 							<h2 id="vance-title" class="text-xl font-bold">{m.chess_vance_title()}</h2>
-							<p class="text-sm leading-snug">
+							<p class="text-sm leading-snug" dir="auto">
 								{m.chess_vance_message({ card: cardName(game.vance) })}
 							</p>
 							<button
@@ -234,3 +245,17 @@
 		</div>
 	</dl>
 </GameOverModal>
+
+<style>
+	.tape {
+		position: absolute;
+		top: -0.35rem;
+		left: 50%;
+		width: 1.6rem;
+		height: 0.55rem;
+		translate: -50% 0;
+		background: color-mix(in srgb, var(--color-explosion-yellow) 72%, transparent);
+		border: 1px solid rgb(17 17 17 / 0.22);
+		box-shadow: 0 1px 1px rgb(0 0 0 / 0.18);
+	}
+</style>

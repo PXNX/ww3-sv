@@ -1,10 +1,11 @@
 <!--
-	The player's hand of three event cards, drawn like real playing cards: a white card face with an
-	inner frame, the icon in the corners (upside down at the bottom), a colored art panel and a name
-	banner. The hand is fanned out. Tapping a card shows it in full in a dialog with a button to use
-	it: a card that needs no target is played right away, a ball or strike is picked up and thrown by
-	tapping a highlighted enemy piece on the board (the picked-up card lifts out of the fan). A played or confiscated card leaves its card back behind,
-	so the cards never shuffle around.
+	The player's hand of three event cards, drawn like real playing cards on a felt table: a white
+	card face with a double frame, a gilded hairline, the icon in the corners (upside down at the
+	bottom), a kind gem, a lit art panel and a name banner. The hand is fanned out. Tapping a card
+	shows it in full in a dialog with a button to use it: a card that needs no target is played
+	right away, a ball or strike is picked up and thrown by tapping a highlighted enemy piece on the
+	board (the picked-up card lifts out of the fan). A played or confiscated card leaves its card
+	back behind, so the cards never shuffle around.
 -->
 <script lang="ts">
 	import type { Component } from 'svelte';
@@ -133,11 +134,13 @@
 	{@const Icon = ICONS[id]}
 	{@const Flag = FLAGS[id]}
 	{@const kind = cardDefinition(id).kind}
-	<!-- Inner frame, like the border printed on a real card -->
-	<span
-		class="pointer-events-none absolute inset-1 rounded-lg border-2 border-ink/25"
-		aria-hidden="true"
-	></span>
+	<!-- Printed inner frame with its gilded hairline and corner gems -->
+	<span class="inner-frame pointer-events-none absolute inset-[6px] rounded-md" aria-hidden="true">
+		<span class="gem absolute -top-[3px] -left-[3px]"></span>
+		<span class="gem absolute -top-[3px] -right-[3px]"></span>
+		<span class="gem absolute -bottom-[3px] -left-[3px]"></span>
+		<span class="gem absolute -right-[3px] -bottom-[3px]"></span>
+	</span>
 
 	<!-- Corner indices: the icon top left, upside down bottom right -->
 	<span
@@ -158,23 +161,36 @@
 		</span>
 	{/if}
 
-	<!-- Art panel -->
+	<!-- The suit gem, centred on the top edge -->
 	<span
-		class="flex flex-1 items-center justify-center rounded-md border-2 border-ink {KIND_TILE[
+		class="pointer-events-none absolute start-1/2 top-1.5 -translate-x-1/2 rotate-45 rounded-[2px] border-2 border-ink {KIND_TILE[
 			kind
-		]} {big ? 'mx-8 mt-11' : 'mx-4 mt-6'}"
+		]} {big ? 'size-3' : 'size-2'}"
+		aria-hidden="true"
+	></span>
+
+	<!-- Art panel, lit from the top left with a fine diagonal weave -->
+	<span
+		class="art relative flex flex-1 items-center justify-center overflow-hidden rounded-md border-2 border-ink {KIND_TILE[
+			kind
+		]} {big ? 'mx-8 mt-12' : 'mx-4 mt-7'}"
 		aria-hidden="true"
 	>
-		<Icon class={big ? 'size-20' : 'size-10'} stroke-width="2.25" />
+		<span class="art-rays absolute inset-0"></span>
+		<Icon
+			class="relative drop-shadow-[1px_2px_0_rgb(0_0_0_/_0.25)] {big ? 'size-20' : 'size-10'}"
+			stroke-width="2.25"
+		/>
 	</span>
 
 	<!-- Name banner -->
 	<span
-		class="flex flex-col items-center justify-center {big
+		class="relative flex flex-col items-center justify-center {big
 			? 'mx-5 mt-2 mb-9 min-h-12'
 			: 'mx-3 mt-1 mb-4 min-h-8'}"
 	>
-		<span class="leading-[1.05] font-bold {big ? 'text-xl' : 'text-[0.72rem]'}">
+		<span class="banner-rule absolute inset-x-2 top-0 h-px" aria-hidden="true"></span>
+		<span class="leading-[1.05] font-bold {big ? 'text-xl' : 'text-[0.72rem]'}" dir="auto">
 			{cardName(id)}
 		</span>
 		<span
@@ -188,50 +204,57 @@
 {/snippet}
 
 <section class="flex flex-col gap-1" aria-label={m.chess_cards_label()}>
-	<ul class="flex justify-center px-1 pt-3 pb-0.5">
-		{#each game.cardSlots as id, index (index)}
-			{@const fan = FAN[index % FAN.length]}
-			<li
-				class="w-[min(7rem,14dvh)] shrink-0 not-first:-ms-3.5"
-				style:--r="{fan.rotate}deg"
-				style:--y="{fan.drop}rem"
-			>
-				{#if id}
-					<button
-						type="button"
-						class="card relative flex aspect-5/7 w-full flex-col rounded-xl border-3 border-ink bg-paper text-center shadow-[3px_3px_0_var(--color-ink)] disabled:opacity-60"
-						aria-pressed={armed === id}
-						aria-haspopup="dialog"
-						disabled={!game.canAct}
-						onclick={() => view(id)}
-					>
-						{@render face(id, false)}
-					</button>
-				{:else}
-					<!-- Card back of a card that has been played or confiscated -->
-					<div
-						class="card flex aspect-5/7 w-full flex-col items-center justify-center gap-1 rounded-xl border-3 border-ink bg-banner-slate p-1.5 text-paper opacity-60 shadow-[3px_3px_0_var(--color-ink)]"
-					>
-						<div
-							class="back flex size-full flex-col items-center justify-center rounded-md border-2 border-paper/70"
+	<div class="card-table relative">
+		<ul class="relative flex justify-center px-1 pt-3 pb-1">
+			{#each game.cardSlots as id, index (index)}
+				{@const fan = FAN[index % FAN.length]}
+				<li
+					class="w-[min(7rem,14dvh)] shrink-0 not-first:-ms-3.5"
+					style:--r="{fan.rotate}deg"
+					style:--y="{fan.drop}rem"
+				>
+					{#if id}
+						<button
+							type="button"
+							class="card-sheen card relative flex aspect-5/7 w-full flex-col overflow-hidden rounded-xl border-3 border-ink bg-paper text-center shadow-[3px_3px_0_var(--color-ink)] disabled:opacity-60"
+							aria-pressed={armed === id}
+							aria-haspopup="dialog"
+							disabled={!game.canAct}
+							onclick={() => view(id)}
 						>
-							<span class="font-display text-3xl leading-none font-bold">4D</span>
-							<span class="mt-1 text-[0.6rem] font-semibold uppercase">{m.chess_card_used()}</span>
+							{@render face(id, false)}
+						</button>
+					{:else}
+						<!-- Card back of a card that has been played or confiscated -->
+						<div
+							class="back-card card relative flex aspect-5/7 w-full flex-col items-center justify-center overflow-hidden rounded-xl border-3 border-ink p-1.5 shadow-[3px_3px_0_var(--color-ink)]"
+						>
+							<span class="back-pattern absolute inset-1 rounded-lg" aria-hidden="true"></span>
+							<span class="relative flex flex-col items-center gap-1.5">
+								<span
+									class="back-medallion flex size-8 items-center justify-center rounded-full font-display text-sm font-bold"
+								>
+									4D
+								</span>
+								<span class="text-[0.6rem] font-semibold tracking-wide uppercase">
+									{m.chess_card_used()}
+								</span>
+							</span>
 						</div>
-					</div>
-				{/if}
-			</li>
-		{/each}
-	</ul>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</div>
 
 	<div class="flex min-h-11 flex-col gap-1 text-sm leading-snug" role="status" aria-live="polite">
 		{#if armed}
-			<p class="font-semibold">{cardDescription(armed)}</p>
+			<p class="font-semibold" dir="auto">{cardDescription(armed)}</p>
 			<p class="font-bold text-tie-red">{m.chess_card_pick_target()}</p>
 		{:else if game.notice}
 			<!-- What the last card did, under the hand -->
 			{#key game.noticeKey}
-				<p class="sticker pop-in px-3 py-1 font-bold" style:--tilt="-1deg">
+				<p class="sticker pop-in px-3 py-1 font-bold" style:--tilt="-1deg" dir="auto">
 					{noticeText(game.notice)}
 				</p>
 			{/key}
@@ -251,12 +274,12 @@
 	>
 		{#if viewing}
 			<div
-				class="relative flex aspect-5/7 w-[min(15rem,42dvh)] shrink-0 flex-col rounded-2xl border-3 border-ink bg-paper text-center shadow-[4px_4px_0_var(--color-ink)]"
+				class="relative flex aspect-5/7 w-[min(15rem,42dvh)] shrink-0 flex-col rounded-2xl border-3 border-ink bg-paper text-center shadow-[4px_4px_0_var(--color-ink)] ring-2 ring-mustard/50 ring-offset-4 ring-offset-paper"
 			>
 				{@render face(viewing, true)}
 			</div>
 
-			<p class="text-center leading-snug font-semibold">{cardDescription(viewing)}</p>
+			<p class="text-center leading-snug font-semibold" dir="auto">{cardDescription(viewing)}</p>
 			{#if viewingNeedsTarget}
 				<p class="text-center text-sm font-bold text-tie-red">{m.chess_card_pick_target()}</p>
 			{/if}
@@ -306,12 +329,80 @@
 		outline: 4px solid var(--color-explosion-yellow);
 	}
 
-	.back {
+	/* The felt table under the fan, with a stitched border like a card table */
+	.card-table {
+		border: 3px solid var(--color-ink);
+		border-radius: 14px 8px 16px 10px;
+		background:
+			radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.08), transparent 60%),
+			repeating-linear-gradient(45deg, rgb(255 255 255 / 0.025) 0 6px, transparent 6px 12px),
+			#24372f;
+		box-shadow:
+			inset 0 0 0 2px rgb(0 0 0 / 0.3),
+			inset 0 0 22px rgb(0 0 0 / 0.35);
+	}
+
+	.card-table::before {
+		content: '';
+		position: absolute;
+		inset: 4px;
+		pointer-events: none;
+		border: 1px dashed rgb(244 230 194 / 0.28);
+		border-radius: 10px 6px 12px 8px;
+	}
+
+	.inner-frame {
+		border: 1px solid color-mix(in srgb, var(--color-mustard) 75%, transparent);
+	}
+
+	.gem {
+		width: 5px;
+		height: 5px;
+		rotate: 45deg;
+		background: var(--color-mustard);
+		border: 1px solid rgb(17 17 17 / 0.45);
+	}
+
+	.art {
+		box-shadow: inset 0 0 12px rgb(0 0 0 / 0.28);
+	}
+
+	.art-rays {
+		background-image:
+			radial-gradient(circle at 30% 18%, rgb(255 255 255 / 0.45), transparent 55%),
+			repeating-linear-gradient(45deg, transparent 0 10px, rgb(0 0 0 / 0.06) 10px 12px);
+	}
+
+	.banner-rule {
+		background: linear-gradient(
+			90deg,
+			transparent,
+			rgb(17 17 17 / 0.22) 20%,
+			rgb(17 17 17 / 0.22) 80%,
+			transparent
+		);
+	}
+
+	.back-card {
+		background:
+			radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.08), transparent 60%), #24372f;
+		color: #f4e6c2;
+	}
+
+	.back-pattern {
+		border: 1px solid rgb(244 230 194 / 0.45);
 		background-image: repeating-linear-gradient(
 			45deg,
 			transparent 0 6px,
-			rgb(255 255 255 / 0.14) 6px 12px
+			rgb(244 230 194 / 0.1) 6px 7px
 		);
+	}
+
+	.back-medallion {
+		color: #24372f;
+		background: radial-gradient(circle at 35% 30%, #ffe9ac, #d9b46f 60%, #b6842f);
+		border: 2px solid rgb(244 230 194 / 0.7);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
