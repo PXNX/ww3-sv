@@ -1,13 +1,16 @@
 <!--
-	Border Shift playfield: the night checkpoint, the waiting convoy, the patience bar, the two
-	inspection tools with their clues, and the two decisions. The fixed-step loop only drains the
-	convoy's patience. The playfield stays left to right and never scrolls.
+	Border Shift playfield: the night checkpoint with its radio, the waiting convoy, the patience
+	bar, the three inspection tools with their clues, and the two decisions. The fixed-step loop
+	only drains the convoy's patience. The playfield stays left to right and never scrolls.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { Hint, Tool } from '#lib/game/bordershift/convoys.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { BorderShiftGame } from '#lib/stores/bordershiftGame.svelte.js';
+	import BorderShiftCheckpoint from './BorderShiftCheckpoint.svelte';
+	import BorderShiftRadio from './BorderShiftRadio.svelte';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import { clueText, toolLabel, truthText, vehicleText } from './bordershiftText.js';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
@@ -64,6 +67,24 @@
 				: 'bg-tie-red'
 	);
 
+	/** The latest close-up shown over the checkpoint; the clue text for every tool stays below */
+	let latest = $state<{ tool: Tool; hint: Hint } | null>(null);
+
+	// A new convoy clears the revealed hints, so the close-up goes with them
+	$effect(() => {
+		const revealed = game.revealed;
+		if (revealed.documents === null && revealed.camera === null && revealed.ground === null) {
+			latest = null;
+		}
+	});
+
+	function inspect(tool: Tool) {
+		if (!watching || game.revealed[tool] !== null) return;
+		game.inspect(tool);
+		const hint = game.revealed[tool];
+		if (hint !== null) latest = { tool, hint };
+	}
+
 	function onKey(event: KeyboardEvent) {
 		if (game.status === 'over' || event.ctrlKey || event.metaKey || event.altKey) return;
 		if (event.code === 'Escape') {
@@ -77,9 +98,9 @@
 			return;
 		}
 		if (!watching) return;
-		if (event.code === 'KeyD' && !event.repeat) game.inspect('documents');
-		if (event.code === 'KeyC' && !event.repeat) game.inspect('camera');
-		if (event.code === 'KeyG' && !event.repeat) game.inspect('ground');
+		if (event.code === 'KeyD' && !event.repeat) inspect('documents');
+		if (event.code === 'KeyC' && !event.repeat) inspect('camera');
+		if (event.code === 'KeyG' && !event.repeat) inspect('ground');
 		if (
 			event.code === 'ArrowRight' ||
 			(event.code === 'Enter' && !(target instanceof HTMLButtonElement))
@@ -102,48 +123,11 @@
 	dir="ltr"
 	class="relative flex w-full flex-1 touch-none flex-col gap-2 overflow-hidden rounded-[14px_8px_16px_10px] border-3 border-ink bg-sand p-2 shadow-[4px_4px_0_var(--color-ink)] select-none sm:p-3"
 >
-	<!-- The night post: sky, lamp, barrier and the convoy waiting on the road -->
-	<div
-		class="relative min-h-24 overflow-hidden rounded-md border-3 border-ink bg-[#2f3a4a] sm:min-h-28"
-		aria-hidden="true"
-	>
-		<div class="absolute top-2 right-3 h-6 w-6 rounded-full border-2 border-ink bg-[#f4efcf]"></div>
-		<div class="absolute top-4 left-4 h-1 w-1 rounded-full bg-[#f4efcf]/70"></div>
-		<div class="absolute top-9 left-10 h-1 w-1 rounded-full bg-[#f4efcf]/50"></div>
-		<div class="absolute top-3 left-16 h-1 w-1 rounded-full bg-[#f4efcf]/60"></div>
-		<div class="absolute top-8 left-24 h-1 w-1 rounded-full bg-[#f4efcf]/40"></div>
-		<!-- Road -->
-		<div class="absolute inset-x-0 bottom-0 h-8 border-t-3 border-ink bg-[#55604a]"></div>
-		<div class="absolute inset-x-0 bottom-3.5 h-0.5 bg-[#f4efcf]/40"></div>
-		<!-- Lamp over the barrier -->
-		<div class="absolute right-6 bottom-8 h-12 w-1 bg-ink"></div>
-		<div
-			class="absolute right-3 bottom-[4.4rem] h-7 w-6 rounded-sm border-2 border-ink bg-[#e1a53c]"
-		></div>
-		<!-- Barrier, red and white -->
-		<div class="absolute right-5 bottom-7 flex h-2 w-20 border-2 border-ink">
-			<span class="h-full flex-1 bg-tie-red"></span>
-			<span class="h-full flex-1 bg-paper"></span>
-			<span class="h-full flex-1 bg-tie-red"></span>
-			<span class="h-full flex-1 bg-paper"></span>
-		</div>
-		<div
-			class="absolute right-[6.2rem] bottom-4 h-3 w-2 rounded-sm border-2 border-ink bg-ink"
-		></div>
-		<!-- The convoy, headlights on -->
-		<div class="absolute bottom-5 left-5 h-9 w-16 rounded-sm border-2 border-ink bg-[#4b5563]">
-			<div class="absolute top-1 left-1 h-3 w-5 rounded-sm border border-ink bg-[#8fa3b8]"></div>
-			<div
-				class="absolute right-1 bottom-1 h-2 w-2 rounded-full border border-ink bg-[#f5c83a]"
-			></div>
-		</div>
-		<p
-			dir="auto"
-			class="absolute top-2 left-3 max-w-[70%] font-display text-xs leading-tight font-bold text-paper sm:text-sm"
-		>
-			{m.bordershift_scene_label()}
-		</p>
-	</div>
+	<!-- The night post: watchtower, booth, fence, floodlights, barrier and the waiting convoy -->
+	<BorderShiftCheckpoint {game} inspection={latest} reducedMotion={game.reducedMotion} />
+
+	<!-- The radio behind the queue, its voice print following the campaign -->
+	<BorderShiftRadio {game} reducedMotion={game.reducedMotion} />
 
 	<!-- Who is at the barrier, and how much patience is left -->
 	<div class="flex flex-col gap-1.5 rounded-md border-3 border-ink bg-paper px-3 py-2">
@@ -153,14 +137,21 @@
 		<div class="flex items-center gap-2">
 			<p class="shrink-0 text-xs font-bold whitespace-nowrap">{m.bordershift_patience_label()}</p>
 			<div
-				class="h-3 min-w-0 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
+				class="relative h-3 min-w-0 flex-1 overflow-hidden rounded-full border-2 border-ink bg-sand"
 				role="progressbar"
 				aria-label={m.bordershift_aria_patience()}
 				aria-valuemin="0"
 				aria-valuemax="100"
 				aria-valuenow={Math.round(game.patience * 100)}
 			>
-				<div class="h-full {patienceClass}" style:width="{game.patience * 100}%"></div>
+				<div
+					class="h-full {patienceClass} transition-[width] duration-200 {game.patience <= 0.25 &&
+					!game.reducedMotion
+						? 'bs-urgent'
+						: ''}"
+					style:width="{game.patience * 100}%"
+				></div>
+				<span class="bs-ticks pointer-events-none absolute inset-0"></span>
 			</div>
 		</div>
 	</div>
@@ -171,7 +162,8 @@
 			type="button"
 			class="btn-chunky flex-col gap-1 px-1.5 py-2 text-xs leading-tight disabled:opacity-60 sm:text-sm"
 			disabled={!watching || game.revealed.documents !== null}
-			onclick={() => game.inspect('documents')}
+			aria-keyshortcuts="D"
+			onclick={() => inspect('documents')}
 		>
 			<IconFileText class="size-5" aria-hidden="true" />
 			<span dir="auto">{toolLabel('documents')}</span>
@@ -180,7 +172,8 @@
 			type="button"
 			class="btn-chunky flex-col gap-1 px-1.5 py-2 text-xs leading-tight disabled:opacity-60 sm:text-sm"
 			disabled={!watching || game.revealed.camera !== null}
-			onclick={() => game.inspect('camera')}
+			aria-keyshortcuts="C"
+			onclick={() => inspect('camera')}
 		>
 			<IconCamera class="size-5" aria-hidden="true" />
 			<span dir="auto">{toolLabel('camera')}</span>
@@ -189,7 +182,8 @@
 			type="button"
 			class="btn-chunky flex-col gap-1 px-1.5 py-2 text-xs leading-tight disabled:opacity-60 sm:text-sm"
 			disabled={!watching || game.revealed.ground !== null}
-			onclick={() => game.inspect('ground')}
+			aria-keyshortcuts="G"
+			onclick={() => inspect('ground')}
 		>
 			<IconRadar class="size-5" aria-hidden="true" />
 			<span dir="auto">{toolLabel('ground')}</span>
@@ -197,32 +191,41 @@
 	</div>
 
 	{#if game.revealed.documents !== null || game.revealed.camera !== null || game.revealed.ground !== null}
-		<div class="flex flex-col gap-1.5">
+		<div class="flex flex-col gap-1.5" aria-live="polite">
 			{#if game.revealed.documents !== null}
 				<p
 					dir="auto"
-					class="rounded-md border-2 border-ink bg-explosion-yellow/25 px-2 py-1 text-xs leading-snug font-semibold sm:text-sm"
+					class="flex items-start gap-1.5 rounded-md border-2 border-ink bg-explosion-yellow/25 px-2 py-1 text-xs leading-snug font-semibold sm:text-sm"
 				>
-					<span class="font-bold">{m.bordershift_papers_label()}</span>
-					{clueText('documents', game.revealed.documents)}
+					<IconFileText class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+					<span>
+						<span class="font-bold">{m.bordershift_papers_label()}</span>
+						{clueText('documents', game.revealed.documents)}
+					</span>
 				</p>
 			{/if}
 			{#if game.revealed.camera !== null}
 				<p
 					dir="auto"
-					class="rounded-md border-2 border-ink bg-explosion-yellow/25 px-2 py-1 text-xs leading-snug font-semibold sm:text-sm"
+					class="flex items-start gap-1.5 rounded-md border-2 border-ink bg-explosion-yellow/25 px-2 py-1 text-xs leading-snug font-semibold sm:text-sm"
 				>
-					<span class="font-bold">{m.bordershift_photo_label()}</span>
-					{clueText('camera', game.revealed.camera)}
+					<IconCamera class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+					<span>
+						<span class="font-bold">{m.bordershift_photo_label()}</span>
+						{clueText('camera', game.revealed.camera)}
+					</span>
 				</p>
 			{/if}
 			{#if game.revealed.ground !== null}
 				<p
 					dir="auto"
-					class="rounded-md border-2 border-ink bg-explosion-yellow/25 px-2 py-1 text-xs leading-snug font-semibold sm:text-sm"
+					class="flex items-start gap-1.5 rounded-md border-2 border-ink bg-explosion-yellow/25 px-2 py-1 text-xs leading-snug font-semibold sm:text-sm"
 				>
-					<span class="font-bold">{m.bordershift_ground_label()}</span>
-					{clueText('ground', game.revealed.ground)}
+					<IconRadar class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+					<span>
+						<span class="font-bold">{m.bordershift_ground_label()}</span>
+						{clueText('ground', game.revealed.ground)}
+					</span>
 				</p>
 			{/if}
 		</div>
@@ -234,6 +237,7 @@
 			type="button"
 			class="btn-chunky flex-col gap-1 bg-explosion-yellow px-2 py-2 text-sm leading-tight disabled:opacity-60 sm:text-base"
 			disabled={!watching}
+			aria-keyshortcuts="ArrowLeft"
 			onclick={() => game.decide('refuse')}
 		>
 			<IconArrowLeft class="size-5" aria-hidden="true" />
@@ -243,6 +247,7 @@
 			type="button"
 			class="btn-chunky flex-col gap-1 bg-[#8fd19e] px-2 py-2 text-sm leading-tight disabled:opacity-60 sm:text-base"
 			disabled={!watching}
+			aria-keyshortcuts="ArrowRight"
 			onclick={() => game.decide('pass')}
 		>
 			<IconArrowRight class="size-5" aria-hidden="true" />
@@ -330,6 +335,26 @@
 		animation: hurt 420ms ease-out forwards;
 	}
 
+	/* Ten segments on the patience bar, so the remaining time reads at a glance */
+	.bs-ticks {
+		background-image: repeating-linear-gradient(
+			90deg,
+			transparent 0 calc(10% - 1px),
+			var(--color-ink) calc(10% - 1px) 10%
+		);
+		opacity: 0.18;
+	}
+
+	.bs-urgent {
+		animation: bs-urgent 0.7s ease-in-out infinite;
+	}
+
+	@keyframes bs-urgent {
+		50% {
+			opacity: 0.55;
+		}
+	}
+
 	@keyframes notice {
 		0% {
 			opacity: 0;
@@ -367,6 +392,10 @@
 
 		.hurt {
 			animation-duration: 1ms;
+		}
+
+		.bs-urgent {
+			animation: none;
 		}
 	}
 </style>
