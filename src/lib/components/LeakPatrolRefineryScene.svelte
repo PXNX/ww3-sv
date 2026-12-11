@@ -61,7 +61,8 @@
 		{/each}
 		<path d="M150 5 V11 M147 8 H153" stroke="var(--color-paper)" stroke-width="1.1" opacity="0.7" />
 
-		<!-- the moon -->
+		<!-- the moon, a paper sticker with a hard shadow -->
+		<circle cx="388" cy="18" r="10" fill="var(--color-ink)" opacity="0.3" />
 		<circle
 			cx="386"
 			cy="16"
@@ -278,7 +279,7 @@
 
 		<!-- the puddle under the drip -->
 		<ellipse
-			cx="252"
+			cx="214"
 			cy="80"
 			rx="28"
 			ry="5.5"
@@ -286,9 +287,9 @@
 			stroke="var(--color-ink)"
 			stroke-width="2"
 		/>
-		<ellipse cx="244" cy="78.5" rx="10" ry="1.8" fill="var(--color-paper)" opacity="0.5" />
+		<ellipse cx="206" cy="78.5" rx="10" ry="1.8" fill="var(--color-paper)" opacity="0.5" />
 		<path
-			d="M236 81 q6 3 12 0"
+			d="M198 81 q6 3 12 0"
 			fill="none"
 			stroke="var(--color-ink)"
 			stroke-width="1"
@@ -340,7 +341,6 @@
 <style>
 	.refinery-scene {
 		display: block;
-		overflow: visible;
 	}
 
 	.flare-flame {
