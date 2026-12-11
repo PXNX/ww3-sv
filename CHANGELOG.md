@@ -72,6 +72,7 @@ More catalogue art: Maginot, Pfand, Pipeline, Meat Grinder, Iron Dome, Recon, Ru
 
 #### leakpatrol
 - A night refinery with pipes, truck and gauge
+- Drifting water and scene alignment polish
 
 #### shuffle
 - A shadow-fleet harbor with radar
@@ -81,6 +82,10 @@ More catalogue art: Maginot, Pfand, Pipeline, Meat Grinder, Iron Dome, Recon, Ru
 
 #### blocks
 - A toy workshop with shelf and metronome
+- Spacing polish for the workshop props
+
+#### hackers
+- Hand-drawn scenery for every camera feed
 
 ### Fixed
 #### pipeline
