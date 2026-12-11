@@ -4,11 +4,63 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2026-12-11
+
+More catalogue art: Maginot, Pfand, Pipeline, Meat Grinder, Iron Dome, Recon, Run Comrade, Red Square, Slice, Border Shift, Centrifuge, Chess, Chip Fab and Whack
+
+### New
+#### bordershift
+- A border post with checkpoint, inspection and radio
+- Checkpoint vehicles and inspection polish
+
+#### centrifuge
+- A centrifuge hall with beacon, chyron and set
+- The panic set wired into the field
+
+#### chess
+- Carved pieces, a richer board and cards
+- Board finish
+
+#### chipfab
+- A fab floor with shortage gauge and module jackets
+- The lithography bay and gauge wiring
+
+#### dome
+- A night skyline and richer interception art
+
+#### maginot
+- A fort scene with a surrender clock
+
+#### meatgrinder
+- A grimmer front line in the render
+
+#### pfand
+- Bottles, cart and machine in the deposit hall
+
+#### pipeline
+- A refinery console with gauges, landmarks and scenery
+
+#### recon
+- A richer recon canvas and render
+
+#### redsquare
+- A parade scene with general, columns and finale
+- The square, the general and the marching columns
+
+#### runcomrade
+- Scenery and particles along the run
+- The chase, particles and HUD polish
+
+#### slice
+- A scene behind the slice
+- Cross-section faces and the blade ribbon
+
+#### whack
+- Impact effects and richer art
+
 ## 2026-12-10
 
 An art pass across the catalogue: more modes get hand-drawn scenes
-
-Seven more modes get an art pass: Wordle, Maze, Parking, Tug, Veto, Sondage and Petrobras
 
 ### New
 #### tycoon
