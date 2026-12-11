@@ -820,11 +820,11 @@
 			animation: none;
 		}
 	}
-	/* The workshop scene is a luxury: on short screens the board and tray keep the room */
+	/* The workshop scene is a luxury: in a landscape phone's sliver of height the board keeps the room */
 	.workshop-strip {
 		display: block;
 	}
-	@container (max-height: 700px) {
+	@container (max-height: 540px) {
 		.workshop-strip {
 			display: none;
 		}

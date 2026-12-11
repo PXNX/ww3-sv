@@ -27,14 +27,14 @@
 	/** Twinkling sparkles over the bench */
 	const SPARKS = [
 		{ x: 116, y: 36, delay: 0 },
-		{ x: 330, y: 32, delay: 0.9 },
-		{ x: 448, y: 52, delay: 1.7 }
+		{ x: 300, y: 28, delay: 0.9 },
+		{ x: 392, y: 52, delay: 1.7 }
 	];
 
 	/** Loose bits of confetti caught around the workshop */
 	const CONFETTI = [
 		{ x: 112, y: 47, turn: -18, color: 'var(--color-tie-red)' },
-		{ x: 368, y: 29, turn: 14, color: 'var(--color-explosion-yellow)' },
+		{ x: 350, y: 33, turn: 14, color: 'var(--color-explosion-yellow)' },
 		{ x: 456, y: 38, turn: -8, color: 'var(--color-flag-blue)' }
 	];
 </script>
@@ -112,7 +112,7 @@
 	</g>
 
 	<!-- the chalk scoreboard: tally marks and a gold star -->
-	<g transform="translate(124 17) rotate(1.5)">
+	<g transform="translate(124 19) rotate(1.5)">
 		<rect
 			width="68"
 			height="26"
@@ -145,7 +145,7 @@
 	</g>
 
 	<!-- a saw hanging from its peg -->
-	<g transform="translate(322 22)">
+	<g transform="translate(322 18)">
 		<circle cx="0" cy="0" r="2" fill="var(--color-ink)" />
 		<path d="M0 2 V9" stroke="var(--color-ink)" stroke-width="1.5" />
 		<path
@@ -420,7 +420,7 @@
 	</g>
 
 	<!-- the paint pot and its brush -->
-	<g transform="translate(342 56)">
+	<g transform="translate(334 56)">
 		<rect
 			x="-10"
 			y="-13"
@@ -441,18 +441,18 @@
 			stroke-width="1.8"
 		/>
 		<ellipse cx="0" cy="-13" rx="6" ry="1.8" fill="var(--color-tie-red)" />
-		<path d="M8 -15 L22 -35" stroke="var(--color-ink)" stroke-width="2" />
+		<path d="M8 -15 L17 -30" stroke="var(--color-ink)" stroke-width="2" />
 		<path
-			d="M21 -33 L27 -41"
+			d="M16 -28 L21 -36"
 			stroke="var(--color-mustard)"
 			stroke-width="4.5"
 			stroke-linecap="round"
 		/>
-		<path d="M20 -32 L25 -38" stroke="var(--color-ink)" stroke-width="1.2" />
+		<path d="M15 -27 L20 -33" stroke="var(--color-ink)" stroke-width="1.2" />
 	</g>
 
 	<!-- the toolbox, and a few spare pieces -->
-	<g transform="translate(424 56)">
+	<g transform="translate(452 56)">
 		<rect
 			x="-16"
 			y="-12"
@@ -477,12 +477,12 @@
 		/>
 	</g>
 	<rect
-		x="386"
+		x="404"
 		y="47"
 		width="10"
 		height="8"
 		rx="1"
-		transform="rotate(-8 391 51)"
+		transform="rotate(-8 409 51)"
 		fill="var(--color-explosion-yellow)"
 		stroke="var(--color-ink)"
 		stroke-width="1.6"
