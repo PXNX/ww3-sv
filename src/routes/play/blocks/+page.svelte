@@ -14,7 +14,10 @@
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import { PointerDrag, clamp } from '#lib/game/pointerDrag.js';
 	import BlocksCell, { KIND_HEX } from '#lib/components/BlocksCell.svelte';
+	import BlocksMetronome from '#lib/components/BlocksMetronome.svelte';
+	import BlocksWorkshopScene from '#lib/components/BlocksWorkshopScene.svelte';
 	import CharacterMascot from '#lib/components/CharacterMascot.svelte';
+	import Confetti from '#lib/components/Confetti.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import Grid from '#lib/components/Grid.svelte';
@@ -414,6 +417,15 @@
 				{/if}
 			</div>
 		</div>
+		<!-- The workshop metronome keeps the beat next to the mascot -->
+		<svg
+			viewBox="-18 -46 36 48"
+			class="h-12 w-9 shrink-0 sm:h-16 sm:w-12"
+			aria-hidden="true"
+			focusable="false"
+		>
+			<BlocksMetronome />
+		</svg>
 	</div>
 
 	{#if game.objectives.length > 0}
@@ -451,6 +463,14 @@
 		</section>
 	{/if}
 
+	<!-- The workshop the blocks come from; hidden on short screens, where the board needs the room -->
+	<div
+		class="workshop-strip sticker mx-auto w-full max-w-[26rem] overflow-hidden p-0"
+		style:--tilt="-0.5deg"
+	>
+		<BlocksWorkshopScene class="w-full" />
+	</div>
+
 	<div class="relative">
 		<!-- Feedback overlays are absolutely positioned so they never shift the board layout -->
 		<div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1">
@@ -478,6 +498,14 @@
 				{/key}
 			{/if}
 		</div>
+		{#if game.perfectClear > 0}
+			<!-- A perfect clear rains confetti over the emptied board -->
+			<div class="pointer-events-none absolute inset-0 z-30 overflow-hidden" aria-hidden="true">
+				{#key game.perfectClear}
+					<Confetti />
+				{/key}
+			</div>
+		{/if}
 		{#key introKey}
 			<div class="board-intro relative">
 				<div
@@ -556,6 +584,9 @@
 	onRevive={() => game.revive()}
 >
 	<div class="flex w-full flex-col gap-2">
+		<div class="sticker overflow-hidden p-0" style:--tilt="1deg">
+			<BlocksWorkshopScene class="w-full" />
+		</div>
 		{#if game.objectives.length > 0}
 			<div class="rounded-lg border-2 border-ink bg-sand p-2 text-start">
 				<p class="text-xs font-bold">
@@ -787,6 +818,15 @@
 		.cascade-lit,
 		.cascade-bonus {
 			animation: none;
+		}
+	}
+	/* The workshop scene is a luxury: on short screens the board and tray keep the room */
+	.workshop-strip {
+		display: block;
+	}
+	@container (max-height: 700px) {
+		.workshop-strip {
+			display: none;
 		}
 	}
 </style>
