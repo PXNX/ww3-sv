@@ -6,6 +6,8 @@
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import AgifoundryCoreEye from '#lib/components/AgifoundryCoreEye.svelte';
+	import AgifoundryLabScene from '#lib/components/AgifoundryLabScene.svelte';
 	import Confetti from '#lib/components/Confetti.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
@@ -290,10 +292,10 @@
 	<div class="relative mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col gap-2">
 		{#if game.status === 'ready'}
 			<div
-				class="sticker my-auto flex flex-col items-center justify-center gap-4 p-8 text-center"
+				class="sticker my-auto flex w-full flex-col items-center justify-center gap-4 p-5 text-center sm:p-6"
 				style:--tilt="-1deg"
 			>
-				<span class="agi-badge" aria-hidden="true">AGI</span>
+				<AgifoundryLabScene class="w-full" />
 				<h2 class="text-xl font-bold">{m.agifoundry_start_title()}</h2>
 				<p class="text-sm leading-relaxed opacity-80">{m.agifoundry_start_body()}</p>
 				<button
@@ -418,7 +420,11 @@
 						class="sticker pop-in flex flex-col items-center gap-2 p-4 text-center"
 						style:--tilt="-2deg"
 					>
-						<span class="agi-badge">AGI</span>
+						<span class="agi-badge agi-badge-eye" aria-hidden="true">
+							<svg viewBox="-52 -52 104 104" class="size-full" aria-hidden="true" focusable="false">
+								<AgifoundryCoreEye level={game.agiLevel} training />
+							</svg>
+						</span>
 						<h2 class="text-2xl font-bold">{m.agifoundry_agi_level({ level: game.agiLevel })}</h2>
 						<button
 							type="button"
@@ -436,10 +442,12 @@
 				class="flex items-center gap-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper p-1.5 shadow-[3px_3px_0_var(--color-ink)]"
 			>
 				<span
-					class="relative grid size-11 shrink-0 place-items-center rounded-[10px_6px_10px_7px] border-2 border-ink bg-flag-blue text-paper"
+					class="relative grid size-11 shrink-0 place-items-center rounded-[10px_6px_10px_7px] border-2 border-ink bg-stage"
 					class:brain-on={game.training}
 				>
-					<IconBrain class="size-6" aria-hidden="true" />
+					<svg viewBox="-52 -52 104 104" class="size-8" aria-hidden="true" focusable="false">
+						<AgifoundryCoreEye level={game.agiLevel} training={game.training} />
+					</svg>
 					<span
 						class="absolute -end-1.5 -bottom-1.5 grid min-w-5 place-items-center rounded-full border-2 border-ink bg-explosion-yellow px-1 font-display text-xs leading-4 font-bold text-ink"
 						>{game.agiLevel}</span
@@ -453,7 +461,7 @@
 						>
 					</div>
 					<div
-						class="h-3.5 overflow-hidden rounded-full border-2 border-ink bg-ink/10"
+						class="relative h-3.5 overflow-hidden rounded-full border-2 border-ink bg-ink/10"
 						role="meter"
 						aria-label={m.agifoundry_agi()}
 						aria-valuemin={0}
@@ -466,6 +474,7 @@
 							class:border-e-0={agiPercent === 0}
 							style:width="{agiPercent}%"
 						></div>
+						<span class="agi-ticks" aria-hidden="true"></span>
 					</div>
 					<div class="flex items-center gap-1 font-display text-xs font-bold text-flag-blue">
 						<IconServer class="size-3.5" aria-hidden="true" />
@@ -622,6 +631,18 @@
 	.agi-fill {
 		transition: width 180ms ease-out;
 	}
+	/* Frosted tick marks behind the research fill, like a lab instrument */
+	.agi-ticks {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background-image: repeating-linear-gradient(
+			90deg,
+			transparent 0 9.4%,
+			var(--color-ink) 9.4% 10%
+		);
+		opacity: 0.16;
+	}
 	/* While training, stripes run along the track */
 	.agi-fill-on {
 		background-image: repeating-linear-gradient(
@@ -699,6 +720,11 @@
 		font-weight: 800;
 		box-shadow: 3px 3px 0 var(--color-ink);
 		animation: agi-badge 1.4s ease-in-out infinite;
+	}
+	/* The celebration badge holds the AGI's eye on a dark screen instead of the letters */
+	.agi-badge-eye {
+		padding: 0.4rem;
+		background: var(--color-stage);
 	}
 	@keyframes agi-badge {
 		50% {
