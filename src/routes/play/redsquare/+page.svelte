@@ -11,6 +11,7 @@
 	import GameShell from '#lib/components/GameShell.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import RedSquareField from '#lib/components/RedSquareField.svelte';
+	import RedSquareFinale from '#lib/components/RedSquareFinale.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { STARTING_MOOD } from '#lib/game/redsquare/config.js';
@@ -131,5 +132,10 @@
 				<dd class="text-2xl font-bold tabular-nums">{game.wave}</dd>
 			</div>
 		</dl>
+		<RedSquareFinale
+			active={game.status === 'over'}
+			reducedMotion={game.reducedMotion}
+			hits={game.hits}
+		/>
 	</GameOverModal>
 </GameShell>
