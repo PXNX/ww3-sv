@@ -3,17 +3,38 @@
 	the ball the counterattack, and the surrender timer runs the whole time - every brick buys
 	seconds, every lost ball costs a chunk. Pointer, tap and arrow keys move the line; tap or Space
 	serves. Clearing the wall brings a thicker one and a faster ball.
+
+	The field is painted as the 1940 fortress scene: dusk over the French countryside with village,
+	farmhouse, poplars, barbed wire and sweeping searchlights; the wall is concrete casemates and
+	pillboxes; the line is a fortified rampart with the tricolour; the counterattack flies as a
+	shell with a tracer, and broken bricks throw debris. Only the visuals live here and in
+	scene.ts - the rules, physics and timer stay in state.ts.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
+	import MaginotSurrenderClock from '#lib/components/MaginotSurrenderClock.svelte';
 	import StartCard from '#lib/components/StartCard.svelte';
+	import {
+		drawBackdrop,
+		drawBrick,
+		drawDebris,
+		drawRampart,
+		drawSearchlights,
+		drawShell,
+		drawStars,
+		drawUrgency,
+		spawnBrickDebris,
+		spawnLevelBurst,
+		spawnLostFlash,
+		spawnPaddleSparks,
+		stepDebris,
+		type Debris
+	} from '#lib/game/maginot/scene.js';
 	import {
 		FIELD_HEIGHT,
 		FIELD_WIDTH,
-		PADDLE_HEIGHT,
-		PADDLE_WIDTH,
 		PADDLE_Y,
 		SURRENDER_MS,
 		createMaginot,
@@ -23,6 +44,7 @@
 		stepMaginot,
 		type MaginotState
 	} from '#lib/game/maginot/state.js';
+	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -32,9 +54,6 @@
 	const KEY = ['maginot', 'score'] as const;
 	const modeName = m.mode_maginot_name();
 	const STEP_MS = 16;
-	const INK = '#111111';
-	const PAPER = '#ffffff';
-	const BRICK_COLORS = ['#e5484d', '#ddb93c', '#7c8c5c', '#4fa8d8', '#aeb4be', '#e08a3c'];
 
 	let game = $state.raw<MaginotState>(createMaginot(createRandom(randomSeed())));
 	/** The start card shows until the player begins the first run */
@@ -45,9 +64,15 @@
 	let showResult = $state(false);
 	let canvas = $state<HTMLCanvasElement>();
 	let context: CanvasRenderingContext2D | null = null;
-	/** The sky only depends on the context, so it is built once instead of every frame */
-	let sky: CanvasGradient | null = null;
-	/** Where the ball has been, for its short trail */
+	/** The painted countryside, kept until the canvas changes size */
+	let backdrop: HTMLCanvasElement | null = null;
+	/** Whether the OS asks for less motion: debris, shake and pulses are dropped then */
+	let reduced = $state(false);
+	/** Concrete chunks, dust and sparks; purely visual and capped by scene.ts */
+	const debris: Debris[] = [];
+	/** When the ball was last lost, for the short shake of the action layer */
+	let shakeAt = -Infinity;
+	/** Where the shell has been, for its tracer */
 	const trail: { x: number; y: number }[] = [];
 	let random = createRandom(randomSeed());
 
@@ -58,12 +83,18 @@
 	onMount(() => {
 		best = highscores().get(KEY);
 		context = canvas?.getContext('2d') ?? null;
+		reduced = prefersReducedMotion();
+		const motion = matchMedia('(prefers-reduced-motion: reduce)');
+		const onMotion = () => (reduced = motion.matches);
+		motion.addEventListener('change', onMotion);
 		const observer = new ResizeObserver(resize);
 		if (canvas) observer.observe(canvas);
 		let last = performance.now();
 		let carry = 0;
 		let frame = requestAnimationFrame(function loop(now: number) {
-			carry = Math.min(200, carry + (now - last));
+			const elapsed = Math.min(200, now - last);
+			const dt = Math.min(0.05, elapsed / 1000);
+			carry = Math.min(200, carry + elapsed);
 			last = now;
 			while (carry >= STEP_MS && started && game.status === 'playing') {
 				handle(stepMaginot(game, STEP_MS));
@@ -76,12 +107,14 @@
 			} else {
 				trail.length = 0;
 			}
-			draw();
+			stepDebris(debris, dt);
+			draw(now);
 			frame = requestAnimationFrame(loop);
 		});
 		return () => {
 			cancelAnimationFrame(frame);
 			observer.disconnect();
+			motion.removeEventListener('change', onMotion);
 		};
 	});
 
@@ -92,73 +125,43 @@
 		const width = canvas.clientWidth;
 		canvas.width = Math.round(width * ratio);
 		canvas.height = Math.round(((width * FIELD_HEIGHT) / FIELD_WIDTH) * ratio);
-		draw();
+		draw(performance.now());
 	}
 
-	function draw() {
-		if (!canvas || !context) return;
+	function draw(now: number) {
+		if (!canvas || !context || canvas.width === 0 || canvas.height === 0) return;
 		const ctx = context;
 		const scale = canvas.width / FIELD_WIDTH;
 		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-		// A dusk sky over the fortifications
-		if (!sky) {
-			sky = ctx.createLinearGradient(0, 0, 0, FIELD_HEIGHT);
-			sky.addColorStop(0, '#26343f');
-			sky.addColorStop(0.55, '#8c9a7e');
-			sky.addColorStop(1, '#e8e1bc');
+		// The dusk countryside is static, so it is painted once per canvas size and blitted
+		if (!backdrop || backdrop.width !== canvas.width || backdrop.height !== canvas.height) {
+			backdrop = document.createElement('canvas');
+			backdrop.width = canvas.width;
+			backdrop.height = canvas.height;
+			const paint = backdrop.getContext('2d');
+			if (!paint) return;
+			paint.setTransform(scale, 0, 0, scale, 0, 0);
+			drawBackdrop(paint);
 		}
-		ctx.fillStyle = sky;
-		ctx.fillRect(0, 0, FIELD_WIDTH, FIELD_HEIGHT);
+		ctx.drawImage(backdrop, 0, 0, FIELD_WIDTH, FIELD_HEIGHT);
 
-		// The bricks of the wall, the row colour cycling down it
-		for (const brick of game.bricks) {
-			const row = Math.round((brick.y - 12) / 6.5);
-			ctx.fillStyle = BRICK_COLORS[row % BRICK_COLORS.length];
-			ctx.fillRect(brick.x, brick.y, brick.w, brick.h);
-			ctx.strokeStyle = INK;
-			ctx.lineWidth = 0.7;
-			ctx.strokeRect(brick.x, brick.y, brick.w, brick.h);
-			ctx.fillStyle = 'rgba(255,255,255,0.35)';
-			ctx.fillRect(brick.x + 0.6, brick.y + 0.6, brick.w - 1.2, 1);
-			if (brick.hp > 1) {
-				ctx.fillStyle = INK;
-				ctx.fillRect(brick.x + brick.w / 2 - 1.5, brick.y + brick.h / 2 - 0.5, 3, 1);
-			}
+		drawStars(ctx, now, reduced);
+		drawSearchlights(ctx, now, reduced);
+
+		// The action shakes for a moment after a lost ball; the scenery never does
+		const shake = reduced ? 0 : Math.max(0, 1 - (now - shakeAt) / 420);
+		ctx.save();
+		if (shake > 0) {
+			ctx.translate(Math.sin(now / 18) * 1.4 * shake, Math.cos(now / 14) * 0.8 * shake);
 		}
+		for (const brick of game.bricks) drawBrick(ctx, brick);
+		drawDebris(ctx, debris);
+		drawShell(ctx, game.ball, trail, now, reduced, game.launched);
+		drawRampart(ctx, game.paddle, now, reduced);
+		ctx.restore();
 
-		// The ball's trail, oldest and faintest first
-		trail.forEach((point, index) => {
-			ctx.globalAlpha = (index / trail.length) * 0.35;
-			ctx.fillStyle = PAPER;
-			ctx.beginPath();
-			ctx.arc(point.x, point.y, 1.6, 0, Math.PI * 2);
-			ctx.fill();
-		});
-		ctx.globalAlpha = 1;
-
-		// The ball
-		ctx.fillStyle = PAPER;
-		ctx.strokeStyle = INK;
-		ctx.lineWidth = 0.8;
-		ctx.beginPath();
-		ctx.arc(game.ball.x, game.ball.y, 1.6, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.stroke();
-
-		// The line: a fortification bar with its flag
-		const left = game.paddle - PADDLE_WIDTH / 2;
-		ctx.fillStyle = '#5b6770';
-		ctx.fillRect(left, PADDLE_Y, PADDLE_WIDTH, PADDLE_HEIGHT);
-		ctx.strokeStyle = INK;
-		ctx.lineWidth = 0.8;
-		ctx.strokeRect(left, PADDLE_Y, PADDLE_WIDTH, PADDLE_HEIGHT);
-		ctx.fillStyle = '#ddb93c';
-		for (let i = 0; i < 12; i++) ctx.fillRect(left + 0.8 + i * 2, PADDLE_Y + 0.8, 1, 1);
-		ctx.fillStyle = INK;
-		ctx.fillRect(game.paddle - 0.3, PADDLE_Y - 3.5, 0.6, 3.5);
-		ctx.fillStyle = '#e5484d';
-		ctx.fillRect(game.paddle + 0.3, PADDLE_Y - 3.5, 3, 2);
+		drawUrgency(ctx, hud.surrender, now, reduced);
 	}
 
 	function handle(events: ReturnType<typeof stepMaginot>) {
@@ -166,13 +169,18 @@
 			if (event.type === 'brick') {
 				soundManager().play('impact-wood', 0.5);
 				haptic().play(0.1);
+				spawnBrickDebris(debris, event.x, event.y, reduced);
 			} else if (event.type === 'paddle') {
 				soundManager().play('blocks-place', 0.4);
+				spawnPaddleSparks(debris, game.ball.x, PADDLE_Y, reduced);
 			} else if (event.type === 'lost') {
 				soundManager().play('ui-error');
 				haptic().play(0.5);
+				spawnLostFlash(debris, reduced);
+				shakeAt = performance.now();
 			} else if (event.type === 'level') {
 				soundManager().play('chime-big');
+				spawnLevelBurst(debris, FIELD_WIDTH / 2, 28, reduced);
 			} else if (event.type === 'over') {
 				finish();
 			}
@@ -197,6 +205,8 @@
 		random = createRandom(randomSeed());
 		game = createMaginot(random);
 		trail.length = 0;
+		debris.length = 0;
+		shakeAt = -Infinity;
 		isNewBest = false;
 		showResult = false;
 		sync();
@@ -239,9 +249,17 @@
 			class="flex items-center justify-between gap-2 rounded-lg border-3 border-ink bg-paper px-3 py-1.5 font-display text-sm font-bold tabular-nums"
 		>
 			<span dir="auto">{m.maginot_level({ level: hud.level })}</span>
-			<span class="flex flex-1 items-center gap-2" dir="auto">
-				<span class="shrink-0 text-xs">{m.maginot_surrender()}</span>
-				<span class="h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/10">
+			<span class="flex flex-1 items-center gap-2">
+				<MaginotSurrenderClock value={hud.surrender} />
+				<span class="shrink-0 text-xs" dir="auto">{m.maginot_surrender()}</span>
+				<span
+					class="h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/10"
+					role="progressbar"
+					aria-label={m.maginot_surrender()}
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={Math.round(hud.surrender * 100)}
+				>
 					<span
 						class="block h-full {hud.surrender < 0.25 ? 'bg-tie-red' : 'bg-mustard'}"
 						style:width="{hud.surrender * 100}%"
@@ -250,11 +268,12 @@
 			</span>
 		</div>
 
-		<div class="relative">
+		<div class="relative" data-playfield>
 			<canvas
 				bind:this={canvas}
 				class="block aspect-5/6 w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"
 				aria-label={m.maginot_field_label()}
+				aria-describedby={showResult ? undefined : 'maginot-hint'}
 				onpointermove={point}
 				onpointerdown={(event) => {
 					point(event);
@@ -276,7 +295,7 @@
 		</div>
 
 		{#if !showResult}
-			<p class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
+			<p id="maginot-hint" class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
 				{m.maginot_hint()}
 			</p>
 		{/if}
