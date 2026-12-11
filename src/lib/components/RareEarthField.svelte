@@ -24,6 +24,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { RareEarthGame } from '#lib/stores/rareearthGame.svelte.js';
 	import PauseOverlay from './PauseOverlay.svelte';
+	import RareEarthMineScene from './RareEarthMineScene.svelte';
 	import {
 		ELEMENT_SYMBOLS,
 		elementName,
@@ -210,13 +211,103 @@
 			aria-hidden="true"
 			focusable="false"
 		>
-			<!-- A stylized backdrop: three blobs of land, nothing real -->
-			<g fill="#e8e1bc" stroke="#111" stroke-width="1.2" opacity="0.9">
-				<path d="M6 22 Q24 6 58 14 Q76 30 66 70 Q74 110 50 138 Q58 176 40 214 Q16 232 6 214 Z" />
+			<!-- A hand-drawn trade map: quarry terraces in the west, a harbour river with piers,
+			     container stacks and sheds in the east. Decorative and faint, so lanes and crates read. -->
+			<g stroke="#111" stroke-linejoin="round" aria-hidden="true">
+				<!-- the two shores, with the river between them -->
 				<path
-					d="M92 4 Q150 -2 232 12 Q252 30 226 52 Q232 150 214 224 Q150 238 92 232 Q78 130 92 4 Z"
+					d="M0 0 H192 C184 26 196 54 188 84 C180 114 194 146 186 178 C180 208 192 226 188 240 H0 Z"
+					fill="#e8e1bc"
+					stroke-width="1.2"
 				/>
-				<path d="M254 8 Q314 4 316 40 Q312 130 316 222 Q270 238 252 224 Q240 120 254 8 Z" />
+				<path
+					d="M226 0 H320 V240 H224 C232 214 222 190 230 160 C238 130 224 100 232 70 C238 42 226 18 226 0 Z"
+					fill="#e8e1bc"
+					stroke-width="1.2"
+				/>
+
+				<!-- quarry terraces behind the mines, with ore glints -->
+				<g fill="none" stroke-width="1" opacity="0.35">
+					<path d="M4 22 Q44 34 48 70 Q52 106 34 126 Q16 146 24 176 Q32 206 4 222" />
+					<path d="M4 42 Q34 52 36 78 Q38 104 24 124 Q10 144 16 168 Q22 192 4 208" />
+					<path d="M4 62 Q24 70 26 88 Q28 106 16 122 Q4 138 10 156 Q16 174 4 186" />
+				</g>
+				<polygon points="40,58 43,61 40,64 37,61" fill="#4fa8d8" stroke-width="1" opacity="0.6" />
+				<polygon
+					points="24,146 27,149 24,152 21,149"
+					fill="#ddb93c"
+					stroke-width="1"
+					opacity="0.6"
+				/>
+				<polygon
+					points="38,196 41,199 38,202 35,199"
+					fill="#9bd18a"
+					stroke-width="1"
+					opacity="0.6"
+				/>
+
+				<!-- the processing plant by the hubs -->
+				<g opacity="0.5">
+					<rect x="64" y="62" width="15" height="22" rx="3" fill="#ffffff" stroke-width="1.2" />
+					<rect x="84" y="74" width="10" height="10" rx="2" fill="#ffffff" stroke-width="1.2" />
+					<path d="M72 62 V52" stroke-width="1.5" />
+					<circle cx="72" cy="49" r="2.5" fill="#ffffff" stroke-width="1" />
+					<path d="M62 158 H92 V176 H62 Z" fill="#ffffff" stroke-width="1.2" />
+					<path
+						d="M62 158 V148 L70 158 Z M70 158 V148 L78 158 Z M78 158 V148 L86 158 Z M86 158 V148 L92 154 V158"
+						fill="#ddb93c"
+						stroke-width="1"
+					/>
+				</g>
+
+				<!-- the harbour: a pier under every port, a boat and the river waves -->
+				{#each [56, 120, 184] as pier (pier)}
+					<ellipse cx="204" cy={pier} rx="14" ry="7.5" fill="#e8e1bc" stroke-width="1" />
+				{/each}
+				<g fill="none" stroke-width="1" opacity="0.35">
+					<path d="M195 24 q4 -2 8 0 t8 0" />
+					<path d="M197 90 q4 -2 8 0 t8 0" />
+					<path d="M195 152 q4 -2 8 0 t8 0" />
+					<path d="M197 218 q4 -2 8 0 t8 0" />
+				</g>
+				<g transform="translate(200 92)" opacity="0.7">
+					<path d="M-8 0 H8 L5 4 H-5 Z" fill="#6a7c9b" stroke-width="1" />
+					<rect x="-4" y="-4" width="7" height="4" fill="#ddb93c" stroke-width="0.8" />
+				</g>
+
+				<!-- container stacks and a crane on the east bank -->
+				<g opacity="0.65">
+					<rect x="230" y="36" width="14" height="8" fill="#e5484d" stroke-width="1" />
+					<rect x="230" y="44" width="14" height="8" fill="#4fa8d8" stroke-width="1" />
+					<path d="M238 36 V20 M230 20 H252 M252 20 V28" fill="none" stroke-width="1.4" />
+					<rect x="248" y="28" width="7" height="5" fill="#ddb93c" stroke-width="1" />
+					<rect x="230" y="196" width="14" height="8" fill="#ddb93c" stroke-width="1" />
+					<rect x="230" y="204" width="14" height="8" fill="#7c8c5c" stroke-width="1" />
+				</g>
+
+				<!-- the sheds by the factories -->
+				<g opacity="0.5">
+					<path d="M258 86 H282 V100 H258 Z" fill="#ffffff" stroke-width="1.2" />
+					<path
+						d="M258 86 V78 L266 86 Z M266 86 V78 L274 86 Z M274 86 V78 L282 86 Z"
+						fill="#ddb93c"
+						stroke-width="1"
+					/>
+					<path d="M264 100 V92" stroke-width="1.5" />
+					<path d="M258 166 H282 V180 H258 Z" fill="#ffffff" stroke-width="1.2" />
+					<path
+						d="M258 166 V158 L266 166 Z M266 166 V158 L274 166 Z M274 166 V158 L282 166 Z"
+						fill="#ddb93c"
+						stroke-width="1"
+					/>
+				</g>
+
+				<!-- the compass rose -->
+				<g transform="translate(302 222)" opacity="0.55">
+					<circle r="8" fill="none" stroke-width="1" />
+					<path d="M0 -10 L3 0 L0 10 L-3 0 Z" fill="#111" stroke="none" />
+					<path d="M-10 0 L0 -3 L10 0 L0 3 Z" fill="#111" stroke="none" opacity="0.4" />
+				</g>
 			</g>
 
 			<!-- Lanes -->
@@ -602,9 +693,10 @@
 			class="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-ink/35 p-4"
 		>
 			<div
-				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
+				class="sticker pop-in flex max-h-full w-full max-w-sm flex-col items-center gap-3 overflow-y-auto p-4 text-center"
 				style:--tilt="-1.5deg"
 			>
+				<RareEarthMineScene class="w-full" />
 				<p dir="auto" class="text-sm leading-snug font-semibold">{m.rareearth_ready_hint()}</p>
 				<p dir="auto" class="text-xs leading-snug text-ink/70 italic">{m.rareearth_tip()}</p>
 				{#if game.best !== null}
