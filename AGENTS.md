@@ -47,7 +47,11 @@ A new game is only half done when the page exists. Check every place the mode li
 
 ## Browser checks
 
-- Use the T3 preview tools against `http://localhost:3021` for visual/UI verification; close the tabs you opened afterwards.
+- Every UI change gets a visual check before it is called done - not only a compile or a type check.
+- Check at least these viewports, portrait and landscape: a small phone (320×568, 375×667), a phone in landscape (667×375), a tablet (768×1024, 1024×768) and a desktop (1280×800). At each size the page must not scroll horizontally, push elements off the screen, clip text or controls, overlap tap targets, or shrink buttons below ~32 px.
+- Use the T3 preview tools against `http://localhost:3021` (`preview_open`, `preview_resize`, `preview_evaluate`, `preview_snapshot`) and close the tabs you opened afterwards. On a text-only model, measure with `preview_evaluate` (scrollWidth vs innerWidth, bounding rects, tap-target sizes) instead of relying on screenshots.
+- Without the preview tools, drive a headless Chromium over CDP with `Emulation.setDeviceMetricsOverride` per viewport and audit the DOM the same way; keep screenshots outside the repo.
+- Fix what the check finds before committing, and re-run it at the same viewport.
 - Play pages expose their store in dev (`window.__ww3_<mode>`), which is handy for driving a state with `preview_evaluate` instead of clicking through it.
 
 ## Keep out of the repo
