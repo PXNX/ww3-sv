@@ -16,7 +16,7 @@ import {
 } from './config.js';
 import type { Contact, Sensor } from './contacts.js';
 import type { Run, Track } from './run.js';
-import type { Terrain } from './terrain.js';
+import type { Road, Terrain } from './terrain.js';
 
 export interface RenderState {
 	run: Run;
@@ -27,6 +27,8 @@ export interface RenderState {
 	/** A red or white flash over the whole scope that fades out, in milliseconds left */
 	flashMs: number;
 	flashBad: boolean;
+	/** Drops the flicker, sweep and drift animations; the picture itself stays complete */
+	reducedMotion?: boolean;
 }
 
 const INK = '#111111';
@@ -131,6 +133,66 @@ function hash(seed: number, slot: number): number {
 	return s - Math.floor(s);
 }
 
+// ---------- ground texture ----------
+
+/** One tiling ground texture per sensor, painted once and repeated over the whole map */
+const groundTiles: Partial<Record<Sensor, HTMLCanvasElement>> = {};
+
+function groundTile(sensor: Sensor): HTMLCanvasElement {
+	const cached = groundTiles[sensor];
+	if (cached) return cached;
+	const p = GROUND[sensor];
+	const size = 192;
+	const tile = document.createElement('canvas');
+	tile.width = tile.height = size;
+	const c = tile.getContext('2d')!;
+	c.fillStyle = p.base;
+	c.fillRect(0, 0, size, size);
+
+	// Soft tonal patches, drawn nine times so the tile repeats without visible seams
+	const patch = (x: number, y: number, r: number, tone: string) => {
+		for (const ox of [-size, 0, size]) {
+			for (const oy of [-size, 0, size]) {
+				const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+				g.addColorStop(0, tone);
+				g.addColorStop(1, 'rgba(0,0,0,0)');
+				c.fillStyle = g;
+				c.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+			}
+		}
+	};
+	for (let i = 0; i < 18; i++) {
+		const light = hash(i, 1) > 0.5;
+		const tone =
+			sensor === 'eo'
+				? light
+					? 'rgba(255,248,214,0.10)'
+					: 'rgba(58,50,22,0.10)'
+				: sensor === 'ir'
+					? light
+						? 'rgba(255,255,255,0.035)'
+						: 'rgba(0,0,0,0.14)'
+					: light
+						? 'rgba(125,255,176,0.06)'
+						: 'rgba(0,0,0,0.16)';
+		patch(hash(i, 2) * size, hash(i, 3) * size, 16 + hash(i, 4) * 52, tone);
+	}
+
+	// Grain: fine speckle so large fields never look like flat vector fills
+	for (let i = 0; i < 2200; i++) {
+		const v = Math.random();
+		c.fillStyle =
+			sensor === 'eo'
+				? `rgba(36,32,14,${0.02 + v * 0.05})`
+				: sensor === 'ir'
+					? `rgba(255,255,255,${0.015 + v * 0.03})`
+					: `rgba(125,255,176,${0.015 + v * 0.035})`;
+		c.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+	}
+	groundTiles[sensor] = tile;
+	return tile;
+}
+
 function rrect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
 	c.beginPath();
 	if (typeof c.roundRect === 'function') c.roundRect(x, y, w, h, r);
@@ -164,6 +226,171 @@ function disc(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill
 
 // ---------- terrain ----------
 
+/** Strokes a road's polyline into the current path */
+function traceRoad(c: CanvasRenderingContext2D, road: Road) {
+	c.beginPath();
+	road.points.forEach((pt, i) => (i === 0 ? c.moveTo(pt.x, pt.y) : c.lineTo(pt.x, pt.y)));
+}
+
+/** One building footprint: a drop shadow, a body and a pitched roof with a ridge line */
+function drawStructure(
+	c: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	p: GroundPalette,
+	sensor: Sensor,
+	roof = 0
+) {
+	c.fillStyle = 'rgba(0,0,0,0.20)';
+	c.fillRect(x + 2, y + 3, w, h);
+	c.fillStyle = p.house;
+	c.fillRect(x, y, w, h);
+	c.strokeStyle = sensor === 'eo' ? INK : p.house;
+	c.lineWidth = p.line;
+	if (p.line > 0) c.strokeRect(x, y, w, h);
+	c.fillStyle = p.roofs[roof % p.roofs.length];
+	c.fillRect(x, y, w, h * 0.55);
+	c.strokeStyle = sensor === 'eo' ? 'rgba(17,17,17,0.55)' : 'rgba(255,255,255,0.10)';
+	c.lineWidth = 1;
+	c.beginPath();
+	c.moveTo(x, y + h * 0.55);
+	c.lineTo(x + w, y + h * 0.55);
+	c.stroke();
+}
+
+/** A river ribbon with banks; water is dark in IR and black in SAR, where it has no return */
+function drawRiver(c: CanvasRenderingContext2D, terrain: Terrain, sensor: Sensor) {
+	if (terrain.river.length < 2) return;
+	const trace = () => {
+		c.beginPath();
+		terrain.river.forEach((pt, i) => (i === 0 ? c.moveTo(pt.x, pt.y) : c.lineTo(pt.x, pt.y)));
+	};
+	trace();
+	c.strokeStyle = sensor === 'eo' ? '#a89f76' : sensor === 'ir' ? '#2c2c2c' : '#24452f';
+	c.lineWidth = 30;
+	c.stroke();
+	trace();
+	c.strokeStyle = sensor === 'eo' ? '#87b3c2' : sensor === 'ir' ? '#0b0b0b' : '#030806';
+	c.lineWidth = 22;
+	c.stroke();
+	if (sensor === 'eo') {
+		trace();
+		c.strokeStyle = 'rgba(255,255,255,0.35)';
+		c.lineWidth = 2;
+		c.setLineDash([14, 20]);
+		c.stroke();
+		c.setLineDash([]);
+	} else if (sensor === 'sar') {
+		trace();
+		c.strokeStyle = 'rgba(125,255,176,0.25)';
+		c.lineWidth = 1.5;
+		c.setLineDash([3, 7]);
+		c.stroke();
+		c.setLineDash([]);
+	}
+}
+
+/** A town block: a paved base with a grid of small roofs and courtyards */
+function drawBlock(
+	c: CanvasRenderingContext2D,
+	b: { x: number; y: number; w: number; h: number },
+	sensor: Sensor,
+	p: GroundPalette
+) {
+	const left = b.x - b.w / 2;
+	const top = b.y - b.h / 2;
+	c.save();
+	c.fillStyle =
+		sensor === 'eo'
+			? 'rgba(150,140,110,0.45)'
+			: sensor === 'ir'
+				? 'rgba(52,52,52,0.55)'
+				: 'rgba(28,52,40,0.7)';
+	c.fillRect(left, top, b.w, b.h);
+	c.strokeStyle = p.field;
+	c.lineWidth = p.line;
+	c.strokeRect(left, top, b.w, b.h);
+	const cell = 27;
+	for (let y = top + 5; y < top + b.h - 12; y += cell) {
+		for (let x = left + 5; x < left + b.w - 12; x += cell) {
+			if (hash(x, y) > 0.86) continue;
+			const w = 9 + hash(x + y, 1) * 11;
+			const h = 8 + hash(x - y, 2) * 11;
+			c.fillStyle = p.roofs[Math.floor(hash(x * y, 3) * p.roofs.length)];
+			c.fillRect(x, y, w, h);
+			c.strokeStyle = sensor === 'eo' ? 'rgba(17,17,17,0.45)' : 'rgba(0,0,0,0.30)';
+			c.lineWidth = 1;
+			c.strokeRect(x, y, w, h);
+		}
+	}
+	c.restore();
+}
+
+/** A tree seen from above: shadow, canopy, outline and a sunlit crown */
+function drawTree(
+	c: CanvasRenderingContext2D,
+	tree: { x: number; y: number; r: number },
+	p: GroundPalette,
+	sensor: Sensor
+) {
+	if (sensor !== 'ir') {
+		c.fillStyle = sensor === 'eo' ? 'rgba(0,0,0,0.20)' : 'rgba(0,0,0,0.35)';
+		c.beginPath();
+		c.arc(tree.x + 3, tree.y + 4, tree.r, 0, Math.PI * 2);
+		c.fill();
+	}
+	c.beginPath();
+	c.arc(tree.x, tree.y, tree.r, 0, Math.PI * 2);
+	c.fillStyle = p.wood;
+	c.fill();
+	c.strokeStyle = p.woodLine;
+	c.lineWidth = p.line;
+	c.stroke();
+	c.fillStyle =
+		sensor === 'eo'
+			? 'rgba(255,255,255,0.10)'
+			: sensor === 'ir'
+				? 'rgba(255,255,255,0.05)'
+				: 'rgba(255,255,255,0.08)';
+	c.beginPath();
+	c.arc(tree.x - tree.r * 0.3, tree.y - tree.r * 0.3, tree.r * 0.55, 0, Math.PI * 2);
+	c.fill();
+}
+
+/** A lattice power pylon with its shadow */
+function drawPylon(
+	c: CanvasRenderingContext2D,
+	pylon: { x: number; y: number; h: number },
+	sensor: Sensor
+) {
+	const baseY = pylon.y + pylon.h;
+	c.strokeStyle = 'rgba(0,0,0,0.22)';
+	c.lineWidth = 2;
+	c.beginPath();
+	c.moveTo(pylon.x, baseY);
+	c.lineTo(pylon.x + pylon.h * 0.5, baseY + 2);
+	c.stroke();
+	c.strokeStyle = sensor === 'eo' ? '#6f6f66' : sensor === 'ir' ? '#6a6a6a' : '#7dffb0';
+	c.lineWidth = 2;
+	c.beginPath();
+	c.moveTo(pylon.x - 6, baseY);
+	c.lineTo(pylon.x, pylon.y);
+	c.lineTo(pylon.x + 6, baseY);
+	for (const k of [0.3, 0.55, 0.8]) {
+		const y = baseY - pylon.h * k;
+		const w = 6 * (1 - k) + 1.5;
+		c.moveTo(pylon.x - w, y);
+		c.lineTo(pylon.x + w, y);
+	}
+	c.stroke();
+	c.fillStyle = sensor === 'eo' ? '#8a8a80' : sensor === 'ir' ? '#7a7a7a' : '#7dffb0';
+	c.beginPath();
+	c.arc(pylon.x, pylon.y, 3.5, 0, Math.PI * 2);
+	c.fill();
+}
+
 function drawTerrain(c: CanvasRenderingContext2D, terrain: Terrain, sensor: Sensor, run: Run) {
 	const p = GROUND[sensor];
 	const halfW = VIEW_W / (2 * viewScale(run.view)) + 30;
@@ -175,8 +402,9 @@ function drawTerrain(c: CanvasRenderingContext2D, terrain: Terrain, sensor: Sens
 	const seen = (x: number, y: number, w: number, h: number) =>
 		x < x1 && x + w > x0 && y < y1 && y + h > y0;
 
-	c.fillStyle = p.base;
-	c.fillRect(0, 0, MAP_W, MAP_H);
+	c.fillStyle = c.createPattern(groundTile(sensor), 'repeat') ?? p.base;
+	// A margin of ground beyond the theatre, so a shake at the map edge never shows a gap
+	c.fillRect(-60, -60, MAP_W + 120, MAP_H + 120);
 	c.lineJoin = 'round';
 	c.lineCap = 'round';
 
@@ -199,26 +427,58 @@ function drawTerrain(c: CanvasRenderingContext2D, terrain: Terrain, sensor: Sens
 			}
 		}
 		c.stroke();
+		// Some fields are orchards: a regular grid of small crowns
+		if (hash(f.x + f.y, 7) > 0.78) {
+			c.fillStyle =
+				sensor === 'eo'
+					? 'rgba(70,96,48,0.55)'
+					: sensor === 'ir'
+						? 'rgba(255,255,255,0.10)'
+						: 'rgba(125,255,176,0.20)';
+			for (let x = f.x + 12; x < f.x + f.w - 6; x += 18) {
+				for (let y = f.y + 12; y < f.y + f.h - 6; y += 18) {
+					c.beginPath();
+					c.arc(x, y, 2.4, 0, Math.PI * 2);
+					c.fill();
+				}
+			}
+		}
 		c.strokeStyle = p.field;
 		c.lineWidth = p.line;
 		c.strokeRect(f.x, f.y, f.w, f.h);
+		// Hedgerows: a dashed green seam around the field
+		c.save();
+		c.setLineDash([5, 4]);
+		c.lineWidth = sensor === 'eo' ? 2.5 : 1.5;
+		c.strokeStyle =
+			sensor === 'eo'
+				? 'rgba(63,106,52,0.75)'
+				: sensor === 'ir'
+					? 'rgba(255,255,255,0.06)'
+					: 'rgba(125,255,176,0.16)';
+		c.strokeRect(f.x + 1.5, f.y + 1.5, f.w - 3, f.h - 3);
+		c.restore();
 	}
 
+	// The river runs under the roads, so the bridges cross it
+	drawRiver(c, terrain, sensor);
+
 	for (const road of terrain.roads) {
-		const trace = () => {
-			c.beginPath();
-			road.points.forEach((pt, i) => (i === 0 ? c.moveTo(pt.x, pt.y) : c.lineTo(pt.x, pt.y)));
-		};
-		trace();
+		traceRoad(c, road);
 		c.strokeStyle = p.roadEdge;
-		c.lineWidth = road.width + p.line * 2;
+		c.lineWidth = road.width + p.line * 2 + 2;
 		c.stroke();
-		trace();
+		traceRoad(c, road);
 		c.strokeStyle = p.road;
 		c.lineWidth = road.width;
 		c.stroke();
+		// A lighter crown down the middle of the tarmac
+		traceRoad(c, road);
+		c.strokeStyle = sensor === 'eo' ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.05)';
+		c.lineWidth = Math.max(2, road.width * 0.28);
+		c.stroke();
 		if (sensor === 'eo') {
-			trace();
+			traceRoad(c, road);
 			c.strokeStyle = 'rgba(17,17,17,0.35)';
 			c.lineWidth = 1.5;
 			c.setLineDash([8, 9]);
@@ -229,23 +489,45 @@ function drawTerrain(c: CanvasRenderingContext2D, terrain: Terrain, sensor: Sens
 
 	for (const w of terrain.woods) {
 		if (!seen(w.x - 50, w.y - 50, 100, 100)) continue;
-		c.strokeStyle = p.woodLine;
-		c.lineWidth = p.line;
-		for (const tree of w.trees) disc(c, tree.x, tree.y, tree.r, p.wood);
+		for (const tree of w.trees) drawTree(c, tree, p, sensor);
 	}
 
-	for (const h of terrain.houses) {
-		if (!seen(h.x - 10, h.y - 10, 30, 30)) continue;
-		c.strokeStyle = sensor === 'eo' ? INK : p.house;
-		c.lineWidth = p.line;
-		box(c, h.x - h.w / 2, h.y - h.h / 2, h.w, h.h, p.house);
-		c.fillStyle = p.roofs[h.roof % p.roofs.length];
-		c.fillRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h * 0.5);
-		if (sensor === 'eo') c.strokeRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
+	// Villages: a faint settlement halo with a green and a well at its heart
+	for (const v of terrain.villages) {
+		if (!seen(v.x - v.r, v.y - v.r, v.r * 2, v.r * 2)) continue;
+		c.save();
+		c.fillStyle =
+			sensor === 'eo'
+				? 'rgba(95,138,74,0.20)'
+				: sensor === 'ir'
+					? 'rgba(255,255,255,0.03)'
+					: 'rgba(125,255,176,0.05)';
+		c.beginPath();
+		c.arc(v.x, v.y, v.r * 0.55, 0, Math.PI * 2);
+		c.fill();
+		c.strokeStyle =
+			sensor === 'eo'
+				? 'rgba(96,78,44,0.30)'
+				: sensor === 'ir'
+					? 'rgba(255,255,255,0.05)'
+					: 'rgba(125,255,176,0.10)';
+		c.lineWidth = 1.5;
+		c.setLineDash([4, 7]);
+		c.beginPath();
+		c.ellipse(v.x, v.y, v.r, v.r * 0.82, 0, 0, Math.PI * 2);
+		c.stroke();
+		c.setLineDash([]);
+		c.fillStyle = sensor === 'eo' ? 'rgba(60,60,50,0.6)' : 'rgba(255,255,255,0.2)';
+		c.beginPath();
+		c.arc(v.x, v.y, 2.5, 0, Math.PI * 2);
+		c.fill();
+		c.restore();
 	}
 
-	// Building blocks near soldiers become highlighted targets
+	// Town blocks, with a red frame when a hostile is hiding among the buildings
 	for (const b of terrain.blocks) {
+		if (!seen(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h)) continue;
+		drawBlock(c, b, sensor, p);
 		const nearSoldier = run.tracks.some(
 			(t) =>
 				t.status === 'open' &&
@@ -259,35 +541,142 @@ function drawTerrain(c: CanvasRenderingContext2D, terrain: Terrain, sensor: Sens
 		}
 	}
 
-	// Extra structures for more objects to distinguish
+	for (const h of terrain.houses) {
+		if (!seen(h.x - 10, h.y - 10, 30, 30)) continue;
+		drawStructure(c, h.x - h.w / 2, h.y - h.h / 2, h.w, h.h, p, sensor, h.roof);
+	}
+
 	for (const b of terrain.barns ?? []) {
 		if (!seen(b.x - 20, b.y - 20, 50, 50)) continue;
-		c.fillStyle = p.house;
-		box(c, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, p.house);
-		c.fillStyle = p.roofs[0];
-		c.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h * 0.55);
+		drawStructure(c, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, p, sensor, 0);
+		// A big sliding door on the long wall
+		c.fillStyle = sensor === 'eo' ? 'rgba(17,17,17,0.35)' : 'rgba(0,0,0,0.35)';
+		c.fillRect(b.x - b.w * 0.18, b.y + b.h * 0.12, b.w * 0.36, b.h * 0.32);
 	}
-	for (const pylon of terrain.pylons ?? []) {
+
+	for (const w of terrain.warehouses ?? []) {
+		if (!seen(w.x - w.w, w.y - w.h, w.w * 2, w.h * 2)) continue;
+		drawStructure(c, w.x - w.w / 2, w.y - w.h / 2, w.w, w.h, p, sensor, 1);
+		c.strokeStyle = sensor === 'eo' ? 'rgba(17,17,17,0.35)' : 'rgba(255,255,255,0.08)';
+		c.lineWidth = 1;
+		c.beginPath();
+		for (let x = w.x - w.w / 2 + 5; x < w.x + w.w / 2; x += 7) {
+			c.moveTo(x, w.y - w.h / 2 + 2);
+			c.lineTo(x, w.y - w.h / 2 + w.h * 0.52);
+		}
+		c.stroke();
+	}
+
+	for (const b of terrain.bunkers ?? []) {
+		if (!seen(b.x - b.w, b.y - b.h, b.w * 2, b.h * 2)) continue;
+		const x = b.x - b.w / 2;
+		const y = b.y - b.h / 2;
+		c.fillStyle = 'rgba(0,0,0,0.4)';
+		c.fillRect(x + 3, y + 3, b.w, b.h);
+		c.fillStyle = sensor === 'ir' ? '#4a4a4a' : sensor === 'sar' ? '#6b8a7a' : '#8f8a78';
+		c.fillRect(x, y, b.w, b.h);
+		c.strokeStyle = sensor === 'eo' ? INK : '#0a0a0a';
+		c.lineWidth = 4;
+		c.strokeRect(x, y, b.w, b.h);
+		c.strokeStyle = sensor === 'eo' ? 'rgba(17,17,17,0.5)' : 'rgba(255,255,255,0.12)';
+		c.lineWidth = 1.5;
+		c.strokeRect(x + 4, y + 4, b.w - 8, b.h - 8);
+	}
+
+	for (const s of terrain.substations ?? []) {
+		if (!seen(s.x - 30, s.y - 30, 60, 60)) continue;
+		c.save();
+		c.strokeStyle = sensor === 'eo' ? 'rgba(17,17,17,0.6)' : 'rgba(255,255,255,0.18)';
+		c.lineWidth = 1.5;
+		c.setLineDash([3, 3]);
+		c.strokeRect(s.x - s.w / 2 - 7, s.y - s.h / 2 - 7, s.w + 14, s.h + 14);
+		c.restore();
+		box(c, s.x - s.w / 2, s.y - s.h / 2, s.w, s.h, p.house);
+		c.fillStyle = p.roofs[2];
+		c.fillRect(s.x - s.w / 2 + 3, s.y - s.h / 2 + 3, s.w - 6, s.h - 10);
+		c.strokeStyle = sensor === 'eo' ? '#777' : 'rgba(255,255,255,0.3)';
+		c.lineWidth = 1.5;
+		for (let i = 0; i < 3; i++) {
+			const px = s.x - s.w / 3 + i * (s.w / 3);
+			c.beginPath();
+			c.moveTo(px, s.y - s.h / 2);
+			c.lineTo(px, s.y - s.h / 2 - 8);
+			c.stroke();
+		}
+	}
+
+	// Power lines strung between the pylons, then the masts themselves
+	const pylons = terrain.pylons ?? [];
+	for (let i = 1; i < pylons.length; i++) {
+		const a = pylons[i - 1];
+		const b = pylons[i];
+		if (
+			!seen(
+				Math.min(a.x, b.x) - 20,
+				Math.min(a.y, b.y) - a.h - 40,
+				Math.abs(a.x - b.x) + 40,
+				Math.abs(a.y - b.y) + a.h + b.h + 80
+			)
+		) {
+			continue;
+		}
+		c.strokeStyle = sensor === 'eo' ? 'rgba(17,17,17,0.45)' : 'rgba(255,255,255,0.10)';
+		c.lineWidth = 1.2;
+		for (const off of [-4, 4]) {
+			c.beginPath();
+			c.moveTo(a.x + off, a.y - a.h);
+			c.quadraticCurveTo(
+				(a.x + b.x) / 2 + off,
+				Math.max(a.y - a.h, b.y - b.h) + 30,
+				b.x + off,
+				b.y - b.h
+			);
+			c.stroke();
+		}
+	}
+	for (const pylon of pylons) {
 		if (!seen(pylon.x - 8, pylon.y - 8, 20, pylon.h + 20)) continue;
-		c.strokeStyle = '#777777';
-		c.lineWidth = 2.5;
-		c.beginPath();
-		c.moveTo(pylon.x, pylon.y + pylon.h);
-		c.lineTo(pylon.x, pylon.y);
-		c.stroke();
-		c.fillStyle = '#888888';
-		disc(c, pylon.x, pylon.y - 6, 4, '#888888');
+		drawPylon(c, pylon, sensor);
 	}
+
+	// Cloud shadows drifting over the ground: atmosphere for EO and IR, nothing for SAR
+	if (sensor !== 'sar') {
+		const t = run.clock * 8;
+		for (let i = 0; i < 3; i++) {
+			const x = mod(hash(i, 11) * MAP_W + t, MAP_W + 400) - 200;
+			const y = hash(i, 12) * MAP_H + Math.sin(run.clock * 0.05 + i * 2) * 40;
+			const g = c.createRadialGradient(x, y, 10, x, y, 170);
+			g.addColorStop(0, sensor === 'ir' ? 'rgba(0,0,0,0.10)' : 'rgba(20,25,15,0.07)');
+			g.addColorStop(1, 'rgba(0,0,0,0)');
+			c.fillStyle = g;
+			c.beginPath();
+			c.ellipse(x, y, 190, 110, 0.35, 0, Math.PI * 2);
+			c.fill();
+		}
+	}
+
 	for (const br of terrain.bridges ?? []) {
-		if (!seen(br.x - 30, br.y - 10, 80, 30)) continue;
-		c.strokeStyle = '#b0b090';
-		c.lineWidth = 3;
+		if (!seen(br.x - br.w, br.y - 20, br.w * 2, 40)) continue;
+		c.fillStyle = 'rgba(0,0,0,0.28)';
+		c.fillRect(br.x - br.w / 2 + 3, br.y - 3, br.w, 12);
+		c.fillStyle = sensor === 'eo' ? '#c9c1a0' : sensor === 'ir' ? '#3a3a3a' : '#527a68';
+		c.fillRect(br.x - br.w / 2, br.y - 6, br.w, 12);
+		c.strokeStyle = sensor === 'eo' ? INK : 'rgba(0,0,0,0.6)';
+		c.lineWidth = 1.5;
+		c.strokeRect(br.x - br.w / 2, br.y - 6, br.w, 12);
 		c.beginPath();
-		c.moveTo(br.x - br.w / 2, br.y);
-		c.lineTo(br.x + br.w / 2, br.y);
+		for (let x = br.x - br.w / 2 + 4; x < br.x + br.w / 2; x += 6) {
+			c.moveTo(x, br.y - 5);
+			c.lineTo(x, br.y + 5);
+		}
 		c.stroke();
-		c.fillStyle = '#d0d0b0';
-		c.fillRect(br.x - br.w / 2, br.y - 3, br.w, 6);
+		c.lineWidth = 2;
+		c.beginPath();
+		c.moveTo(br.x - br.w / 2, br.y - 6);
+		c.lineTo(br.x + br.w / 2, br.y - 6);
+		c.moveTo(br.x - br.w / 2, br.y + 6);
+		c.lineTo(br.x + br.w / 2, br.y + 6);
+		c.stroke();
 	}
 }
 
@@ -585,6 +974,49 @@ function outlinedText(
 
 const PIP_COLOUR: Record<Sensor, string> = { eo: '#ffd84a', ir: '#ff6a4d', sar: '#7dffb0' };
 
+/** Kinds that drive around during a sortie, so a dust wake behind them makes sense */
+const MOVING_KINDS = new Set(['tank', 'truck', 'command', 'radar', 'mortar']);
+
+/** A soft shadow under a sprite, only where daylight (or radar) would cast one */
+function drawContactShadow(c: CanvasRenderingContext2D, contact: Contact) {
+	c.save();
+	c.fillStyle = 'rgba(0,0,0,0.20)';
+	c.translate(contact.x + 2.5, contact.y + 3.5);
+	if (!UPRIGHT.has(contact.kind)) c.rotate(contact.heading);
+	c.beginPath();
+	c.ellipse(0, 0, 18, 12, 0, 0, Math.PI * 2);
+	c.fill();
+	c.restore();
+}
+
+/** Dust kicked up behind a moving vehicle */
+function drawWake(
+	c: CanvasRenderingContext2D,
+	contact: Contact,
+	sensor: Sensor,
+	timeMs: number,
+	reduced: boolean
+) {
+	if (reduced || !MOVING_KINDS.has(contact.kind)) return;
+	const back = contact.heading + Math.PI;
+	for (let i = 0; i < 3; i++) {
+		const phase = (((timeMs / 1400 + i / 3) % 1) + 1) % 1;
+		const dist = 18 + phase * 26;
+		const x = contact.x + Math.cos(back) * dist + Math.sin(phase * 8 + i) * 3;
+		const y = contact.y + Math.sin(back) * dist + Math.cos(phase * 8 + i) * 3;
+		const alpha = (1 - phase) * 0.18;
+		c.fillStyle =
+			sensor === 'ir'
+				? `rgba(255,255,255,${alpha * 0.5})`
+				: sensor === 'sar'
+					? `rgba(125,255,176,${alpha * 0.8})`
+					: `rgba(120,110,80,${alpha})`;
+		c.beginPath();
+		c.arc(x, y, 2 + phase * 4, 0, Math.PI * 2);
+		c.fill();
+	}
+}
+
 function drawContact(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	const { run } = rs;
 	const sensor = run.sensor;
@@ -600,6 +1032,9 @@ function drawContact(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	c.save();
 	c.globalAlpha = t.status === 'cleared' ? 0.5 : 1;
 
+	if (sensor !== 'ir' && t.status !== 'cleared') drawContactShadow(c, contact);
+	if (t.status === 'open') drawWake(c, contact, sensor, rs.timeMs, rs.reducedMotion ?? false);
+
 	if (sensor === 'ir' && contact.hot) {
 		const glow = c.createRadialGradient(contact.x, contact.y, 2, contact.x, contact.y, 30);
 		glow.addColorStop(0, 'rgba(255,255,255,0.65)');
@@ -611,6 +1046,19 @@ function drawContact(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	if (sensor === 'eo' && contact.covered) {
 		drawNet(c, contact);
 	} else if (look) {
+		if (sensor === 'sar') {
+			// A dark radar shadow cast away from the drone, the way SAR lights a target
+			const away = Math.atan2(contact.y - run.cam.y, contact.x - run.cam.x);
+			c.save();
+			c.globalAlpha = 0.35;
+			c.strokeStyle = 'rgba(0,0,0,0.85)';
+			c.lineWidth = 8;
+			c.beginPath();
+			c.moveTo(contact.x + Math.cos(away) * 12, contact.y + Math.sin(away) * 12);
+			c.lineTo(contact.x + Math.cos(away) * 40, contact.y + Math.sin(away) * 40);
+			c.stroke();
+			c.restore();
+		}
 		drawSprite(c, contact, look, rs.timeMs);
 		if (contact.covered) {
 			// IR and radar look straight through the net, but you can still see it is there
@@ -661,7 +1109,7 @@ function drawContact(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	c.globalAlpha = 1;
 	c.strokeStyle = selected ? accent : 'rgba(255,255,255,0.8)';
 	c.lineWidth = selected ? 2.5 : 1.6;
-	const size = selected ? 27 + Math.sin(rs.timeMs / 140) * 1.5 : 24;
+	const size = selected ? 27 + (rs.reducedMotion ? 0 : Math.sin(rs.timeMs / 140) * 1.5) : 24;
 	// A dark halo under the brackets keeps them readable on every ground
 	c.save();
 	c.strokeStyle = 'rgba(0,0,0,0.55)';
@@ -669,6 +1117,30 @@ function drawContact(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	drawBrackets(c, contact.x, contact.y, size, 8);
 	c.restore();
 	drawBrackets(c, contact.x, contact.y, size, 8);
+
+	// The selected contact gets a data link back to the drone and a slow scan ring
+	if (selected) {
+		c.save();
+		c.strokeStyle = accent;
+		c.globalAlpha = 0.25;
+		c.lineWidth = 1;
+		c.setLineDash([2, 6]);
+		c.beginPath();
+		c.moveTo(run.cam.x, run.cam.y);
+		c.lineTo(contact.x, contact.y);
+		c.stroke();
+		c.restore();
+		c.save();
+		c.strokeStyle = accent;
+		c.globalAlpha = 0.55;
+		c.lineWidth = 1.2;
+		c.setLineDash([4, 7]);
+		c.lineDashOffset = -(rs.reducedMotion ? 0 : rs.timeMs / 45);
+		c.beginPath();
+		c.arc(contact.x, contact.y, size + 12, 0, Math.PI * 2);
+		c.stroke();
+		c.restore();
+	}
 
 	c.font = 'bold 11px ui-monospace, Consolas, monospace';
 	c.textAlign = 'left';
@@ -683,15 +1155,20 @@ function drawContact(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 
 	// Which sensors have already read this contact
 	const sensors: Sensor[] = ['eo', 'ir', 'sar'];
+	const pipW = 8;
+	const pipX = contact.x - (sensors.length * pipW) / 2 + pipW / 2;
+	c.fillStyle = 'rgba(0,0,0,0.45)';
+	c.fillRect(pipX - pipW, contact.y + size + 2, sensors.length * pipW + 4, 8);
 	sensors.forEach((s, i) => {
-		const px = contact.x - 8 + i * 8;
+		const px = pipX + i * pipW;
 		const py = contact.y + size + 6;
+		const read = t.dossier[s] !== null;
 		c.beginPath();
 		c.arc(px, py, 2.6, 0, Math.PI * 2);
-		c.fillStyle = t.dossier[s] ? PIP_COLOUR[s] : 'rgba(0,0,0,0.6)';
+		c.fillStyle = read ? PIP_COLOUR[s] : 'rgba(0,0,0,0.6)';
 		c.fill();
 		c.lineWidth = 1;
-		c.strokeStyle = 'rgba(255,255,255,0.85)';
+		c.strokeStyle = read ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.45)';
 		c.stroke();
 	});
 
@@ -700,6 +1177,7 @@ function drawContact(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 
 function drawAaRing(c: CanvasRenderingContext2D, contact: Contact, rs: RenderState) {
 	const pulse = 0.5 + 0.5 * Math.sin(rs.timeMs / 260);
+	const spin = rs.reducedMotion ? 0 : rs.timeMs / 700;
 	c.save();
 	c.beginPath();
 	c.arc(contact.x, contact.y, AA_RADIUS, 0, Math.PI * 2);
@@ -707,14 +1185,59 @@ function drawAaRing(c: CanvasRenderingContext2D, contact: Contact, rs: RenderSta
 		c.fillStyle = `rgba(229,72,77,${0.12 + pulse * 0.1})`;
 		c.fill();
 	}
+
+	// The radar sweep wedge, brighter while the site has the drone
+	c.beginPath();
+	c.moveTo(contact.x, contact.y);
+	c.arc(contact.x, contact.y, AA_RADIUS, spin, spin + 0.55);
+	c.closePath();
+	c.fillStyle = `rgba(255,106,100,${rs.run.threatened ? 0.14 : 0.06})`;
+	c.fill();
+
+	c.beginPath();
+	c.arc(contact.x, contact.y, AA_RADIUS, 0, Math.PI * 2);
 	c.setLineDash([10, 8]);
-	c.lineDashOffset = -rs.timeMs / 60;
+	c.lineDashOffset = rs.reducedMotion ? 0 : -rs.timeMs / 60;
 	c.lineWidth = 3;
-	c.strokeStyle = `rgba(0,0,0,0.5)`;
+	c.strokeStyle = 'rgba(0,0,0,0.5)';
 	c.stroke();
 	c.lineWidth = 1.8;
 	c.strokeStyle = `rgba(255,106,100,${0.75 + pulse * 0.25})`;
 	c.stroke();
+	c.setLineDash([]);
+
+	// Inner ring and the beam itself
+	c.beginPath();
+	c.arc(contact.x, contact.y, AA_RADIUS * 0.45, 0, Math.PI * 2);
+	c.strokeStyle = `rgba(255,106,100,${0.25 + pulse * 0.2})`;
+	c.lineWidth = 1;
+	c.stroke();
+	c.beginPath();
+	c.moveTo(contact.x, contact.y);
+	c.lineTo(contact.x + Math.cos(spin) * AA_RADIUS, contact.y + Math.sin(spin) * AA_RADIUS);
+	c.strokeStyle = `rgba(255,106,100,${0.35 + pulse * 0.25})`;
+	c.lineWidth = 1.4;
+	c.stroke();
+
+	if (rs.run.threatened) {
+		// A jagged lock line from the site to the drone at the centre of the scope
+		c.beginPath();
+		c.moveTo(contact.x, contact.y);
+		const steps = 7;
+		for (let i = 1; i < steps; i++) {
+			const k = i / steps;
+			const x = contact.x + (rs.run.cam.x - contact.x) * k;
+			const y = contact.y + (rs.run.cam.y - contact.y) * k;
+			const jitter = rs.reducedMotion ? 0 : Math.sin(i * 7 + rs.timeMs / 90) * 8;
+			c.lineTo(x + jitter, y - jitter);
+		}
+		c.lineTo(rs.run.cam.x, rs.run.cam.y);
+		c.setLineDash([6, 5]);
+		c.lineDashOffset = rs.reducedMotion ? 0 : -rs.timeMs / 30;
+		c.strokeStyle = `rgba(255,106,100,${0.55 + pulse * 0.35})`;
+		c.lineWidth = 1.5;
+		c.stroke();
+	}
 	c.restore();
 }
 
@@ -723,6 +1246,22 @@ function drawWreck(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	const sensor = rs.run.sensor;
 	const age = rs.run.clock - t.struckAt;
 	c.save();
+	// The scorch mark and its crater rim stay behind once the fireball is gone
+	c.fillStyle = 'rgba(12,10,8,0.5)';
+	c.beginPath();
+	for (let i = 0; i < 10; i++) {
+		const a = (i / 10) * Math.PI * 2;
+		const r = 16 + hash(t.contact.id, 20 + i) * 10;
+		const px = x + Math.cos(a) * r;
+		const py = y + Math.sin(a) * r * 0.8;
+		if (i === 0) c.moveTo(px, py);
+		else c.lineTo(px, py);
+	}
+	c.closePath();
+	c.fill();
+	c.strokeStyle = sensor === 'ir' ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.35)';
+	c.lineWidth = 1.5;
+	c.stroke();
 	c.fillStyle = sensor === 'ir' ? 'rgba(255,255,255,0.35)' : 'rgba(10,10,10,0.7)';
 	c.beginPath();
 	c.ellipse(x, y, 17, 13, 0, 0, Math.PI * 2);
@@ -739,8 +1278,9 @@ function drawWreck(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 		}
 	}
 	if (sensor !== 'sar') {
+		const smokeClock = rs.reducedMotion ? 0 : rs.timeMs;
 		for (let i = 0; i < 4; i++) {
-			const phase = (((rs.timeMs / 2600 + i / 4 + hash(t.contact.id, 5)) % 1) + 1) % 1;
+			const phase = (((smokeClock / 2600 + i / 4 + hash(t.contact.id, 5)) % 1) + 1) % 1;
 			const alpha = (1 - phase) * 0.55 * Math.min(1, age / 0.6);
 			c.fillStyle =
 				sensor === 'ir' ? `rgba(255,255,255,${alpha * 0.6})` : `rgba(40,40,40,${alpha})`;
@@ -752,6 +1292,16 @@ function drawWreck(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	if (age < 0.8) {
 		const k = age / 0.8;
 		c.globalAlpha = 1 - k;
+		// A layered fireball: white core, hot orange body, red edge
+		const fire = c.createRadialGradient(x, y, 2, x, y, 26 + k * 34);
+		fire.addColorStop(0, 'rgba(255,255,220,0.95)');
+		fire.addColorStop(0.4, 'rgba(255,190,60,0.85)');
+		fire.addColorStop(0.75, 'rgba(229,72,77,0.5)');
+		fire.addColorStop(1, 'rgba(229,72,77,0)');
+		c.fillStyle = fire;
+		c.beginPath();
+		c.arc(x, y, 26 + k * 34, 0, Math.PI * 2);
+		c.fill();
 		c.fillStyle = '#ffd84a';
 		c.beginPath();
 		c.arc(x, y, 8 + k * 46, 0, Math.PI * 2);
@@ -774,6 +1324,13 @@ function drawWreck(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 			c.lineTo(x + Math.cos(a) * (18 + k * 52), y + Math.sin(a) * (18 + k * 52));
 		}
 		c.stroke();
+		// Debris sparks thrown out of the blast
+		c.fillStyle = '#fff3c4';
+		for (let i = 0; i < 8; i++) {
+			const a = hash(t.contact.id, 100 + i) * Math.PI * 2;
+			const r = 12 + k * (30 + hash(i, 2) * 40);
+			c.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r + k * k * 14, 2, 2);
+		}
 	}
 	c.restore();
 }
@@ -781,24 +1338,72 @@ function drawWreck(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 function drawMissile(c: CanvasRenderingContext2D, t: Track, rs: RenderState) {
 	const remaining = t.struckAt - rs.run.clock;
 	if (remaining <= 0 || remaining > MISSILE_FLIGHT_S) return;
-	const k = remaining / MISSILE_FLIGHT_S;
-	const { x, y } = t.contact;
-	const hx = x + k * 90;
-	const hy = y - k * 330;
+	/** 0 at launch, 1 at impact */
+	const k = 1 - remaining / MISSILE_FLIGHT_S;
+	const from = rs.run.cam;
+	const to = t.contact;
+	const dx = to.x - from.x;
+	const dy = to.y - from.y;
+	const dist = Math.hypot(dx, dy) || 1;
+	// A sideways bow, the way a guided missile banks onto its target
+	const bow = Math.min(70, dist * 0.18);
+	const cx = (from.x + to.x) / 2 - (dy / dist) * bow;
+	const cy = (from.y + to.y) / 2 + (dx / dist) * bow;
+	const pointAt = (u: number) => {
+		const v = 1 - u;
+		return {
+			x: v * v * from.x + 2 * v * u * cx + u * u * to.x,
+			y: v * v * from.y + 2 * v * u * cy + u * u * to.y
+		};
+	};
+	const head = pointAt(k);
+	const tail = pointAt(Math.max(0, k - 0.08));
+
 	c.save();
 	c.lineCap = 'round';
-	c.strokeStyle = 'rgba(255,255,255,0.7)';
-	c.lineWidth = 3;
+	// Smoke trail: fading puffs strung along the path behind the missile
+	if (!rs.reducedMotion) {
+		for (let i = 1; i <= 7; i++) {
+			const u = k - i * 0.035;
+			if (u <= 0) break;
+			const p = pointAt(u);
+			const alpha = (1 - i / 8) * 0.35;
+			c.fillStyle = `rgba(230,230,220,${alpha})`;
+			c.beginPath();
+			c.arc(
+				p.x + (hash(i, Math.floor(rs.timeMs / 120)) - 0.5) * 4,
+				p.y,
+				3 + i * 1.2,
+				0,
+				Math.PI * 2
+			);
+			c.fill();
+		}
+	}
+	// The exhaust flame, hottest at the warhead
+	const flame = c.createLinearGradient(tail.x, tail.y, head.x, head.y);
+	flame.addColorStop(0, 'rgba(255,120,40,0)');
+	flame.addColorStop(0.6, 'rgba(255,170,60,0.7)');
+	flame.addColorStop(1, 'rgba(255,255,220,0.95)');
+	c.strokeStyle = flame;
+	c.lineWidth = 5;
 	c.beginPath();
-	c.moveTo(hx, hy);
-	c.lineTo(hx + 22, hy - 70);
+	c.moveTo(tail.x, tail.y);
+	c.lineTo(head.x, head.y);
 	c.stroke();
-	c.strokeStyle = '#ffd84a';
-	c.lineWidth = 4;
+	c.fillStyle = '#fffbe0';
 	c.beginPath();
-	c.moveTo(hx, hy);
-	c.lineTo(hx + 5, hy - 14);
+	c.arc(head.x, head.y, 3.5, 0, Math.PI * 2);
+	c.fill();
+	// The guidance beam from the drone down to the missile
+	c.strokeStyle = `rgba(255,216,74,${0.18 + k * 0.12})`;
+	c.lineWidth = 1;
+	c.setLineDash([3, 6]);
+	c.beginPath();
+	c.moveTo(from.x, from.y);
+	c.lineTo(head.x, head.y);
 	c.stroke();
+	c.setLineDash([]);
 	c.restore();
 }
 
@@ -854,16 +1459,243 @@ export function minimapToMap(vx: number, vy: number): { x: number; y: number } |
 	};
 }
 
-function drawMinimap(c: CanvasRenderingContext2D, run: Run, accent: string) {
+/** A sensor-specific colour grade and optical texture over the whole scope */
+function drawSensorGrade(c: CanvasRenderingContext2D, rs: RenderState) {
+	const { run } = rs;
+	if (run.sensor === 'eo') {
+		const warm = c.createLinearGradient(0, 0, 0, VIEW_H);
+		warm.addColorStop(0, 'rgba(255,214,120,0.06)');
+		warm.addColorStop(0.55, 'rgba(255,190,90,0.02)');
+		warm.addColorStop(1, 'rgba(80,60,20,0.09)');
+		c.fillStyle = warm;
+		c.fillRect(0, 0, VIEW_W, VIEW_H);
+	} else if (run.sensor === 'ir') {
+		const cool = c.createLinearGradient(0, 0, 0, VIEW_H);
+		cool.addColorStop(0, 'rgba(70,100,120,0.06)');
+		cool.addColorStop(1, 'rgba(0,10,20,0.12)');
+		c.fillStyle = cool;
+		c.fillRect(0, 0, VIEW_W, VIEW_H);
+	} else {
+		c.fillStyle = 'rgba(30,90,60,0.12)';
+		c.fillRect(0, 0, VIEW_W, VIEW_H);
+		// Radar range rings around the drone
+		c.strokeStyle = 'rgba(125,255,176,0.10)';
+		c.lineWidth = 1;
+		for (const r of [48, 96, 144]) {
+			c.beginPath();
+			c.arc(VIEW_W / 2, VIEW_H / 2, r, 0, Math.PI * 2);
+			c.stroke();
+		}
+	}
+}
+
+/** Scrolling coordinate tape along the top edge, like the margin of a chart */
+function drawTape(c: CanvasRenderingContext2D, rs: RenderState, accent: string) {
+	const { run } = rs;
+	const s = viewScale(run.view);
+	const left = run.cam.x - VIEW_W / (2 * s);
+	c.save();
+	// A dark strip under the tape keeps the numbers readable over busy ground
+	const strip = c.createLinearGradient(0, 0, 0, 12);
+	strip.addColorStop(0, 'rgba(0,0,0,0.35)');
+	strip.addColorStop(1, 'rgba(0,0,0,0)');
+	c.fillStyle = strip;
+	c.fillRect(0, 0, VIEW_W, 12);
+	c.globalAlpha = 0.65;
+	c.strokeStyle = accent;
+	c.fillStyle = accent;
+	c.lineWidth = 1;
+	c.font = '8px ui-monospace, Consolas, monospace';
+	c.textAlign = 'left';
+	c.textBaseline = 'alphabetic';
+	const step = 20;
+	const label = 100;
+	c.beginPath();
+	for (let px = -mod(left * s, step); px < VIEW_W; px += step) {
+		const value = left + px / s;
+		const major = Math.round(value / label) * label;
+		const near = Math.abs(value - major) < step / 2;
+		c.moveTo(px, 0);
+		c.lineTo(px, near ? 7 : 3.5);
+		if (near) c.fillText(String(Math.round(major)), px + 2, 9);
+	}
+	c.stroke();
+	c.restore();
+}
+
+/** An edge arrow pointing at the selected contact while it lies outside the scope */
+function drawOffscreenCue(c: CanvasRenderingContext2D, rs: RenderState, accent: string) {
+	const { run } = rs;
+	if (run.selected === null) return;
+	const t = run.tracks.find((tr) => tr.contact.id === run.selected);
+	if (!t) return;
+	const s = viewScale(run.view);
+	const px = (t.contact.x - run.cam.x) * s + VIEW_W / 2;
+	const py = (t.contact.y - run.cam.y) * s + VIEW_H / 2;
+	const pad = 26;
+	if (px > pad && px < VIEW_W - pad && py > pad && py < VIEW_H - pad) return;
+	const angle = Math.atan2(py - VIEW_H / 2, px - VIEW_W / 2);
+	const x = Math.max(pad, Math.min(VIEW_W - pad, px));
+	const y = Math.max(pad, Math.min(VIEW_H - pad, py));
+	c.save();
+	c.translate(x, y);
+	c.rotate(angle);
+	c.fillStyle = accent;
+	c.strokeStyle = 'rgba(0,0,0,0.6)';
+	c.lineWidth = 2;
+	c.beginPath();
+	c.moveTo(10, 0);
+	c.lineTo(-4, -6);
+	c.lineTo(-1, 0);
+	c.lineTo(-4, 6);
+	c.closePath();
+	c.stroke();
+	c.fill();
+	c.restore();
+	c.save();
+	c.font = 'bold 10px ui-monospace, Consolas, monospace';
+	c.textAlign = 'center';
+	c.textBaseline = 'middle';
+	c.fillStyle = accent;
+	c.fillText(String(t.contact.id), x, y + 14);
+	c.restore();
+}
+
+/** The drone's crosshair: a turning scan ring, corner marks, the cross and a centre dot */
+function drawReticle(c: CanvasRenderingContext2D, rs: RenderState, accent: string) {
+	const cx = VIEW_W / 2;
+	const cy = VIEW_H / 2;
+	const color = rs.run.threatened ? '#ff6a64' : accent;
+	const spin = rs.reducedMotion ? 0 : rs.timeMs / 1000;
+	c.save();
+	c.strokeStyle = color;
+	c.globalAlpha = 0.35;
+	c.lineWidth = 1;
+	c.setLineDash([3, 9]);
+	c.lineDashOffset = -spin * 12;
+	c.beginPath();
+	c.arc(cx, cy, 30, 0, Math.PI * 2);
+	c.stroke();
+	c.setLineDash([]);
+	c.globalAlpha = 0.8;
+	c.lineWidth = 2;
+	c.beginPath();
+	for (const [sx, sy] of [
+		[-1, -1],
+		[1, -1],
+		[1, 1],
+		[-1, 1]
+	]) {
+		const px = cx + sx * 20;
+		const py = cy + sy * 20;
+		c.moveTo(px - sx * 6, py);
+		c.lineTo(px, py);
+		c.lineTo(px, py - sy * 6);
+	}
+	c.stroke();
+	c.strokeStyle = 'rgba(0,0,0,0.5)';
+	c.lineWidth = 4;
+	reticlePath(c);
+	c.stroke();
+	c.strokeStyle = color;
+	c.lineWidth = 1.5;
+	reticlePath(c);
+	c.stroke();
+	c.fillStyle = color;
+	c.beginPath();
+	c.arc(cx, cy, 1.6, 0, Math.PI * 2);
+	c.fill();
+	c.restore();
+}
+
+/** The missiles still in the rack, as small warhead pips in the bottom-left corner */
+function drawOrdnance(c: CanvasRenderingContext2D, run: Run, accent: string) {
+	const y = VIEW_H - 42;
+	const count = Math.min(run.ordnance, 7);
+	c.save();
+	c.translate(16, y);
+	for (let i = 0; i < count; i++) {
+		const x = i * 10;
+		c.fillStyle = accent;
+		c.beginPath();
+		c.moveTo(x, 0);
+		c.lineTo(x + 3, -8);
+		c.lineTo(x + 6, 0);
+		c.closePath();
+		c.fill();
+		c.fillStyle = 'rgba(0,0,0,0.5)';
+		c.fillRect(x + 1, 0, 4, 3);
+	}
+	if (run.ordnance === 0) {
+		c.strokeStyle = '#ff6a64';
+		c.lineWidth = 1.5;
+		c.setLineDash([2, 2]);
+		c.strokeRect(-2, -10, 12, 14);
+		c.setLineDash([]);
+	}
+	c.restore();
+}
+
+function drawMinimap(
+	c: CanvasRenderingContext2D,
+	run: Run,
+	accent: string,
+	timeMs = 0,
+	reduced = false
+) {
 	const { x, y, w, h } = MINIMAP;
 	const sx = w / MAP_W;
 	const sy = h / MAP_H;
 	c.save();
-	c.fillStyle = 'rgba(0,0,0,0.6)';
+	c.fillStyle = 'rgba(3,8,6,0.85)';
 	c.fillRect(x - 2, y - 2, w + 4, h + 4);
-	c.strokeStyle = accent;
-	c.lineWidth = 1;
-	c.strokeRect(x - 2, y - 2, w + 4, h + 4);
+
+	// A tiny terrain chart under the blips: fields, woods, roads and the river
+	c.save();
+	c.beginPath();
+	c.rect(x, y, w, h);
+	c.clip();
+	for (const f of run.terrain.fields) {
+		c.fillStyle = 'rgba(125,255,176,0.05)';
+		c.fillRect(x + f.x * sx, y + f.y * sy, Math.max(1, f.w * sx), Math.max(1, f.h * sy));
+	}
+	for (const wood of run.terrain.woods) {
+		c.fillStyle = 'rgba(125,255,176,0.16)';
+		c.beginPath();
+		c.arc(x + wood.x * sx, y + wood.y * sy, 2, 0, Math.PI * 2);
+		c.fill();
+	}
+	c.strokeStyle = 'rgba(255,255,255,0.20)';
+	c.lineWidth = 0.6;
+	for (const road of run.terrain.roads) {
+		c.beginPath();
+		road.points.forEach((pt, i) =>
+			i === 0 ? c.moveTo(x + pt.x * sx, y + pt.y * sy) : c.lineTo(x + pt.x * sx, y + pt.y * sy)
+		);
+		c.stroke();
+	}
+	if (run.terrain.river.length > 1) {
+		c.strokeStyle = 'rgba(120,180,200,0.4)';
+		c.beginPath();
+		run.terrain.river.forEach((pt, i) =>
+			i === 0 ? c.moveTo(x + pt.x * sx, y + pt.y * sy) : c.lineTo(x + pt.x * sx, y + pt.y * sy)
+		);
+		c.stroke();
+	}
+	// A slow scan line sweeping down the chart
+	if (!reduced) {
+		const scan = (timeMs / 2600) % 1;
+		const gy = y + scan * h;
+		const g = c.createLinearGradient(0, gy - 10, 0, gy);
+		g.addColorStop(0, 'rgba(125,255,176,0)');
+		g.addColorStop(1, 'rgba(125,255,176,0.14)');
+		c.fillStyle = g;
+		c.fillRect(x, gy - 10, w, 10);
+		c.fillStyle = 'rgba(125,255,176,0.25)';
+		c.fillRect(x, gy, w, 0.8);
+	}
+	c.restore();
+
 	for (const t of run.tracks) {
 		const px = x + t.contact.x * sx;
 		const py = y + t.contact.y * sy;
@@ -891,6 +1723,20 @@ function drawMinimap(c: CanvasRenderingContext2D, run: Run, accent: string) {
 		sw,
 		sh
 	);
+	c.strokeStyle = accent;
+	c.lineWidth = 1;
+	c.strokeRect(x - 2, y - 2, w + 4, h + 4);
+	// North arrow in the corner of the chart
+	c.fillStyle = accent;
+	c.font = 'bold 7px ui-monospace, Consolas, monospace';
+	c.textAlign = 'left';
+	c.fillText('N', x + 4, y + 9);
+	c.beginPath();
+	c.moveTo(x + 5.5, y + 11);
+	c.lineTo(x + 3.5, y + 16);
+	c.lineTo(x + 7.5, y + 16);
+	c.closePath();
+	c.fill();
 	c.restore();
 }
 
@@ -926,7 +1772,7 @@ function drawViewOverlay(c: CanvasRenderingContext2D, rs: RenderState, accent: s
 		c.setLineDash([]);
 	} else if (run.view === 'fpv') {
 		// Rolling shutter band and a small attitude ladder: a fast, low drone feed
-		const band = mod(rs.timeMs / 14, VIEW_H + 160) - 80;
+		const band = mod((rs.reducedMotion ? 0 : rs.timeMs) / 14, VIEW_H + 160) - 80;
 		const g = c.createLinearGradient(0, band - 50, 0, band + 50);
 		g.addColorStop(0, 'rgba(255,255,255,0)');
 		g.addColorStop(0.5, 'rgba(255,255,255,0.06)');
@@ -951,7 +1797,7 @@ function drawViewOverlay(c: CanvasRenderingContext2D, rs: RenderState, accent: s
 		c.beginPath();
 		c.arc(VIEW_W / 2, VIEW_H / 2, 52, 0, Math.PI * 2);
 		c.stroke();
-		const a = rs.timeMs / 900;
+		const a = rs.reducedMotion ? 0 : rs.timeMs / 900;
 		c.beginPath();
 		c.moveTo(VIEW_W / 2, VIEW_H / 2);
 		c.lineTo(VIEW_W / 2 + Math.cos(a) * 52, VIEW_H / 2 + Math.sin(a) * 52);
@@ -966,29 +1812,33 @@ function drawOverlay(c: CanvasRenderingContext2D, rs: RenderState) {
 	const accent = ACCENT[sensor];
 	c.save();
 
+	drawSensorGrade(c, rs);
+
 	if (sensor !== 'eo' || run.view === 'fpv') {
 		c.fillStyle = 'rgba(0,0,0,0.13)';
 		for (let y = 0; y < VIEW_H; y += 3) c.fillRect(0, y, VIEW_W, 1);
 		c.save();
 		c.globalAlpha = sensor === 'sar' ? 0.22 : 0.09;
 		c.globalCompositeOperation = 'overlay';
-		const offX = Math.floor(Math.random() * 96);
-		const offY = Math.floor(Math.random() * 96);
+		const offX = rs.reducedMotion ? 0 : Math.floor(Math.random() * 96);
+		const offY = rs.reducedMotion ? 0 : Math.floor(Math.random() * 96);
 		c.fillStyle = c.createPattern(noise(), 'repeat') ?? '#000';
 		c.translate(-offX, -offY);
 		c.fillRect(0, 0, VIEW_W + 96, VIEW_H + 96);
 		c.restore();
 	}
 
+	// Scope vignette: a soft optical falloff that gets heavier in IR and SAR
 	const vignette = c.createRadialGradient(
 		VIEW_W / 2,
 		VIEW_H / 2,
-		VIEW_H * 0.35,
+		VIEW_H * 0.3,
 		VIEW_W / 2,
 		VIEW_H / 2,
-		VIEW_H * 0.75
+		VIEW_H * 0.78
 	);
 	vignette.addColorStop(0, 'rgba(0,0,0,0)');
+	vignette.addColorStop(0.65, sensor === 'eo' ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.16)');
 	vignette.addColorStop(
 		1,
 		run.view === 'fpv'
@@ -996,11 +1846,23 @@ function drawOverlay(c: CanvasRenderingContext2D, rs: RenderState) {
 			: run.view === 'satellite'
 				? 'rgba(0,0,0,0.16)'
 				: sensor === 'eo'
-					? 'rgba(0,0,0,0.28)'
-					: 'rgba(0,0,0,0.5)'
+					? 'rgba(0,0,0,0.30)'
+					: 'rgba(0,0,0,0.52)'
 	);
 	c.fillStyle = vignette;
 	c.fillRect(0, 0, VIEW_W, VIEW_H);
+
+	// A faint glass sheen across the scope, and a dark inner bezel at its edge
+	const sheen = c.createLinearGradient(0, 0, VIEW_W * 0.9, VIEW_H * 0.55);
+	sheen.addColorStop(0, 'rgba(255,255,255,0.05)');
+	sheen.addColorStop(0.35, 'rgba(255,255,255,0)');
+	sheen.addColorStop(1, 'rgba(255,255,255,0.025)');
+	c.fillStyle = sheen;
+	c.fillRect(0, 0, VIEW_W, VIEW_H);
+	c.strokeStyle = 'rgba(0,0,0,0.45)';
+	c.lineWidth = 8;
+	rrect(c, 0, 0, VIEW_W, VIEW_H, 16);
+	c.stroke();
 
 	if (run.threatened) {
 		const pulse = 0.5 + 0.5 * Math.sin(rs.timeMs / 120);
@@ -1030,6 +1892,8 @@ function drawOverlay(c: CanvasRenderingContext2D, rs: RenderState) {
 	}
 	c.stroke();
 	c.globalAlpha = 1;
+	drawTape(c, rs, accent);
+	drawOffscreenCue(c, rs, accent);
 
 	// Corner brackets
 	c.strokeStyle = accent;
@@ -1053,15 +1917,7 @@ function drawOverlay(c: CanvasRenderingContext2D, rs: RenderState) {
 
 	// Reticle: this is where the drone hovers
 	drawViewOverlay(c, rs, accent);
-	const reticle = run.threatened ? '#ff6a64' : accent;
-	c.strokeStyle = 'rgba(0,0,0,0.5)';
-	c.lineWidth = 4;
-	reticlePath(c);
-	c.stroke();
-	c.strokeStyle = reticle;
-	c.lineWidth = 1.5;
-	reticlePath(c);
-	c.stroke();
+	drawReticle(c, rs, accent);
 
 	c.font = 'bold 10px ui-monospace, Consolas, monospace';
 	c.textBaseline = 'alphabetic';
@@ -1073,13 +1929,25 @@ function drawOverlay(c: CanvasRenderingContext2D, rs: RenderState) {
 	c.globalAlpha = 1;
 	c.font = 'bold 10px ui-monospace, Consolas, monospace';
 	c.textAlign = 'right';
-	if (Math.floor(rs.timeMs / 600) % 2 === 0) {
+	if (Math.floor(rs.timeMs / 600) % 2 === 0 || rs.reducedMotion) {
 		c.beginPath();
 		c.arc(VIEW_W - 50, 25, 3.5, 0, Math.PI * 2);
 		c.fillStyle = '#ff4d4d';
 		c.fill();
 	}
 	outlinedText(c, 'REC', VIEW_W - 16, 28, accent);
+	const elapsed = Math.floor(run.clock);
+	c.font = 'bold 9px ui-monospace, Consolas, monospace';
+	c.globalAlpha = 0.85;
+	outlinedText(
+		c,
+		`T+${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`,
+		VIEW_W - 16,
+		42,
+		accent
+	);
+	c.globalAlpha = 1;
+	c.font = 'bold 10px ui-monospace, Consolas, monospace';
 	c.textAlign = 'left';
 	outlinedText(
 		c,
@@ -1088,19 +1956,32 @@ function drawOverlay(c: CanvasRenderingContext2D, rs: RenderState) {
 		VIEW_H - 16,
 		accent
 	);
+	drawOrdnance(c, run, accent);
 	if (run.threatened) {
 		c.textAlign = 'center';
 		c.font = 'bold 12px ui-monospace, Consolas, monospace';
 		outlinedText(c, 'AIR DEFENCE LOCK', VIEW_W / 2, 52, '#ff6a64');
 	}
 
-	drawMinimap(c, run, accent);
+	drawMinimap(c, run, accent, rs.timeMs, rs.reducedMotion ?? false);
 
 	if (rs.switchMs > 0) {
 		const k = rs.switchMs / 180;
-		c.fillStyle = `rgba(255,255,255,${0.35 * k})`;
-		for (let i = 0; i < 10; i++) {
-			c.fillRect(0, Math.random() * VIEW_H, VIEW_W, 1 + Math.random() * 5);
+		if (rs.reducedMotion) {
+			c.fillStyle = `rgba(0,0,0,${0.1 * k})`;
+			c.fillRect(0, 0, VIEW_W, VIEW_H);
+		} else {
+			c.fillStyle = `rgba(255,255,255,${0.35 * k})`;
+			for (let i = 0; i < 10; i++) {
+				c.fillRect(0, Math.random() * VIEW_H, VIEW_W, 1 + Math.random() * 5);
+			}
+			// Torn bands that jump sideways, as if the feed is re-syncing
+			for (let i = 0; i < 4; i++) {
+				const y = Math.random() * VIEW_H;
+				const h = 4 + Math.random() * 10;
+				c.fillStyle = `rgba(0,0,0,${0.18 * k})`;
+				c.fillRect((Math.random() - 0.5) * 30, y, VIEW_W, h);
+			}
 		}
 	}
 	if (rs.flashMs > 0) {
@@ -1159,7 +2040,7 @@ export function drawScene(
 	for (const t of run.tracks) {
 		if (t.status === 'struck') drawMissile(c, t, rs);
 	}
-	drawLock(c, run, rs.timeMs);
+	drawLock(c, run, rs.reducedMotion ? 0 : rs.timeMs);
 	c.restore();
 
 	drawOverlay(c, rs);
