@@ -446,6 +446,15 @@
 		background-size:
 			100% 100%,
 			22px 22px;
+		animation: water-drift 5s linear infinite;
+	}
+
+	@keyframes water-drift {
+		to {
+			background-position:
+				0 0,
+				0 -22px;
+		}
 	}
 
 	.hazard-tape {
@@ -561,7 +570,8 @@
 		.chat,
 		.leak.drip,
 		.leak.open,
-		.room.danger {
+		.room.danger,
+		.water {
 			animation: none;
 		}
 
