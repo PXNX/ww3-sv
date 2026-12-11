@@ -8,11 +8,13 @@
 	let { element = 'neodymium' }: { element?: 'neodymium' | 'dysprosium' | 'europium' } = $props();
 
 	/** The glow takes the colour of the element the drum is separating right now */
-	const glow = {
-		neodymium: 'var(--color-flag-blue)',
-		dysprosium: 'var(--color-mustard)',
-		europium: 'var(--color-khaki)'
-	}[element];
+	let glow = $derived(
+		{
+			neodymium: 'var(--color-flag-blue)',
+			dysprosium: 'var(--color-mustard)',
+			europium: 'var(--color-khaki)'
+		}[element]
+	);
 </script>
 
 <g aria-hidden="true">
