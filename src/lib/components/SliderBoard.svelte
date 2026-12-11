@@ -251,13 +251,18 @@
 </script>
 
 <div class="flex w-full flex-col gap-3" class:board-shake={shaking}>
-	<p class="text-center font-display text-sm leading-tight font-bold text-ink" dir="auto">
+	<p
+		class="mx-auto max-w-full -rotate-[0.6deg] rounded-[3px_6px_4px_5px] border-2 border-ink bg-explosion-yellow/70 px-2 py-0.5 text-center font-display text-sm leading-tight font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
+		dir="auto"
+	>
 		{m.slider_goal()}
 	</p>
 
 	<!-- HUD: week, approval, streak -->
 	<div class="flex items-stretch gap-2 font-display">
-		<div class="flex-1 rounded-md border-2 border-ink bg-paper px-2 py-1">
+		<div
+			class="flex-1 rounded-[8px_4px_9px_5px] border-2 border-ink bg-paper px-2 py-1 shadow-[2px_2px_0_var(--color-ink)]"
+		>
 			<div class="flex items-baseline justify-between text-xs font-bold">
 				<span>{m.slider_week({ week: run.week, total: WEEKS_TOTAL })}</span>
 			</div>
@@ -266,7 +271,7 @@
 			</div>
 		</div>
 		<div
-			class="min-w-20 rounded-md border-2 border-ink bg-paper px-2 py-1 text-center"
+			class="min-w-20 rounded-[5px_9px_4px_8px] border-2 border-ink bg-paper px-2 py-1 text-center shadow-[2px_2px_0_var(--color-ink)]"
 			role="status"
 			aria-label={m.slider_approval_aria({ approval })}
 		>
@@ -276,7 +281,7 @@
 			</div>
 		</div>
 		<div
-			class="min-w-20 rounded-md border-2 border-ink px-2 py-1 text-center transition-colors"
+			class="min-w-20 rounded-[9px_5px_8px_4px] border-2 border-ink px-2 py-1 text-center shadow-[2px_2px_0_var(--color-ink)] transition-colors"
 			class:bg-explosion-yellow={game.multiplier > 1}
 			class:bg-paper={game.multiplier <= 1}
 		>
@@ -286,7 +291,7 @@
 			</div>
 		</div>
 		<div
-			class="min-w-16 rounded-md border-2 border-ink px-2 py-1 text-center"
+			class="min-w-16 rounded-[4px_8px_5px_9px] border-2 border-ink px-2 py-1 text-center shadow-[2px_2px_0_var(--color-ink)]"
 			class:bg-tie-red={run.rival > 0}
 			class:bg-paper={run.rival === 0}
 			class:text-paper={run.rival > 0}
@@ -300,10 +305,49 @@
 	<!-- The poll chart -->
 	<svg
 		viewBox="0 0 {CHART_W} {CHART_H}"
-		class="w-full rounded-md border-3 border-ink bg-paper"
+		class="w-full rounded-[6px_10px_5px_9px] border-3 border-ink bg-paper shadow-[3px_3px_0_var(--color-ink)]"
 		role="img"
 		aria-label={m.slider_chart_aria({ approval })}
 	>
+		<!-- the graph paper behind the line -->
+		<g aria-hidden="true" stroke="var(--color-ink)" stroke-width="0.6" opacity="0.13">
+			{#each [25, 50, 75] as percent (percent)}
+				<line x1="0" x2={CHART_W} y1={yOf(percent)} y2={yOf(percent)} />
+			{/each}
+			{#each [40, 80, 120, 160, 200, 240, 280] as x (x)}
+				<line x1={x} x2={x} y1="0" y2={CHART_H} />
+			{/each}
+		</g>
+		<!-- the chart is pinned to the board with a red pin and taped at the corners -->
+		<g aria-hidden="true">
+			<rect
+				x="-8"
+				y="-2"
+				width="28"
+				height="8"
+				fill="var(--color-mustard)"
+				opacity="0.8"
+				stroke="var(--color-ink)"
+				stroke-width="0.8"
+				transform="rotate(-24 6 2)"
+			/>
+			<rect
+				x={CHART_W - 20}
+				y="-2"
+				width="28"
+				height="8"
+				fill="var(--color-mustard)"
+				opacity="0.8"
+				stroke="var(--color-ink)"
+				stroke-width="0.8"
+				transform="rotate(24 {CHART_W - 6} 2)"
+			/>
+			<g transform="translate({CHART_W / 2} 3)">
+				<circle cx="1.5" cy="2" r="4" fill="var(--color-ink)" opacity="0.22" />
+				<circle r="4" fill="var(--color-tie-red)" stroke="var(--color-ink)" stroke-width="1.5" />
+				<circle cx="-1.3" cy="-1.3" r="1" fill="var(--color-paper)" />
+			</g>
+		</g>
 		<rect
 			x="0"
 			y={yOf(RESIGN_LINE)}
@@ -365,8 +409,9 @@
 
 	<!-- The tap arena -->
 	<div
-		class="relative h-72 w-full touch-manipulation overflow-hidden rounded-md border-3 border-ink bg-sand select-none sm:h-80"
-		style="background-image: radial-gradient(var(--color-ink) 1px, transparent 1px); background-size: 18px 18px; background-position: 0 0;"
+		data-playfield
+		class="relative h-72 w-full touch-manipulation overflow-hidden rounded-[10px_5px_12px_6px] border-3 border-ink bg-sand shadow-[3px_3px_0_var(--color-ink)] select-none sm:h-80"
+		style="background-image: radial-gradient(var(--color-ink) 1px, transparent 1px), radial-gradient(circle at 50% 0%, transparent 60%, color-mix(in srgb, var(--color-ink) 7%, transparent)); background-size: 18px 18px, 100% 100%; background-position: 0 0, 0 0;"
 	>
 		{#each run.targets as target (target.id)}
 			{@const left = 1 - target.age / target.ttl}
@@ -459,11 +504,17 @@
 		}}
 	>
 		<span
-			class="absolute inset-y-0 left-0 bg-explosion-yellow/60"
+			class="absolute inset-y-0 start-0 bg-explosion-yellow/60"
 			style:width="{pressFill * 100}%"
 			aria-hidden="true"
 		></span>
 		<IconMic class="relative size-5" aria-hidden="true" />
+		<span
+			class="press-lamp relative size-2 rounded-full border border-ink {pressReady
+				? 'press-lamp-on bg-tie-red'
+				: 'bg-ink/30'}"
+			aria-hidden="true"
+		></span>
 		<span class="relative font-display font-bold">
 			{pressReady
 				? m.slider_press_ready()
@@ -475,19 +526,22 @@
 	<!-- Legend -->
 	<ul class="grid grid-cols-3 gap-2 font-display text-[11px] leading-tight sm:text-xs">
 		<li
-			class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-paper p-1 text-center"
+			class="legend-card relative flex flex-col items-center gap-1 rounded-[7px_4px_8px_5px] border-2 border-ink bg-paper p-1 text-center"
+			style:--tilt="-1.4deg"
 		>
 			<span class="legend legend-rally"><IconMegaphone class="size-4" aria-hidden="true" /></span>
 			{m.slider_legend_rally()}
 		</li>
 		<li
-			class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-paper p-1 text-center"
+			class="legend-card relative flex flex-col items-center gap-1 rounded-[5px_8px_4px_7px] border-2 border-ink bg-paper p-1 text-center"
+			style:--tilt="1deg"
 		>
 			<span class="legend legend-scandal"><IconFlame class="size-4" aria-hidden="true" /></span>
 			{m.slider_legend_scandal()}
 		</li>
 		<li
-			class="flex flex-col items-center gap-1 rounded-md border-2 border-ink bg-paper p-1 text-center"
+			class="legend-card relative flex flex-col items-center gap-1 rounded-[8px_5px_7px_4px] border-2 border-ink bg-paper p-1 text-center"
+			style:--tilt="-0.6deg"
 		>
 			<span class="legend legend-decoy"><IconDrama class="size-4" aria-hidden="true" /></span>
 			{m.slider_legend_decoy()}
@@ -519,13 +573,13 @@
 		animation: target-in 220ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
 	}
 	.target-rally {
-		background: #f4c430;
+		background: var(--color-explosion-yellow);
 	}
 	.target-scandal {
-		background: #ee6a70;
+		background: color-mix(in srgb, var(--color-tie-red) 62%, var(--color-paper));
 	}
 	.target-decoy {
-		background: #b8a4e8;
+		background: color-mix(in srgb, var(--color-flag-blue) 48%, var(--color-paper));
 		border-style: dashed;
 	}
 	.ring {
@@ -555,15 +609,45 @@
 		border-radius: 9999px;
 		color: var(--color-ink);
 	}
+	/* The on-air lamp breathes while the press conference is ready */
+	.press-lamp-on {
+		animation: press-lamp 1.6s ease-in-out infinite;
+	}
+	@keyframes press-lamp {
+		50% {
+			opacity: 0.45;
+		}
+	}
 	.legend-rally {
-		background: #f4c430;
+		background: var(--color-explosion-yellow);
 	}
 	.legend-scandal {
-		background: #ee6a70;
+		background: color-mix(in srgb, var(--color-tie-red) 62%, var(--color-paper));
 	}
 	.legend-decoy {
-		background: #b8a4e8;
+		background: color-mix(in srgb, var(--color-flag-blue) 48%, var(--color-paper));
 		border-style: dashed;
+	}
+	/* The legend cards are taped to the board and straighten when pointed at */
+	.legend-card {
+		rotate: var(--tilt, 0deg);
+		box-shadow: 2px 2px 0 var(--color-ink);
+		transition: rotate 200ms var(--ease-spring);
+	}
+	.legend-card::before {
+		content: '';
+		position: absolute;
+		top: -0.4rem;
+		left: 50%;
+		width: 1.9rem;
+		height: 0.5rem;
+		translate: -50% 0;
+		rotate: -4deg;
+		background: color-mix(in srgb, var(--color-mustard) 75%, transparent);
+		border: 1px solid var(--color-ink);
+	}
+	.legend-card:hover {
+		rotate: 0deg;
 	}
 	.popup {
 		position: absolute;
@@ -581,10 +665,10 @@
 		animation: popup 900ms ease-out forwards;
 	}
 	.popup-good {
-		color: #2f6f2f;
+		color: color-mix(in srgb, var(--color-khaki) 55%, var(--color-ink));
 	}
 	.popup-bad {
-		color: #c0262d;
+		color: var(--color-tie-red);
 	}
 	.popup-info {
 		color: var(--color-ink);
@@ -677,6 +761,12 @@
 	@media (prefers-reduced-motion: reduce) {
 		.target-in,
 		.board-shake {
+			animation: none;
+		}
+		.legend-card {
+			transition: none;
+		}
+		.press-lamp-on {
 			animation: none;
 		}
 	}

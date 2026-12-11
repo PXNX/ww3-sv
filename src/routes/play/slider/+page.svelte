@@ -7,6 +7,7 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import SliderBoard from '#lib/components/SliderBoard.svelte';
+	import SliderParlourScene from '#lib/components/SliderParlourScene.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import {
@@ -86,6 +87,9 @@
 	{/snippet}
 
 	<div data-tutorial="playfield" class="mx-auto flex w-full max-w-xl flex-col gap-3 p-3">
+		<div class="parlour-frame sticker overflow-hidden p-1" style:--tilt="-0.8deg">
+			<SliderParlourScene class="block w-full rounded-[4px_2px_5px_3px]" />
+		</div>
 		<SliderBoard bind:this={board} {game} {reducedMotion} />
 		{#if game.paused && !showTutorial && !game.over}
 			<p class="text-center font-display text-sm font-bold" role="status">{m.game_paused()}</p>
@@ -143,3 +147,12 @@
 		{/if}
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* The panorama is decoration: on a short screen the board gets the room instead */
+	@media (max-height: 620px) {
+		.parlour-frame {
+			display: none;
+		}
+	}
+</style>
