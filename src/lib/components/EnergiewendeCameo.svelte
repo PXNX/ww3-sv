@@ -41,7 +41,10 @@
 	<img
 		src={cameoAsset(cameoFile(kind, mood))}
 		{alt}
-		class="size-14 shrink-0 rounded-lg border-3 border-ink object-cover sm:size-16 {border}"
+		class="size-14 shrink-0 rounded-lg border-3 border-ink object-cover sm:size-16 {border} {kind ===
+		'businessman'
+			? '-rotate-2'
+			: 'rotate-2'}"
 		width="64"
 		height="64"
 	/>
