@@ -51,6 +51,8 @@ section. The in-app version history and public `/changelog` page read this file.
 
 #### grove
 - Silicon pines, capacitor mushrooms and a soldering cabin
+- Hardware kinds, boosters, a server farm and a home server
+- Worlds gated by the Telegram player level
 
 #### dronewall
 - A fortified outpost with swarm, turret and debrief strip
@@ -82,6 +84,13 @@ section. The in-app version history and public `/changelog` page read this file.
 
 #### telegram
 - Keep the Mini App login for the session
+
+#### changelog
+- The full history since the first commit, always as a page
+
+#### hackers
+- Cipher variants for the breach and a slimmer breach screen
+- The grove home server buys desktop time
 
 ### Fixed
 #### blend
