@@ -11,7 +11,9 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
+	import MapleDinerShelf from '#lib/components/MapleDinerShelf.svelte';
 	import MapleField from '#lib/components/MapleField.svelte';
+	import MapleLeaf from '#lib/components/MapleLeaf.svelte';
 	import MapleLevelSelect from '#lib/components/MapleLevelSelect.svelte';
 	import MapleWinPanel from '#lib/components/MapleWinPanel.svelte';
 	import MazeDpad from '#lib/components/MazeDpad.svelte';
@@ -24,7 +26,6 @@
 	import IconCoffee from '~icons/lucide/coffee';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconHourglass from '~icons/lucide/hourglass';
-	import IconLeaf from '~icons/lucide/leaf';
 	import IconList from '~icons/lucide/list';
 	import IconLock from '~icons/lucide/lock';
 	import IconRotate from '~icons/lucide/rotate-ccw';
@@ -46,6 +47,7 @@
 	onMount(() => {
 		game.load();
 		showTutorial = firstPlay('maple');
+		if (import.meta.env.DEV) (window as unknown as { __ww3_maple?: MapleGame }).__ww3_maple = game;
 	});
 
 	const playing = $derived(game.screen === 'play');
@@ -142,13 +144,19 @@
 			</div>
 
 			<!-- The sign on the warehouse wall -->
-			<p
-				dir="auto"
-				class="flex -rotate-1 items-center gap-1.5 rounded-md border-3 border-ink bg-tie-red px-3 py-0.5 font-display text-sm font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
-			>
-				<IconLeaf class="size-4 shrink-0" aria-hidden="true" />
-				{m.maple_banner()}
-			</p>
+			<div class="relative mt-1 -rotate-1">
+				<span class="absolute start-5 -top-2.5 h-2.5 w-0.5 bg-ink" aria-hidden="true"></span>
+				<span class="absolute end-5 -top-2.5 h-2.5 w-0.5 bg-ink" aria-hidden="true"></span>
+				<p
+					dir="auto"
+					class="flex items-center gap-1.5 rounded-md border-3 border-ink bg-tie-red px-3 py-0.5 font-display text-sm font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+				>
+					<svg viewBox="0 0 24 24" class="size-4 shrink-0" aria-hidden="true" focusable="false">
+						<MapleLeaf />
+					</svg>
+					{m.maple_banner()}
+				</p>
+			</div>
 
 			<MapleField {game} active={!showTutorial} />
 
@@ -196,6 +204,14 @@
 						{m.maple_restart()}
 					</button>
 				</div>
+			</div>
+
+			<!-- A treat of a shelf for tall screens; short ones keep the room for the warehouse -->
+			<div
+				class="maple-shelf-strip sticker mx-auto w-full max-w-sm overflow-hidden p-0"
+				style:--tilt="0.4deg"
+			>
+				<MapleDinerShelf class="w-full" />
 			</div>
 		</section>
 	{:else}
@@ -261,3 +277,15 @@
 		</div>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* The diner shelf is a luxury: the warehouse keeps the height on short screens */
+	.maple-shelf-strip {
+		display: block;
+	}
+	@container (max-height: 800px) {
+		.maple-shelf-strip {
+			display: none;
+		}
+	}
+</style>

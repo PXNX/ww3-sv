@@ -17,6 +17,7 @@
 	import { cellsSeenBy, guardCell } from '#lib/game/maple/state.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { MapleGame } from '#lib/stores/mapleGame.svelte.js';
+	import MapleLeaf from './MapleLeaf.svelte';
 	import MapleMoose from './MapleMoose.svelte';
 
 	let { game, active = true }: { game: MapleGame; active?: boolean } = $props();
@@ -144,25 +145,48 @@
 			/>
 		{/each}
 
-		<!-- Shelves: stacked planks -->
+		<!-- Shelves: plank racks stacked with barrels and crates -->
 		{#each shelves as shelf (shelf.key)}
-			<g stroke="var(--color-ink)" stroke-width="2" stroke-linejoin="round">
-				<rect x={shelf.col * U} y={shelf.row * U} width={U} height={U} fill="#8a5a2b" />
-				<path
-					d="M{shelf.col * U} {shelf.row * U + U / 3} h{U} M{shelf.col * U} {shelf.row * U +
-						(U * 2) / 3} h{U}"
-					fill="none"
-				/>
+			{@const x = shelf.col * U}
+			{@const y = shelf.row * U}
+			{@const cx = x + U / 2}
+			{@const cy = y + U / 2}
+			<g stroke="var(--color-ink)" stroke-width="1.8" stroke-linejoin="round">
+				<rect {x} {y} width={U} height={U} fill="#8a5a2b" />
+				<path d="M{x} {y + 5} h{U}" stroke-width="1" opacity="0.45" />
+				<path d="M{x} {y + U - 5} h{U}" stroke-width="1" opacity="0.45" />
+				<path d="M{x} {y + U / 2} h{U}" />
+				{#if (shelf.row + shelf.col) % 2 === 0}
+					<!-- a barrel end -->
+					<ellipse {cx} {cy} rx="9" ry="9" fill="#c8791a" />
+					<circle {cx} {cy} r="4.5" fill="none" stroke-width="1.1" />
+					<path
+						d="M{cx - 9} {cy - 3.5} q9 4 18 0 M{cx - 9} {cy + 3.5} q9 4 18 0"
+						fill="none"
+						stroke-width="1"
+					/>
+				{:else}
+					<!-- a crate -->
+					<rect x={cx - 8} y={cy - 8} width="16" height="16" rx="1.5" fill="#a8743a" />
+					<path d="M{cx - 8} {cy - 8} l16 16 M{cx + 8} {cy - 8} l-16 16" stroke-width="1" />
+				{/if}
 			</g>
 		{/each}
 
 		<!-- The truck: a red lorry with a loading ramp -->
 		<g style={place(level.truck.row, level.truck.col)} stroke="var(--color-ink)" stroke-width="2">
 			<rect x="2" y="6" width="24" height="26" rx="3" fill="var(--color-tie-red)" />
+			<path d="M4 10 h20 M4 12 h20" opacity="0.35" />
+			<g transform="translate(8 15) scale(0.5)" style:color="var(--color-paper)">
+				<MapleLeaf />
+			</g>
 			<rect x="26" y="12" width="12" height="20" rx="2" fill="var(--color-paper)" />
 			<rect x="29" y="15" width="6" height="6" fill="var(--color-flag-blue)" />
-			<circle cx="11" cy="33" r="4" fill="var(--color-ink)" />
-			<circle cx="30" cy="33" r="4" fill="var(--color-ink)" />
+			<rect x="26" y="27" width="12" height="5" rx="1" fill="var(--color-mustard)" />
+			<circle cx="10" cy="34" r="4.5" fill="var(--color-ink)" />
+			<circle cx="10" cy="34" r="1.7" fill="var(--color-paper)" stroke="none" />
+			<circle cx="30" cy="34" r="4.5" fill="var(--color-ink)" />
+			<circle cx="30" cy="34" r="1.7" fill="var(--color-paper)" stroke="none" />
 		</g>
 
 		{#if !state.lever}
@@ -221,6 +245,15 @@
 		{#each level.barrels as barrel, index (index)}
 			{#if state.barrels[index] === 'floor'}
 				<g style={place(barrel.row, barrel.col)} stroke="var(--color-ink)" stroke-width="2">
+					<ellipse
+						cx="20"
+						cy="30"
+						rx="12"
+						ry="3.5"
+						fill="var(--color-ink)"
+						opacity="0.15"
+						stroke="none"
+					/>
 					<circle
 						cx="20"
 						cy="20"
@@ -228,8 +261,22 @@
 						fill={level.golden[index] ? '#f2c230' : '#c8791a'}
 						class:maple-glow={level.golden[index] && !game.reducedMotion}
 					/>
-					<path d="M9 14 Q20 18 31 14 M9 26 Q20 22 31 26" fill="none" />
-					<path d="M20 12 l3 5 -6 0 z" fill="var(--color-paper)" stroke-width="1.5" />
+					<circle cx="20" cy="20" r="13" fill="none" />
+					<circle cx="20" cy="20" r="7" fill="none" stroke-width="1" opacity="0.5" />
+					<path d="M8 14.5 Q20 18.5 32 14.5 M8 25.5 Q20 21.5 32 25.5" fill="none" />
+					<path d="M12 20 Q20 17.5 28 20" fill="none" stroke-width="1" opacity="0.4" />
+					<rect
+						x="18"
+						y="8.5"
+						width="4"
+						height="4"
+						rx="1"
+						fill="var(--color-paper)"
+						stroke-width="1.4"
+					/>
+					<g transform="translate(16.5 15.5) scale(0.55)" style:color="var(--color-paper)">
+						<MapleLeaf />
+					</g>
 				</g>
 			{/if}
 		{/each}
