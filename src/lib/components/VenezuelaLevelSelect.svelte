@@ -7,7 +7,9 @@
 	import { totalStars } from '#lib/game/venezuela/progress.js';
 	import { LEVEL_IDS, type VenezuelaGame } from '#lib/stores/venezuelaGame.svelte.js';
 	import { levelName } from './venezuelaText';
+	import VenezuelaCoastScene from './VenezuelaCoastScene.svelte';
 	import VenezuelaIcon from './VenezuelaIcon.svelte';
+	import VenezuelaParrot from './VenezuelaParrot.svelte';
 	import VenezuelaStars from './VenezuelaStars.svelte';
 	import IconLock from '~icons/lucide/lock';
 
@@ -18,6 +20,10 @@
 </script>
 
 <section class="flex flex-col gap-4" aria-labelledby="venezuela-level-select">
+	<div class="-rotate-1">
+		<VenezuelaCoastScene />
+	</div>
+
 	<div class="flex flex-wrap items-end justify-between gap-2">
 		<div class="flex items-center gap-3">
 			<VenezuelaIcon kind="hero" class="size-14 shrink-0" />
@@ -28,9 +34,12 @@
 				<p>{m.venezuela_intro()}</p>
 			</div>
 		</div>
-		<p class="rounded-md border-2 border-ink bg-paper px-2 py-0.5 font-display font-bold">
-			{m.venezuela_total_stars({ stars: collected, total: LEVEL_IDS.length * 3 })}
-		</p>
+		<div class="ms-auto flex items-end gap-1">
+			<p class="rounded-md border-2 border-ink bg-paper px-2 py-0.5 font-display font-bold">
+				{m.venezuela_total_stars({ stars: collected, total: LEVEL_IDS.length * 3 })}
+			</p>
+			<VenezuelaParrot class="size-12 shrink-0 -rotate-6" />
+		</div>
 	</div>
 
 	<ol class="grid grid-cols-2 gap-4 sm:grid-cols-3">

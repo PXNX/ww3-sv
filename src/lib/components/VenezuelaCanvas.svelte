@@ -25,6 +25,7 @@
 	import LivesBar from './LivesBar.svelte';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import VenezuelaIcon from './VenezuelaIcon.svelte';
+	import VenezuelaParrot from './VenezuelaParrot.svelte';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
 	import IconArrowRight from '~icons/lucide/arrow-right';
 	import IconChevronsDown from '~icons/lucide/chevrons-down';
@@ -394,7 +395,10 @@
 				class="sticker pop-in flex max-h-full w-full max-w-md flex-col items-center gap-2 overflow-y-auto p-4 text-center"
 				style:--tilt="-1.5deg"
 			>
-				<h2 dir="auto" class="font-display text-2xl leading-tight font-bold">{levelName}</h2>
+				<div class="flex items-center gap-2">
+					<VenezuelaParrot class="size-10 shrink-0 -rotate-6" />
+					<h2 dir="auto" class="font-display text-2xl leading-tight font-bold">{levelName}</h2>
+				</div>
 				<p dir="auto" class="text-sm leading-snug font-semibold">{m.venezuela_ready_hint()}</p>
 				{#if game.best !== null}
 					<p class="text-sm font-semibold">{m.venezuela_level_best({ score: game.best })}</p>
