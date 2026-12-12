@@ -11,6 +11,7 @@
 	import { lookGiftCode } from '#lib/game/avatar/gifting.js';
 	import { recoverStaleChunk } from '#lib/services/staleBuild.js';
 	import { groupGameFromUrl, launchStartParam, startRoute } from '#lib/services/telegram.js';
+	import { boxfightCodeOf } from '#lib/game/boxfight/online.js';
 	import { squadCodeOf, squadStartParam } from '#lib/services/squad.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
 	import { GROVE_INVITE_EVENT, GROVE_ROOM_KEY, groveRoomOf } from '#lib/services/groveWorld.js';
@@ -87,13 +88,24 @@
 			// Inside Telegram the progress is mirrored to the account; a transfer link from the
 			// browser (`startapp=import_<code>`) offers taking that browser's progress over
 			void cloudSave().start(param);
+			// A boxfight link (`startapp=boxfight_<code>`) joins the squad and opens the ring lobby
+			const boxfight = boxfightCodeOf(param);
+			if (boxfight) {
+				squad().offerJoin(boxfight);
+				if (page.url.pathname !== resolve('/play/boxfight')) void goto(resolve('/play/boxfight'));
+				return;
+			}
 			// A shared squad link (`startapp=squad_<code>`, or `?join=<code>` in dev) offers joining
-			// that squad in the raid lobby
+			// that squad in the raid lobby, or in the boxfight lobby when opened from there
 			const join = page.url.searchParams.get('join');
 			const code = squadCodeOf(param) ?? (join ? squadCodeOf(squadStartParam(join)) : null);
 			if (code) {
 				squad().offerJoin(code);
-				if (page.url.pathname !== resolve('/play/raid')) void goto(resolve('/play/raid'));
+				const lobby =
+					page.url.pathname === resolve('/play/boxfight')
+						? resolve('/play/boxfight')
+						: resolve('/play/raid');
+				if (page.url.pathname !== lobby) void goto(lobby);
 				return;
 			}
 			// A grove room someone shared (`startapp=grove_<CODE>`): the grove joins it on opening

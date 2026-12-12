@@ -117,7 +117,8 @@ export type ModeId =
 	| 'pfand'
 	| 'blend'
 	| 'maginot'
-	| 'grove';
+	| 'grove'
+	| 'boxfight';
 
 interface ModeBase {
 	id: ModeId;
@@ -772,6 +773,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: [],
 		name: m.mode_grove_name,
 		description: m.mode_grove_description
+	},
+	{
+		id: 'boxfight',
+		status: 'playable',
+		href: '/play/boxfight',
+		icon: IconSwords,
+		tileClass: 'bg-tie-red',
+		leaders: [],
+		name: m.mode_boxfight_name,
+		description: m.mode_boxfight_description
 	}
 ];
 

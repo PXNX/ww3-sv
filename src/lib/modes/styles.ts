@@ -94,5 +94,6 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	meatgrinder: 'tactics',
 	firewall: 'tactics',
 	agifoundry: 'management',
-	grove: 'management'
+	grove: 'management',
+	boxfight: 'reaction'
 };
