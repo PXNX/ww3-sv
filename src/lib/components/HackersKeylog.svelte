@@ -58,6 +58,12 @@
 					event.preventDefault();
 					game.tapChip(chip.id);
 				}}
+				onkeydown={(event) => {
+					// A moving chip is still a button: Enter and Space must be able to hit it
+					if (event.code !== 'Enter' && event.code !== 'Space') return;
+					event.preventDefault();
+					game.tapChip(chip.id);
+				}}
 				aria-label="{chip.letter.toUpperCase()}{chip.real
 					? ''
 					: ` (${m.hackers_keylog_honeypot()})`}"

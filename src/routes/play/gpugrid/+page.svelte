@@ -66,8 +66,11 @@
 
 <GameShell title={modeName} score={game.score} {best}>
 	<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
-		<!-- The hall itself, as a postcard of the shift -->
-		<div class="sticker overflow-hidden p-1" style:--tilt="-0.6deg">
+		<!-- The hall itself, as a postcard of the shift; on short screens the racks need the room -->
+		<div
+			class="sticker overflow-hidden p-1 [@media(max-height:820px)]:hidden"
+			style:--tilt="-0.6deg"
+		>
 			<GpugridDataCenter class="block w-full rounded-[4px_2px_5px_3px]" />
 		</div>
 

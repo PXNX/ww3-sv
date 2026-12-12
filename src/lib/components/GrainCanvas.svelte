@@ -130,6 +130,14 @@
 			event.preventDefault();
 			game.nudge(1);
 		} else if (event.code === 'Space' || event.key === 'ArrowUp' || event.code === 'KeyW') {
+			// A focused button handles Space itself (pause, for one)
+			const target = event.target;
+			if (
+				event.code === 'Space' &&
+				target instanceof HTMLElement &&
+				target.closest('button, a, input, textarea, select')
+			)
+				return;
 			event.preventDefault();
 			if (!event.repeat) game.sweep();
 		}

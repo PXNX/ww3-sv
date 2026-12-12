@@ -268,7 +268,11 @@
 			</span>
 		</div>
 
-		<div class="relative" data-playfield>
+		<div
+			class="relative mx-auto w-full"
+			style:max-width="min(100%, calc((100cqh - 5.5rem) * 5 / 6))"
+			data-playfield
+		>
 			<canvas
 				bind:this={canvas}
 				class="block aspect-5/6 w-full touch-none rounded-[18px_10px_16px_8px] border-3 border-ink shadow-(--shadow-hard)"

@@ -475,6 +475,11 @@
 		panel = next;
 	}
 
+	/** Moves focus into an overlay when it opens, so keyboard players land inside it */
+	function focusOnMount(node: HTMLElement) {
+		node.focus();
+	}
+
 	function createRoom() {
 		const code = Array.from(
 			{ length: 6 },
@@ -706,7 +711,7 @@
 		</button>
 		<button
 			type="button"
-			class="btn-chunky relative px-2 py-1 text-sm"
+			class="btn-chunky relative min-h-8 px-2 py-1 text-sm"
 			aria-label={m.grove_quests()}
 			onclick={() => openPanel('quests')}
 		>
@@ -720,7 +725,7 @@
 		</button>
 		<button
 			type="button"
-			class="btn-chunky px-2 py-1 text-sm"
+			class="btn-chunky min-h-8 px-2 py-1 text-sm"
 			aria-label={m.grove_friends()}
 			onclick={() => openPanel('friends')}
 		>
@@ -875,7 +880,12 @@
 	<!-- The cutting minigame -->
 	{#if harvest && harvestCard}
 		{@const spec = RARITY_SPECS[harvestCard.rarity]}
-		<div class="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4">
+		<div
+			class="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4"
+			role="dialog"
+			aria-modal="true"
+			aria-label={harvestCard.name}
+		>
 			<div
 				class="sticker pop-in flex w-full max-w-sm flex-col items-center gap-3 p-5 text-center"
 				style:--tilt="-0.8deg"
@@ -939,6 +949,7 @@
 				<button
 					type="button"
 					class="btn-chunky w-full bg-explosion-yellow py-2 font-display text-lg font-bold"
+					use:focusOnMount
 					onclick={() => game.cutNow()}
 				>
 					{m.grove_harvest_cut()}
@@ -949,7 +960,12 @@
 
 	<!-- What the harvest brought -->
 	{#if game.found && foundCard}
-		<div class="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4">
+		<div
+			class="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4"
+			role="dialog"
+			aria-modal="true"
+			aria-label={foundCard.name}
+		>
 			<div
 				class="sticker pop-in flex w-full max-w-sm flex-col items-center gap-2 p-5 text-center"
 				style:--tilt="0.8deg"
@@ -979,6 +995,7 @@
 				<button
 					type="button"
 					class="btn-chunky w-full bg-explosion-yellow py-2 font-display text-lg font-bold"
+					use:focusOnMount
 					onclick={() => game.collectFound()}
 				>
 					{m.grove_collect()}
@@ -989,17 +1006,25 @@
 
 	<!-- The index of every card -->
 	{#if showIndex}
-		<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3 sm:items-center">
+		<div
+			class="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3 sm:items-center"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="grove-index-title"
+		>
 			<div
 				class="sticker pop-in flex max-h-[90dvh] w-full max-w-xl flex-col gap-3 overflow-y-auto p-4"
 				style:--tilt="0.4deg"
 			>
 				<div class="flex items-center justify-between gap-2">
-					<h2 class="font-display text-xl font-bold">{m.grove_index_title()}</h2>
+					<h2 id="grove-index-title" class="font-display text-xl font-bold">
+						{m.grove_index_title()}
+					</h2>
 					<button
 						type="button"
 						class="btn-chunky px-2 py-1 text-sm"
 						aria-label={m.grove_close()}
+						use:focusOnMount
 						onclick={() => (showIndex = false)}
 					>
 						<IconX class="size-4" aria-hidden="true" />
@@ -1067,13 +1092,18 @@
 
 	<!-- The panel of whichever place the player is standing at -->
 	{#if panel}
-		<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3 sm:items-center">
+		<div
+			class="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3 sm:items-center"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="grove-panel-title"
+		>
 			<div
 				class="sticker pop-in flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto p-4"
 				style:--tilt="-0.4deg"
 			>
 				<div class="flex items-center justify-between gap-2">
-					<h2 class="font-display text-xl font-bold">
+					<h2 id="grove-panel-title" class="font-display text-xl font-bold">
 						{panel === 'friends'
 							? m.grove_world_title()
 							: panel === 'portal'
@@ -1092,6 +1122,7 @@
 						type="button"
 						class="btn-chunky px-2 py-1 text-sm"
 						aria-label={m.grove_close()}
+						use:focusOnMount
 						onclick={() => (panel = null)}
 					>
 						<IconX class="size-4" aria-hidden="true" />
