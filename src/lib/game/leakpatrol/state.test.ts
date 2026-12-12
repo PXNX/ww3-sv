@@ -9,13 +9,19 @@ import {
 	FIRST_SPAWN_MS,
 	FIX_MS,
 	FLOOD_RESET,
+	HOT_FILES,
+	HOT_FIX_MULT,
+	HOT_FLOOD_LIVES,
+	HOT_LEAK_MULT,
+	HOT_SCORE_BONUS,
 	MAX_FINGERS,
 	MAX_LEAKS_PER_ROOM,
 	PICKUP_LIFE_MS,
 	ROOM_COUNT,
 	STARTING_LIVES,
 	TAPE_MS,
-	WAVE_MS
+	WAVE_MS,
+	type HotFileId
 } from './config.js';
 import {
 	answerDialog,
@@ -35,6 +41,7 @@ import {
 	type LeakPatrolEvent,
 	type LeakPatrolState
 } from './state.js';
+import { scoreFor } from './waves.js';
 
 const STEP_MS = 50;
 
@@ -47,13 +54,20 @@ function quietGame(): LeakPatrolState {
 	return state;
 }
 
-function openLeak(state: LeakPatrolState, room: number, big = false): Leak {
+function openLeak(
+	state: LeakPatrolState,
+	room: number,
+	big = false,
+	file: HotFileId | null = null
+): Leak {
 	const leak: Leak = {
 		id: state.nextId++,
 		room,
 		phase: 'open',
 		ageMs: DRIP_MS,
 		big,
+		hot: file !== null,
+		file,
 		fixMs: 0,
 		tapeMs: 0
 	};
@@ -256,6 +270,69 @@ describe('floods', () => {
 		expect(run(state, 1000)).toEqual([]);
 		expect(state.elapsedMs).toBe(elapsed);
 		expect(holdLeak(state, 1)).toEqual([]);
+	});
+});
+
+describe('hot files', () => {
+	it('only ride along from the second news cycle on', () => {
+		const wave1 = quietGame();
+		wave1.nextLeakMs = 0;
+		step(wave1, STEP_MS, () => 0);
+		expect(wave1.leaks).toHaveLength(1);
+		expect(wave1.leaks[0].hot).toBe(false);
+
+		const wave2 = quietGame();
+		wave2.elapsedMs = WAVE_MS;
+		wave2.nextLeakMs = 0;
+		step(wave2, STEP_MS, () => 0);
+		expect(wave2.wave).toBe(2);
+		expect(wave2.leaks[0].hot).toBe(true);
+		expect(HOT_FILES).toContain(wave2.leaks[0].file);
+
+		const unlucky = quietGame();
+		unlucky.elapsedMs = WAVE_MS;
+		unlucky.nextLeakMs = 0;
+		step(unlucky, STEP_MS, () => 0.999);
+		expect(unlucky.leaks[0].hot).toBe(false);
+	});
+
+	it('fill the room faster than an ordinary leak', () => {
+		const normal = quietGame();
+		openLeak(normal, 1);
+		const hot = quietGame();
+		openLeak(hot, 1, false, 'flightlog');
+		run(normal, 1000);
+		run(hot, 1000);
+		expect(hot.rooms[1]).toBeGreaterThan(normal.rooms[1]);
+		expect(hot.rooms[1]).toBeCloseTo(normal.rooms[1] * HOT_LEAK_MULT, 5);
+	});
+
+	it('take longer to plug and pay a bonus when plugged', () => {
+		const state = quietGame();
+		const leak = openLeak(state, 0, false, 'pizza');
+		holdLeak(state, leak.id);
+		run(state, FIX_MS + STEP_MS);
+		expect(state.leaks).toHaveLength(1);
+		const events = run(state, FIX_MS * (HOT_FIX_MULT - 1) + STEP_MS);
+		expect(state.leaks).toEqual([]);
+		expect(state.hotFixed).toBe(1);
+		expect(state.bonus).toBe(HOT_SCORE_BONUS);
+		expect(state.lastHotFile).toBe('pizza');
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: 'plug', bonus: HOT_SCORE_BONUS })
+		);
+		expect(state.score).toBe(scoreFor(state.elapsedMs, state.plugged) + HOT_SCORE_BONUS);
+	});
+
+	it('cost an extra heart when one floods a room', () => {
+		const state = quietGame();
+		openLeak(state, 2, false, 'epstein');
+		const events = run(state, 12_000);
+		expect(types(events)).toContain('flood');
+		expect(state.lives).toBe(STARTING_LIVES - HOT_FLOOD_LIVES);
+		expect(state.floods).toBe(1);
+		expect(state.hotFloods).toBe(1);
+		expect(events).toContainEqual(expect.objectContaining({ type: 'flood', hot: true }));
 	});
 });
 
