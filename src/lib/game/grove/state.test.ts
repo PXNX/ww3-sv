@@ -238,6 +238,22 @@ describe('the save', () => {
 		]);
 	});
 
+	it('reads the boosters, the play clock and the home server back', () => {
+		const save = newSave();
+		save.playMs = 12_345;
+		save.boosters.overclock = 60_000;
+		save.carry.push({ card: 'gtx-480', mutation: null, grade: 'good', coins: 20 });
+		save.homeServer[1] = { card: 'gtx-480', mutation: null, grade: 'good', coins: 20 };
+		const parsed = parseSave(JSON.parse(JSON.stringify(save)))!;
+		expect(parsed.playMs).toBe(12_345);
+		expect(parsed.boosters).toEqual({ overclock: 60_000 });
+		expect(parsed.homeServer[1]?.card).toBe('gtx-480');
+		expect(parsed.homeServer[0]).toBeNull();
+		// Garbage in a slot is dropped, the slot stays empty
+		const broken = parseSave({ v: 1, homeServer: [{ card: 'not-a-card' }, null] })!;
+		expect(broken.homeServer.every((record) => record === null)).toBe(true);
+	});
+
 	it('refuses a save from another version or plain garbage', () => {
 		expect(parseSave(null)).toBeNull();
 		expect(parseSave('nope')).toBeNull();

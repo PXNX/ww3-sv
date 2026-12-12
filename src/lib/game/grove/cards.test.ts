@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random.js';
 import {
+	CARDS,
+	CARD_KINDS,
 	MUTATIONS,
 	RARITIES,
 	RARITY_SPECS,
@@ -25,6 +27,14 @@ describe('the card catalogue', () => {
 		for (const region of REGIONS) expect(cardsOf(region.id).length).toBeGreaterThanOrEqual(4);
 	});
 
+	it('grows every kind of hardware, mixing kinds in every region', () => {
+		for (const kind of CARD_KINDS) expect(CARDS.some((card) => card.kind === kind)).toBe(true);
+		for (const region of REGIONS) {
+			const kinds = new Set(cardsOf(region.id).map((card) => card.kind));
+			expect(kinds.size).toBeGreaterThanOrEqual(3);
+		}
+	});
+
 	it('orders rarities from common to mythic and prices them upwards', () => {
 		expect(RARITIES[0]).toBe('common');
 		expect(RARITIES.at(-1)).toBe('mythic');
@@ -47,6 +57,18 @@ describe('the card catalogue', () => {
 		expect(rarityBoost('legendary', 'clear', 'night')).toBeGreaterThan(1);
 		expect(rarityBoost('epic', 'fog', 'day')).toBeGreaterThan(1);
 		expect(rarityBoost('rare', 'rain', 'day')).toBeGreaterThan(1);
+		expect(rarityBoost('mythic', 'fog', 'night')).toBeGreaterThan(1);
+	});
+
+	it('makes the rarer kinds rarer', () => {
+		const random = createRandom(17);
+		const counts = new Map<string, number>();
+		for (let i = 0; i < 4000; i++) {
+			const rarity = cardById(rollCard('groom', 'clear', 'day', random)).rarity;
+			counts.set(rarity, (counts.get(rarity) ?? 0) + 1);
+		}
+		expect(counts.get('mythic') ?? 0).toBeLessThan(counts.get('legendary') ?? 0);
+		expect(counts.get('legendary') ?? 0).toBeLessThan(counts.get('epic') ?? 0);
 	});
 
 	it('keeps weather mutations in their weather and the luminous one at night', () => {

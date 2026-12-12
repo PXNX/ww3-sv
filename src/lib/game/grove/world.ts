@@ -17,6 +17,7 @@ import {
 	type Weather
 } from './cards.js';
 import { SCREWDRIVER_LUCK, type UpgradeKind, type Upgrades } from './state.js';
+import { luckBonus, spawnMultiplier, type ActiveBoosters } from './boosters.js';
 import { NPCS, type Npc } from './quests.js';
 
 export const WORLD_WIDTH = 4800;
@@ -408,9 +409,9 @@ function growSpawn(world: WorldState, region: RegionId, random: Random, luck = 0
 	return spawn;
 }
 
-/** How often a new card grows, which the scanner shortens */
-export function spawnInterval(upgrades: Upgrades): number {
-	return Math.round(SPAWN_MS * (1 - upgrades.scanner * 0.08));
+/** How often a new card grows, which the scanner shortens and quick-grow shortens further */
+export function spawnInterval(upgrades: Upgrades, multiplier = 1): number {
+	return Math.round(SPAWN_MS * (1 - upgrades.scanner * 0.08) * multiplier);
 }
 
 export function createWorld(random: Random): WorldState {
@@ -501,7 +502,8 @@ export function stepWorld(
 	dtMs: number,
 	random: Random,
 	upgrades: Upgrades,
-	sky: SharedSky | null = null
+	sky: SharedSky | null = null,
+	boosters: ActiveBoosters = {}
 ): WorldEvent[] {
 	const events: WorldEvent[] = [];
 	const dt = Math.max(0, Math.min(dtMs, 50));
@@ -526,7 +528,7 @@ export function stepWorld(
 
 	// A card grows somewhere with room, up to each region's cap
 	world.spawnClockMs += dt;
-	const interval = spawnInterval(upgrades);
+	const interval = spawnInterval(upgrades, spawnMultiplier(boosters));
 	while (world.spawnClockMs >= interval) {
 		world.spawnClockMs -= interval;
 		const room = REGION_AREAS.filter(
@@ -538,7 +540,7 @@ export function stepWorld(
 			world,
 			room[randomInt(random, 0, room.length)]!.id,
 			random,
-			upgrades.screwdriver * SCREWDRIVER_LUCK
+			upgrades.screwdriver * SCREWDRIVER_LUCK + luckBonus(boosters)
 		);
 	}
 

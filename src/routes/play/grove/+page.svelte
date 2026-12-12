@@ -8,7 +8,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
-	import GpuCard from '#lib/components/GpuCard.svelte';
+	import GroveHardwareCard from '#lib/components/GroveHardwareCard.svelte';
 	import GroveCabinScene from '#lib/components/GroveCabinScene.svelte';
 	import GroveGearArt from '#lib/components/GroveGearArt.svelte';
 	import GroveSiliconScene from '#lib/components/GroveSiliconScene.svelte';
@@ -24,10 +24,19 @@
 		mutationById,
 		rarityIndex,
 		regionById,
+		type CardKind,
 		type DayPhase,
 		type RegionId,
 		type Weather
 	} from '#lib/game/grove/cards.js';
+	import {
+		BOOSTERS,
+		BOOSTER_RECIPES,
+		canCraft,
+		recipeProgress,
+		type BoosterId
+	} from '#lib/game/grove/boosters.js';
+	import { freeSlot, homeServerPower } from '#lib/game/grove/homeServer.js';
 	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
 	import {
 		PORTALS,
@@ -94,6 +103,10 @@
 	import IconHand from '~icons/lucide/hand';
 	import IconCpu from '~icons/lucide/cpu';
 	import IconMapPin from '~icons/lucide/map-pin';
+	import IconZap from '~icons/lucide/zap';
+	import IconMagnet from '~icons/lucide/magnet';
+	import IconTimer from '~icons/lucide/timer';
+	import IconPackage from '~icons/lucide/package';
 
 	const game = new GroveGame();
 	const avatarState = avatar();
@@ -112,7 +125,9 @@
 	 * The panel open: a site (store, scrapyard, datacenter), the shared world, the portal network,
 	 * a techbro's talk or the quest log
 	 */
-	let panel = $state<SiteKind | 'friends' | 'portal' | 'npc' | 'quests' | 'backpack' | null>(null);
+	let panel = $state<
+		SiteKind | 'friends' | 'portal' | 'npc' | 'quests' | 'backpack' | 'server' | null
+	>(null);
 	/** The techbro being talked to, and the errands that talk just settled */
 	let talkingTo = $state<NpcId | null>(null);
 	let delivered = $state(false);
@@ -296,6 +311,49 @@
 		soaked: m.grove_mutation_soaked,
 		misty: m.grove_mutation_misty
 	};
+	const KIND_LABEL: Record<CardKind, () => string> = {
+		gpu: m.grove_kind_gpu,
+		cpu: m.grove_kind_cpu,
+		ram: m.grove_kind_ram,
+		ssd: m.grove_kind_ssd,
+		psu: m.grove_kind_psu,
+		board: m.grove_kind_board
+	};
+	const BOOSTER_TEXT: Record<
+		BoosterId,
+		{ name: () => string; desc: () => string; icon: typeof IconSun }
+	> = {
+		overclock: {
+			name: m.grove_booster_overclock,
+			desc: m.grove_booster_overclock_desc,
+			icon: IconZap
+		},
+		magnetize: {
+			name: m.grove_booster_magnetize,
+			desc: m.grove_booster_magnetize_desc,
+			icon: IconMagnet
+		},
+		'steady-hands': {
+			name: m.grove_booster_steady_hands,
+			desc: m.grove_booster_steady_hands_desc,
+			icon: IconHand
+		},
+		'quick-grow': {
+			name: m.grove_booster_quick_grow,
+			desc: m.grove_booster_quick_grow_desc,
+			icon: IconTimer
+		}
+	};
+	const boosterSeconds = (id: BoosterId) => Math.ceil((save.boosters[id] ?? 0) / 1000);
+	/** One line of a recipe, with what the rack already has for it */
+	const recipeLine = (cost: { kind?: CardKind; rarity?: string; count: number }, have: number) => {
+		const what = cost.kind
+			? KIND_LABEL[cost.kind]()
+			: RARITY_LABEL[cost.rarity as keyof typeof RARITY_LABEL]();
+		return cost.kind
+			? m.grove_booster_need_kind({ count: cost.count, kind: what, have })
+			: m.grove_booster_need_rarity({ count: cost.count, rarity: what, have });
+	};
 
 	const UPGRADES: { kind: UpgradeKind; name: () => string; desc: () => string }[] = [
 		{ kind: 'lens', name: m.grove_upgrade_lens, desc: m.grove_upgrade_lens_desc },
@@ -372,6 +430,10 @@
 	const datacenterTakes = (record: { card: string }) =>
 		rarityIndex(cardById(record.card).rarity) >= 2;
 	const save = $derived(game.save);
+	const activeBoosters = $derived(
+		BOOSTERS.filter((booster) => (save.boosters[booster.id] ?? 0) > 0)
+	);
+	const power = $derived(homeServerPower(save));
 	/** The gear of the shop panel that is open, if it is a shop */
 	const shopGear = $derived(
 		panel &&
@@ -379,7 +441,8 @@
 			panel !== 'portal' &&
 			panel !== 'npc' &&
 			panel !== 'quests' &&
-			panel !== 'backpack'
+			panel !== 'backpack' &&
+			panel !== 'server'
 			? gearOf(panel)
 			: null
 	);
@@ -725,6 +788,20 @@
 		</button>
 		<button
 			type="button"
+			class="btn-chunky relative min-h-8 px-2 py-1 text-sm"
+			aria-label={m.grove_server_title()}
+			onclick={() => openPanel('server')}
+		>
+			<IconServer class="size-4" aria-hidden="true" />
+			{#if activeBoosters.length}
+				<span
+					class="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-flag-blue text-[10px] leading-none font-bold text-paper tabular-nums"
+					>{activeBoosters.length}</span
+				>
+			{/if}
+		</button>
+		<button
+			type="button"
 			class="btn-chunky min-h-8 px-2 py-1 text-sm"
 			aria-label={m.grove_friends()}
 			onclick={() => openPanel('friends')}
@@ -769,6 +846,16 @@
 						{m.grove_jacket_here()}
 					</span>
 				{/if}
+				{#each activeBoosters as booster (booster.id)}
+					{@const BoosterIcon = BOOSTER_TEXT[booster.id].icon}
+					<span
+						class="booster-chip inline-flex items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5 text-paper"
+						style:background={booster.color}
+					>
+						<BoosterIcon class="size-3.5" aria-hidden="true" />
+						{BOOSTER_TEXT[booster.id].name()} · {boosterSeconds(booster.id)}s
+					</span>
+				{/each}
 			</div>
 			<p class="truncate text-[0.7rem] leading-snug font-bold opacity-60">
 				{game.phase === 'night' ? m.grove_weather_night_effect() : weatherEffect(game.weather)}
@@ -836,7 +923,7 @@
 					aria-label={m.grove_backpack({ carried: save.carry.length, cap })}
 					onclick={() => openPanel('backpack')}
 				>
-					<IconServer class="size-7" aria-hidden="true" />
+					<IconPackage class="size-7" aria-hidden="true" />
 					<span
 						class="absolute -top-1.5 -right-1.5 rounded-full border-2 border-ink bg-khaki px-1 text-[10px] leading-4 font-bold tabular-nums"
 					>
@@ -890,7 +977,7 @@
 				class="sticker pop-in flex w-full max-w-sm flex-col items-center gap-3 p-5 text-center"
 				style:--tilt="-0.8deg"
 			>
-				<GpuCard card={harvestCard} mutation={harvest.mutation} size={150} />
+				<GroveHardwareCard card={harvestCard} mutation={harvest.mutation} size={150} />
 				<h3 class="font-display text-lg leading-tight font-bold">{harvestCard.name}</h3>
 				<div class="flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold">
 					<span
@@ -977,7 +1064,7 @@
 						{m.grove_new_card()}
 					</span>
 				{/if}
-				<GpuCard card={foundCard} mutation={game.found.mutation} size={150} />
+				<GroveHardwareCard card={foundCard} mutation={game.found.mutation} size={150} />
 				<h3 class="font-display text-lg leading-tight font-bold">{foundCard.name}</h3>
 				<p class="text-sm font-bold">
 					{m.grove_found_line({ grade: GRADE_LABEL[game.found.grade](), coins: game.found.coins })}
@@ -1064,7 +1151,7 @@
 								<div
 									class="flex items-center gap-2 rounded-lg border-2 border-ink/30 bg-paper/70 p-1.5"
 								>
-									<GpuCard {card} found={!!entry} size={56} />
+									<GroveHardwareCard {card} found={!!entry} size={56} />
 									<span class="min-w-0">
 										<span class="block truncate text-xs font-bold">{entry ? card.name : '???'}</span
 										>
@@ -1112,11 +1199,13 @@
 									? m.grove_quests()
 									: panel === 'backpack'
 										? m.grove_backpack_title()
-										: panel === 'npc'
-											? talkingTo
-												? npcName(talkingTo)
-												: ''
-											: siteLabel(panel)}
+										: panel === 'server'
+											? m.grove_server_title()
+											: panel === 'npc'
+												? talkingTo
+													? npcName(talkingTo)
+													: ''
+												: siteLabel(panel)}
 					</h2>
 					<button
 						type="button"
@@ -1429,7 +1518,7 @@
 						{#each save.carry as record, index (index)}
 							{@const type = cardById(record.card)}
 							<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
-								<GpuCard card={type} mutation={record.mutation} size={62} />
+								<GroveHardwareCard card={type} mutation={record.mutation} size={62} />
 								<div class="min-w-0 flex-1">
 									<p class="truncate text-sm font-bold">{type.name}</p>
 									<p class="text-xs opacity-70">
@@ -1438,6 +1527,141 @@
 										· {m.grove_card_worth({ coins: record.coins })}
 									</p>
 								</div>
+							</div>
+						{/each}
+					{/if}
+				{:else if panel === 'server'}
+					<!-- The server farm: boosters crafted from the rack, and the home server -->
+					<div class="flex items-center justify-between gap-2">
+						<p class="text-sm font-bold tabular-nums">
+							{m.grove_home_server_power({ power })}
+						</p>
+						<span
+							class="rounded-full border-2 border-ink bg-flag-blue px-2 py-0.5 text-xs font-bold text-paper tabular-nums"
+						>
+							{m.grove_home_server_slots({
+								used: save.homeServer.filter(Boolean).length,
+								total: save.homeServer.length
+							})}
+						</span>
+					</div>
+					<div class="grid grid-cols-4 gap-1.5">
+						{#each save.homeServer as record, slot (slot)}
+							<div
+								class="flex min-w-0 flex-col items-center gap-1 rounded-lg border-2 p-1.5 text-center {record
+									? 'border-ink bg-paper'
+									: 'border-dashed border-ink/40 bg-paper/50'}"
+							>
+								{#if record}
+									<GroveHardwareCard
+										card={cardById(record.card)}
+										mutation={record.mutation}
+										size={46}
+									/>
+									<p class="line-clamp-2 text-[0.6rem] leading-tight font-bold">
+										{cardById(record.card).name}
+									</p>
+									<button
+										type="button"
+										class="btn-chunky w-full px-1 py-0.5 text-[0.6rem]"
+										onclick={() => game.uninstall(slot)}
+									>
+										{m.grove_home_server_remove()}
+									</button>
+								{:else}
+									<span
+										class="grid size-12 place-items-center rounded border-2 border-dashed border-ink/30"
+										aria-hidden="true"
+									>
+										<IconServer class="size-5 opacity-40" />
+									</span>
+									<p class="text-[0.6rem] leading-tight font-bold opacity-60">
+										{m.grove_home_server_empty()}
+									</p>
+								{/if}
+								<p class="text-[0.55rem] leading-none opacity-50">
+									{m.grove_home_server_slot({ slot: slot + 1 })}
+								</p>
+							</div>
+						{/each}
+					</div>
+					<p class="-mt-1 text-xs leading-snug opacity-60">{m.grove_home_server_body()}</p>
+
+					<h3 class="font-display text-sm font-bold uppercase opacity-70">
+						{m.grove_booster_title()}
+					</h3>
+					{#each BOOSTER_RECIPES as recipe (recipe.id)}
+						{@const running = save.boosters[recipe.id] ?? 0}
+						{@const BoosterIcon = BOOSTER_TEXT[recipe.id].icon}
+						<article class="flex flex-col gap-1.5 rounded-lg border-2 border-ink bg-paper p-2.5">
+							<div class="flex items-center justify-between gap-2">
+								<p class="flex items-center gap-1.5 font-display text-sm font-bold">
+									<BoosterIcon class="size-4" aria-hidden="true" />
+									{BOOSTER_TEXT[recipe.id].name()}
+								</p>
+								{#if running > 0}
+									<span
+										class="rounded-full border-2 border-ink bg-khaki px-2 py-0.5 text-[0.65rem] font-bold tabular-nums"
+									>
+										{m.grove_booster_left({ seconds: boosterSeconds(recipe.id) })}
+									</span>
+								{/if}
+							</div>
+							<p class="text-xs leading-snug opacity-80">
+								{BOOSTER_TEXT[recipe.id].desc()}
+							</p>
+							<ul class="flex flex-wrap gap-1">
+								{#each recipeProgress(save, recipe) as line (`${line.cost.kind ?? ''}${line.cost.rarity ?? ''}${line.cost.count}`)}
+									{@const enough = line.have >= line.cost.count}
+									<li
+										class="rounded-full border-2 border-ink px-2 py-0.5 text-[0.65rem] font-bold tabular-nums"
+										class:bg-khaki={enough}
+										class:bg-sand={!enough}
+										class:opacity-70={!enough}
+									>
+										{recipeLine(line.cost, line.have)}
+									</li>
+								{/each}
+							</ul>
+							<button
+								type="button"
+								class="btn-chunky w-full bg-explosion-yellow px-2 py-1 text-xs"
+								disabled={!canCraft(save, recipe.id)}
+								onclick={() => game.craft(recipe.id)}
+							>
+								{m.grove_booster_craft()}
+							</button>
+						</article>
+					{/each}
+
+					<h3 class="font-display text-sm font-bold uppercase opacity-70">
+						{m.grove_server_rack_title()}
+					</h3>
+					{#if save.carry.length === 0}
+						<p
+							class="rounded-xl border-3 border-dashed border-ink/40 p-4 text-center text-sm opacity-70"
+						>
+							{m.grove_server_rack_empty()}
+						</p>
+					{:else}
+						{#each save.carry as record, index (index)}
+							{@const type = cardById(record.card)}
+							<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
+								<GroveHardwareCard card={type} mutation={record.mutation} size={52} />
+								<div class="min-w-0 flex-1">
+									<p class="truncate text-sm font-bold">{type.name}</p>
+									<p class="text-xs opacity-70">
+										{KIND_LABEL[type.kind]()} · {RARITY_LABEL[type.rarity]()}
+									</p>
+								</div>
+								<button
+									type="button"
+									class="btn-chunky shrink-0 bg-khaki px-2 py-1 text-xs"
+									disabled={freeSlot(save) < 0}
+									onclick={() => game.install(index)}
+								>
+									{m.grove_home_server_install()}
+								</button>
 							</div>
 						{/each}
 					{/if}
@@ -1466,7 +1690,7 @@
 							{@const rate = panel === 'datacenter' ? DATACENTER_RATE : SELL_RATE}
 							{@const takes = panel !== 'datacenter' || datacenterTakes(record)}
 							<div class="flex items-center gap-2 rounded-lg border-2 border-ink bg-paper p-2">
-								<GpuCard card={type} mutation={record.mutation} size={62} />
+								<GroveHardwareCard card={type} mutation={record.mutation} size={62} />
 								<div class="min-w-0 flex-1">
 									<p class="truncate text-sm font-bold">{type.name}</p>
 									<p class="text-xs opacity-70">
@@ -1555,6 +1779,17 @@
 			background: #bae6fd;
 		}
 	}
+	.booster-chip {
+		animation: booster-glow 1.2s ease-in-out infinite alternate;
+	}
+	@keyframes booster-glow {
+		from {
+			filter: brightness(1);
+		}
+		to {
+			filter: brightness(1.18);
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.harvest-pulse,
 		.region-banner {
@@ -1574,7 +1809,8 @@
 				opacity: 0;
 			}
 		}
-		.jacket-chip {
+		.jacket-chip,
+		.booster-chip {
 			animation: none;
 		}
 	}

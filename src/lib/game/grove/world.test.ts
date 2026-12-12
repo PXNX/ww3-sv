@@ -157,6 +157,8 @@ describe('growing cards', () => {
 		expect(spawnInterval({ ...ZERO_UPGRADES, scanner: 2 })).toBeLessThan(
 			spawnInterval(ZERO_UPGRADES)
 		);
+		// The quick-grow booster shortens the wait further
+		expect(spawnInterval(ZERO_UPGRADES, 0.6)).toBeLessThan(spawnInterval(ZERO_UPGRADES));
 	});
 
 	it('takes a harvested card off the field', () => {
