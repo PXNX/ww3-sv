@@ -213,7 +213,7 @@
 		}
 	}
 
-	.reduced .ship,
+	.ship.reduced,
 	.reduced .smoke,
 	.reduced .beacon {
 		animation: none;
