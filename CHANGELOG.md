@@ -19,9 +19,66 @@ section. The in-app version history and public `/changelog` page read this file.
 #### gpugrid
 - A data-centre hall with live racks and coolant
 
+#### petrobras
+- An offshore platform over the Atlantic with a boardroom briefing
+
+#### tug
+- A muddy frontline with trench edge, duckboards and knots
+
+#### dragonstack
+- The Shanghai basin with ship, quay and gantry crane
+
+#### venezuela
+- A Lake Maracaibo coast with plaza, parrot and capybara
+
+#### raid
+- A staging bunker with war table, weapon rack and radio
+
+#### droneworks
+- A hangar cross-section with assembly line and strike siren
+
+#### sabotage
+- A plant yard and workshop wall around the job
+
+#### veto
+- The Security Council chamber with mural, booths and press row
+
+#### fury
+- A seaside bird HQ with pier, lighthouse and boardwalk
+
+#### gpsliar
+- A spoofing van on the harbor quay under satellite orbits
+
+#### grove
+- Silicon pines, capacitor mushrooms and a soldering cabin
+
+#### dronewall
+- A fortified outpost with swarm, turret and debrief strip
+
+#### warroom
+- A bunker panorama with map table, situation board and clocks
+
+#### beachhead
+- A chart sea, island trim and landing scenes
+
+#### minefield
+- A stormy mined strait with periscope, sweeper and lighthouse
+
+#### maple
+- A sugar-shack diner with moose host, stove and snow window
+
 ### Fixed
 #### blend
 - Keep the gauge band gradient parseable
+
+#### petrobras
+- Keep the hatch gradient parseable
+
+#### minefield
+- Derive the depth ticks and chain links
+
+#### dragonstack
+- Stop the ship animation when motion is reduced
 
 ## 2026-12-11
 
