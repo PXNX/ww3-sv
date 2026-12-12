@@ -18,8 +18,9 @@
 >
 	<span
 		dir="auto"
-		class="shrink-0 bg-tie-red px-2 py-1 font-display text-[0.65rem] font-bold tracking-wide uppercase"
+		class="inline-flex shrink-0 items-center gap-1 bg-tie-red px-2 py-1 font-display text-[0.65rem] font-bold tracking-wide uppercase"
 	>
+		<span class="live-dot" aria-hidden="true"></span>
 		{m.warroom_ticker_label()}
 	</span>
 	<div class="ticker-window relative min-w-0 flex-1 overflow-hidden py-1">
@@ -55,6 +56,19 @@
 </div>
 
 <style>
+	.live-dot {
+		width: 0.45rem;
+		height: 0.45rem;
+		border: 1px solid var(--color-ink);
+		border-radius: 999px;
+		background: var(--color-explosion-yellow);
+		animation: live-blink 1.2s steps(1) infinite;
+	}
+	@keyframes live-blink {
+		50% {
+			opacity: 0.25;
+		}
+	}
 	.ticker-static {
 		display: none;
 	}
@@ -75,6 +89,9 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.live-dot {
+			animation: none;
+		}
 		.ticker-track {
 			display: none;
 		}

@@ -12,6 +12,7 @@
 	import WarRoomCouncil from '#lib/components/WarRoomCouncil.svelte';
 	import WarRoomCrisis from '#lib/components/WarRoomCrisis.svelte';
 	import WarRoomCurve from '#lib/components/WarRoomCurve.svelte';
+	import WarRoomDesk from '#lib/components/WarRoomDesk.svelte';
 	import WarRoomTicker from '#lib/components/WarRoomTicker.svelte';
 	import { rankName, rankOf } from '#lib/components/warroomText.js';
 	import WarRoomArmy from '#lib/components/WarRoomArmy.svelte';
@@ -20,6 +21,7 @@
 	import WarRoomInspector from '#lib/components/WarRoomInspector.svelte';
 	import WarRoomMap from '#lib/components/WarRoomMap.svelte';
 	import WarRoomRecruit from '#lib/components/WarRoomRecruit.svelte';
+	import WarRoomScene from '#lib/components/WarRoomScene.svelte';
 	import { MAX_DAYS } from '#lib/game/warroom/config.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
@@ -113,6 +115,22 @@
 			<WarRoomHud {game} />
 		</div>
 
+		<div class="relative mx-auto w-full max-w-3xl">
+			<div class="sticker overflow-hidden p-1">
+				<WarRoomScene
+					class="block w-full scale-[1.01] rotate-[-0.4deg] rounded-[4px_2px_5px_3px] sm:h-32 lg:h-40"
+				/>
+			</div>
+			<span
+				class="absolute start-6 -top-1 h-3 w-12 -rotate-6 border border-ink/60 bg-explosion-yellow/80"
+				aria-hidden="true"
+			></span>
+			<span
+				class="absolute end-8 -bottom-1 h-3 w-10 rotate-3 border border-ink/60 bg-explosion-yellow/80"
+				aria-hidden="true"
+			></span>
+		</div>
+
 		<div class="grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_21rem]">
 			<div class="flex min-w-0 flex-col gap-2">
 				<div data-tutorial="map" class="contents">
@@ -123,13 +141,29 @@
 
 				<WarRoomCrisis {game} />
 
-				<p
-					dir="auto"
-					class="min-h-9 rounded-xl border-2 border-ink bg-paper px-2 py-1 text-xs leading-snug font-semibold sm:text-sm"
-					aria-live="polite"
-				>
-					{game.note?.text ?? m.warroom_note_idle()}
-				</p>
+				<div class="relative -rotate-[0.3deg]">
+					<p
+						dir="auto"
+						class="min-h-9 rounded-xl border-2 border-ink bg-paper px-2 py-1 text-xs leading-snug font-semibold shadow-[2px_2px_0_var(--color-ink)] sm:text-sm"
+						aria-live="polite"
+					>
+						{game.note?.text ?? m.warroom_note_idle()}
+					</p>
+					<svg
+						class="pointer-events-none absolute end-4 -top-2.5 h-5 w-3 -rotate-12"
+						viewBox="0 0 12 20"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<path
+							d="M4 1 Q1 1 1 4 V15 Q1 19 6 19 Q11 19 11 15 V6 Q11 3 8 3 Q5 3 5 6 V14"
+							fill="none"
+							stroke="var(--color-ink)"
+							stroke-width="2"
+							stroke-linecap="round"
+						/>
+					</svg>
+				</div>
 
 				<div
 					role="tablist"
@@ -144,12 +178,13 @@
 							id="warroom-tab-{entry.id}"
 							aria-selected={tab === entry.id}
 							aria-controls="warroom-panel-{entry.id}"
-							class="btn-chunky justify-center px-1 py-1.5 text-center text-xs leading-tight sm:text-sm {tab ===
+							class="tab-card btn-chunky relative justify-center px-1 py-1.5 text-center text-xs leading-tight sm:text-sm {tab ===
 							entry.id
-								? 'bg-explosion-yellow'
+								? 'tab-active bg-explosion-yellow'
 								: 'bg-paper'}"
 							onclick={() => (tab = entry.id)}
 						>
+							<span class="tab-pin" aria-hidden="true"></span>
 							<span dir="auto">{entry.label()}</span>
 						</button>
 					{/each}
@@ -175,6 +210,9 @@
 
 			<div class="flex min-w-0 flex-col gap-2 lg:sticky lg:top-1">
 				<WarRoomInspector {game} />
+				<div class="sticker overflow-hidden p-1" style:--tilt="0.5deg">
+					<WarRoomDesk class="block w-full" />
+				</div>
 			</div>
 		</div>
 	</section>
@@ -239,6 +277,27 @@
 </GameShell>
 
 <style>
+	.tab-card {
+		transition: rotate 200ms var(--ease-spring);
+	}
+	.tab-active {
+		rotate: -1.2deg;
+	}
+	.tab-pin {
+		position: absolute;
+		top: -5px;
+		inset-inline-start: 7px;
+		width: 8px;
+		height: 8px;
+		border: 2px solid var(--color-ink);
+		border-radius: 999px;
+		background: var(--color-tie-red);
+		opacity: 0;
+		transition: opacity 150ms ease-out;
+	}
+	.tab-active .tab-pin {
+		opacity: 1;
+	}
 	:global(.rank-stamp) {
 		animation: rank-stamp 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.4s both;
 	}
