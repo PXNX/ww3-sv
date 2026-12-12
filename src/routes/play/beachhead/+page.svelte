@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BeachheadCanvas from '#lib/components/BeachheadCanvas.svelte';
+	import BeachheadBattleTrim from '#lib/components/BeachheadBattleTrim.svelte';
 	import BeachheadIsland from '#lib/components/BeachheadIsland.svelte';
 	import BeachheadMap from '#lib/components/BeachheadMap.svelte';
 	import BeachheadWinPanel from '#lib/components/BeachheadWinPanel.svelte';
@@ -186,6 +187,8 @@
 		<!-- Played sideways: the island fills the screen and the HUD floats over it -->
 		<div data-tutorial="playfield" class="relative flex min-h-0 flex-1 flex-col">
 			<BeachheadCanvas {game} />
+			<!-- Bunting in the top corners, beach wire under the HUD -->
+			<BeachheadBattleTrim />
 
 			<div
 				class="pointer-events-none absolute inset-x-0 top-[calc(var(--hud-top)+0.15rem)] z-30 flex flex-wrap items-start justify-center gap-1.5 px-2 font-display text-sm font-bold"

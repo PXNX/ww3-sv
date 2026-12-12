@@ -14,6 +14,7 @@
 	import CrystalIcon from '#lib/components/CrystalIcon.svelte';
 	import { crystalName } from '#lib/components/beachheadText.js';
 	import Confetti from './Confetti.svelte';
+	import BeachheadWinScene from './BeachheadWinScene.svelte';
 	import IconTimer from '~icons/lucide/timer';
 	import IconGem from '~icons/lucide/gem';
 	import IconMap from '~icons/lucide/map';
@@ -91,6 +92,8 @@
 				{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
 			</p>
 		</div>
+
+		<BeachheadWinScene class="h-20 w-full" />
 
 		<ul class="flex flex-wrap justify-center gap-2" aria-label={m.beachhead_loot_title()}>
 			{#each RESOURCE_KINDS as resource (resource)}
