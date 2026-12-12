@@ -77,6 +77,7 @@ import {
 	type GroveLook
 } from '#lib/services/groveWorld.js';
 import type { GroveFriendMarker } from '#lib/game/grove/render.js';
+import { clampPlayerLevel, isRegionOpen } from '#lib/game/grove/worlds.js';
 import { localStore, type Store } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import { haptic } from '#lib/haptic/haptic.svelte.js';
@@ -93,6 +94,8 @@ const SNAP_DISTANCE = 480;
 export interface GroveOptions {
 	storage?: Store;
 	seed?: () => number;
+	/** The career level at the start, so the first world already has its gates right */
+	playerLevel?: number;
 }
 
 export class GroveGame {
@@ -122,6 +125,10 @@ export class GroveGame {
 	hidden = $state.raw<HiddenThing | null>(null);
 	/** The town last walked into, and whether that opened its portal; null between towns */
 	entered = $state.raw<{ region: RegionId; opened: boolean } | null>(null);
+	/** The career player level, which opens the grove's worlds; nothing extra is stored for it */
+	playerLevel = $state(1);
+	/** The locked world the player just walked into, for the gate hint; null while walking free */
+	blocked = $state.raw<RegionId | null>(null);
 	/** The shared world joined, if any, and who else is in it */
 	room = $state<string | null>(null);
 	friends = $state.raw<GroveFriend[]>([]);
@@ -148,12 +155,19 @@ export class GroveGame {
 	/** The position last published, so standing still only sends a heartbeat */
 	#sent = { x: -1, y: -1 };
 
-	constructor({ storage = localStore(), seed = randomSeed }: GroveOptions = {}) {
+	constructor({ storage = localStore(), seed = randomSeed, playerLevel = 1 }: GroveOptions = {}) {
 		this.#storage = storage;
 		this.#random = createRandom(seed());
+		this.playerLevel = clampPlayerLevel(playerLevel);
 		this.load();
-		this.world = createWorld(this.#random);
+		this.world = createWorld(this.#random, this.playerLevel);
 		this.#sync();
+	}
+
+	/** Follows the career level from the page: newly reached worlds open, nothing is saved */
+	setPlayerLevel(level: unknown) {
+		const next = clampPlayerLevel(level);
+		if (next !== this.playerLevel) this.playerLevel = next;
 	}
 
 	load() {
@@ -181,7 +195,8 @@ export class GroveGame {
 			return;
 		}
 		if (this.found) return;
-		movePlayer(this.world, this.#move.x, this.#move.y, dtMs);
+		const blocked = movePlayer(this.world, this.#move.x, this.#move.y, dtMs, this.playerLevel);
+		if (blocked !== this.blocked) this.blocked = blocked;
 		const sky = this.room ? { room: this.room, nowMs: Date.now() } : null;
 		for (const event of stepWorld(
 			this.world,
@@ -189,7 +204,8 @@ export class GroveGame {
 			this.#random,
 			this.save.upgrades,
 			sky,
-			this.save.boosters
+			this.save.boosters,
+			this.playerLevel
 		)) {
 			this.#react(event);
 		}
@@ -228,6 +244,7 @@ export class GroveGame {
 		this.#spawnId = spawn.id;
 		this.#harvestWhere = { region: spawn.region, night: this.phase === 'night' };
 		this.#move = { x: 0, y: 0 };
+		this.blocked = null;
 		const grown = vramAt(spawn.card, this.world.elapsedMs - spawn.bornMs);
 		this.harvest = beginHarvest(
 			{ ...spawn, vramGb: grown },
@@ -416,6 +433,7 @@ export class GroveGame {
 	/** Travels through the portal in reach to an opened town's portal */
 	travel(region: RegionId): boolean {
 		if (!this.portal || !this.save.visited.includes(region)) return false;
+		if (!isRegionOpen(region, this.playerLevel)) return false;
 		if (region === this.portal.region) return false;
 		teleport(this.world, region);
 		// Friends see the jump on their next poll instead of a slow walk across the map
@@ -520,7 +538,7 @@ export class GroveGame {
 		if (region !== this.#regionHere) {
 			this.#regionHere = region;
 			if (region) {
-				const opened = visitTown(this.save, region);
+				const opened = isRegionOpen(region, this.playerLevel) && visitTown(this.save, region);
 				if (opened) this.persist();
 				this.entered = { region, opened };
 			} else this.entered = null;
