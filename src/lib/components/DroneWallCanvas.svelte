@@ -22,7 +22,9 @@
 	import PauseOverlay from './PauseOverlay.svelte';
 	import DroneWallDefense from './DroneWallDefense.svelte';
 	import DroneWallMapPicker from './DroneWallMapPicker.svelte';
+	import DroneWallOutpost from './DroneWallOutpost.svelte';
 	import DroneWallPanel from './DroneWallPanel.svelte';
+	import DroneWallWire from './DroneWallWire.svelte';
 	import { DEFENSE_NAMES, POWER_NAMES, WEATHER_EFFECTS, WEATHER_NAMES } from './droneWallText.js';
 	import IconLocate from '~icons/lucide/locate-fixed';
 	import IconPlay from '~icons/lucide/play';
@@ -483,25 +485,38 @@
 
 		{#if game.status === 'ready'}
 			<div
-				class="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto rounded-[14px_8px_16px_10px] bg-ink/35 p-3"
+				class="absolute inset-0 flex flex-col items-center overflow-y-auto rounded-[14px_8px_16px_10px] bg-ink/35 p-3"
 			>
 				<div
-					class="sticker pop-in flex max-w-xs min-w-0 flex-col items-center gap-3 p-4 text-center"
+					class="sticker pop-in relative my-auto flex w-full max-w-sm min-w-0 shrink-0 flex-col items-center overflow-hidden p-0 text-center"
 					style:--tilt="-1.5deg"
 				>
-					<p dir="auto" class="text-sm leading-snug font-semibold">{m.dronewall_ready_hint()}</p>
-					<DroneWallMapPicker {game} />
-					{#if bigMap}
-						<p dir="auto" class="text-xs leading-snug">{m.dronewall_map_tall_hint()}</p>
-					{/if}
-					<button type="button" class="btn-chunky bg-tie-red text-xl" onclick={() => game.start()}>
-						<IconPlay class="size-5" aria-hidden="true" />
-						{m.dronewall_start()}
-					</button>
+					<span
+						class="absolute inset-x-0 top-1.5 z-10 mx-auto h-4 w-24 -rotate-2 border-2 border-ink bg-explosion-yellow/85"
+						aria-hidden="true"
+					></span>
+					<DroneWallOutpost class="block w-full shrink-0" />
+					<div class="flex w-full flex-col items-center gap-2.5 px-4 pt-2.5 pb-4">
+						<p dir="auto" class="text-sm leading-snug font-semibold">{m.dronewall_ready_hint()}</p>
+						<button
+							type="button"
+							class="btn-chunky bg-tie-red text-xl"
+							onclick={() => game.start()}
+						>
+							<IconPlay class="size-5" aria-hidden="true" />
+							{m.dronewall_start()}
+						</button>
+						<DroneWallMapPicker {game} />
+						{#if bigMap}
+							<p dir="auto" class="text-xs leading-snug">{m.dronewall_map_tall_hint()}</p>
+						{/if}
+					</div>
 				</div>
 			</div>
 		{:else if game.status === 'paused'}
-			<PauseOverlay onResume={() => game.resume()} />
+			<PauseOverlay onResume={() => game.resume()}>
+				<DroneWallWire class="h-5 w-48 opacity-70" />
+			</PauseOverlay>
 		{/if}
 	</div>
 </div>
