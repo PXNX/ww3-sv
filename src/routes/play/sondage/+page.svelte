@@ -257,13 +257,15 @@
 			{#if game.status === 'ready'}
 				<div
 					class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 rounded-[inherit] bg-stage/70 p-4"
+					role="dialog"
+					aria-labelledby="sondage-ready-hint"
 				>
 					<div
 						class="poster pop-in relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-[10px_6px_12px_7px] border-3 border-ink bg-paper p-4 pt-5 text-center shadow-[4px_4px_0_var(--color-ink)]"
 					>
 						<span class="poster-strip absolute inset-x-0 top-0 h-2" aria-hidden="true"></span>
 						<span class="poster-star" aria-hidden="true"></span>
-						<p dir="auto" class="text-sm leading-snug font-semibold">
+						<p id="sondage-ready-hint" dir="auto" class="text-sm leading-snug font-semibold">
 							{m.sondage_ready_hint()}
 						</p>
 						{#if game.best !== null}

@@ -112,6 +112,38 @@
 		{ id: 'prestige', label: () => m.tycoon_tab_prestige() }
 	];
 
+	// The tabs follow the ARIA tabs pattern: one tab stop, arrows move between tabs
+	function onTabKey(event: KeyboardEvent) {
+		const index = tabs.findIndex((entry) => entry.id === tab);
+		let next = index;
+		if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+		else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+		else if (event.key === 'Home') next = 0;
+		else if (event.key === 'End') next = tabs.length - 1;
+		else return;
+		event.preventDefault();
+		tab = tabs[next].id;
+		document.getElementById(`tycoon-tab-${tab}`)?.focus();
+	}
+
+	// The welcome-back overview is the only thing on screen when it opens: focus its button,
+	// keep Tab there (it is the only focusable) and let Escape dismiss it
+	let welcomeButton: HTMLButtonElement | undefined = $state();
+	$effect(() => {
+		// The tutorial, when it opens too, owns the focus until it is closed
+		if (game.welcome && !showTutorial) welcomeButton?.focus();
+	});
+
+	function onWelcomeKey(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			game.dismissWelcome();
+		} else if (event.key === 'Tab') {
+			event.preventDefault();
+			welcomeButton?.focus();
+		}
+	}
+
 	const availableUpgrades = $derived(
 		game.availableIds.flatMap((id) => {
 			const def = upgradeDef(id);
@@ -154,7 +186,8 @@
 				class="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 backdrop-blur-md"
 				role="dialog"
 				aria-modal="true"
-				aria-label="Welcome back overview"
+				aria-label={m.tycoon_welcome_title()}
+				onkeydown={onWelcomeKey}
 			>
 				<div
 					class="relative mx-4 w-full max-w-xl animate-[popIn_0.7s_ease-out] rounded-3xl border-3 border-ink bg-paper p-6 shadow-[8px_8px_0_var(--color-ink)]"
@@ -207,6 +240,7 @@
 						</p>
 					{/if}
 					<button
+						bind:this={welcomeButton}
 						type="button"
 						class="btn-chunky w-full bg-ink px-4 py-3 text-base text-paper shadow-[4px_4px_0_var(--color-chartreuse)] transition hover:scale-[1.02] active:scale-[0.98]"
 						onclick={() => game.dismissWelcome()}>{m.tycoon_welcome_close()}</button
@@ -403,12 +437,18 @@
 				<IconCrown class="size-4" aria-hidden="true" />
 			{/if}
 		{/snippet}
-		<div role="tablist" aria-label={m.tycoon_tabs_label()} class="grid grid-cols-4 gap-1.5">
+		<div
+			role="tablist"
+			aria-label={m.tycoon_tabs_label()}
+			class="grid grid-cols-4 gap-1.5"
+			onkeydown={onTabKey}
+		>
 			{#each tabs as entry (entry.id)}
 				<button
 					type="button"
 					role="tab"
 					id="tycoon-tab-{entry.id}"
+					tabindex={tab === entry.id ? 0 : -1}
 					data-tutorial="tab-{entry.id}"
 					aria-selected={tab === entry.id}
 					aria-controls="tycoon-panel-{entry.id}"
