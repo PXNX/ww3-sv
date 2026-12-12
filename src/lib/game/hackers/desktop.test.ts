@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
-	DESKTOP_MAX_MS,
 	createDesktop,
+	desktopMaxMs,
 	openFolder,
 	readMail,
 	runProgram,
@@ -103,7 +103,7 @@ describe('the owner, the programs and the mail', () => {
 	it('lets coffee stretch the clock only so far', () => {
 		const desktop = createDesktop(createRandom(5), 2);
 		shiftClock(desktop, 1_000_000);
-		expect(desktop.timeLeftMs).toBe(DESKTOP_MAX_MS);
+		expect(desktop.timeLeftMs).toBe(desktopMaxMs());
 		shiftClock(desktop, -1_000_000);
 		expect(desktop.timeLeftMs).toBe(0);
 	});
