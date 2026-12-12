@@ -1,6 +1,7 @@
 <!-- The defeat panel: the troops that fell and two round buttons, nothing to share and no score -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import BeachheadLostScene from './BeachheadLostScene.svelte';
 	import { TROOP_ICONS } from '#lib/components/beachheadIcons.js';
 	import { troopName } from '#lib/components/beachheadText.js';
 	import type { TroopKind } from '#lib/game/beachhead/config.js';
@@ -52,6 +53,7 @@
 		>
 			{m.beachhead_lost_title()}
 		</h2>
+		<BeachheadLostScene class="h-20 w-full" />
 		<p
 			class="flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 py-0.5 font-display text-lg font-bold tabular-nums"
 			title={m.beachhead_win_time()}

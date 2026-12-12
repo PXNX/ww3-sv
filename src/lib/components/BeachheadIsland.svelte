@@ -57,6 +57,7 @@
 	import BeachheadUpgradeWindow from '#lib/components/BeachheadUpgradeWindow.svelte';
 	import BeachheadUpgradeButton from '#lib/components/BeachheadUpgradeButton.svelte';
 	import BeachheadHero from '#lib/components/BeachheadHero.svelte';
+	import BeachheadIslandTrim from '#lib/components/BeachheadIslandTrim.svelte';
 	import BeachheadResources from '#lib/components/BeachheadResources.svelte';
 	import BeachheadSheet from '#lib/components/BeachheadSheet.svelte';
 	import BeachheadTraining from '#lib/components/BeachheadTraining.svelte';
@@ -687,7 +688,7 @@
 {/snippet}
 
 <div
-	class="relative h-full w-full overflow-hidden bg-[#4fa8d8]"
+	class="beach-sea relative h-full w-full overflow-hidden"
 	use:zoomPan={{ max: 3.5, singlePan: () => !dragging }}
 >
 	<div bind:this={stage} data-zoom class="absolute inset-0 flex items-center justify-center">
@@ -938,6 +939,9 @@
 			<IconCrosshair class="size-9 sm:size-11" aria-hidden="true" />
 		</button>
 	</div>
+
+	<!-- The headquarters tent, palm and beach wire along the bottom edge -->
+	<BeachheadIslandTrim />
 </div>
 
 <RewardedAdModal
@@ -1194,6 +1198,21 @@
 </BeachheadSheet>
 
 <style>
+	/* The sea around the island: a deep blue with faint swell lines, so the letterbox reads as water */
+	.beach-sea {
+		background: linear-gradient(160deg, #4fa8d8 0%, #3f93c2 55%, #2f7ba6 100%);
+	}
+
+	.beach-sea::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background-image:
+			repeating-linear-gradient(115deg, #ffffff12 0 2px, transparent 2px 24px),
+			repeating-linear-gradient(25deg, #00000010 0 1px, transparent 1px 18px);
+	}
+
 	.attack-button {
 		animation: attack-pulse 2s ease-in-out infinite;
 	}

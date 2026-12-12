@@ -27,6 +27,7 @@
 	import type { BeachheadGame } from '#lib/stores/beachheadGame.svelte.js';
 	import { islandName } from './beachheadText';
 	import { zoomPan } from './zoomPan';
+	import BeachheadChartScene from './BeachheadChartScene.svelte';
 	import BeachheadExpedition from './BeachheadExpedition.svelte';
 	import BeachheadRivals from './BeachheadRivals.svelte';
 	import BeachheadSeaLog from './BeachheadSeaLog.svelte';
@@ -207,6 +208,9 @@
 >
 	<div data-zoom class="absolute inset-0">
 		<div class="sea-depth absolute inset-0" aria-hidden="true"></div>
+
+		<!-- Compass, waves, a galleon and a sea serpent under the islands -->
+		<BeachheadChartScene class="pointer-events-none absolute inset-0" />
 
 		<!-- The orc lands: a broad, jagged landmass along the north edge -->
 		<svg
