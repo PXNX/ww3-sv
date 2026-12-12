@@ -20,6 +20,7 @@
 	import VetoEmblem from './VetoEmblem.svelte';
 	import VetoGavel from './VetoGavel.svelte';
 	import VetoPodium from './VetoPodium.svelte';
+	import VetoRaisedHand from './VetoRaisedHand.svelte';
 	import { actionName, resolutionText } from './vetoText.js';
 	import IconAbstain from '~icons/lucide/hand';
 	import IconYes from '~icons/lucide/thumbs-up';
@@ -276,6 +277,16 @@
 			hit={knock}
 			class="pointer-events-none absolute bottom-0 left-0.5 z-20 h-6 w-8 sm:h-8 sm:w-10"
 		/>
+
+		<!-- A delegate's card raised at the other end of the rim -->
+		<svg
+			viewBox="-16 -62 36 62"
+			class="pointer-events-none absolute right-0.5 bottom-0 z-20 h-7 w-4 overflow-visible sm:h-9 sm:w-5"
+			aria-hidden="true"
+			focusable="false"
+		>
+			<VetoRaisedHand />
+		</svg>
 	</div>
 
 	<!-- Your vote -->
@@ -380,6 +391,7 @@
 				rgb(0 0 0 / 0.24) calc(100% - 0.4rem)
 			),
 			repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 2.6rem);
+		box-shadow: inset 0 0 3rem rgb(0 0 0 / 0.3);
 	}
 
 	/* Brass cornice under the top edge */
@@ -391,6 +403,20 @@
 		border-radius: 999px;
 		background: linear-gradient(180deg, #e0c07a, #8a5a2b);
 		opacity: 0.5;
+	}
+
+	/* The wood wainscot behind the vote buttons, with its own brass inlay */
+	.wall::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: 3.4rem;
+		border-top: 2px solid rgb(17 17 17 / 0.5);
+		background:
+			linear-gradient(180deg, rgb(217 180 90 / 0.4) 0 0.16rem, transparent 0.16rem),
+			repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 3px, transparent 3px 3.4rem),
+			linear-gradient(180deg, #8a5a2b, #543414);
+		opacity: 0.42;
 	}
 
 	.ticks {
