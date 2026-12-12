@@ -32,6 +32,12 @@
 	let game = $state(createHearing(createRandom(randomSeed())));
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
+	let restartButton = $state<HTMLButtonElement>();
+
+	// The actions vanish with the verdict card, so the keyboard lands on its way out
+	$effect(() => {
+		if (game.status !== 'playing') restartButton?.focus();
+	});
 
 	onMount(() => {
 		best = highscores().get(KEY);
@@ -197,7 +203,7 @@
 				<div
 					class="relative flex-1 rounded-[14px_10px_14px_4px] border-3 border-ink bg-paper px-4 py-3 shadow-[3px_3px_0_var(--color-ink)]"
 				>
-					<p class="text-lg leading-snug font-bold" dir="auto">
+					<p class="text-lg leading-snug font-bold" dir="auto" aria-live="polite">
 						{witnessText[game.event.line as keyof typeof witnessText]?.() ?? game.event.line}
 					</p>
 				</div>
@@ -237,7 +243,7 @@
 				{/if}
 				<button
 					type="button"
-					class="btn-chunky flex items-center gap-1 bg-khaki px-2 py-1 text-xs"
+					class="btn-chunky flex min-h-8 items-center gap-1 bg-khaki px-2 py-1 text-xs"
 					disabled={game.filibusters <= 0}
 					onclick={() => (game = filibuster(game, createRandom(randomSeed())))}
 				>
@@ -272,7 +278,12 @@
 				{#if isNewBest}
 					<p class="text-sm font-bold text-khaki" dir="auto">{m.game_best()}: {best}</p>
 				{/if}
-				<button type="button" class="btn-chunky bg-explosion-yellow px-4 py-2" onclick={restart}>
+				<button
+					bind:this={restartButton}
+					type="button"
+					class="btn-chunky bg-explosion-yellow px-4 py-2"
+					onclick={restart}
+				>
 					{m.alignment_restart()}
 				</button>
 			</div>
