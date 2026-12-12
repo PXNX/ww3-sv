@@ -50,10 +50,29 @@
 			#boot-splash.show {
 				opacity: 1;
 			}
-			#boot-splash img {
+			#boot-splash .boot-bomb {
 				width: 4rem;
 				height: 4rem;
+				overflow: visible;
 				animation: boot-bob 1.2s ease-in-out infinite;
+			}
+			/* the spark at the end of the fuse crackles, and embers fly off it */
+			#boot-splash .boot-spark {
+				transform-box: fill-box;
+				transform-origin: center;
+				animation: boot-spark 260ms steps(2, end) infinite;
+			}
+			#boot-splash .boot-ember {
+				animation: boot-ember 260ms ease-in-out infinite alternate;
+			}
+			#boot-splash .boot-embers circle {
+				animation: boot-ember-fly 900ms ease-out infinite;
+			}
+			#boot-splash .boot-embers circle:nth-child(2) {
+				animation-delay: 300ms;
+			}
+			#boot-splash .boot-embers circle:nth-child(3) {
+				animation-delay: 600ms;
 			}
 			#boot-splash .boot-bar {
 				width: 8rem;
@@ -82,6 +101,26 @@
 					transform: translateY(-6px) rotate(3deg);
 				}
 			}
+			@keyframes boot-spark {
+				50% {
+					transform: scale(1.18) rotate(10deg);
+				}
+			}
+			@keyframes boot-ember {
+				to {
+					opacity: 0.35;
+				}
+			}
+			@keyframes boot-ember-fly {
+				0% {
+					transform: translate(0, 0) scale(1);
+					opacity: 1;
+				}
+				100% {
+					transform: translate(5px, -7px) scale(0.4);
+					opacity: 0;
+				}
+			}
 			@keyframes boot-slide {
 				from {
 					transform: translateX(-110%);
@@ -91,7 +130,10 @@
 				}
 			}
 			@media (prefers-reduced-motion: reduce) {
-				#boot-splash img,
+				#boot-splash .boot-bomb,
+				#boot-splash .boot-spark,
+				#boot-splash .boot-ember,
+				#boot-splash .boot-embers circle,
 				#boot-splash .boot-bar span {
 					animation: none;
 				}
@@ -102,7 +144,37 @@
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">%sveltekit.body%</div>
 		<div id="boot-splash" aria-hidden="true">
-			<img src="%sveltekit.assets%/favicon.svg?v=app-icon" alt="" />
+			<!-- The app icon's globe bomb, with a live fuse: the spark crackles and embers fly off -->
+			<svg class="boot-bomb" viewBox="0 0 64 64" focusable="false">
+				<defs>
+					<clipPath id="boot-globe"><circle cx="29" cy="38" r="21" /></clipPath>
+				</defs>
+				<g stroke="#111111" stroke-linejoin="round" stroke-linecap="round">
+					<path d="M32 17 C34 8 43 7 46 12" fill="none" stroke-width="5" />
+					<path d="M32 17 C34 8 43 7 46 12" fill="none" stroke="#c9a46a" stroke-width="2" />
+					<g class="boot-spark">
+						<path
+							d="M50 2 L52 8 L58 6 L54 11 L59 15 L53 14 L51 20 L49 14 L43 16 L46 11 L42 6 L48 8 Z"
+							fill="#E5484D"
+							stroke-width="2"
+						/>
+						<circle class="boot-ember" cx="50" cy="11" r="2.4" fill="#ffd23f" stroke="none" />
+					</g>
+					<g class="boot-embers" fill="#ffd23f" stroke="none">
+						<circle cx="56" cy="4" r="1.3" />
+						<circle cx="45" cy="3" r="1.1" />
+						<circle cx="58" cy="12" r="1" />
+					</g>
+					<rect x="23" y="13" width="13" height="6" rx="2" fill="#3a3a3a" stroke-width="2.5" />
+					<circle cx="29" cy="38" r="21" fill="#4fa8d8" stroke="none" />
+					<g clip-path="url(#boot-globe)" fill="#7cc576" stroke-width="2.5">
+						<path d="M20 22 C26 19 33 21 37 25 C34 29 28 29 24 31 C19 30 16 26 20 22 Z" />
+						<path d="M22 34 C28 32 35 33 39 36 C40 42 35 46 33 52 C30 56 27 54 26 49 C23 45 19 42 22 34 Z" />
+					</g>
+					<circle cx="29" cy="38" r="21" fill="none" stroke-width="4" />
+					<path d="M14 34 C15 27 19 22 24 20" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.9" />
+				</g>
+			</svg>
 			<span class="boot-bar"><span></span></span>
 		</div>
 		<script>
