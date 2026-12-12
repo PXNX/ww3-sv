@@ -19,6 +19,7 @@ screen should reuse them instead of inventing its own style.
 
 ## Writing a component
 
+- Prefer Tailwind utilities and daisyUI components over new custom CSS. Keep a `<style>` block for what utilities cannot express (hand-drawn SVG art, keyframes, complex pseudo-elements), and put a keyframe shared by several components in `playful.css` once instead of copying it.
 - Svelte 5 runes: `$props()`, `$state`, `$derived`, `$effect`. Prefer derived values over effects.
 - Keep accessibility in: real `<button>`s, `aria-label`s on icon-only controls, `role="status"`
   for live announcements, and visible focus states.
