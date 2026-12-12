@@ -6,6 +6,8 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-12
 
+Boxfight: a new ring mode against the computer or a friend, with supermoves
+
 Caves underground, a full-history changelog and a calmer pull-down
 
 ### New
@@ -95,6 +97,10 @@ Caves underground, a full-history changelog and a calmer pull-down
 
 #### modelhearing
 - A hearing room with bench, gallery and press row
+
+#### boxfight
+- The fight engine, AI and friend relay protocol
+- The ring page, mode entry and six-language messages
 
 ### Fixed
 #### tycoon
