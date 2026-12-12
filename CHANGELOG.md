@@ -67,6 +67,19 @@ section. The in-app version history and public `/changelog` page read this file.
 #### maple
 - A sugar-shack diner with moose host, stove and snow window
 
+#### dome
+- An immersive field, neutral missile paths and ground-first keyboard aim
+
+#### ui
+- A small share icon in the corner of the result sheet
+- The loading screen shows the bomb with a live fuse
+
+#### leakpatrol
+- The West Wing with hot files
+
+#### shootdown,runcomrade
+- Immersive full-screen play
+
 ### Fixed
 #### blend
 - Keep the gauge band gradient parseable
@@ -79,6 +92,24 @@ section. The in-app version history and public `/changelog` page read this file.
 
 #### dragonstack
 - Stop the ship animation when motion is reduced
+
+#### chess,curling
+- Keyboard paths and focus for desktop
+
+#### ui
+- The tutorial wizard leaves Enter and Space to real controls
+- A real dialog for pause, bigger taps in tutorial and result sheet
+- Give the pause dialog a focusable root
+
+#### desktop
+- Key handling, focus and height fits across six modes
+- Tab order, keyboard skills and dialog focus across four modes
+- Merge arrows, pipeline tab stop and focus details
+- Start reachability, board height caps and ghost aim
+- Sheet focus, arrow trim and a wider centrifuge column
+
+#### beachhead
+- Label the resource and builder controls
 
 ## 2026-12-11
 
