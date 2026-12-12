@@ -422,6 +422,22 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 #### grove
 - Keep the map steady while walking
 
+## 2026-12-08
+
+### New
+#### hackers
+- Classified documents to find on the bank desktop
+
+#### redsquare
+- Column traits for the parade
+
+### Fixed
+#### hackers
+- Logging off from the terminal banks the run
+
+#### ui
+- Use logical text alignment in the last two headers
+
 ## 2026-12-07
 
 Massed armies and a calmer start page
@@ -858,7 +874,6 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 #### whack
 - Add screen shake on hurt
 - Add haptic feedback on hits and mistakes
-- Add follow-up chains with a bonus for the second card
 
 #### firewall
 - Make tiktok and temu crates affect gameplay
@@ -873,7 +888,6 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 
 #### slice
 - Add screen shake on hurt
-- Add formation volleys in later waves
 
 #### games
 - Add hurt shake to balloon gpsliar suez venezuela
@@ -892,13 +906,11 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 
 #### suez
 - Add haptic feedback on overflow
-- Add a tide cycle that changes pull strength and queue growth
 
 #### balloon
 - Add haptic feedback on hit
 - Photos are now scored on altitude, framing and weather, shown after each snap, so lining up a good shot pays more than a drive-by
 - A forecast strip before launch shows the first two wind patterns to help plan the climb
-- Score photo composition and show a wind forecast
 
 #### venezuela
 - Add haptic feedback on hurt
@@ -907,126 +919,54 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 - Gift unlocked cosmetics to friends: your own agent carries the parcel to them in a little animation; a shareable link works for anyone, and the bot credits the look once per account
 - Four free cosmetics from gift codes: `FLAMINGO` (a full pink flamingo suit), `SKY`, `ORANGE` and `SLATE` shirt colours
 - Every game now opens at least one agent cosmetic when you play it, and the catalogue starts with only a small basic set unlocked
-- Add halo, cowboy hat, star eyes, beard and clown nose looks
-- Unlock looks by best score and sell three new ones for Stars
-- Draw the flamingo suit and gate most options behind play
-- Gift cosmetics to friends with an animated delivery
-- Make the worn look react on result sheets
 
 #### alignment
 - Recalibration charges, a visible model mood and a streak bonus for steady answers
 - A new AI-control game: reward precise, creative or pleasing answers across eight prompts and keep the model helpful without letting it drift
 - Dario Amodei joins as an Anthropic guest, very serious about safety and even more serious about the invoice
-- Add AI reward-tuning game for Altman and Amodei
-- Give Amodei a voice on the result sheet and add the preview
-- Add model mood, recalibration and streak bonus
 
 #### gpugrid
 - Emergency coolant charges that drop the heat on every rack
 - A new Novideo scheduling game: send compute jobs to three racks, keeping them cool enough to avoid three thermal alarms
-- Add Novideo GPU scheduling game
-- Add emergency coolant charges
 
 #### feedtuner
 - Fact-checks that trade reach for a much bigger drop in outrage
 - A new Meta ranking game: promote, hold or demote posts while keeping reach up and outrage down
-- Add Meta feed ranking game
-- Add fact-checks that trade reach for calm
 
 #### modelhearing
 - A filibuster action that talks a witness down without spending a briefing
 - A new hearing game: Amodei argues to ban Chinese AI models while Huang, dating a Chinese spy, demands unlimited access; spend five briefings to hold the policy dial in the compromise band
-- Add the Amodei versus Huang Chinese-model hearing game
-- Add a filibuster action
 
 #### shop
 - A `PRO6M` gift code that grants six months of Pro and five revival tokens once per Telegram account, redeemable from a bot link, a Mini App link or the supply depot
 - Pro players get a warm gold wash and a slow sheen on the page, and the gift confirmation names the exact date Pro runs to
-- Redeem the Pro gift code through the account and show the result
-- Show the Pro gift duration and give Pro players a gold sheen
-- Unify wallet strip and add result-sheet hints
-- Surface starter pack, pro gifts and the weekly deal
 
 #### warroom
 - Pro grants a second council directive every day, so a campaign can move faster without changing what a directive costs
-- Give Pro a second council directive each day
 
 #### fleethunt
 - Pro adds a few extra shots and one more sonar scan to each day's supply, so a hunt lasts longer
-- Give Pro extra daily ammo and a scan
 
 #### convoy
 - Ship choice before a run: the tanker is balanced, the corvette trades a heart for speed and a narrower silhouette, and the tug is slow but efficient and starts with an escort
-- Add ship classes with distinct hull, speed and fuel traits
 
 #### vault
 - A heist timer: the vault locks when time runs out even with hearts left; matches buy time, the bonus pair buys more, and mismatches cost it
 - The banker glances towards the side of the grid hiding the gold-and-cheese pair until it is found
-- Add heist timer and a banker glance toward the bonus pair
 
 #### tycoon
 - Delivery contracts: a time-limited barrel target that pays a cash reward and a small permanent output bonus, offered again after each run
 - Pro extends away-time earnings to a 24-hour shift credited at full speed
 - The bank now shows the active contract's progress and time, and toasts announce new, completed and missed contracts
-- Add time-limited delivery contracts with a permanent output bonus
-- Give Pro a 24-hour full-speed offline shift
 
 #### beachhead
 - Squad synergies: boats carrying complementary troops hit harder — combined arms, fire support, field medics and breach-and-clear — with the active ones listed in the landing party sheet
-- Add squad synergies that boost complementary landing troops
-
-#### maze
-- Add breadcrumb trail and blocked-move feedback
-
-#### merge
-- Add three scored run objectives
-
-#### bot
-- Add PRO6M gift code granting six months of Pro
-- Add five revival tokens to the PRO6M gift and report its end date
-- Record and claim cosmetic gifts, with start-link support
-- Add starter pack, pro gifts and a fixed weekly cosmetic deal
-
-#### theme
-- Add Amodei as an Anthropic guest with portrait and flag
-
-#### killswitch
-- Add swarm relay chains that drop a whole group with one cut
-
-#### recon
-- Reward corroborated strikes and penalise reckless shots
-
-#### bordershift
-- Add queue control that buys patience on correct calls
-
-#### assets
-- WebP mascot, stickers and emoji packs
-
-#### dome
-- Add swift and heavy interceptor types
 
 #### hackers
-- Add proxy hops that buy back trace
 - Add casebook story, epilogues and cast mail
 
-#### leakpatrol
-- Spread flood water into adjacent rooms
-
-#### falklands
-- Add reconnaissance sorties that soften hazard damage
-
 #### purrpentagram
-- Give the cats a tiny AI-lab brand mark on their rear
 - Add lookalikes, relational clues and story epilogues
-
-#### giftcode
-- Add four free cosmetics including the flamingo suit
-
-#### preview
-- Capture card screenshots for the four AI modes
-
-#### home
-- Add one-tap Continue for the last played game
 
 #### story
 - Add daily story campaign mode
@@ -1133,18 +1073,6 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 #### raid
 - Move campaign into outpost map with missions and dialogs
 
-#### shop
-- Distinguish bot failures from unknown gift codes
-
-#### bot
-- Stack the Pro gift on top of an active subscription
-
-#### home
-- Keep one Continue button and show the game's icon
-
-#### chess
-- A bare Putin king can no longer escape with a draw
-
 #### hackers
 - Add casebook mail thread and lore wiring
 
@@ -1157,6 +1085,12 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 #### story
 - Restore Story Mode name to avoid Raid Zone confusion
 
+## 2026-12-01
+
+### Fixed
+#### chess
+- A bare Putin king can no longer escape with a draw
+
 ## 2026-11-28
 
 Interactive how-to-play walkthroughs in every game, with spotlights on the controls they describe.
@@ -1164,6 +1098,7 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 ### New
 #### beachhead
 - The two commanders are now animated 3D renders from Blender: the Azov commander raises his pistol
+- Add squad synergies that boost complementary landing troops
 
 #### changelog
 - An in-app version history sheet and a public changelog page
@@ -1171,6 +1106,10 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 
 #### shop
 - Agent looks for Telegram Stars: a tinfoil hat, laser eyes, a gold shirt and neon pink hair, bought once
+- Redeem the Pro gift code through the account and show the result
+- Show the Pro gift duration and give Pro players a gold sheen
+- Unify wallet strip and add result-sheet hints
+- Surface starter pack, pro gifts and the weekly deal
 
 #### flamingo
 - The Crimea bridge is now a big target: fly into it to bring a span down for 150 points
@@ -1181,6 +1120,109 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 #### tutorials
 - Every game's how-to-play screen is now an interactive walkthrough instead of a wall of text: one
 - The wizard has a progress bar, Back, Skip and Next, works with the arrow keys and Escape, and the
+
+#### whack
+- Add follow-up chains with a bonus for the second card
+
+#### slice
+- Add formation volleys in later waves
+
+#### suez
+- Add a tide cycle that changes pull strength and queue growth
+
+#### balloon
+- Score photo composition and show a wind forecast
+
+#### avatar
+- Add halo, cowboy hat, star eyes, beard and clown nose looks
+- Unlock looks by best score and sell three new ones for Stars
+- Draw the flamingo suit and gate most options behind play
+- Gift cosmetics to friends with an animated delivery
+- Make the worn look react on result sheets
+
+#### alignment
+- Add AI reward-tuning game for Altman and Amodei
+- Give Amodei a voice on the result sheet and add the preview
+- Add model mood, recalibration and streak bonus
+
+#### gpugrid
+- Add Novideo GPU scheduling game
+- Add emergency coolant charges
+
+#### feedtuner
+- Add Meta feed ranking game
+- Add fact-checks that trade reach for calm
+
+#### modelhearing
+- Add the Amodei versus Huang Chinese-model hearing game
+- Add a filibuster action
+
+#### warroom
+- Give Pro a second council directive each day
+
+#### fleethunt
+- Give Pro extra daily ammo and a scan
+
+#### convoy
+- Add ship classes with distinct hull, speed and fuel traits
+
+#### vault
+- Add heist timer and a banker glance toward the bonus pair
+
+#### tycoon
+- Add time-limited delivery contracts with a permanent output bonus
+- Give Pro a 24-hour full-speed offline shift
+
+#### maze
+- Add breadcrumb trail and blocked-move feedback
+
+#### merge
+- Add three scored run objectives
+
+#### bot
+- Add PRO6M gift code granting six months of Pro
+- Add five revival tokens to the PRO6M gift and report its end date
+- Record and claim cosmetic gifts, with start-link support
+- Add starter pack, pro gifts and a fixed weekly cosmetic deal
+
+#### theme
+- Add Amodei as an Anthropic guest with portrait and flag
+
+#### killswitch
+- Add swarm relay chains that drop a whole group with one cut
+
+#### recon
+- Reward corroborated strikes and penalise reckless shots
+
+#### bordershift
+- Add queue control that buys patience on correct calls
+
+#### assets
+- WebP mascot, stickers and emoji packs
+
+#### dome
+- Add swift and heavy interceptor types
+
+#### hackers
+- Add proxy hops that buy back trace
+
+#### leakpatrol
+- Spread flood water into adjacent rooms
+
+#### falklands
+- Add reconnaissance sorties that soften hazard damage
+
+#### purrpentagram
+- Give the cats a tiny AI-lab brand mark on their rear
+
+#### giftcode
+- Add four free cosmetics including the flamingo suit
+
+#### preview
+- Capture card screenshots for the four AI modes
+
+#### home
+- Add one-tap Continue for the last played game
 
 ### Improved
 #### slice
@@ -1211,6 +1253,90 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 #### tutorials
 - Tutorial steps work from the very first visit, before the game is started: tapping the highlighted
 - Closing the walkthrough in Curling, Shuffle, Slider and Tycoon resumes the game again instead of
+
+#### shop
+- Distinguish bot failures from unknown gift codes
+
+#### bot
+- Stack the Pro gift on top of an active subscription
+
+#### home
+- Keep one Continue button and show the game's icon
+
+## 2026-11-27
+
+### New
+#### telegram
+- Link the legal pages on the game website
+
+#### tutorial
+- Add shared interactive spotlight tutorial wizard
+
+## 2026-11-25
+
+### New
+#### telegram
+- Search games from Telegram inline mode
+
+#### beachhead
+- Render the commanders as animated Blender sprites
+
+### Fixed
+#### telegram
+- Open Telegram Stars purchases without the operator-data gate
+
+## 2026-11-24
+
+### New
+#### bot
+- Sell agent looks for Stars, link the legal pages and add a Telegram contact
+
+#### flamingo
+- Make the Crimea bridge a big target to strike
+- Redraw the Kerch bridge as an arched viaduct and vary time of day and weather
+
+#### shop
+- Sell agent looks for Telegram Stars
+- Sell a pack of five revival tokens for Telegram Stars
+
+#### legal
+- Add the Telegram contact to the imprint
+
+#### home
+- Move the leader picker above the game list and drop the filter chip
+
+#### fury
+- Add strait, dawn and autumn backdrops and weather for every theme
+
+- Litfass house adverts, MN5 gift code, one-time purchase consent and an admin statistics page
+
+### Fixed
+#### bot
+- Cover agent looks in the consent, AGB, Widerruf and Datenschutz
+- Name the legal links in the reader's language
+- Name the legal links in English for every reader
+- Show every player of the chat on the group game leaderboard
+
+#### runcomrade
+- Every obstacle hit costs a heart, and runs get harder
+
+#### telegram
+- Fit group games to Telegram's game browser and keep them readable
+
+#### dome
+- Grow the sky on portrait screens so the playfield fills the height
+
+#### balloon
+- Stack the wind layers into a taller sky on portrait screens
+
+#### ui
+- Show only the icon on game header buttons on narrow screens
+
+## 2026-11-23
+
+### New
+#### changelog
+- Group entries by type and scope
 
 ## 2026-11-17
 
@@ -1259,6 +1385,52 @@ A mission-board home screen, small new toys in several modes and a fresh art pas
 #### dark
 - Better contrast and readability in the night theme
 
+## 2026-11-16
+
+### New
+#### telemetry
+- Local-only event log with an in-app dashboard
+
+#### ui
+- Refresh the shared game frame and kill sideways scrollbars
+
+#### home
+- Rethink the start screen as a mission board
+
+#### juice
+- Shared particle physics and joyful feedback for every mode
+
+#### physics
+- Shared fixed-step planck world for game modes
+
+#### cards
+- Regenerate every card without the game shell
+
+#### assets
+- Use the canonical brand logo for PWA and fill missing OG images
+
+#### convoy
+- Add a fuel meter that barrels refill
+
+#### maze
+- Add a shared daily building with its own best
+
+#### slider
+- Add a rival campaign the press conference can push back
+
+### Fixed
+#### home
+- Drop the tagline and the mode search
+
+#### hackers
+- Rename the effect() helper that shadowed the Svelte rune
+
+#### dark
+- Improve contrast and readability of the night theme
+
+#### slider
+- Rename the local state that broke every $state rune
+
 ## 2026-11-11
 
 Crossovers between the games, group play with chat leaderboards and a full Beachhead base builder.
@@ -1296,6 +1468,60 @@ Crossovers between the games, group play with chat leaderboards and a full Beach
 #### bot
 - An invite link makes two players friends, and the bot answers the friends and presence calls the app already makes
 
+## 2026-11-10
+
+### New
+#### beachhead
+- A 22 × 22 home island with room for every building and 40 defences, moving bases from the small island towards the middle
+- Mines up to the headquarters level plus one, and each gun its own allowance that grows with the headquarters
+- A base builder menu, with the headquarters level on a round badge, resources as a row of bars, sky blue dock buttons, and a picked building's name and level floating above it with round info and upgrade buttons under it
+- An upgrade window with the building on a lit tile, every number as a bar with the next level's gain in green, and the build time beside a big green button with the price
+- Drag a picked building or mine to move it instead of a separate arrange mode with arrows, drop the level badge and the prices under the tag, plain one-colour buttons again, and springy tags, hopping resource numbers and a burst of stars on upgrade
+- A player's own buildings look in a raid and in the defence test just as they do in the home base, at their level
+- A sea map in the manner of a base builder, with the activity log as a panel of tinted rows down the left edge, island names and level badges that float over every island, the resources top right, the troops ready to land bottom left and a big home button bottom right
+- The cottages stand on the grid like every other building, so they can be picked up and moved
+- A new building from the store waits on the island to be dragged to its spot and built with a button, and the store shows each kind of building once with how many of it stand
+- One upgrade button everywhere, green with an arrow when it can be paid and grey with a lock instead when the resources are short
+- Proper hero screens for the Azov commander and Prigozhin, drawn as in battle with their attack and skill as bars, and the troop screens on the same layout; the Azov commander gets his own battle figure with a raised pennant
+
+### Fixed
+#### icon
+- Serve the Telegram globe bomb under new icon names, so home screens that kept an older icon fetch the bomb again
+
+## 2026-11-06
+
+### New
+#### cloud
+- Mirror progress to the Telegram account, hint browser players to continue in Telegram and carry their progress over with a transfer link
+
+#### hackers
+- A bonus round on the bank's desktop after every contract, with the cast's silly folders, sticky-note clues, free apps, coin piles and a DogeLite vault lock
+- Bank owners from the cast, programs, mail and camera tabs on the desktop, a network of systems from the other modes, a mail archive and terminal easter eggs
+
+#### crossover
+- Gifts between the games (Prigozhin's hammer for the raids, crystals for the beachhead, Fake News and DogeLite from hacking) and the Matrix coat for finding the whole hacker network
+
+#### telegram
+- Offer sixteen more arcade modes as group games with chat leaderboards (convoy, merge, shootdown, flamingo, slice, whack, runcomrade, dome, leakpatrol, killswitch, veto, shuffle, centrifuge, rareearth, balloon, grain)
+- When a group run beats another player's best, show the player's own agent rushing past them to the new place on the result sheet's leaderboard
+
+#### bot
+- Rewrite the Telegram bot with python-telegram-bot and PostgreSQL, keeping its commands, payments, invites, streak reminders, legal pages and the game's endpoints, and offer all seventeen group games
+
+## 2026-11-05
+
+### New
+#### beachhead
+- A plain sea log on the chart, one line per event, tap to fly to the island it happened on
+- Raid other players' bases from the chart in Telegram, lose stock to their raids, revenge flags and raid lines in the sea log
+
+#### rivals
+- The bot server contract and a validated client for raiding and hacking other players
+
+### Fixed
+#### hackers
+- Pin the keypad and log so the contract never shifts, keep the shell above the on-screen keyboard, add tap commands and a title bar
+
 ## 2026-11-04
 
 The five-mode pass: the new arcades made playable, animated and translated.
@@ -1325,6 +1551,244 @@ The five-mode pass: the new arcades made playable, animated and translated.
 #### i18n
 - Missing strings for the new modes in all six languages
 
+## 2026-11-03
+
+### New
+#### beachhead
+- Takebacks, fortifications and radar chart
+- Multiple upgradable warehouses per resource
+- Azov commander, dojo and card drops
+- Orc visuals and cloud borders
+- Land on the bottom-left beach of the isometric battle view
+- Orc lands in the north and a cloud-covered sea chart
+- Proper resource icons for logs, rock, iron ingots and gold coins
+- Retrain fallen troops with gold and drop the star ratings
+- Full-screen landscape base builder interface with icon HUDs
+- Make buildings cost twice as much and take five times as long
+- A little builder hammers at every building under construction
+- Limit every stockpile to what its warehouses hold
+- Buildings and boats grow with their level and boats show their waiting troops
+- Put your own base in the middle of the sea chart
+- Give the home island a forest for wood and a mountain with an iron mine
+- Train the support skills at the training ground
+- Open the training ground to see and upgrade troop and skill levels
+- A detail screen for the Azov commander
+- Tapping a builder hints that Pro unlocks a second building slot
+- A defence test mode that attacks your own base
+- Slope the home island into the water on the attacking side
+- Fifteen more islands in icy, jungle and desert biomes with fitting defences
+- Enforce landscape on every screen
+- Declutter the islands on the sea chart
+- Limit every attack to three minutes
+- Collect hero shards from every conquest to promote the commander
+- Tap a resource in the HUD for its production and storage
+- Cottages that pay gold taxes and a quarry ditch that digs stone
+- A bunker that keeps 20% to 80% of the stockpile out of raiders' reach
+- Defensive guns for your own base, unlocked by the headquarters level
+- Pinch to zoom and drag to pan the sea chart, your island and the battle
+- Move the mountain and its quarry to the back of the island
+- Show how long an upgrade takes next to its price
+- A victory screen in the manner of a base raid, with the time of the attack
+- See what troops, guns and buildings look like before upgrading them
+- Crystals that overcharge buildings and lift the whole base
+- A crystal sheet to slot, merge and see every crystal
+- Missiles and shells set off mines, each mine goes off its own way, and the Neptune strike is tighter
+- Double and fourfold attack speed, fourfold for Pro only
+- Move the achievements to a trophy button in the top left
+- An EMP support skill that switches off defences, trained at the training ground
+- Czech hedgehogs on every beach slow the tanks as they land
+- Watch an ad to cut a tenth of a build's time
+- Upgradable cottages, sawmill, quarry and iron mine
+- Expeditions that return a chest of random rewards, started from the sea chart
+- A store with category tabs, and only mines and hedgehogs can be removed
+- A calmer selection chip and a detail sheet that opens on tap
+- A log on the left of the sea chart with the next island to fall and the traffic at sea
+- Show Prigozhin next to the Azov commander, with the troop's attack and ability animated
+- Take the dotted lines between the islands off the sea chart
+- No highscore, share or next attack; loot top left, timer and speed in the centre, and a give up button
+- Make recruiting and retraining troops five times as expensive
+- Troop levels are researched over time, and the lab shows details only when a troop is tapped
+- Stack tanks, personnel carriers and howitzers in shaded layers so vehicles have height and visible sides instead of lying flat
+- Placed defences have levels up to six that raise health and damage, limited by the headquarters level
+- Tapping a defence opens its upgrade page, and the upgrade window shows only the next level in a smaller picture
+- The expedition chest stays closed and throws out one reward per tap with an animation
+- Show the resource bar and the help button only on the home island, not on the map
+- Short vibrations on clicks, errors, rewards and explosions through the shared haptic setting
+- Compact sea log with tappable chips, avatars and colours for lost, raided and defended bases
+- Group the store into resources, guns, obstacles with the mines, and buildings, and open a building's upgrade page from it
+- Mines cost three times as much and every defence of a kind can be upgraded in one tap
+- The upgrade page shows only the target level, unlocks as pictures, unchanged stats, and the build time inside the upgrade button
+- Warehouses, bunker, extra cottages and later boats are built from the store, the headquarters stores a little, defence upgrades run on builders with times, and the upgrade popup is narrow
+- Support skills are researched in the lab like troops with a detail page and stat gains, and the heroes leave the training ground
+- A boat under construction carries nobody, buildings gain health with their level, and upgrading all of a kind moves from the popup to the store
+- Crystals show on buildings and defences and can be socketed from the popup, the lab appears in the builder bar, and builders work beside defences being upgraded
+- A hammer sound for the builders, knocking in time with the swing
+
+- (beachhead): Isometric base building
+
+#### sound
+- Link-snap, wave-horn and energy-empty effects
+
+#### killswitch
+- Eight waves with fast, swarm, hardened drones and news helicopters, link energy, precision cuts, stars and an unlimited-plan post
+
+#### grain
+- Ships, hold and ports, waves with drifting mines, patrol boats and mine fields, minesweepers and stars
+
+#### shell
+- An optional terminal back button, and terminal looks for the pause card and the result sheet
+
+#### hackers
+- Terminal sounds, haptics and flash and warning signals in the game store
+- Fullscreen green terminal with boot sequence, typed output, glitch and flashes
+
+### Fixed
+#### beachhead
+- Drop the paved slabs under buildings and draw the selection ring under them
+- Put the victory sunburst in the stylesheet so the panel compiles
+- Keep the picture sharp while zooming
+- The defence test attacks your base from the correct side
+- Redraw canvases sharp only after a zoom gesture pauses, so zooming no longer stutters
+- Build tanks, personnel carriers and howitzers from shaded solids instead of stacked layers, and keep the zoomed canvases within a pixel budget so zooming during an attack no longer lags
+
+## 2026-11-02
+
+### New
+#### hackers
+- Own hardware and target selection in the rules - CPU mines more, RAM slows every trace creep, GPU takes a bigger siphon share - createGame accepts the profile's hardware and target index, contract wins advance it, trace-outs keep it - tests for costs, multipliers, storage guard and the target list
+- Persistent profile with bank, hardware and favourites - finished runs bank their DogeLite, hardware is bought from it before a run - hardware feeds mining, trace creep and siphon share in the store - favourites and hardware survive reloads via local storage, profile guards bad data - tests for banking, hardware costs and favourite toggling
+- Boot terminal as the start screen - shell with help, neofetch, targets, hardware, hack <ip> and clear - targets program lists addresses, stars favourites to keep them on top and starts a run - hardware program buys CPU, RAM and GPU levels from the bank - game-over sheet gets a way back to the terminal, strings in all six languages
+- Add the hardware-boosted miner and siphon values
+- Profile holds botnet + data - addBotnetNode guard, default with botnet, isProfile validates nodes
+- Botnet rules file with nodes, data, download speed by cable
+- Terminal shop + botnet commands + full-screen dark vibe
+- Resolve recon conflict, keep hackers only
+- Terminal full-screen + logoff + time tracking
+
+#### config
+- Rebalance producers (C=12, E=1.07, growth=1.12) and COST_GROWTH=1.12
+
+#### economy
+- Rewrite test expectations from producerDef baseCps instead of magic numbers
+
+#### state
+- Derive test expectations from producerDef instead of hardcoded constants
+
+#### stores
+- Fix test expectations using producerDef baseCps and OFFLINE_EFFICIENCY
+
+#### recon
+- Platform view selector on the play page and tutorial text
+- View labels and platform tutorial text
+- Tighter sortie time and harder decoy/cover/cold rates
+- Mute structure colors so buildings blend with terrain
+- Add radar/mortar/drone/supply contacts + barns/pylons/bridges
+- Render new structures and new contact sprites
+- Contacts move during active sortie
+- Artillery barrage + ground orders (attack/defend)
+- Enemies chase civilian cars, soldiers move to buildings
+- Warehouses, bunkers, river + bigger varied terrain
+- City building blocks, substations, farm/forest variety
+- Buildings near soldiers highlighted targets
+
+#### grain
+- Store, canvas component and page shell
+
+#### tycoon
+- Multiplier tap-breakdown + 10 new progression upgrades
+- Achievements either give game bonus or unlock clothing (monocle/cylinder)
+- Ultra-expensive click + global upgrades (ultimate/immortal)
+- Way more expensive click_eternal (50Q) + global_eternal (2.5Q)
+
+#### combat
+- Contacts move during active sortie
+- Artillery barrage + ground orders (attack/defend)
+
+#### components
+- AchievementUnlock animation + reusable ClothingUnlock card
+
+#### profile
+- Group profile/hardware/botnet into feature dirs (hackers, profile, common)
+
+#### sabotage
+- Add 9 new levels + airport drone/plane theme
+- Restore airport levels (before broken map fix)
+- Restore airport levels from original feature commit
+
+#### common
+- Move non-game dirs (common, profile) out of game/; settings folder ready
+- Back button returns to the game's level select
+
+#### beachhead
+- Island assault engine and expanded defences
+- Shore base campaign and island income
+- Shore base, island map and campaign UI
+- Playable mode with map, base and assault screens
+- Support skills, projectile physics and fullscreen helpers
+- Skill bar, casting UI and livelier battle effects
+- Resource economy and specialised landing troops
+
+### Fixed
+#### hackers
+- Compute shop prices from reactive upgrade levels
+- Shop shows the hardware-boosted miner and siphon values - drop the unused last-deposit field
+- Remove leftover conflict markers from recon file
+
+#### tycoon
+- Parse error at hud breakdown mult; fix(sabotage): external edit kept
+- Revert broken external edit (kind undefined runtime)
+- Parse error at hud breakdown mult (line 232)
+- Guard undefined owned in breakdown mult
+- Guard missing reward.kind in ACHIEVEMENTS_BY_REWARD
+- Guard undefined reward in achievementReward
+
+#### recon
+- Leftover conflict marker <
+
+#### tycoon/sabotage
+- Parse error + airport levels verified; both pages rebuilt clean
+
+#### sabotage
+- Revert broken airport levels (bad map rows + render)
+- Remove broken airport levels (bad row lengths)
+- Restore clean levels/render/text from pre-airport base
+
+#### maze
+- Start a level from the size choice on the game page
+
+## 2026-11-01
+
+### New
+#### game-over
+- Forfeit support for remaining modes (rareearth, runcomrade, shootdown, slice, suez, vault, veto, whack)
+- Forfeit onQuit wiring for remaining mode pages + maple store
+- Batch E (maple/venezuela/fury/purrpentagram/chess/blocks/merge) forfeit + pages
+
+#### curling
+- Full canvas playfield (stone physics, sweep, seals, penguin, 8-end scoring)
+- Store forfeit + sealPositions + page fix
+
+#### hackers
+- Software upgrades (cost, buy, siphon, miner income, log events)
+- Software shop in the terminal - HackersShop lists all five tools with level, effect and price - shop toggle in the trace bar, miner and wallet chips while installed - shop strings for all six languages
+- Siphoned total on the game-over card - new stat key in all six languages
+
+#### i18n
+- Hackers software upgrade / siphon messages (en/de/fa/ru/uk/ar)
+
+#### recon
+- View-aware camera clamp, inView and setView
+- Expose platform view in the game store (view, chooseView)
+- Render the scope at each view's zoom with its own HUD
+- Map drag and tap input through the active view's zoom
+
+#### grain
+- Pure corridor rules for the Black Sea run
+
+### Fixed
+#### curling
+- Render import, canvas seed, store forfeit, page constructor
+
 ## 2026-10-31
 
 A wave of rebuilt classics and a first set of brand-new modes.
@@ -1349,6 +1813,84 @@ A wave of rebuilt classics and a first set of brand-new modes.
 ### Fixed
 #### i18n
 - Missing Oil Tycoon translations in all six languages
+
+## 2026-10-30
+
+### New
+#### chipfab
+- Event cards, nv/openai orders, gold layers, micro events, more engaging
+- Remove meta/spacex from leaders, keep nvidia/openai
+
+#### spacex
+- Killswitch mode scaffold (rocket/starlink, drone links)
+- Killswitch page + field scaffold
+
+#### todos
+- Curling, hackers, sabotage scaffold (engaging physics/animations)
+- Shuffle/slider/grain scaffolds with mechanics, physics and animations
+- Shuffle slider grain fully engaged mechanics + animations
+
+#### hackers
+- Full crypto/wallet/installation/breaker mode (kim/nk, retro terminal, brute force, lights out, siphon/worm)
+- Rebuild Hermit Hackers around breaking into a system
+
+#### recon
+- Satellite/globalhawk/reaper imagery analysis mode (military target ID, camera switch, danger meter)
+- Fpv drone camera + shell/artillery strikes (dropShell mechanics)
+- Direct units attack/defend/destroy commands (FPV drone mode)
+- Bunkers with foliage/buildings + open to reveal hidden targets
+- Thermal vision, burn/napalm, radar/air def awareness, no open button
+- SAR camera, synthetic aperture radar, structures (fuel/factory/power/work/hangar), moving people, thermal
+- Replace the mockup state with a sensor and contact model
+- Procedural terrain for the scope map
+- Generate solvable sorties that scale with the sortie number
+- Sortie run rules for lock-on, strikes, collateral, AA damage and scoring
+- Canvas renderer and English text module
+
+#### tycoon
+- Green buy button when producer upgrade available (upgradeReady)
+- Fullscreen animated welcome-back overview (offline production)
+- Tier upgrade shows Double production/speed + glowing wave over producer card when ready
+- Only double production tiers; -2% speed per upgrade; extra click multipliers (3x,4x,5x)
+- 3 new events (strike, leak, bonus) + bonus=double crit rate 20s
+- Tier upgrades now every 100 levels (100/200/300...)
+- Last tier at 1000 gives +2% overall production
+- Add turbo perk (+100% speed per level, 3 levels) for faster production
+- Add 3 mega global upgrades + 1 god click upgrade, very high price
+
+#### gpsliar
+- Tankers + submarine attack fields (subTimer/subAttack/subDiverted)
+
+- Add all new mode cards to registry + styles (shuffle/slider/grain/curling/sabotage/killswitch shown on root page)
+
+#### shuffle
+- Implement shadow fleet shuffle
+
+#### killswitch
+- Rebuild Starlink Kill Switch as a canvas reaction game
+
+### Fixed
+- Close open svg tag in CentrifugeDial (pre-existing build break)
+- Killswitch field without unused export
+- Clean svelte pages for shuffle/slider/grain/killswitch/hackers (no nested tags)
+- Slider extra closing tag
+- Add missing oil tycoon translations\n\nAdd message keys for the click, global and event upgrades plus the\nevents upgrade effect that were defined in the game config but missing\nfrom every language file, so the Oil Tycoon mode is fully translated in\nen, de, fa, ru, uk and ar
+
+#### registry
+- Remove duplicate IconRadar import
+
+#### recon
+- Clean up thermal button syntax + SAR camera, structures, people
+
+#### tycoon
+- Button colors — green tier upgrade / yellow level / greyed out if unaffordable
+- White button for level up, yellow for tier upgrade, greyed when unaffordable
+- Grey out with 40% opacity on correct color (white/yellow) instead of grey bg
+- Btn-disabled DaisyUI class when unaffordable, no shadow/click
+- PerkEffect guards undefined level (turbo/nationalize 500)
+- Guard undefined perks[id] (turbo key missing from old saves) prevents nationalize 500
+- Guard undefined perks[id] in sync to prevent nationalize 500
+- Nationalize tab crash, producer scaling from platform16 on, crisis resolution crash
 
 ## 2026-10-29
 
@@ -1390,6 +1932,84 @@ Telegram sign-in, a custom agent, the raid and Oil Tycoon.
 ### Fixed
 #### layout
 - Game controls stay clear of Telegram's fullscreen buttons
+
+## 2026-10-28
+
+### New
+#### brand
+- Make the splash icon just the bomb, one small monochrome path
+- Add a cream splash outline for dark mode
+
+#### avatar
+- Roll a random look from a play-cube button
+
+#### theme
+- Give the game a dark palette that follows the device
+
+#### convoy
+- Steer the tanker by tilting the phone
+
+#### settings
+- Gather look, language and sound on a settings page
+- Language picker as DaisyUI dropdown; fix hints z-50 bottom
+
+#### home
+- Put the player under the title as a profile badge
+
+#### legal
+- Add imprint, privacy, terms and withdrawal pages
+
+#### seo
+- Give the legal pages their own link previews
+
+#### about
+- List the legal pages in the legal section
+
+#### telegram
+- Put Block Puzzle runs on the leaderboard of the group they were opened from
+
+- Group leaderboards with Telegram games, starting with Block Puzzle
+- Play games only in groups, and point private chats to one
+- Send the chat's leaderboard back with every score, and post games with Telegram's Play button only
+
+#### raid
+- Mo.co style HUD, leave screen, result screen and weapon pages
+- Restyled season rewards, a squad section in the lobby and squad links shared through Telegram
+- Elite Pion, reserved minimap colours, dust devils, boss stars, defense and boss fight HUD
+
+#### redsquare
+- Air targets (drones / flamingo) over the square
+
+#### warroom
+- Division experience levels, combat scaling, daily growth and exercise action
+
+#### blocks
+- Play without bonus objectives when opened from a group's game message
+
+### Fixed
+#### brand
+- Draw the splash bomb as one closed outline
+- Build the splash outline from lines and cubic curves only
+
+#### home
+- Keep the top controls clear of Telegram's fullscreen bar
+
+#### play
+- Let the petrobras, redsquare and tycoon fields span the header
+
+#### theme
+- Give the dark palette readable slates and form tones
+
+#### telegram
+- Read the group game session from the game page's URL
+
+- Open the game page from Play, with the session as the credential
+
+#### warroom
+- Use hasFreeSlot for empty industry state; format WarRoomIndustry
+
+#### layout
+- Take out the squad link lines that slipped into e711434
 
 ## 2026-10-27
 
