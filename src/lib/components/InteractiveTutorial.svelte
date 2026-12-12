@@ -130,6 +130,15 @@
 		}
 		if ((event.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"]'))
 			return;
+		// A real control behind the spotlight keeps its own Enter/Space, so the wizard only
+		// advances on those keys when the focus is on the tutorial itself.
+		if (
+			(event.key === 'Enter' || event.key === ' ') &&
+			(event.target as Element | null)?.closest?.(
+				'button, a[href], select, [role="button"], [role="tab"], [role="switch"], [role="checkbox"]'
+			)
+		)
+			return;
 		let handled = true;
 		if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') advance();
 		else if (event.key === 'ArrowLeft') back();
