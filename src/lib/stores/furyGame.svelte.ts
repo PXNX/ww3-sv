@@ -218,6 +218,7 @@ export class FuryGame {
 
 	/** Space or Enter: launches while aiming, triggers the trick while flying */
 	primaryAction(): void {
+		if (this.paused) return;
 		if (this.phase === 'aiming') {
 			if (!this.aim) this.aim = { ...DEFAULT_AIM };
 			else this.release();

@@ -363,7 +363,7 @@
 				{#each FIREWALL_MODES as opt (opt)}
 					<button
 						type="button"
-						class="btn-chunky px-2 py-1 text-xs {mode === opt
+						class="btn-chunky px-2 py-1.5 text-xs {mode === opt
 							? 'bg-explosion-yellow'
 							: 'bg-paper opacity-80'}"
 						aria-pressed={mode === opt}
@@ -379,7 +379,7 @@
 		</p>
 		<!-- Character scene: Jensen, ghost jacket, Alice spy -->
 		<div
-			class="relative overflow-hidden rounded-[18px_10px_20px_12px] border-3 border-ink bg-gradient-to-b from-[#1a1f2e] via-[#2a2238] to-[#1f2937] p-3 shadow-[4px_4px_0_var(--color-ink)]"
+			class="scene relative overflow-hidden rounded-[18px_10px_20px_12px] border-3 border-ink bg-gradient-to-b from-[#1a1f2e] via-[#2a2238] to-[#1f2937] p-3 shadow-[4px_4px_0_var(--color-ink)]"
 			style="min-height: 170px;"
 		>
 			<div
@@ -488,13 +488,15 @@
 		</p>
 
 		<!-- The checkpoint itself: tower, lanterns, tunnel mouths, censor drones and quota board -->
-		<FirewallCheckpoint
-			swept={game.swept}
-			suspicion={game.suspicion}
-			delivered={game.delivered}
-			quota={QUOTA}
-			proxies={game.proxies}
-		/>
+		<div class="checkpoint-art">
+			<FirewallCheckpoint
+				swept={game.swept}
+				suspicion={game.suspicion}
+				delivered={game.delivered}
+				quota={QUOTA}
+				proxies={game.proxies}
+			/>
+		</div>
 
 		{#if !started}
 			<StartCard
@@ -737,6 +739,23 @@
 />
 
 <style>
+	/*
+	 * On a short window the controls come before the checkpoint art, and on a laptop screen the
+	 * character scene gives way entirely, so the tunnels and the start button stay above the fold.
+	 * The checkpoint is decorative (aria-hidden), so moving it below the controls loses nothing.
+	 */
+	@media (max-height: 1100px) {
+		.checkpoint-art {
+			order: 99;
+		}
+	}
+
+	@media (max-height: 820px) {
+		.scene {
+			display: none;
+		}
+	}
+
 	.jacket-float {
 		animation: jacket-float 2.8s ease-in-out infinite alternate;
 		filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.7));

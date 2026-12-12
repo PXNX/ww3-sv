@@ -140,8 +140,15 @@
 		</div>
 
 		<!-- The board is the game, so it takes the whole width and sits between the status line and
-		     the result of the last strike -->
-		<div data-playfield data-tutorial="board" dir="ltr" style:touch-action="manipulation">
+		     the result of the last strike. On a wide screen its width is capped by the height left
+		     over, so the tenth row and the armory below it stay on screen. -->
+		<div
+			data-playfield
+			data-tutorial="board"
+			dir="ltr"
+			class="mx-auto w-full sm:max-w-[max(20rem,calc(100dvh-27rem))]"
+			style:touch-action="manipulation"
+		>
 			<FleetHuntGrid
 				ships={game.ships}
 				decoys={game.decoys}

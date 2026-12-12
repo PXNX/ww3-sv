@@ -89,7 +89,7 @@
 				</p>
 				<button
 					type="button"
-					class="btn-chunky flex items-center gap-1 px-2 py-1 text-xs"
+					class="btn-chunky flex items-center gap-1 px-2 py-1.5 text-xs"
 					disabled={game.spotter <= 0}
 					onclick={() => game.spot()}
 				>
@@ -117,7 +117,7 @@
 			</div>
 		</div>
 
-		<FalklandsField {game} />
+		<FalklandsField {game} tutorialOpen={showTutorial} />
 	</section>
 
 	<InteractiveTutorial
