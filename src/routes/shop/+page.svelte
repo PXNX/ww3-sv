@@ -133,6 +133,7 @@
 
 	<!-- One wallet strip: what there is to spend today. Pro has its own card further down. -->
 	<div
+		role="group"
 		class="flex flex-wrap items-center justify-around gap-3 rounded-2xl border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 		aria-label={m.shop_wallet_label()}
 	>
