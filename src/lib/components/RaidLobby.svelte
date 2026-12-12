@@ -57,6 +57,7 @@
 	import { seasonTier, seasonTierProgress } from '#lib/game/raid/season.js';
 	import { rememberDetailsItem, type RaidGame } from '#lib/stores/raidGame.svelte.js';
 	import Avatar from './Avatar.svelte';
+	import RaidBunkerScene from './RaidBunkerScene.svelte';
 	import RaidCrystalIcon from './RaidCrystalIcon.svelte';
 	import RaidItemIcon from './RaidItemIcon.svelte';
 	import RaidQuestCard from './RaidQuestCard.svelte';
@@ -456,6 +457,15 @@
 				</div>
 			</section>
 		</div>
+	</div>
+
+	<!-- The staging bunker: a decorative briefing scene between the map and the squad -->
+	<div
+		class="sticker relative mx-auto w-full max-w-3xl overflow-hidden p-1.5"
+		style:--tilt="-0.6deg"
+		aria-hidden="true"
+	>
+		<RaidBunkerScene class="block w-full" />
 	</div>
 
 	<!-- The squad going in with the raider: friends to invite, and a link to share in any chat -->
