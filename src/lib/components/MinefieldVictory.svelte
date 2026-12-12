@@ -27,7 +27,10 @@
 	import { CHARACTER_NAME } from '#lib/theme/character.js';
 	import { spriteSrc } from '#lib/theme/sprites.js';
 	import Confetti from './Confetti.svelte';
+	import MinefieldLighthouse from './MinefieldLighthouse.svelte';
+	import MinefieldMine from './MinefieldMine.svelte';
 	import MinefieldScoreBreakdown from './MinefieldScoreBreakdown.svelte';
+	import MinefieldSonarRings from './MinefieldSonarRings.svelte';
 	import ResultCharacter from './ResultCharacter.svelte';
 	import ShareButton from './ShareButton.svelte';
 	import IconRotate from '~icons/lucide/rotate-ccw';
@@ -54,6 +57,7 @@
 
 	let dialog: HTMLDialogElement | undefined = $state();
 	let line = $state(0);
+	const uid = $props.id();
 	const isNewBest = $derived(!!result && (result.isNewBestScore || result.isNewBestTime));
 
 	$effect(() => {
@@ -97,6 +101,60 @@
 					class="relative h-16 flex-1 overflow-hidden rounded-[10px_6px_12px_8px] border-3 border-ink bg-flag-blue"
 					aria-hidden="true"
 				>
+					<!-- the harbor mouth behind the convoy: swell, a mine and the lighthouse -->
+					<svg
+						viewBox="0 0 320 64"
+						preserveAspectRatio="xMidYMax slice"
+						class="absolute inset-0 h-full w-full"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<defs>
+							<linearGradient id="{uid}-sea" x1="0" y1="0" x2="0" y2="1">
+								<stop offset="0" stop-color="var(--color-flag-blue)" />
+								<stop offset="1" stop-color="var(--color-banner-slate)" />
+							</linearGradient>
+						</defs>
+						<rect width="320" height="64" fill="url(#{uid}-sea)" />
+						<path d="M0 16 H320" stroke="var(--color-ink)" stroke-width="2" opacity="0.4" />
+						<path
+							d="M0 16 Q20 8 40 16 T80 16 T120 16 T160 16 T200 16 T240 16 T280 16 T320 16"
+							fill="none"
+							stroke="var(--color-paper)"
+							stroke-width="2"
+							opacity="0.35"
+						/>
+						<path
+							d="M0 34 Q16 28 32 34 T64 34 T96 34 T128 34 T160 34 T192 34 T224 34 T256 34 T288 34 T320 34"
+							fill="none"
+							stroke="var(--color-paper)"
+							stroke-width="1.8"
+							opacity="0.3"
+						/>
+						<path
+							d="M0 50 Q20 44 40 50 T80 50 T120 50 T160 50 T200 50 T240 50 T280 50 T320 50"
+							fill="none"
+							stroke="var(--color-paper)"
+							stroke-width="1.6"
+							opacity="0.25"
+						/>
+						<path
+							d="M0 62 Q18 56 36 62 T72 62 T108 62 T144 62 T180 62 T216 62 T252 62 T288 62 T320 62"
+							fill="none"
+							stroke="var(--color-paper)"
+							stroke-width="1.4"
+							opacity="0.2"
+						/>
+						<g transform="translate(160 42) scale(0.55)">
+							<MinefieldSonarRings rings={2} />
+						</g>
+						<g transform="translate(92 34) scale(0.4)">
+							<MinefieldMine chain={30} />
+						</g>
+						<g transform="translate(228 54) scale(0.45)">
+							<MinefieldLighthouse />
+						</g>
+					</svg>
 					{#each Array.from({ length: tankers }, (_, index) => index) as index (index)}
 						<img
 							src={spriteSrc('tanker')}

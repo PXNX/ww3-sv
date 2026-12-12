@@ -12,6 +12,8 @@
 	import MinefieldDifficultyPicker, {
 		DIFFICULTY_NAMES
 	} from '#lib/components/MinefieldDifficultyPicker.svelte';
+	import MinefieldStraitScene from '#lib/components/MinefieldStraitScene.svelte';
+	import MinefieldStraitStrip from '#lib/components/MinefieldStraitStrip.svelte';
 	import MinefieldVictory from '#lib/components/MinefieldVictory.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
 	import SubmarineTool from '#lib/components/SubmarineTool.svelte';
@@ -140,6 +142,9 @@
 
 	{#if picking}
 		<div class="mx-auto flex w-full max-w-xl flex-col gap-4 px-2 py-2">
+			<div class="sticker strait-hero overflow-hidden" style:--tilt="-0.7deg">
+				<MinefieldStraitScene class="block w-full" />
+			</div>
 			{#if showTutorial}
 				<p class="text-sm leading-snug opacity-80">{m.minefield_help()}</p>
 			{/if}
@@ -170,21 +175,29 @@
 			<TankerQueue total={TANKER_COUNT} afloat={game.tankersLeft} />
 		</div>
 
-		<!-- The strait takes all the height left over, as large as fits (1.75rem: the compass row) -->
+		<!-- The strait takes all the height left over, as large as fits (--compass-h: the strip) -->
 		<div class="flex min-h-[12rem] flex-1 items-center justify-center" style:container-type="size">
 			<div
-				class="flex w-full flex-col gap-1"
-				style:max-width="calc((100cqh - 1.75rem) * {game.board.columns / game.board.rows})"
+				class="board-column flex w-full flex-col gap-1"
+				style:--board-ratio={game.board.columns / game.board.rows}
 			>
-				<div data-playfield class="flex items-center justify-between px-1 text-sm font-bold">
-					<span class="flex items-center gap-1">
-						<IconArrowRight class="size-4" aria-hidden="true" />
-						{m.minefield_west_label()}
-					</span>
-					<span class="flex items-center gap-1">
-						{m.minefield_east_label()}
-						<IconArrowRight class="size-4" aria-hidden="true" />
-					</span>
+				<div
+					data-playfield
+					class="strait-band relative overflow-hidden rounded-[8px_4px_10px_6px] border-3 border-ink bg-banner-slate shadow-[2px_2px_0_var(--color-ink)]"
+				>
+					<MinefieldStraitStrip class="absolute inset-0 h-full w-full" />
+					<div
+						class="absolute inset-0 flex items-center justify-between gap-1 px-1.5 text-sm font-bold"
+					>
+						<span class="compass-chip flex items-center gap-1">
+							<IconArrowRight class="size-4" aria-hidden="true" />
+							<span class="compass-label">{m.minefield_west_label()}</span>
+						</span>
+						<span class="compass-chip flex items-center gap-1">
+							<span class="compass-label">{m.minefield_east_label()}</span>
+							<IconArrowRight class="size-4" aria-hidden="true" />
+						</span>
+					</div>
 				</div>
 				<div data-playfield class="relative rounded-[10px_6px_12px_8px]">
 					<MineGrid
@@ -251,3 +264,63 @@
 	onPlayAgain={playAgain}
 	onChangeDifficulty={backToPicker}
 />
+
+<style>
+	.board-column {
+		--compass-h: 2.5rem;
+		max-width: calc((100cqh - var(--compass-h)) * var(--board-ratio));
+	}
+
+	.strait-band {
+		height: 2.25rem;
+		container-type: inline-size;
+	}
+
+	.compass-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		padding: 0 0.4rem;
+		border: 2px solid var(--color-ink);
+		border-radius: 999px;
+		background: var(--color-paper);
+		font-size: 0.75rem;
+		line-height: 1.15;
+		white-space: nowrap;
+		box-shadow: 1.5px 1.5px 0 var(--color-ink);
+	}
+
+	/* A very narrow band (a tall board on a short phone) keeps only the arrows */
+	@container (max-width: 180px) {
+		.compass-chip {
+			padding: 0 0.25rem;
+		}
+
+		.compass-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+
+	/* Sideways phones: the board needs the height more than the strip needs to show */
+	@media (max-height: 560px) {
+		.board-column {
+			--compass-h: 0rem;
+		}
+
+		.strait-band {
+			display: none;
+		}
+	}
+
+	/* Short screens: the start screen keeps the difficulty cards above the fold */
+	@media (max-height: 480px) {
+		.strait-hero {
+			display: none;
+		}
+	}
+</style>
