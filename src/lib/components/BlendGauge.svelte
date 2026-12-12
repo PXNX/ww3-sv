@@ -57,8 +57,7 @@
 			class="absolute inset-y-0 border-x-2 border-ink/50"
 			style:left={bandStart}
 			style:width={bandWidth}
-			style:background="repeating-linear-gradient(45deg, var(--color-explosion-yellow) 0 5px,
-			var(--color-mustard) 5px 10px)"
+			style:background={'repeating-linear-gradient(45deg, var(--color-explosion-yellow) 0 5px, var(--color-mustard) 5px 10px)'}
 		></span>
 		<!-- the target notch -->
 		<span class="absolute inset-y-0 w-0.5 bg-ink" style:left={targetMark}></span>
