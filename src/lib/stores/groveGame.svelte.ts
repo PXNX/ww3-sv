@@ -54,6 +54,7 @@ import {
 	nearSite,
 	nearSpawn,
 	regionAt,
+	surfaceSpot,
 	teleport,
 	phaseOf,
 	movePlayer,
@@ -125,6 +126,8 @@ export class GroveGame {
 	hidden = $state.raw<HiddenThing | null>(null);
 	/** The town last walked into, and whether that opened its portal; null between towns */
 	entered = $state.raw<{ region: RegionId; opened: boolean } | null>(null);
+	/** The layer being walked: the open map, or the inside of a cave */
+	layer = $state<'surface' | 'underground'>('surface');
 	/** The career player level, which opens the grove's worlds; nothing extra is stored for it */
 	playerLevel = $state(1);
 	/** The locked world the player just walked into, for the gate hint; null while walking free */
@@ -373,7 +376,7 @@ export class GroveGame {
 		const room = this.room;
 		if (!room) return;
 		this.#pingMs += dtMs;
-		const { x, y } = this.world.player;
+		const { x, y } = surfaceSpot(this.world);
 		const moved = Math.hypot(x - this.#sent.x, y - this.#sent.y) >= 2;
 		if ((moved && this.#pingMs >= PING_MS) || this.#pingMs >= HEARTBEAT_MS) {
 			this.#pingMs = 0;
@@ -520,6 +523,11 @@ export class GroveGame {
 		else if (event === 'jacket-claimed') {
 			soundManager().play('chime-big');
 			haptic().play(0.3);
+		} else if (event === 'cave-entered') {
+			soundManager().play('blocks-place', 0.5);
+			haptic().play(0.2);
+		} else if (event === 'cave-left') {
+			soundManager().play('chime', 0.5);
 		}
 	}
 
@@ -528,13 +536,15 @@ export class GroveGame {
 		this.phase = phaseOf(this.world.clockMs);
 		this.buffMs = this.world.buffMs;
 		this.jacketHere = this.world.jacket !== null;
+		this.layer = this.world.layer;
 		const { x, y } = this.world.player;
+		const underground = this.world.layer === 'underground';
 		this.near = nearSpawn(this.world);
-		this.site = nearSite(x, y);
-		this.portal = nearPortal(x, y);
-		this.npc = nearNpc(x, y);
-		this.hidden = hiddenNear(x, y, this.save.finds);
-		const region = regionAt(x, y);
+		this.site = underground ? null : nearSite(x, y);
+		this.portal = underground ? null : nearPortal(x, y);
+		this.npc = underground ? null : nearNpc(x, y);
+		this.hidden = underground ? null : hiddenNear(x, y, this.save.finds);
+		const region = underground ? null : regionAt(x, y);
 		if (region !== this.#regionHere) {
 			this.#regionHere = region;
 			if (region) {

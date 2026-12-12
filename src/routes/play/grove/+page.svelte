@@ -114,6 +114,7 @@
 	import IconHand from '~icons/lucide/hand';
 	import IconCpu from '~icons/lucide/cpu';
 	import IconMapPin from '~icons/lucide/map-pin';
+	import IconMountain from '~icons/lucide/mountain';
 	import IconZap from '~icons/lucide/zap';
 	import IconMagnet from '~icons/lucide/magnet';
 	import IconTimer from '~icons/lucide/timer';
@@ -151,6 +152,10 @@
 	/** The region the player just walked into, shown as a banner for a moment */
 	let regionBanner = $state<{ name: string; opened: boolean } | null>(null);
 	let bannerTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The cave hint just shown, and its timer */
+	let caveBanner = $state<'entered' | 'left' | null>(null);
+	let caveTimer: ReturnType<typeof setTimeout> | undefined;
+	let shownLayer: 'surface' | 'underground' = game.layer;
 
 	const look = $derived(avatarState.shown);
 
@@ -336,6 +341,16 @@
 		regionBanner = { name: regionName(entered.region), opened: entered.opened };
 		clearTimeout(bannerTimer);
 		bannerTimer = setTimeout(() => (regionBanner = null), entered.opened ? 3200 : 2200);
+	});
+
+	// A cave entered or left: one line over the map, then gone
+	$effect(() => {
+		const layer = game.layer;
+		if (layer === shownLayer) return;
+		shownLayer = layer;
+		caveBanner = layer === 'underground' ? 'entered' : 'left';
+		clearTimeout(caveTimer);
+		caveTimer = setTimeout(() => (caveBanner = null), 2600);
 	});
 
 	const GRADE_LABEL: Record<Grade, () => string> = {
@@ -544,7 +559,8 @@
 		npcMark: (id) => npcMark(save, id),
 		get found() {
 			return save.finds;
-		}
+		},
+		caveExit: () => m.grove_cave_exit()
 	};
 
 	async function joinRoom(code: string) {
@@ -661,6 +677,7 @@
 		return () => {
 			cancelAnimationFrame(frame);
 			clearTimeout(bannerTimer);
+			clearTimeout(caveTimer);
 			observer.disconnect();
 			window.removeEventListener(GROVE_INVITE_EVENT, onInvite);
 			// Friends stop seeing the player at once; the room is joined again on the next visit
@@ -885,6 +902,14 @@
 					<IconStar class="size-3.5" aria-hidden="true" />
 					{m.grove_gate_level_short({ level: playerLevel })}
 				</span>
+				{#if game.layer === 'underground'}
+					<span
+						class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#4a4352] px-2 py-0.5 text-paper"
+					>
+						<IconMountain class="size-3.5" aria-hidden="true" />
+						{m.grove_cave_underground()}
+					</span>
+				{/if}
 				{#if game.buffMs > 0}
 					<span
 						class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
@@ -934,6 +959,15 @@
 					{#if regionBanner.opened}
 						<span class="block text-center text-xs text-flag-blue">{m.grove_portal_opened()}</span>
 					{/if}
+				</span>
+			{/if}
+			{#if caveBanner}
+				<span
+					class="region-banner pointer-events-none absolute inset-x-0 top-[calc(var(--hud-top)+8.5rem)] z-10 mx-auto flex w-fit max-w-[92%] items-center gap-1 rounded-lg border-3 border-ink bg-paper/90 px-3 py-1 text-center font-display text-sm font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					role="status"
+				>
+					<IconMountain class="size-4 shrink-0" aria-hidden="true" />
+					{caveBanner === 'entered' ? m.grove_cave_entered() : m.grove_cave_left()}
 				</span>
 			{/if}
 			{#if game.blocked}

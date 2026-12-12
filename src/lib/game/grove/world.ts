@@ -16,7 +16,7 @@ import {
 	type RegionId,
 	type Weather
 } from './cards.js';
-import { SCREWDRIVER_LUCK, type UpgradeKind, type Upgrades } from './state.js';
+import { SCREWDRIVER_LUCK, ZERO_UPGRADES, type UpgradeKind, type Upgrades } from './state.js';
 import { luckBonus, spawnMultiplier, type ActiveBoosters } from './boosters.js';
 import { NPCS, type Npc } from './quests.js';
 import { ALL_WORLDS_OPEN, isRegionOpen } from './worlds.js';
@@ -246,6 +246,269 @@ export function inLake(x: number, y: number): boolean {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The caves
+
+/** How close to a cave mouth the player has to walk to go in */
+export const CAVE_MOUTH_REACH = 56;
+/** How close to the exit marker underground brings the player back out */
+export const CAVE_EXIT_REACH = 36;
+/** Cards growing underground at once, and how many are already there on the way in */
+export const UNDERGROUND_CAP = 8;
+export const UNDERGROUND_START = 3;
+/** The cavern space underground */
+export const UNDERGROUND_WIDTH = 1500;
+export const UNDERGROUND_HEIGHT = 1000;
+/** How far a stalagmite's base reaches before its size is counted in */
+export const STALAGMITE_BLOCK = 16;
+
+/** Which layer of the world the player is walking */
+export type Layer = 'surface' | 'underground';
+
+/** A cave mouth on the surface: the opening that leads underground */
+export interface CaveMouth {
+	/** Which cave this is, in CAVE_MOUTHS order */
+	index: number;
+	x: number;
+	y: number;
+	radius: number;
+}
+
+/** The mouths of every cave on the map, in the order the caves sit in TERRAIN */
+export const CAVE_MOUTHS: readonly CaveMouth[] = TERRAIN.filter(
+	(feature) => feature.kind === 'cave'
+).map((cave, index) => ({ index, x: cave.x, y: cave.y + 6, radius: cave.radius }));
+
+export function caveMouthOf(index: number): CaveMouth {
+	return CAVE_MOUTHS.find((mouth) => mouth.index === index) ?? CAVE_MOUTHS[0]!;
+}
+
+/** The cave mouth close enough to step into, or null */
+export function caveMouthAt(x: number, y: number): CaveMouth | null {
+	for (const mouth of CAVE_MOUTHS) {
+		if (Math.hypot(mouth.x - x, mouth.y - y) <= CAVE_MOUTH_REACH) return mouth;
+	}
+	return null;
+}
+
+/** The region a point is closest to, for a cave's finds */
+export function nearestRegion(x: number, y: number): RegionId {
+	let best = REGION_AREAS[0]!;
+	let bestDistance = Infinity;
+	for (const area of REGION_AREAS) {
+		const distance = Math.hypot(area.x - x, area.y - y);
+		if (distance < bestDistance) {
+			best = area;
+			bestDistance = distance;
+		}
+	}
+	return best.id;
+}
+
+/** A round piece of a cave: a chamber or a stretch of passage */
+export interface CaveRoom {
+	x: number;
+	y: number;
+	r: number;
+}
+
+export type CavePropKind = 'stalagmite' | 'stalactite' | 'mushroom' | 'rock';
+
+/** One piece of a cave's furniture, placed from the cave's own seed */
+export interface CaveProp {
+	kind: CavePropKind;
+	x: number;
+	y: number;
+	/** Drawn size, 0.7 to 1.4 */
+	size: number;
+	/** Keeps a prop's little details the same from frame to frame */
+	seed: number;
+}
+
+/** The inside of a cave: one winding walkable space with a pool and its own furniture */
+export interface Underground {
+	/** Which cave this is */
+	cave: number;
+	/** The region whose cards grow down here */
+	region: RegionId;
+	width: number;
+	height: number;
+	/** The chambers and passages, as overlapping circles the player can walk in */
+	rooms: CaveRoom[];
+	/** The water pool, solid like a lake */
+	pool: { x: number; y: number; radius: number };
+	/** Where the exit marker is, and where the player arrives next to it */
+	exit: { x: number; y: number };
+	entry: { x: number; y: number };
+	props: CaveProp[];
+}
+
+/**
+ * The rooms every cave is made of: a chamber at the mouth, a corridor up, a heart chamber and
+ * a few side chambers, all overlapping into one winding space.
+ */
+const CAVE_ROOMS: readonly CaveRoom[] = [
+	{ x: 750, y: 840, r: 155 },
+	{ x: 750, y: 650, r: 105 },
+	{ x: 760, y: 430, r: 185 },
+	{ x: 470, y: 350, r: 145 },
+	{ x: 1080, y: 500, r: 160 },
+	{ x: 1040, y: 240, r: 115 },
+	{ x: 520, y: 720, r: 120 }
+];
+
+/** A room picked with the odds of its area, so the big chambers get the props */
+function pickRoom(rooms: readonly CaveRoom[], random: Random): CaveRoom {
+	const total = rooms.reduce((sum, room) => sum + room.r * room.r, 0);
+	let roll = random() * total;
+	for (const room of rooms) {
+		roll -= room.r * room.r;
+		if (roll <= 0) return room;
+	}
+	return rooms[rooms.length - 1]!;
+}
+
+/**
+ * The inside of one cave, worked out from its index with a seeded Random: every player and every
+ * visit gets the same rooms, the same pool and the same stalagmites and stalactites.
+ */
+export function undergroundOf(index: number): Underground {
+	const mouth = caveMouthOf(index);
+	const random = createRandom(seedFromString(`grove-cave:${index}`));
+	const rooms = CAVE_ROOMS.map((room) => ({ ...room }));
+	const exit = { x: 750, y: 930 };
+	const entry = { x: 750, y: 830 };
+	const pool = { x: 1120, y: 520, radius: 70 };
+	const props: CaveProp[] = [];
+
+	const place = (kind: CavePropKind, count: number, nearWall: boolean) => {
+		for (let placed = 0; placed < count; placed++) {
+			for (let attempt = 0; attempt < 30; attempt++) {
+				const room = pickRoom(rooms, random);
+				const angle = random() * Math.PI * 2;
+				const distance = nearWall
+					? room.r * (0.68 + random() * 0.22)
+					: Math.sqrt(random()) * (room.r - 30);
+				const x = room.x + Math.cos(angle) * distance;
+				const y = room.y + Math.sin(angle) * distance;
+				// Keep the way in, the way out, the pool and the other props clear
+				if (Math.hypot(x - exit.x, y - exit.y) < 120) continue;
+				if (Math.hypot(x - entry.x, y - entry.y) < 90) continue;
+				if (Math.hypot(x - pool.x, y - pool.y) < pool.radius + 36) continue;
+				if (props.some((prop) => Math.hypot(prop.x - x, prop.y - y) < 48)) continue;
+				props.push({
+					kind,
+					x,
+					y,
+					size: 0.7 + random() * 0.7,
+					seed: Math.floor(random() * 1000)
+				});
+				break;
+			}
+		}
+	};
+
+	place('stalagmite', 11, false);
+	place('stalactite', 10, true);
+	place('mushroom', 9, false);
+	place('rock', 7, true);
+
+	return {
+		cave: index,
+		region: nearestRegion(mouth.x, mouth.y),
+		width: UNDERGROUND_WIDTH,
+		height: UNDERGROUND_HEIGHT,
+		rooms,
+		pool,
+		exit,
+		entry,
+		props
+	};
+}
+
+/** How far a stalagmite reaches out from its middle: it blocks the way like a boulder */
+export function stalagmiteBlock(prop: CaveProp): number {
+	return STALAGMITE_BLOCK * prop.size + PLAYER_RADIUS * 0.5;
+}
+
+/** A point pushed out of a round obstacle, sliding along its edge */
+function pushOut(
+	x: number,
+	y: number,
+	ox: number,
+	oy: number,
+	radius: number
+): { x: number; y: number } {
+	const dx = x - ox;
+	const dy = y - oy;
+	const distance = Math.hypot(dx, dy);
+	if (distance >= radius) return { x, y };
+	if (distance < 0.001) return { x: ox + radius, y: oy };
+	return { x: ox + (dx / distance) * radius, y: oy + (dy / distance) * radius };
+}
+
+/** Keeps a point inside the walkable rooms of a cave, sliding along the wall */
+export function clampIntoCavern(cave: Underground, x: number, y: number): { x: number; y: number } {
+	for (const room of cave.rooms) {
+		if (Math.hypot(x - room.x, y - room.y) <= room.r - 1) return { x, y };
+	}
+	let best = { x: cave.rooms[0]!.x, y: cave.rooms[0]!.y };
+	let bestGap = Infinity;
+	for (const room of cave.rooms) {
+		const dx = x - room.x;
+		const dy = y - room.y;
+		const distance = Math.hypot(dx, dy);
+		if (distance === 0) return { x: room.x, y: room.y };
+		const share = Math.min(distance, room.r - 2) / distance;
+		const px = room.x + dx * share;
+		const py = room.y + dy * share;
+		const gap = Math.hypot(px - x, py - y);
+		if (gap < bestGap) {
+			bestGap = gap;
+			best = { x: px, y: py };
+		}
+	}
+	return best;
+}
+
+/**
+ * A random walkable spot in a cave, clear of the pool, the exit and the stalagmites; where a
+ * card grows underground.
+ */
+export function pointInCavern(cave: Underground, random: Random): { x: number; y: number } {
+	for (let attempt = 0; attempt < 24; attempt++) {
+		const room = pickRoom(cave.rooms, random);
+		const angle = random() * Math.PI * 2;
+		const distance = Math.sqrt(random()) * (room.r - 30);
+		const x = room.x + Math.cos(angle) * distance;
+		const y = room.y + Math.sin(angle) * distance;
+		if (Math.hypot(x - cave.exit.x, y - cave.exit.y) < 90) continue;
+		if (Math.hypot(x - cave.pool.x, y - cave.pool.y) < cave.pool.radius + 26) continue;
+		if (
+			cave.props.some(
+				(prop) =>
+					prop.kind === 'stalagmite' &&
+					Math.hypot(x - prop.x, y - prop.y) < stalagmiteBlock(prop) + 20
+			)
+		)
+			continue;
+		return { x, y };
+	}
+	return { x: cave.rooms[0]!.x, y: cave.rooms[0]!.y };
+}
+
+/**
+ * Where the player stands for the shared room: the cave mouth while underground, so friends
+ * still see a sensible spot on the surface map.
+ */
+export function surfaceSpot(world: WorldState): { x: number; y: number } {
+	if (world.layer === 'underground' && world.underground) {
+		const mouth = caveMouthOf(world.underground.cave);
+		return { x: mouth.x, y: mouth.y };
+	}
+	return { x: world.player.x, y: world.player.y };
+}
+
+// ---------------------------------------------------------------------------------------------
 // The wilds
 
 export type NatureKind = 'pine' | 'oak' | 'bush' | 'rock' | 'flower' | 'mushroom' | 'grass';
@@ -348,6 +611,8 @@ export interface WorldSpawn {
 	region: RegionId;
 	x: number;
 	y: number;
+	/** Grown in a cave, drawn and harvested only while underground */
+	underground?: boolean;
 	/** When it started growing, for the pop-in */
 	bornMs: number;
 }
@@ -360,6 +625,10 @@ export interface Jacket {
 
 export interface WorldState {
 	player: { x: number; y: number; facing: number; moving: boolean };
+	/** Whether the player walks the open map or the inside of a cave */
+	layer: Layer;
+	/** The cave being walked, while underground */
+	underground: Underground | null;
 	spawns: WorldSpawn[];
 	nextId: number;
 	/** Milliseconds since the world was made, for growing animations */
@@ -377,7 +646,8 @@ export interface WorldState {
 	claimedJacketSlot: number;
 }
 
-export type WorldEvent = 'jacket-appeared' | 'jacket-claimed' | 'jacket-gone';
+export type WorldEvent =
+	'jacket-appeared' | 'jacket-claimed' | 'jacket-gone' | 'cave-entered' | 'cave-left';
 
 /** A point inside a region, clear of its edge */
 export function pointInRegion(area: RegionArea, random: Random): { x: number; y: number } {
@@ -419,6 +689,8 @@ export function createWorld(random: Random, playerLevel = ALL_WORLDS_OPEN): Worl
 	const start = areaOf('valley');
 	const world: WorldState = {
 		player: { x: start.x, y: start.y, facing: 0, moving: false },
+		layer: 'surface',
+		underground: null,
 		spawns: [],
 		nextId: 1,
 		elapsedMs: 0,
@@ -460,23 +732,54 @@ export function movePlayer(
 	const nx = x / Math.max(1, length);
 	const ny = y / Math.max(1, length);
 	const step = (PLAYER_SPEED * Math.min(dtMs, 50)) / 1000;
+
+	// Underground the cavern walls, the pool and the stalagmites are what stops the way
+	if (world.layer === 'underground' && world.underground) {
+		const cave = world.underground;
+		const from = { x: player.x, y: player.y };
+		let nextX = Math.min(cave.width - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x + nx * step));
+		let nextY = Math.min(
+			cave.height - PLAYER_RADIUS,
+			Math.max(PLAYER_RADIUS, player.y + ny * step)
+		);
+		let point = clampIntoCavern(cave, nextX, nextY);
+		point = pushOut(
+			point.x,
+			point.y,
+			cave.pool.x,
+			cave.pool.y,
+			cave.pool.radius + PLAYER_RADIUS * 0.5
+		);
+		for (const prop of cave.props) {
+			if (prop.kind !== 'stalagmite') continue;
+			point = pushOut(point.x, point.y, prop.x, prop.y, stalagmiteBlock(prop));
+		}
+		point = clampIntoCavern(cave, point.x, point.y);
+		// A corner where the wall and a stalagmite squeeze the player: stand still instead
+		const squeezed =
+			Math.hypot(point.x - cave.pool.x, point.y - cave.pool.y) <
+				cave.pool.radius + PLAYER_RADIUS * 0.5 - 0.01 ||
+			cave.props.some(
+				(prop) =>
+					prop.kind === 'stalagmite' &&
+					Math.hypot(point.x - prop.x, point.y - prop.y) < stalagmiteBlock(prop) - 0.01
+			);
+		if (squeezed) point = from;
+		player.x = point.x;
+		player.y = point.y;
+		player.facing = Math.atan2(ny, nx);
+		player.moving = true;
+		return null;
+	}
+
 	let nextX = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x + nx * step));
 	let nextY = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.y + ny * step));
 	// The lakes are solid: a step into the water is pushed back to the shore
 	for (const lake of TERRAIN) {
 		if (lake.kind !== 'lake') continue;
-		const dx = nextX - lake.x;
-		const dy = nextY - lake.y;
-		const distance = Math.hypot(dx, dy);
-		const shore = lake.radius + PLAYER_RADIUS * 0.5;
-		if (distance >= shore) continue;
-		if (distance < 0.001) {
-			nextX = lake.x + shore;
-			nextY = lake.y;
-		} else {
-			nextX = lake.x + (dx / distance) * shore;
-			nextY = lake.y + (dy / distance) * shore;
-		}
+		const pushed = pushOut(nextX, nextY, lake.x, lake.y, lake.radius + PLAYER_RADIUS * 0.5);
+		nextX = pushed.x;
+		nextY = pushed.y;
 	}
 	nextX = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, nextX));
 	nextY = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, nextY));
@@ -498,7 +801,10 @@ export function movePlayer(
 export function nearSpawn(world: WorldState): WorldSpawn | null {
 	let best: WorldSpawn | null = null;
 	let bestDistance = HARVEST_RADIUS;
+	const underground = world.layer === 'underground';
 	for (const spawn of world.spawns) {
+		// A cave's cards are only in reach while inside it, and the surface's only outside
+		if (!!spawn.underground !== underground) continue;
 		const distance = Math.hypot(spawn.x - world.player.x, spawn.y - world.player.y);
 		if (distance <= bestDistance) {
 			best = spawn;
@@ -513,6 +819,61 @@ export function takeSpawn(world: WorldState, id: number): WorldSpawn | null {
 	const index = world.spawns.findIndex((spawn) => spawn.id === id);
 	if (index < 0) return null;
 	return world.spawns.splice(index, 1)[0];
+}
+
+/** A card grown underground: a cave's own finds, richer than the open map's */
+function growUndergroundSpawn(world: WorldState, random: Random, upgrades: Upgrades): WorldSpawn {
+	const cave = world.underground!;
+	const point = pointInCavern(cave, random);
+	const phase = phaseOf(world.clockMs);
+	const boost = world.jacket ? JACKET_MUTATION_BOOST : 1;
+	const spawn: WorldSpawn = {
+		id: world.nextId++,
+		// The dark and the damp tilt a cave's finds to the rarer kinds and the mutations
+		card: rollCard(
+			cave.region,
+			world.weather,
+			phase,
+			random,
+			0.2 + upgrades.screwdriver * SCREWDRIVER_LUCK
+		),
+		mutation: rollMutation(random, world.weather, phase, 0.22 * boost),
+		region: cave.region,
+		x: point.x,
+		y: point.y,
+		underground: true,
+		bornMs: world.elapsedMs
+	};
+	world.spawns.push(spawn);
+	return spawn;
+}
+
+/** Steps into a cave: the underground takes over and a few cards are already growing there */
+export function enterCave(
+	world: WorldState,
+	index: number,
+	random: Random,
+	upgrades: Upgrades = ZERO_UPGRADES
+): void {
+	const cave = undergroundOf(index);
+	world.underground = cave;
+	world.layer = 'underground';
+	world.player.x = cave.entry.x;
+	world.player.y = cave.entry.y;
+	world.player.moving = false;
+	for (let i = 0; i < UNDERGROUND_START; i++) growUndergroundSpawn(world, random, upgrades);
+}
+
+/** Steps back out of the cave, onto the surface just below its mouth, and clears its cards */
+export function leaveCave(world: WorldState): void {
+	if (world.layer !== 'underground' || !world.underground) return;
+	const mouth = caveMouthOf(world.underground.cave);
+	world.layer = 'surface';
+	world.underground = null;
+	world.spawns = world.spawns.filter((spawn) => !spawn.underground);
+	world.player.x = mouth.x;
+	world.player.y = mouth.y + CAVE_MOUTH_REACH + PLAYER_RADIUS + 10;
+	world.player.moving = false;
 }
 
 /**
@@ -549,15 +910,38 @@ export function stepWorld(
 
 	world.buffMs = Math.max(0, world.buffMs - dt);
 
+	// A cave mouth leads underground, and the exit marker leads back out
+	if (world.layer === 'surface') {
+		const mouth = caveMouthAt(world.player.x, world.player.y);
+		if (mouth) {
+			enterCave(world, mouth.index, random, upgrades);
+			events.push('cave-entered');
+		}
+	} else if (world.underground) {
+		const cave = world.underground;
+		if (Math.hypot(world.player.x - cave.exit.x, world.player.y - cave.exit.y) <= CAVE_EXIT_REACH) {
+			leaveCave(world);
+			events.push('cave-left');
+		}
+	}
+
 	// A card grows somewhere with room, up to each region's cap
 	world.spawnClockMs += dt;
 	const interval = spawnInterval(upgrades, spawnMultiplier(boosters));
 	while (world.spawnClockMs >= interval) {
 		world.spawnClockMs -= interval;
+		// Underground has its own field, capped on its own
+		if (world.layer === 'underground' && world.underground) {
+			if (world.spawns.filter((spawn) => spawn.underground).length < UNDERGROUND_CAP) {
+				growUndergroundSpawn(world, random, upgrades);
+			}
+			continue;
+		}
 		const room = REGION_AREAS.filter(
 			(area) =>
 				isRegionOpen(area.id, playerLevel) &&
-				world.spawns.filter((spawn) => spawn.region === area.id).length < areaCap(area.id, upgrades)
+				world.spawns.filter((spawn) => spawn.region === area.id && !spawn.underground).length <
+					areaCap(area.id, upgrades)
 		);
 		if (room.length === 0) continue;
 		growSpawn(
@@ -577,6 +961,7 @@ export function stepWorld(
 	if (world.jacket) {
 		world.jacket.leftMs -= dt;
 		const reached =
+			world.layer === 'surface' &&
 			Math.hypot(world.jacket.x - world.player.x, world.jacket.y - world.player.y) <= JACKET_REACH;
 		if (reached) {
 			world.buffMs = JACKET_BUFF_MS;

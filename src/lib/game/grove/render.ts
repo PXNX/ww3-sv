@@ -30,8 +30,10 @@ import {
 	natureInCell,
 	phaseOf,
 	terrainAt,
+	type CaveProp,
 	type SiteKind,
 	type Terrain,
+	type Underground,
 	type WorldSpawn,
 	type WorldState
 } from './world.js';
@@ -73,6 +75,8 @@ export interface GroveArt {
 	npcMark: (id: NpcId) => 'offer' | 'ready' | null;
 	/** Lost things already picked up, which stay hidden */
 	found: readonly HiddenId[];
+	/** What the exit marker underground is called */
+	caveExit: () => string;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -82,14 +86,18 @@ const wrap = (value: number, span: number) => ((value % span) + span) % span;
 
 /** Where the camera is: follows the player and never shows past the map */
 export function cameraOf(world: WorldState, view: { width: number; height: number }) {
+	const width =
+		world.layer === 'underground' && world.underground ? world.underground.width : WORLD_WIDTH;
+	const height =
+		world.layer === 'underground' && world.underground ? world.underground.height : WORLD_HEIGHT;
 	const x =
-		view.width >= WORLD_WIDTH
-			? (WORLD_WIDTH - view.width) / 2
-			: clamp(world.player.x - view.width / 2, 0, WORLD_WIDTH - view.width);
+		view.width >= width
+			? (width - view.width) / 2
+			: clamp(world.player.x - view.width / 2, 0, width - view.width);
 	const y =
-		view.height >= WORLD_HEIGHT
-			? (WORLD_HEIGHT - view.height) / 2
-			: clamp(world.player.y - view.height / 2, 0, WORLD_HEIGHT - view.height);
+		view.height >= height
+			? (height - view.height) / 2
+			: clamp(world.player.y - view.height / 2, 0, height - view.height);
 	return { x, y };
 }
 
@@ -1004,8 +1012,8 @@ function drawForest(ctx: CanvasRenderingContext2D, forest: Terrain) {
 	}
 }
 
-/** A cave: a rocky mound with a black mouth and a few boulders */
-function drawCave(ctx: CanvasRenderingContext2D, cave: Terrain) {
+/** A cave: a rocky mound with a black mouth, a warm glimmer inside and a few boulders */
+function drawCave(ctx: CanvasRenderingContext2D, cave: Terrain, timeMs: number) {
 	const { x, y, radius } = cave;
 	ctx.save();
 	ctx.strokeStyle = INK;
@@ -1024,6 +1032,15 @@ function drawCave(ctx: CanvasRenderingContext2D, cave: Terrain) {
 	ctx.fillStyle = '#16161e';
 	ctx.fill();
 	ctx.stroke();
+	// A warm glimmer deep in the mouth, breathing: the way in
+	const pulse = 0.5 + Math.sin(timeMs / 600) * 0.2;
+	const glow = ctx.createRadialGradient(x, y + 10, 2, x, y + 10, radius * 0.5);
+	glow.addColorStop(0, `rgba(255,206,72,${0.35 * pulse})`);
+	glow.addColorStop(1, 'rgba(255,206,72,0)');
+	ctx.fillStyle = glow;
+	ctx.beginPath();
+	ctx.ellipse(x, y + 6, radius * 0.42, radius * 0.5, 0, Math.PI, 0);
+	ctx.fill();
 	// Stalactites
 	ctx.fillStyle = '#8a8a90';
 	for (let i = -1; i <= 1; i++) {
@@ -1066,7 +1083,350 @@ function drawTerrain(
 		if (!onScreen(feature.x, feature.y, feature.radius + 30, cam, view)) continue;
 		if (feature.kind === 'lake') drawLake(ctx, feature, timeMs);
 		else if (feature.kind === 'forest') drawForest(ctx, feature);
-		else drawCave(ctx, feature);
+		else drawCave(ctx, feature, timeMs);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Underground
+
+/** A stable number from 0 to 1 for the cave's little details */
+function caveHash(a: number, b: number, salt: number): number {
+	let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(salt, 2246822519);
+	h = Math.imul(h ^ (h >>> 13), 1274126177);
+	return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * The cavern floor: the rooms as one winding space. Every room's rim is laid down first and all
+ * the floors over it, so the overlaps disappear and only the outside edge keeps its rock wall.
+ */
+function drawCavernFloor(
+	ctx: CanvasRenderingContext2D,
+	cave: Underground,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
+	ctx.fillStyle = '#211d29';
+	ctx.fillRect(cam.x, cam.y, view.width, view.height);
+	ctx.fillStyle = '#3a3344';
+	for (const room of cave.rooms) {
+		ctx.beginPath();
+		ctx.arc(room.x, room.y, room.r + 16, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.fillStyle = '#6f6657';
+	for (const room of cave.rooms) {
+		ctx.beginPath();
+		ctx.arc(room.x, room.y, room.r, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	// Grit, pebbles and cracks on the floor, the same on every visit
+	for (const room of cave.rooms) {
+		for (let i = 0; i < 30; i++) {
+			const angle = caveHash(Math.round(room.x), i, 1) * Math.PI * 2;
+			const distance = Math.sqrt(caveHash(Math.round(room.y), i, 2)) * (room.r - 14);
+			const x = room.x + Math.cos(angle) * distance;
+			const y = room.y + Math.sin(angle) * distance;
+			const shade = caveHash(i, Math.round(room.x), 3);
+			ctx.fillStyle = shade > 0.5 ? 'rgba(17,17,17,0.18)' : 'rgba(255,255,255,0.1)';
+			ctx.beginPath();
+			ctx.ellipse(x, y, 1 + shade * 2.4, 1 + shade * 1.4, angle, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.strokeStyle = 'rgba(17,17,17,0.16)';
+		ctx.lineWidth = 1.4;
+		for (let i = 0; i < 3; i++) {
+			const angle = caveHash(i, Math.round(room.y), 4) * Math.PI * 2;
+			const x = room.x + Math.cos(angle) * room.r * 0.5;
+			const y = room.y + Math.sin(angle) * room.r * 0.5;
+			ctx.beginPath();
+			ctx.moveTo(x, y);
+			ctx.lineTo(x + Math.cos(angle + 1.1) * 26, y + Math.sin(angle + 1.1) * 18);
+			ctx.lineTo(x + Math.cos(angle + 0.5) * 44, y + Math.sin(angle + 0.5) * 30);
+			ctx.stroke();
+		}
+	}
+}
+
+/** The water pool in the cave: dark water with a few rings drifting over it */
+function drawCavernPool(
+	ctx: CanvasRenderingContext2D,
+	pool: { x: number; y: number; radius: number },
+	timeMs: number
+) {
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(pool.x, pool.y, pool.radius + 9, 0, Math.PI * 2);
+	ctx.fillStyle = '#4a4352';
+	ctx.fill();
+	ctx.beginPath();
+	ctx.arc(pool.x, pool.y, pool.radius, 0, Math.PI * 2);
+	ctx.fillStyle = '#3f6a8a';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	ctx.stroke();
+	ctx.save();
+	ctx.clip();
+	ctx.strokeStyle = 'rgba(190,230,255,0.4)';
+	ctx.lineWidth = 2;
+	for (let i = 0; i < 3; i++) {
+		const ring = pool.radius * (0.3 + i * 0.22) + Math.sin(timeMs / 800 + i) * 3;
+		ctx.beginPath();
+		ctx.ellipse(
+			pool.x - pool.radius * 0.1,
+			pool.y - pool.radius * 0.06,
+			ring,
+			ring * 0.85,
+			0,
+			Math.PI * 0.15,
+			Math.PI * 0.75
+		);
+		ctx.stroke();
+	}
+	ctx.restore();
+	// A pale shimmer where the lamp hits the water
+	ctx.globalAlpha = 0.2 + Math.sin(timeMs / 700) * 0.05;
+	ctx.fillStyle = '#bfe6f2';
+	ctx.beginPath();
+	ctx.ellipse(
+		pool.x - 12,
+		pool.y - 10,
+		pool.radius * 0.4,
+		pool.radius * 0.18,
+		-0.3,
+		0,
+		Math.PI * 2
+	);
+	ctx.fill();
+	ctx.globalAlpha = 1;
+	ctx.restore();
+}
+
+/** A stalagmite: a jagged stone finger rising from the floor, solid to walk into */
+function drawStalagmite(ctx: CanvasRenderingContext2D, prop: CaveProp) {
+	ctx.save();
+	ctx.translate(prop.x, prop.y);
+	ctx.scale(prop.size, prop.size);
+	ctx.fillStyle = 'rgba(0,0,0,0.3)';
+	ctx.beginPath();
+	ctx.ellipse(2, 5, 17, 6, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	// The body: a wide foot, a few jagged shoulders, a blunt wet tip
+	ctx.beginPath();
+	ctx.moveTo(-14, 4);
+	ctx.lineTo(-10, -10);
+	ctx.lineTo(-6, -8);
+	ctx.lineTo(-3, -24);
+	ctx.lineTo(2, -19);
+	ctx.lineTo(4, -30);
+	ctx.lineTo(8, -14);
+	ctx.lineTo(10, -16);
+	ctx.lineTo(14, 4);
+	ctx.closePath();
+	ctx.fillStyle = '#9a8f7c';
+	ctx.fill();
+	ctx.stroke();
+	// The lit side
+	ctx.fillStyle = '#c4b9a2';
+	ctx.beginPath();
+	ctx.moveTo(-6, 2);
+	ctx.lineTo(-4, -13);
+	ctx.lineTo(-1, -20);
+	ctx.lineTo(1, -8);
+	ctx.lineTo(2, 2);
+	ctx.closePath();
+	ctx.fill();
+	// The foot
+	ctx.beginPath();
+	ctx.ellipse(0, 4, 14, 5, 0, 0, Math.PI * 2);
+	ctx.fillStyle = '#8a7f6c';
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
+
+/** A stalactite: a stone spike hanging from the ceiling, drawn over everything it hangs above */
+function drawStalactite(ctx: CanvasRenderingContext2D, prop: CaveProp, timeMs: number) {
+	ctx.save();
+	ctx.translate(prop.x, prop.y);
+	ctx.scale(prop.size, prop.size);
+	// The shadow it throws on the floor far below: it hangs well over the player's head
+	ctx.fillStyle = 'rgba(0,0,0,0.2)';
+	ctx.beginPath();
+	ctx.ellipse(0, 30, 13, 4.5, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.beginPath();
+	ctx.moveTo(-13, -18);
+	ctx.quadraticCurveTo(-9, 2, -2, 18);
+	ctx.lineTo(1, 12);
+	ctx.lineTo(3, 20);
+	ctx.quadraticCurveTo(9, 0, 13, -18);
+	ctx.closePath();
+	ctx.fillStyle = '#8a8092';
+	ctx.fill();
+	ctx.stroke();
+	// The lit face, and the dark ring where it joins the ceiling
+	ctx.fillStyle = '#b4aabc';
+	ctx.beginPath();
+	ctx.moveTo(-7, -16);
+	ctx.quadraticCurveTo(-4, 4, 0, 16);
+	ctx.lineTo(2, -4);
+	ctx.lineTo(3, -16);
+	ctx.closePath();
+	ctx.fill();
+	ctx.beginPath();
+	ctx.ellipse(0, -18, 13, 4.5, 0, 0, Math.PI * 2);
+	ctx.fillStyle = '#6f6678';
+	ctx.fill();
+	ctx.stroke();
+	// A drop, now and then
+	const t = (((timeMs / 2400 + prop.seed) % 1) + 1) % 1;
+	if (t < 0.45) {
+		ctx.globalAlpha = 0.75 * (1 - t / 0.45);
+		ctx.fillStyle = '#a8d8f0';
+		ctx.beginPath();
+		ctx.arc(1, 22 + t * 60, 1.8, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.globalAlpha = 1;
+	}
+	ctx.restore();
+}
+
+/** A mushroom glowing on the cave floor, its light breathing */
+function drawGlowMushroom(ctx: CanvasRenderingContext2D, prop: CaveProp, timeMs: number) {
+	const pulse = 0.55 + Math.sin(timeMs / 700 + prop.seed) * 0.2;
+	ctx.save();
+	ctx.translate(prop.x, prop.y);
+	ctx.scale(prop.size, prop.size);
+	const glow = ctx.createRadialGradient(0, -2, 2, 0, -2, 34);
+	glow.addColorStop(0, `rgba(126,224,208,${0.45 * pulse})`);
+	glow.addColorStop(1, 'rgba(126,224,208,0)');
+	ctx.fillStyle = glow;
+	ctx.beginPath();
+	ctx.arc(0, -2, 34, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	// A cluster of three, the tall one in the middle
+	for (const [dx, dy, cap] of [
+		[-7, 4, 6],
+		[0, 0, 8.5],
+		[7, 5, 5]
+	] as const) {
+		ctx.fillStyle = '#d8d0bc';
+		ctx.fillRect(dx - 1.5, dy - 2, 3, 8);
+		ctx.strokeRect(dx - 1.5, dy - 2, 3, 8);
+		ctx.beginPath();
+		ctx.ellipse(dx, dy - 2, cap, cap * 0.6, 0, Math.PI, 0);
+		ctx.closePath();
+		ctx.fillStyle = '#7ee0d0';
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#d8fff6';
+		ctx.beginPath();
+		ctx.arc(dx - cap * 0.3, dy - 3, 1.2, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+
+/** The way back out: a sunlit arch with an up arrow, impossible to miss underground */
+function drawCaveExit(
+	ctx: CanvasRenderingContext2D,
+	cave: Underground,
+	timeMs: number,
+	art: GroveArt
+) {
+	const { x, y } = cave.exit;
+	const pulse = 0.6 + Math.sin(timeMs / 500) * 0.15;
+	ctx.save();
+	ctx.translate(x, y);
+	const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 78);
+	glow.addColorStop(0, `rgba(255,214,140,${0.4 * pulse})`);
+	glow.addColorStop(1, 'rgba(255,214,140,0)');
+	ctx.fillStyle = glow;
+	ctx.beginPath();
+	ctx.arc(0, 0, 78, 0, Math.PI * 2);
+	ctx.fill();
+	// A stone step under the opening
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.ellipse(0, 22, 35, 9, 0, 0, Math.PI * 2);
+	ctx.fillStyle = '#9a8f7c';
+	ctx.fill();
+	ctx.stroke();
+	// The opening: a dark arch with the daylight above it
+	ctx.beginPath();
+	ctx.ellipse(0, 2, 30, 22, 0, Math.PI, 0);
+	ctx.closePath();
+	ctx.fillStyle = '#2a2430';
+	ctx.fill();
+	ctx.stroke();
+	const sky = ctx.createLinearGradient(0, -20, 0, 14);
+	sky.addColorStop(0, '#ffce48');
+	sky.addColorStop(1, 'rgba(255,206,72,0)');
+	ctx.fillStyle = sky;
+	ctx.beginPath();
+	ctx.ellipse(0, 2, 24, 16, 0, Math.PI, 0);
+	ctx.fill();
+	// The up arrow, bright against it
+	ctx.strokeStyle = '#ffce48';
+	ctx.lineWidth = 5;
+	ctx.beginPath();
+	ctx.moveTo(0, 12);
+	ctx.lineTo(0, -14);
+	ctx.moveTo(-9, -5);
+	ctx.lineTo(0, -16);
+	ctx.lineTo(9, -5);
+	ctx.stroke();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 1.5;
+	ctx.stroke();
+	// Its name underneath
+	ctx.font = `700 12px ${DISPLAY_FONT}`;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	drawTag(ctx, art.caveExit(), 0, 42);
+	ctx.restore();
+}
+
+/** The whole underground scene: the cavern, its furniture, its cards and the player */
+function drawUnderground(
+	ctx: CanvasRenderingContext2D,
+	world: WorldState,
+	cam: { x: number; y: number },
+	view: { width: number; height: number },
+	timeMs: number,
+	art: GroveArt
+) {
+	const cave = world.underground!;
+	drawCavernFloor(ctx, cave, cam, view);
+	drawCavernPool(ctx, cave.pool, timeMs);
+	drawCaveExit(ctx, cave, timeMs, art);
+	const props = [...cave.props].sort((a, b) => a.y - b.y);
+	for (const prop of props) {
+		if (!onScreen(prop.x, prop.y, 60, cam, view)) continue;
+		if (prop.kind === 'mushroom') drawGlowMushroom(ctx, prop, timeMs);
+		else if (prop.kind === 'rock') drawRock(ctx, prop.x, prop.y, prop.size);
+		else if (prop.kind === 'stalagmite') drawStalagmite(ctx, prop);
+	}
+	for (const spawn of world.spawns) {
+		if (!spawn.underground || !onScreen(spawn.x, spawn.y, 48, cam, view)) continue;
+		const lit = Math.hypot(spawn.x - world.player.x, spawn.y - world.player.y) <= art.lightRadius;
+		drawSpawn(ctx, spawn, timeMs, lit ? 1 : 0.12);
+	}
+	drawPlayer(ctx, world, timeMs, art);
+	// The ceiling comes last: it hangs over everything below it
+	for (const prop of props) {
+		if (prop.kind !== 'stalactite' || !onScreen(prop.x, prop.y, 60, cam, view)) continue;
+		drawStalactite(ctx, prop, timeMs);
 	}
 }
 
@@ -1844,11 +2204,14 @@ function drawWeather(
 	lightRadius: number
 ) {
 	const phase = phaseOf(world.clockMs);
-	// A cave is dark whatever the hour
-	const dark = Math.max(
-		darknessOf(world.clockMs),
-		terrainAt(world.player.x, world.player.y, 'cave') ? 0.5 : 0
-	);
+	const underground = world.layer === 'underground';
+	// A cave is dark whatever the hour, and darker than any night on the surface
+	const dark = underground
+		? 0.8
+		: Math.max(
+				darknessOf(world.clockMs),
+				terrainAt(world.player.x, world.player.y, 'cave') ? 0.5 : 0
+			);
 	const px = world.player.x - cam.x;
 	const py = world.player.y - cam.y;
 
@@ -1891,7 +2254,7 @@ function drawWeather(
 		}
 	}
 
-	if (world.weather === 'rain') {
+	if (!underground && world.weather === 'rain') {
 		ctx.strokeStyle = 'rgba(190,220,255,0.55)';
 		ctx.lineWidth = 1.5;
 		ctx.beginPath();
@@ -1904,7 +2267,7 @@ function drawWeather(
 		ctx.stroke();
 	}
 
-	if (world.weather === 'fog') {
+	if (!underground && world.weather === 'fog') {
 		// A thick veil first, then slow banks rolling over it
 		ctx.fillStyle = 'rgba(228,236,240,0.24)';
 		ctx.fillRect(0, 0, view.width, view.height);
@@ -1965,30 +2328,37 @@ export function drawGrove(
 ): void {
 	const timeMs = world.elapsedMs;
 	const cam = cameraOf(world, view);
+	const underground = world.layer === 'underground' && world.underground !== null;
 	// In the dark, a card outside the lamp is only a hint of a shape
 	const dark =
-		darknessOf(world.clockMs) > 0.15 || terrainAt(world.player.x, world.player.y, 'cave') !== null;
+		underground ||
+		darknessOf(world.clockMs) > 0.15 ||
+		terrainAt(world.player.x, world.player.y, 'cave') !== null;
 	ctx.save();
 	ctx.translate(-cam.x, -cam.y);
-	drawGround(ctx, cam, view);
-	drawRegions(ctx, art, cam, view);
-	drawTerrain(ctx, timeMs, cam, view);
-	drawNature(ctx, cam, view, timeMs);
-	drawSiliconLife(ctx, timeMs, cam, view);
-	for (const spawn of world.spawns) {
-		if (!onScreen(spawn.x, spawn.y, 48, cam, view)) continue;
-		const lit =
-			!dark || Math.hypot(spawn.x - world.player.x, spawn.y - world.player.y) <= art.lightRadius;
-		drawSpawn(ctx, spawn, timeMs, lit ? 1 : 0.12);
+	if (underground) {
+		drawUnderground(ctx, world, cam, view, timeMs, art);
+	} else {
+		drawGround(ctx, cam, view);
+		drawRegions(ctx, art, cam, view);
+		drawTerrain(ctx, timeMs, cam, view);
+		drawNature(ctx, cam, view, timeMs);
+		drawSiliconLife(ctx, timeMs, cam, view);
+		for (const spawn of world.spawns) {
+			if (spawn.underground || !onScreen(spawn.x, spawn.y, 48, cam, view)) continue;
+			const lit =
+				!dark || Math.hypot(spawn.x - world.player.x, spawn.y - world.player.y) <= art.lightRadius;
+			drawSpawn(ctx, spawn, timeMs, lit ? 1 : 0.12);
+		}
+		drawSites(ctx, timeMs, art, cam, view);
+		drawPortals(ctx, timeMs, art, cam, view);
+		drawNpcs(ctx, timeMs, art, cam, view);
+		drawJacket(ctx, world, timeMs, art);
+		drawHidden(ctx, world, timeMs, art, cam, view);
+		drawPlayer(ctx, world, timeMs, art);
+		drawFriends(ctx, timeMs, art, cam, view);
 	}
-	drawSites(ctx, timeMs, art, cam, view);
-	drawPortals(ctx, timeMs, art, cam, view);
-	drawNpcs(ctx, timeMs, art, cam, view);
-	drawJacket(ctx, world, timeMs, art);
-	drawHidden(ctx, world, timeMs, art, cam, view);
-	drawPlayer(ctx, world, timeMs, art);
-	drawFriends(ctx, timeMs, art, cam, view);
 	ctx.restore();
 	drawWeather(ctx, world, view, timeMs, cam, art.lightRadius);
-	drawFriendTags(ctx, art, cam, view);
+	if (!underground) drawFriendTags(ctx, art, cam, view);
 }
