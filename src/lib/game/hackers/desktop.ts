@@ -10,6 +10,7 @@
  * PS. Pure and seeded, like the rest of the rules.
  */
 import { GLYPHS } from './config';
+import { homeServerBonusMs } from './homeServer';
 import {
 	CAMERA_MODES,
 	EMAILS,
@@ -97,6 +98,14 @@ export const FOLDER_NAME_COUNT = FOLDER_OWNERS.length;
 /** The coffee can stretch the round to this at most */
 export const DESKTOP_MAX_MS = 60_000;
 export const DESKTOP_TIME_MS = 35_000;
+/** The clock a desktop starts with: the base time plus what the grove home server is worth */
+export function desktopTimeMs(): number {
+	return DESKTOP_TIME_MS + homeServerBonusMs();
+}
+/** The most the coffee (and the home server) can stretch a round to */
+export function desktopMaxMs(): number {
+	return DESKTOP_MAX_MS + homeServerBonusMs();
+}
 const APPS: readonly DesktopApp[] = ['breach', 'keylog', 'relays'];
 
 function shuffle<T>(random: Random, items: T[]): T[] {
@@ -208,7 +217,7 @@ export function createDesktop(
 		vaultFound: false,
 		known: Array.from({ length: codeLength }, () => null),
 		reward: 120 + level * 40,
-		timeLeftMs: DESKTOP_TIME_MS
+		timeLeftMs: desktopTimeMs()
 	};
 }
 
@@ -238,7 +247,7 @@ export function takeLink(desktop: Desktop): NetworkId | null {
 
 /** Moves the admin's return: more time for coffee, less for noise */
 export function shiftClock(desktop: Desktop, deltaMs: number): void {
-	desktop.timeLeftMs = Math.min(DESKTOP_MAX_MS, Math.max(0, desktop.timeLeftMs + deltaMs));
+	desktop.timeLeftMs = Math.min(desktopMaxMs(), Math.max(0, desktop.timeLeftMs + deltaMs));
 }
 
 export function openFolder(desktop: Desktop, index: number): boolean {

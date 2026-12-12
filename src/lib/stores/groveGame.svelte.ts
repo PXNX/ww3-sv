@@ -78,11 +78,11 @@ import {
 } from '#lib/services/groveWorld.js';
 import type { GroveFriendMarker } from '#lib/game/grove/render.js';
 import { clampPlayerLevel, isRegionOpen } from '#lib/game/grove/worlds.js';
+import { GROVE_SAVE_KEY } from '#lib/game/grove/storage.js';
 import { localStore, type Store } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
 import { haptic } from '#lib/haptic/haptic.svelte.js';
 
-export const GROVE_SAVE_KEY = 'grove:save:v1';
 /** How often the position goes out while walking, and at the latest while standing still */
 const PING_MS = 1000;
 const HEARTBEAT_MS = 6000;
