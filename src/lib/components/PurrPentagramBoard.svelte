@@ -221,6 +221,7 @@
 			event.target.closest('button, a, input, select, textarea, [contenteditable]') !== null;
 		if (event.code === 'Escape') {
 			if (game.status === 'playing') game.pause();
+			else if (game.status === 'paused') game.resume();
 		} else if (event.code === 'KeyT' && !event.repeat && !interactive) {
 			game.toggleTreat();
 		} else if (event.code === 'KeyP' && !event.repeat && !interactive) {
@@ -380,7 +381,7 @@
 			<g
 				class="candle"
 				role="button"
-				tabindex="0"
+				tabindex={game.status === 'playing' ? 0 : -1}
 				aria-label={m.purr_candle_label({ number: i + 1 })}
 				transform="translate({candle.x} {candle.y})"
 				onkeydown={(event) => onCandleKey(event, i)}
@@ -483,7 +484,7 @@
 			<g
 				class="seat"
 				role="button"
-				tabindex="0"
+				tabindex={game.status === 'playing' ? 0 : -1}
 				aria-label={catLabel(index)}
 				transform="translate({seats[index].x} {seats[index].y})"
 				onkeydown={(event) => onCatKey(event, index)}
