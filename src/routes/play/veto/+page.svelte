@@ -6,10 +6,12 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { slide } from 'svelte/transition';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
+	import VetoChamberScene from '#lib/components/VetoChamberScene.svelte';
 	import VetoField from '#lib/components/VetoField.svelte';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { STARTING_LIVES } from '#lib/game/veto/config.js';
@@ -80,6 +82,18 @@
 		data-tutorial="playfield"
 		class="mx-auto flex w-full max-w-xl flex-col items-center gap-2"
 	>
+		<!-- The establishing shot of the chamber stays up until the session opens, then the
+		     table gets the height -->
+		{#if game.status === 'ready'}
+			<div
+				class="chamber-frame sticker w-full overflow-hidden p-1"
+				style:--tilt="-0.6deg"
+				transition:slide={{ duration: prefersReducedMotion() ? 0 : 220 }}
+			>
+				<VetoChamberScene class="block w-full rounded-[5px_3px_6px_4px]" />
+			</div>
+		{/if}
+
 		<div
 			class="relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)] sm:gap-3"
 		>
@@ -156,3 +170,12 @@
 		</dl>
 	</GameOverModal>
 </GameShell>
+
+<style>
+	/* The chamber panorama is decoration: on a short screen the game gets the height instead */
+	@media (max-height: 720px) {
+		.chamber-frame {
+			display: none;
+		}
+	}
+</style>
