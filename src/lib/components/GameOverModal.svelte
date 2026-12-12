@@ -384,19 +384,27 @@
 			: ''} flex max-h-[92dvh] flex-col items-center overflow-y-auto rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper px-4 pt-2 pb-4 text-center shadow-(--shadow-hard) sm:px-6 sm:pb-5"
 		style:--tilt="-1deg"
 	>
-		<button
-			type="button"
-			class="-mt-1 flex h-7 w-full shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing"
-			aria-label={peeked ? m.gameover_peek_show() : m.gameover_peek_hide()}
-			aria-expanded={!peeked}
-			onpointerdown={startDrag}
-			onpointermove={moveDrag}
-			onpointerup={endDrag}
-			onpointercancel={endDrag}
-			onclick={togglePeek}
-		>
-			<span class="h-1.5 w-14 rounded-full bg-ink/40"></span>
-		</button>
+		<div class="relative -mt-1 flex h-7 w-full shrink-0 items-center justify-center">
+			<button
+				type="button"
+				class="flex h-7 w-full cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing"
+				aria-label={peeked ? m.gameover_peek_show() : m.gameover_peek_hide()}
+				aria-expanded={!peeked}
+				onpointerdown={startDrag}
+				onpointermove={moveDrag}
+				onpointerup={endDrag}
+				onpointercancel={endDrag}
+				onclick={togglePeek}
+			>
+				<span class="h-1.5 w-14 rounded-full bg-ink/40"></span>
+			</button>
+			<!-- A quiet share of a new best, tucked into the top corner instead of the action row -->
+			{#if isNewBest && !groupGame && !terminal && score > 0}
+				<div class="absolute end-0 -top-1 z-10">
+					<ShareButton iconOnly {modeName} {score} {drawBoard} />
+				</div>
+			{/if}
+		</div>
 
 		{#if reward && reward.coins > 0}
 			<!-- Where the coins fly to: the wallet after this run's payout -->
@@ -617,10 +625,6 @@
 						<a href={resolve('/')} class="btn-chunky px-3 py-1.5 text-sm">
 							{m.gameover_next()}
 						</a>
-					{/if}
-					<!-- The share card is worth offering when there is a new best to brag about -->
-					{#if isNewBest && !groupGame && !terminal && score > 0}
-						<ShareButton compact {modeName} {score} {drawBoard} />
 					{/if}
 				</div>
 
