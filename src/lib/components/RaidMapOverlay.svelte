@@ -20,7 +20,9 @@
 	const questKinds = untrack(() => game.questTargets());
 
 	let size = $state<{ width: number; height: number } | null>(null);
+	let closeButton: HTMLButtonElement | undefined = $state();
 	onMount(() => {
+		closeButton?.focus();
 		const room = {
 			width: Math.min(420, window.innerWidth * 0.45),
 			height: window.innerHeight - 200
@@ -60,8 +62,10 @@
 	class="pop-in fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-[radial-gradient(ellipse_at_40%_55%,rgb(95_147_236/0.86),rgb(47_88_184/0.88)_55%,rgb(31_60_138/0.9))] pt-[calc(0.75rem+var(--top-inset))] pr-(--hud-right) pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-(--hud-left) text-white backdrop-blur-[3px]"
 	role="dialog"
 	aria-modal="true"
+	aria-labelledby="raid-map-title"
 >
 	<button
+		bind:this={closeButton}
 		type="button"
 		class="absolute top-[calc(0.5rem+var(--top-inset))] right-(--hud-right) flex size-12 -skew-x-6 items-center justify-center rounded-md bg-[#d9f3ff] text-[#7a2fd0] shadow-[0_3px_0_rgb(0_0_0/0.25)] transition-transform active:scale-95"
 		aria-label={m.raid_leave_resume()}
@@ -73,6 +77,7 @@
 
 	<div class="flex flex-col gap-1 pe-16">
 		<h2
+			id="raid-map-title"
 			dir="auto"
 			class="font-display text-2xl leading-none font-black uppercase italic drop-shadow-[0_2px_0_rgb(0_0_0/0.3)]"
 		>

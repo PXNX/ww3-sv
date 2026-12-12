@@ -128,7 +128,8 @@
 	});
 
 	$effect(() => {
-		if (game.status === 'playing') loop.start();
+		// The map covers the whole fight, so the raid stands still while it is open
+		if (game.status === 'playing' && !mapOpen) loop.start();
 		else {
 			loop.pause();
 			releaseAll();
@@ -239,8 +240,14 @@
 
 	function onKeyDown(event: KeyboardEvent) {
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (mapOpen) {
+			if (event.code === 'Escape') mapOpen = false;
+			return;
+		}
 		if (event.code === 'Escape') {
-			if (game.status === 'playing') game.pause();
+			// A story dialog in front of the fight closes first, like its continue button
+			if (game.campaign?.dialog) game.dismissCampaignDialog();
+			else if (game.status === 'playing') game.pause();
 			return;
 		}
 		if (game.status !== 'playing' && game.status !== 'paused') return;
@@ -622,6 +629,10 @@
 			title={label}
 			aria-label={label}
 			onpointerdown={skill(onpress)}
+			onclick={(event) => {
+				// Enter and Space on the focused button arrive as a click with no pointer behind it
+				if (event.detail === 0) onpress();
+			}}
 		>
 			<span
 				class="relative flex size-[78%] items-center justify-center rounded-full bg-paper transition-opacity"
@@ -762,9 +773,11 @@
 					</div>
 				{/if}
 				<div class="px-4 pb-4">
+					<!-- svelte-ignore a11y_autofocus -->
 					<button
 						type="button"
 						class="btn-chunky w-full bg-explosion-yellow"
+						autofocus
 						onclick={() => game.dismissCampaignDialog()}
 					>
 						{d.done ? m.raid_campaign_dialog_next() : m.raid_campaign_dialog_continue()}
