@@ -9,7 +9,9 @@
 	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import GpuCard from '#lib/components/GpuCard.svelte';
+	import GroveCabinScene from '#lib/components/GroveCabinScene.svelte';
 	import GroveGearArt from '#lib/components/GroveGearArt.svelte';
+	import GroveSiliconScene from '#lib/components/GroveSiliconScene.svelte';
 	import TutorialModal from '#lib/components/TutorialModal.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
@@ -861,6 +863,7 @@
 		closeLabel={m.grove_close()}
 		onclose={() => (showTutorial = false)}
 	>
+		<GroveSiliconScene class="w-full" />
 		<p class="font-bold">{m.grove_controls_hint()}</p>
 		<p>{m.grove_tutorial_night()}</p>
 		<p>{m.grove_tutorial_gear()}</p>
@@ -874,7 +877,7 @@
 		{@const spec = RARITY_SPECS[harvestCard.rarity]}
 		<div class="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4">
 			<div
-				class="sticker flex w-full max-w-sm flex-col items-center gap-3 p-5 text-center"
+				class="sticker pop-in flex w-full max-w-sm flex-col items-center gap-3 p-5 text-center"
 				style:--tilt="-0.8deg"
 			>
 				<GpuCard card={harvestCard} mutation={harvest.mutation} size={150} />
@@ -948,7 +951,7 @@
 	{#if game.found && foundCard}
 		<div class="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4">
 			<div
-				class="sticker flex w-full max-w-sm flex-col items-center gap-2 p-5 text-center"
+				class="sticker pop-in flex w-full max-w-sm flex-col items-center gap-2 p-5 text-center"
 				style:--tilt="0.8deg"
 			>
 				{#if game.foundIsNew}
@@ -988,7 +991,7 @@
 	{#if showIndex}
 		<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3 sm:items-center">
 			<div
-				class="sticker flex max-h-[90dvh] w-full max-w-xl flex-col gap-3 overflow-y-auto p-4"
+				class="sticker pop-in flex max-h-[90dvh] w-full max-w-xl flex-col gap-3 overflow-y-auto p-4"
 				style:--tilt="0.4deg"
 			>
 				<div class="flex items-center justify-between gap-2">
@@ -1057,6 +1060,7 @@
 						</div>
 					</div>
 				{/each}
+				<GroveSiliconScene class="w-full" />
 			</div>
 		</div>
 	{/if}
@@ -1065,7 +1069,7 @@
 	{#if panel}
 		<div class="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3 sm:items-center">
 			<div
-				class="sticker flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto p-4"
+				class="sticker pop-in flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto p-4"
 				style:--tilt="-0.4deg"
 			>
 				<div class="flex items-center justify-between gap-2">
@@ -1158,6 +1162,7 @@
 							</article>
 						{/each}
 					</div>
+					<GroveCabinScene class="w-full" />
 				{:else if panel === 'portal'}
 					<p class="text-sm leading-snug opacity-80">{m.grove_portal_body()}</p>
 					<div
@@ -1236,6 +1241,7 @@
 						{/each}
 					</div>
 					<p class="text-xs leading-snug opacity-60">{m.grove_portal_map_hint()}</p>
+					<GroveSiliconScene class="w-full" />
 				{:else if panel === 'npc' && talkingTo}
 					{@const npc = npcById(talkingTo)}
 					{@const quest = questOf(save, talkingTo)}
