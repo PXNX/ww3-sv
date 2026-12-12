@@ -3,7 +3,7 @@
 	rounded panel that slides up, a round close button. Escape or a tap on the backdrop closes it.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import IconX from '~icons/lucide/x';
 
@@ -21,9 +21,51 @@
 		narrow?: boolean;
 		children: Snippet;
 	} = $props();
+
+	let panel: HTMLDivElement | undefined = $state();
+
+	const FOCUSABLE =
+		'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+	// A sheet is a modal: focus moves into it when it opens, stays inside while it is open,
+	// and goes back to whatever opened it when it closes
+	$effect(() => {
+		if (!open) return;
+		const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		untrack(() => panel?.focus());
+		return () => previous?.focus();
+	});
+
+	function onKeydown(event: KeyboardEvent) {
+		if (!open) return;
+		if (event.key === 'Escape') {
+			onclose();
+			return;
+		}
+		if (event.key !== 'Tab' || !panel) return;
+		// Keep Tab inside the sheet: from the last control to the first, and the other way round
+		const focusable = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+			(element) => element.getClientRects().length > 0
+		);
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		if (!first || !last) {
+			event.preventDefault();
+			panel.focus();
+		} else if (
+			event.shiftKey &&
+			(document.activeElement === first || document.activeElement === panel)
+		) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
 </script>
 
-<svelte:window onkeydown={(event) => open && event.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={onKeydown} />
 
 {#if open}
 	<div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="presentation">
@@ -35,9 +77,11 @@
 			tabindex="-1"
 		></button>
 		<div
+			bind:this={panel}
+			tabindex="-1"
 			class="sheet-in relative flex max-h-[85dvh] w-full {narrow
 				? 'max-w-sm'
-				: 'max-w-3xl'} flex-col gap-2 overflow-y-auto rounded-t-[22px] border-3 border-ink bg-paper p-3 shadow-[0_-4px_0_var(--color-ink)] sm:rounded-[22px]"
+				: 'max-w-3xl'} flex-col gap-2 overflow-y-auto rounded-t-[22px] border-3 border-ink bg-paper p-3 shadow-[0_-4px_0_var(--color-ink)] outline-none sm:rounded-[22px]"
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}

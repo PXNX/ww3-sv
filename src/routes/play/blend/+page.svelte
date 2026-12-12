@@ -124,7 +124,7 @@
 	}
 
 	function onKey(event: KeyboardEvent) {
-		if (!started) return;
+		if (!started || game.status !== 'playing') return;
 		const pump =
 			event.key === 'ArrowUp' || event.key === 'ArrowDown'
 				? 'crude'
