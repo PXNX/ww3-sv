@@ -39,6 +39,7 @@
 	best={game.bestScore}
 	confirmLeave={game.status === 'playing' || game.status === 'paused'}
 	onQuit={() => game.forfeit()}
+	immersive
 >
 	{#snippet actions()}
 		<button
