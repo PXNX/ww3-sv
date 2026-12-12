@@ -98,6 +98,7 @@
 	dir="ltr"
 	class="flex w-full flex-col gap-3 select-none"
 	style:touch-action="none"
+	role="group"
 	aria-label={m.centrifuge_playfield_label()}
 	onpointerdown={() => game.press()}
 >

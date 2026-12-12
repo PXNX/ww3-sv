@@ -36,6 +36,12 @@
 	let game = $state(createAlignment(createRandom(randomSeed())));
 	let best = $state<number | null>(null);
 	let isNewBest = $state(false);
+	/** The result card's button, focused when the run ends so the keyboard does not fall back to the page top */
+	let restartButton: HTMLButtonElement | undefined = $state();
+
+	$effect(() => {
+		if (game.status !== 'playing') restartButton?.focus();
+	});
 
 	onMount(() => {
 		best = highscores().get(KEY);
@@ -324,6 +330,7 @@
 				<button
 					type="button"
 					class="btn-chunky self-start bg-explosion-yellow px-4 py-2"
+					bind:this={restartButton}
 					onclick={restart}
 				>
 					{m.alignment_restart()}
@@ -411,6 +418,7 @@
 	.weight-card {
 		position: relative;
 		box-shadow: 3px 3px 0 var(--color-ink);
+		cursor: pointer;
 	}
 
 	.weight-card .weight-slider {
