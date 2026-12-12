@@ -12,7 +12,7 @@
 	gold and scrap.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { rankFor } from '#lib/game/career/config.js';
 	import { rankLabel } from '#lib/game/career/rankText.js';
@@ -111,6 +111,14 @@
 			: null
 	);
 	let showSeason = $state(false);
+	let levelButton: HTMLButtonElement | undefined = $state();
+
+	/** Closes the season screen and puts the focus back on the button that opened it */
+	async function closeSeason() {
+		showSeason = false;
+		await tick();
+		levelButton?.focus();
+	}
 
 	/** The wall clock, ticking every second for the rotation, live event and quest countdowns */
 	let now = $state(Date.now());
@@ -283,7 +291,8 @@
 	const questHours = $derived(hoursUntilNewQuests(now));
 </script>
 
-<div class="flex w-full flex-col gap-5 text-white">
+<!-- The season screen and the claimed rewards are modal: the lobby behind them leaves the tab order -->
+<div class="flex w-full flex-col gap-5 text-white" inert={showSeason || game.claimed !== null}>
 	<!-- Above the fold: the battlefield and how to play it, the raider beside it -->
 	<div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(15rem,17rem)]">
 		<div class="flex min-w-0 flex-col gap-3">
@@ -369,6 +378,7 @@
 		<div class="flex min-w-0 flex-col gap-3">
 			<!-- The career level and the season track in one card; tap it for the season's rewards -->
 			<button
+				bind:this={levelButton}
 				type="button"
 				class="flex items-center gap-3 rounded-xl bg-[#1b0b3a]/80 p-2.5 text-start shadow-[0_3px_0_rgb(0_0_0/0.3)] active:translate-y-0.5"
 				aria-label="{m.raid_lobby_level({ level })}, {m.raid_season_open()}"
@@ -830,11 +840,7 @@
 </div>
 
 {#if showSeason}
-	<RaidSeasonScreen
-		{season}
-		onClaim={() => game.claimSeason()}
-		onClose={() => (showSeason = false)}
-	/>
+	<RaidSeasonScreen {season} onClaim={() => game.claimSeason()} onClose={closeSeason} />
 {/if}
 
 {#if game.claimed}

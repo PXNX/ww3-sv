@@ -533,6 +533,7 @@
 					style:left={pct(node.x, MAP_WIDTH)}
 					style:top={pct(node.y, MAP_HEIGHT)}
 					style:touch-action="none"
+					tabindex={game.status === 'playing' ? undefined : -1}
 					aria-label={m.rareearth_node_label({
 						node: nodeName(graph, id),
 						target: nodeName(graph, graph.edges[node.out[lane]].to)
