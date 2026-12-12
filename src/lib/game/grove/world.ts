@@ -19,6 +19,7 @@ import {
 import { SCREWDRIVER_LUCK, type UpgradeKind, type Upgrades } from './state.js';
 import { luckBonus, spawnMultiplier, type ActiveBoosters } from './boosters.js';
 import { NPCS, type Npc } from './quests.js';
+import { ALL_WORLDS_OPEN, isRegionOpen } from './worlds.js';
 
 export const WORLD_WIDTH = 4800;
 export const WORLD_HEIGHT = 3200;
@@ -414,7 +415,7 @@ export function spawnInterval(upgrades: Upgrades, multiplier = 1): number {
 	return Math.round(SPAWN_MS * (1 - upgrades.scanner * 0.08) * multiplier);
 }
 
-export function createWorld(random: Random): WorldState {
+export function createWorld(random: Random, playerLevel = ALL_WORLDS_OPEN): WorldState {
 	const start = areaOf('valley');
 	const world: WorldState = {
 		player: { x: start.x, y: start.y, facing: 0, moving: false },
@@ -430,46 +431,67 @@ export function createWorld(random: Random): WorldState {
 		buffMs: 0,
 		claimedJacketSlot: -1
 	};
-	// A starting field: a few cards already growing in every region
+	// A starting field: a few cards already growing in every open region
 	for (const area of REGION_AREAS) {
+		if (!isRegionOpen(area.id, playerLevel)) continue;
 		for (let i = 0; i < 6; i++) growSpawn(world, area.id, random);
 	}
 	return world;
 }
 
-/** Walks the player in a direction, x and y from -1 to 1; diagonal speed is the same */
-export function movePlayer(world: WorldState, x: number, y: number, dtMs: number): void {
+/**
+ * Walks the player in a direction, x and y from -1 to 1; diagonal speed is the same. A region
+ * whose world is still locked cannot be walked into: the step is refused and the locked region
+ * is returned, so the page can show the gate.
+ */
+export function movePlayer(
+	world: WorldState,
+	x: number,
+	y: number,
+	dtMs: number,
+	playerLevel = ALL_WORLDS_OPEN
+): RegionId | null {
 	const length = Math.hypot(x, y);
 	const player = world.player;
 	if (length < 0.01) {
 		player.moving = false;
-		return;
+		return null;
 	}
 	const nx = x / Math.max(1, length);
 	const ny = y / Math.max(1, length);
 	const step = (PLAYER_SPEED * Math.min(dtMs, 50)) / 1000;
-	player.x = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x + nx * step));
-	player.y = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.y + ny * step));
+	let nextX = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x + nx * step));
+	let nextY = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.y + ny * step));
 	// The lakes are solid: a step into the water is pushed back to the shore
 	for (const lake of TERRAIN) {
 		if (lake.kind !== 'lake') continue;
-		const dx = player.x - lake.x;
-		const dy = player.y - lake.y;
+		const dx = nextX - lake.x;
+		const dy = nextY - lake.y;
 		const distance = Math.hypot(dx, dy);
 		const shore = lake.radius + PLAYER_RADIUS * 0.5;
 		if (distance >= shore) continue;
 		if (distance < 0.001) {
-			player.x = lake.x + shore;
-			player.y = lake.y;
+			nextX = lake.x + shore;
+			nextY = lake.y;
 		} else {
-			player.x = lake.x + (dx / distance) * shore;
-			player.y = lake.y + (dy / distance) * shore;
+			nextX = lake.x + (dx / distance) * shore;
+			nextY = lake.y + (dy / distance) * shore;
 		}
 	}
-	player.x = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x));
-	player.y = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.y));
+	nextX = Math.min(WORLD_WIDTH - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, nextX));
+	nextY = Math.min(WORLD_HEIGHT - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, nextY));
+	const from = regionAt(player.x, player.y);
+	const into = regionAt(nextX, nextY);
+	if (into && into !== from && !isRegionOpen(into, playerLevel)) {
+		player.facing = Math.atan2(ny, nx);
+		player.moving = false;
+		return into;
+	}
+	player.x = nextX;
+	player.y = nextY;
 	player.facing = Math.atan2(ny, nx);
 	player.moving = true;
+	return null;
 }
 
 /** The closest card within reach, ready to harvest */
@@ -503,7 +525,8 @@ export function stepWorld(
 	random: Random,
 	upgrades: Upgrades,
 	sky: SharedSky | null = null,
-	boosters: ActiveBoosters = {}
+	boosters: ActiveBoosters = {},
+	playerLevel = ALL_WORLDS_OPEN
 ): WorldEvent[] {
 	const events: WorldEvent[] = [];
 	const dt = Math.max(0, Math.min(dtMs, 50));
@@ -533,6 +556,7 @@ export function stepWorld(
 		world.spawnClockMs -= interval;
 		const room = REGION_AREAS.filter(
 			(area) =>
+				isRegionOpen(area.id, playerLevel) &&
 				world.spawns.filter((spawn) => spawn.region === area.id).length < areaCap(area.id, upgrades)
 		);
 		if (room.length === 0) continue;
@@ -567,10 +591,14 @@ export function stepWorld(
 	} else {
 		world.jacketCooldownMs -= dt;
 		if (world.jacketCooldownMs <= 0) {
-			const area = REGION_AREAS[randomInt(random, 0, REGION_AREAS.length)]!;
-			const point = pointInRegion(area, random);
-			world.jacket = { ...point, leftMs: JACKET_LIFE_MS };
-			events.push('jacket-appeared');
+			// The jacket only drifts through worlds the player can walk
+			const reachable = REGION_AREAS.filter((area) => isRegionOpen(area.id, playerLevel));
+			if (reachable.length > 0) {
+				const area = reachable[randomInt(random, 0, reachable.length)]!;
+				const point = pointInRegion(area, random);
+				world.jacket = { ...point, leftMs: JACKET_LIFE_MS };
+				events.push('jacket-appeared');
+			}
 		}
 	}
 	return events;
