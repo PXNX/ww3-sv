@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import DroneWallCanvas from '#lib/components/DroneWallCanvas.svelte';
+	import DroneWallDebrief from '#lib/components/DroneWallDebrief.svelte';
 	import DroneWallDefense from '#lib/components/DroneWallDefense.svelte';
 	import DroneWallMapPicker from '#lib/components/DroneWallMapPicker.svelte';
+	import DroneWallOutpost from '#lib/components/DroneWallOutpost.svelte';
+	import DroneWallWire from '#lib/components/DroneWallWire.svelte';
 	import {
 		DEFENSE_NAMES,
 		DEFENSE_ROLES,
@@ -258,6 +261,7 @@
 				<dd class="text-2xl font-bold tabular-nums">{game.collected}</dd>
 			</div>
 		</dl>
+		<DroneWallDebrief class="w-full" />
 		<DroneWallMapPicker {game} />
 	</GameOverModal>
 </GameShell>
