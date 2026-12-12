@@ -20,6 +20,10 @@ export function tutorialSteps(): TutorialStep[] {
 		},
 		{
 			title: m.leakpatrol_tutorial_title(),
+			text: m.leakpatrol_tutorial_hot()
+		},
+		{
+			title: m.leakpatrol_tutorial_title(),
 			text: m.leakpatrol_tutorial_chat(),
 			target: '[data-tutorial="playfield"]',
 			action: 'tap'

@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { MAX_FINGERS } from '#lib/game/leakpatrol/config.js';
+	import { HOT_SCORE_BONUS, MAX_FINGERS, type HotFileId } from '#lib/game/leakpatrol/config.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import { ROOMS, roomKey, roomOfKey } from '#lib/game/leakpatrol/rooms.js';
 	import { fixProgress, pressableLeak, type Leak } from '#lib/game/leakpatrol/state.js';
@@ -65,6 +65,68 @@
 
 	const TOOL_ICONS = { sharpie: IconPen, tape: IconBandage, folder: IconFolder } as const;
 	const TOOL_KEYS: Partial<Record<ToolKind, string>> = { sharpie: 'S', tape: 'T' };
+
+	const HOT_FILE_NAMES: Record<HotFileId, () => string> = {
+		epstein: m.leakpatrol_hot_file_epstein,
+		flightlog: m.leakpatrol_hot_file_flightlog,
+		pizza: m.leakpatrol_hot_file_pizza
+	};
+
+	function hotFileName(file: HotFileId | null | undefined): string {
+		return file ? HOT_FILE_NAMES[file]() : '';
+	}
+
+	function leakLabel(leak: Leak, room: number): string {
+		const name = roomName(room);
+		if (leak.hot) {
+			const file = hotFileName(leak.file);
+			return leak.phase === 'open'
+				? m.leakpatrol_hot_leak_label({ room: name, file })
+				: m.leakpatrol_hot_drip_label({ room: name, file });
+		}
+		return leak.phase === 'open'
+			? m.leakpatrol_leak_label({ room: name })
+			: m.leakpatrol_drip_label({ room: name });
+	}
+
+	// A stamp for a hot file that just appeared, was plugged, or flooded a room. It clears itself
+	// when its one-shot animation ends, so no timer is needed.
+	let hotNote = $state<{ id: number; text: string } | null>(null);
+	let hotNoteId = 0;
+	let seenHot: number[] = [];
+	let lastHotFixed = 0;
+	let lastHotFloods = 0;
+
+	$effect(() => {
+		if (game.state.hotFixed < lastHotFixed) lastHotFixed = game.state.hotFixed;
+		if (game.state.hotFloods < lastHotFloods) lastHotFloods = game.state.hotFloods;
+		const hotLeaks = game.leaks.filter((leak) => leak.hot);
+		const fresh = hotLeaks.find((leak) => !seenHot.includes(leak.id));
+		seenHot = hotLeaks.map((leak) => leak.id);
+		if (fresh) {
+			hotNote = {
+				id: ++hotNoteId,
+				text: m.leakpatrol_popup_hot({ file: hotFileName(fresh.file) })
+			};
+		} else if (game.state.hotFixed > lastHotFixed) {
+			lastHotFixed = game.state.hotFixed;
+			hotNote = {
+				id: ++hotNoteId,
+				text: m.leakpatrol_popup_hot_plugged({
+					file: hotFileName(game.state.lastHotFile),
+					bonus: HOT_SCORE_BONUS
+				})
+			};
+		} else if (game.state.hotFloods > lastHotFloods) {
+			lastHotFloods = game.state.hotFloods;
+			hotNote = {
+				id: ++hotNoteId,
+				text: m.leakpatrol_popup_hot_flood({
+					room: roomName(game.state.lastHotFloodRoom ?? 0)
+				})
+			};
+		}
+	});
 
 	function leaksOf(room: number): Leak[] {
 		return game.leaks.filter((leak) => leak.room === room);
@@ -248,23 +310,29 @@
 						{@const open = leak.phase === 'open'}
 						{@const taped = open && leak.tapeMs > 0}
 						{@const plugging = game.plugging.includes(leak.id) && open && !taped}
+						{@const hot = leak.hot === true}
 						<button
 							type="button"
-							class="leak relative flex shrink-0 items-center justify-center rounded-full border-3 border-ink {leak.big
-								? 'size-14 bg-tie-red text-paper sm:size-16'
-								: 'size-11 sm:size-14'} {taped
-								? 'bg-sky text-ink'
-								: open && !leak.big
-									? 'bg-flag-blue text-paper'
-									: !open
-										? 'bg-paper text-flag-blue'
-										: ''}"
+							class="leak relative flex shrink-0 items-center justify-center border-3 border-ink {hot
+								? 'h-11 min-w-16 flex-col gap-0 rounded-md px-1 sm:h-14 sm:min-w-20'
+								: leak.big
+									? 'size-14 rounded-full sm:size-16'
+									: 'size-11 rounded-full sm:size-14'} {hot
+								? taped
+									? 'bg-sky text-ink'
+									: 'bg-mustard text-ink'
+								: leak.big
+									? 'bg-tie-red text-paper'
+									: taped
+										? 'bg-sky text-ink'
+										: open
+											? 'bg-flag-blue text-paper'
+											: 'bg-paper text-flag-blue'}"
 							class:drip={!open}
 							class:plugging
 							class:open={open && !taped}
-							aria-label={open
-								? m.leakpatrol_leak_label({ room: roomName(room) })
-								: m.leakpatrol_drip_label({ room: roomName(room) })}
+							class:hot-file={hot}
+							aria-label={leakLabel(leak, room)}
 							aria-pressed={plugging}
 							disabled={!open}
 							oncontextmenu={(event) => event.preventDefault()}
@@ -282,17 +350,33 @@
 								if (event.code === 'Enter' || event.code === 'Space') game.release(leak.id);
 							}}
 						>
+							{#if hot}
+								<span
+									class="hot-stamp absolute -top-1.5 -right-1 rounded-sm border-2 border-ink bg-tie-red px-1 text-[0.5rem] leading-tight font-bold text-paper"
+									aria-hidden="true">{m.leakpatrol_hot_stamp()}</span
+								>
+							{/if}
 							{#if taped}
 								<IconBandage class="size-6 sm:size-7" aria-hidden="true" />
+							{:else if hot}
+								<IconFolder class="size-5 text-tie-red sm:size-6" aria-hidden="true" />
 							{:else}
 								<IconDroplet class="size-6 sm:size-7" aria-hidden="true" />
+							{/if}
+							{#if hot}
+								<span
+									class="max-w-14 truncate text-[0.5rem] leading-none font-bold sm:max-w-16 sm:text-[0.6rem]"
+									dir="auto">{hotFileName(leak.file)}</span
+								>
 							{/if}
 							{#if open && !taped}
 								<span
 									class="absolute inset-x-1 -bottom-1.5 h-1.5 overflow-hidden rounded-full border-2 border-ink bg-paper"
 									aria-hidden="true"
 								>
-									<span class="block h-full bg-mustard" style:width="{fixProgress(leak) * 100}%"
+									<span
+										class="block h-full {hot ? 'bg-tie-red' : 'bg-mustard'}"
+										style:width="{fixProgress(leak) * 100}%"
 									></span>
 								</span>
 							{/if}
@@ -387,6 +471,18 @@
 		{/key}
 	{/if}
 
+	{#if hotNote && game.status === 'playing'}
+		{#key hotNote.id}
+			<p
+				dir="auto"
+				class="hot-note pointer-events-none absolute top-[8%] right-2 z-30 rounded-sm border-3 border-ink bg-mustard px-2 py-1 text-center font-display text-xs leading-tight font-bold text-ink shadow-[2px_2px_0_var(--color-ink)] sm:text-sm"
+				onanimationend={() => (hotNote = null)}
+			>
+				{hotNote.text}
+			</p>
+		{/key}
+	{/if}
+
 	<!-- A red flash around the field whenever a room floods -->
 	{#key game.hurtCount}
 		{#if game.hurtCount > 0 && game.status === 'playing'}
@@ -421,6 +517,10 @@
 <style>
 	.notice {
 		animation: notice 1300ms ease-out forwards;
+	}
+
+	.hot-note {
+		animation: hot-note 1600ms ease-out forwards;
 	}
 
 	.hurt {
@@ -480,6 +580,10 @@
 			0 0 0 6px var(--color-ink);
 	}
 
+	.leak.hot-file:not(.plugging) {
+		animation: hot-pulse 900ms ease-in-out infinite;
+	}
+
 	.room.danger {
 		animation: alarm 700ms ease-in-out infinite;
 	}
@@ -509,6 +613,33 @@
 		100% {
 			opacity: 0;
 			transform: translateY(-0.75rem);
+		}
+	}
+
+	@keyframes hot-note {
+		0% {
+			opacity: 0;
+			transform: translateY(-4px) rotate(3deg) scale(0.8);
+		}
+		12% {
+			opacity: 1;
+			transform: translateY(0) rotate(3deg) scale(1.06);
+		}
+		20% {
+			transform: rotate(3deg) scale(1);
+		}
+		80% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-6px) rotate(3deg);
+		}
+	}
+
+	@keyframes hot-pulse {
+		50% {
+			box-shadow: 0 0 0 3px var(--color-tie-red);
 		}
 	}
 
@@ -570,9 +701,14 @@
 		.chat,
 		.leak.drip,
 		.leak.open,
+		.leak.hot-file,
 		.room.danger,
 		.water {
 			animation: none;
+		}
+
+		.hot-note {
+			animation-duration: 500ms;
 		}
 
 		.hurt {

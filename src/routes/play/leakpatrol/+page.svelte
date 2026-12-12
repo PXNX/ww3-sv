@@ -9,7 +9,7 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import LeakPatrolField from '#lib/components/LeakPatrolField.svelte';
-	import LeakPatrolRefineryScene from '#lib/components/LeakPatrolRefineryScene.svelte';
+	import LeakPatrolWestWingScene from '#lib/components/LeakPatrolWestWingScene.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { STARTING_LIVES } from '#lib/game/leakpatrol/config.js';
@@ -24,7 +24,7 @@
 
 	const game = new LeakPatrolGame({ reducedMotion: prefersReducedMotion() });
 	const modeName = m.mode_leakpatrol_name();
-	/** The wettest room right now, 0 to 1: the scene's dial and plume answer to it */
+	/** The wettest room right now, 0 to 1: the scene's dial and drip answer to it */
 	const pressure = $derived(Math.max(0, ...game.rooms));
 
 	// The how-to-play screen opens on the first visit and whenever the help button is tapped
@@ -79,7 +79,7 @@
 		data-tutorial="playfield"
 		class="mx-auto flex w-full max-w-xl flex-col items-center gap-2"
 	>
-		<LeakPatrolRefineryScene class="w-full" level={pressure} />
+		<LeakPatrolWestWingScene class="w-full" level={pressure} />
 
 		<div
 			class="flex w-full items-center justify-between gap-3 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"

@@ -5,6 +5,9 @@ import {
 	DIALOG_EVERY_MS,
 	DIALOG_FACTOR,
 	DIALOG_WINDOW_MS,
+	HOT_CHANCE,
+	HOT_CHANCE_MAX,
+	HOT_CHANCE_PER_WAVE,
 	LEAK_RATE,
 	MAX_LEAKS_CAP,
 	MIN_DIALOG_EVERY_MS,
@@ -43,6 +46,12 @@ export function dialogEveryMs(wave: number): number {
 /** Time the player has to say no */
 export function dialogWindowMs(wave: number): number {
 	return Math.max(MIN_DIALOG_WINDOW_MS, DIALOG_WINDOW_MS * DIALOG_FACTOR ** (wave - 1));
+}
+
+/** Chance that a spawned leak carries a hot file: none before wave 2, then a little more each wave */
+export function hotChance(wave: number): number {
+	if (wave < 2) return 0;
+	return Math.min(HOT_CHANCE_MAX, HOT_CHANCE + HOT_CHANCE_PER_WAVE * (wave - 2));
 }
 
 /** Score: seconds survived times leaks plugged */

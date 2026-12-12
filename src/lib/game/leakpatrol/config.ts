@@ -70,3 +70,23 @@ export const DIALOG_FACTOR = 0.92;
 
 /** A flooded room pushes water into its neighbours, so triage has to include the next door */
 export const FLOOD_SPREAD = 0.28;
+
+/**
+ * Hot files: leaks that carry a named document. From the second news cycle on, a spawned leak can
+ * be hot: it fills its room faster, takes longer to plug, and pays a score bonus when it is
+ * plugged. A room flooded while a hot file is flowing costs an extra heart.
+ */
+export const HOT_FILES = ['epstein', 'flightlog', 'pizza'] as const;
+export type HotFileId = (typeof HOT_FILES)[number];
+/** Chance that a fresh leak is hot at wave 2, how much each later wave adds, and the cap */
+export const HOT_CHANCE = 0.1;
+export const HOT_CHANCE_PER_WAVE = 0.04;
+export const HOT_CHANCE_MAX = 0.35;
+/** A hot leak fills its room this much faster ... */
+export const HOT_LEAK_MULT = 1.5;
+/** ... takes this much longer to plug ... */
+export const HOT_FIX_MULT = 1.5;
+/** ... and pays this score bonus when it is plugged */
+export const HOT_SCORE_BONUS = 50;
+/** Hearts a flood costs when a hot file was flowing in the room */
+export const HOT_FLOOD_LIVES = 2;
