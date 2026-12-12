@@ -76,6 +76,9 @@ export interface GroveArt {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
+/** Keeps a drifting value inside a span, even when it goes negative */
+const wrap = (value: number, span: number) => ((value % span) + span) % span;
+
 /** Where the camera is: follows the player and never shows past the map */
 export function cameraOf(world: WorldState, view: { width: number; height: number }) {
 	const x =
@@ -153,6 +156,40 @@ function drawGround(
 	ctx.stroke();
 }
 
+/** The chip traces under a town's clearing, like the ground itself is a circuit board */
+function drawCircuitGround(
+	ctx: CanvasRenderingContext2D,
+	area: { x: number; y: number; radius: number }
+) {
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(area.x, area.y, area.radius - 10, 0, Math.PI * 2);
+	ctx.clip();
+	ctx.strokeStyle = 'rgba(17,17,17,0.13)';
+	ctx.lineWidth = 2;
+	for (let i = 0; i < 7; i++) {
+		const angle = (i / 7) * Math.PI * 2 + 0.4;
+		const fromX = area.x + Math.cos(angle) * area.radius * 0.22;
+		const fromY = area.y + Math.sin(angle) * area.radius * 0.22;
+		const toX = area.x + Math.cos(angle) * area.radius * 0.86;
+		const toY = area.y + Math.sin(angle) * area.radius * 0.86;
+		const midX = (fromX + toX) / 2;
+		ctx.beginPath();
+		ctx.moveTo(fromX, fromY);
+		ctx.lineTo(midX, fromY);
+		ctx.lineTo(toX, toY);
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.arc(fromX, fromY, 4, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.arc(toX, toY, 2.5, 0, Math.PI * 2);
+		ctx.fillStyle = 'rgba(17,17,17,0.16)';
+		ctx.fill();
+	}
+	ctx.restore();
+}
+
 /** The regions as coloured clearings with a sign and a little skyline */
 function drawRegions(
 	ctx: CanvasRenderingContext2D,
@@ -184,6 +221,7 @@ function drawRegions(
 		ctx.setLineDash([]);
 		ctx.restore();
 
+		drawCircuitGround(ctx, area);
 		drawSkyline(ctx, area.id, area.x, area.y - area.radius * 0.45);
 
 		// The signpost at the bottom of the clearing
@@ -238,18 +276,48 @@ function drawSkyline(ctx: CanvasRenderingContext2D, region: RegionId, x: number,
 }
 
 /**
- * A pine: a trunk under stacked triangles. Sized against the walker (about 45 units tall),
- * so a tree is clearly taller than a person.
+ * A silicon pine: a copper trunk with circuit-board bark under stacked needle layers, and a
+ * glowing GPU fruit hanging from a branch on some of them. Sized against the walker (about 45
+ * units tall), so a tree is clearly taller than a person.
  */
-function drawPine(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+function drawPine(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, seed = 0) {
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(scale, scale);
+	// A soft patch of shade under the tree
+	ctx.fillStyle = 'rgba(17,17,17,0.13)';
+	ctx.beginPath();
+	ctx.ellipse(0, 27, 16, 4, 0, 0, Math.PI * 2);
+	ctx.fill();
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 2.5;
+	// The trunk, with copper traces and solder pads instead of bark
 	ctx.fillStyle = '#6a5432';
-	ctx.fillRect(-4, 6, 8, 22);
-	ctx.strokeRect(-4, 6, 8, 22);
+	ctx.fillRect(-5, 4, 10, 24);
+	ctx.strokeRect(-5, 4, 10, 24);
+	ctx.strokeStyle = '#c89a3a';
+	ctx.lineWidth = 1.1;
+	ctx.beginPath();
+	ctx.moveTo(-2, 8);
+	ctx.lineTo(-2, 24);
+	ctx.moveTo(-2, 13);
+	ctx.lineTo(2, 13);
+	ctx.moveTo(2, 17);
+	ctx.lineTo(2, 24);
+	ctx.stroke();
+	ctx.fillStyle = '#ffce48';
+	for (const [px, py] of [
+		[-2, 8],
+		[2, 13],
+		[2, 17]
+	] as const) {
+		ctx.beginPath();
+		ctx.arc(px, py, 1.3, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	// The needle layers, each with a faint circuit running through it
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
 	for (let layer = 0; layer < 3; layer++) {
 		const w = 30 - layer * 8;
 		const top = -46 + layer * 16;
@@ -261,6 +329,62 @@ function drawPine(ctx: CanvasRenderingContext2D, x: number, y: number, scale: nu
 		ctx.fillStyle = layer === 0 ? '#3f6b34' : '#4f7d3e';
 		ctx.fill();
 		ctx.stroke();
+		// Circuit traces on the needles, bright enough to read as a board
+		ctx.strokeStyle = 'rgba(160,220,150,0.5)';
+		ctx.lineWidth = 1;
+		ctx.beginPath();
+		ctx.moveTo(0, top - 4);
+		ctx.lineTo(0, top + 12);
+		ctx.moveTo(0, top + 2);
+		ctx.lineTo(w * 0.5, top + 2);
+		ctx.moveTo(0, top + 8);
+		ctx.lineTo(-w * 0.45, top + 8);
+		ctx.stroke();
+		ctx.fillStyle = 'rgba(180,240,170,0.7)';
+		ctx.beginPath();
+		ctx.arc(w * 0.5, top + 2, 1.2, 0, Math.PI * 2);
+		ctx.arc(-w * 0.45, top + 8, 1.2, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2.5;
+	}
+	// A GPU fruit now and then: a little card on a branch, its fans spinning in the light
+	if (seed % 3 === 0) {
+		const side = seed % 2 === 0 ? -1 : 1;
+		const fx = side * 17;
+		const fy = -20;
+		const sway = Math.sin(seed) * 0.15;
+		ctx.save();
+		ctx.translate(fx, fy);
+		ctx.rotate(sway);
+		ctx.strokeStyle = '#4a7a34';
+		ctx.lineWidth = 1.5;
+		ctx.beginPath();
+		ctx.moveTo(-side * 6, -12);
+		ctx.lineTo(0, -6);
+		ctx.stroke();
+		ctx.globalAlpha = 0.25;
+		ctx.fillStyle = '#7dd3fc';
+		ctx.beginPath();
+		ctx.arc(0, 0, 11, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.globalAlpha = 1;
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 1.5;
+		rounded(ctx, -8, -5, 16, 9, 2);
+		ctx.fillStyle = '#3a4a6a';
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#d8d8d0';
+		ctx.beginPath();
+		ctx.arc(-3, -1, 2.4, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.strokeStyle = '#8a8a90';
+		ctx.lineWidth = 0.8;
+		ctx.stroke();
+		ctx.fillStyle = '#e0a93c';
+		ctx.fillRect(-5, 3, 10, 2);
+		ctx.restore();
 	}
 	ctx.restore();
 }
@@ -373,7 +497,7 @@ function drawFlowers(
 	ctx.restore();
 }
 
-/** A mushroom, cap and all */
+/** A mushroom grown from a capacitor: a metal can with a polarity stripe on two little legs */
 function drawMushroom(
 	ctx: CanvasRenderingContext2D,
 	x: number,
@@ -381,33 +505,58 @@ function drawMushroom(
 	scale: number,
 	seed: number
 ) {
-	const spotted = seed % 3 !== 0;
+	const striped = seed % 3 !== 0;
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(scale, scale);
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 2;
-	ctx.fillStyle = '#f2ead8';
-	ctx.fillRect(-3, -2, 6, 11);
-	ctx.strokeRect(-3, -2, 6, 11);
-	ctx.fillStyle = spotted ? '#e5484d' : '#c89a3a';
+	// The two legs, planted in the soil
 	ctx.beginPath();
-	ctx.ellipse(0, -3, 11, 7, 0, Math.PI, 0);
-	ctx.closePath();
+	ctx.moveTo(-3, 7);
+	ctx.lineTo(-4, 12);
+	ctx.moveTo(3, 7);
+	ctx.lineTo(4, 12);
+	ctx.stroke();
+	// The can
+	rounded(ctx, -7, -7, 14, 14, 3);
+	ctx.fillStyle = striped ? '#3a4a6a' : '#2f5d62';
 	ctx.fill();
 	ctx.stroke();
-	if (spotted) {
-		ctx.fillStyle = '#fffdf5';
-		for (const [dx, dy] of [
-			[-5, -5],
-			[3, -6],
-			[6, -3]
-		] as const) {
-			ctx.beginPath();
-			ctx.arc(dx, dy, 1.4, 0, Math.PI * 2);
-			ctx.fill();
-		}
+	// The polarity stripe and its minus signs
+	if (striped) {
+		ctx.fillStyle = '#e8e1bc';
+		ctx.fillRect(-7, -1, 5, 7);
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 0.8;
+		ctx.beginPath();
+		ctx.moveTo(-5.5, 1.5);
+		ctx.lineTo(-2.5, 1.5);
+		ctx.moveTo(-5.5, 4);
+		ctx.lineTo(-2.5, 4);
+		ctx.stroke();
 	}
+	// The cap: a vented top with a cross pressed into it
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.ellipse(0, -7, 8, 3.5, 0, 0, Math.PI * 2);
+	ctx.fillStyle = '#9aa3aa';
+	ctx.fill();
+	ctx.stroke();
+	ctx.strokeStyle = '#4a4f5a';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(-3, -7);
+	ctx.lineTo(3, -7);
+	ctx.moveTo(0, -9);
+	ctx.lineTo(0, -5);
+	ctx.stroke();
+	// A little charge still in it
+	ctx.fillStyle = 'rgba(255,206,72,0.35)';
+	ctx.beginPath();
+	ctx.arc(-2, 2, 5, 0, Math.PI * 2);
+	ctx.fill();
 	ctx.restore();
 }
 
@@ -450,7 +599,7 @@ function drawNature(
 			for (const prop of natureInCell(cx, cy)) {
 				const sway = prop.kind === 'rock' ? 0 : Math.sin(timeMs / 900 + prop.seed) * 0.04;
 				const scale = prop.size * (1 + sway);
-				if (prop.kind === 'pine') drawPine(ctx, prop.x, prop.y, scale);
+				if (prop.kind === 'pine') drawPine(ctx, prop.x, prop.y, scale, prop.seed);
 				else if (prop.kind === 'oak') drawOak(ctx, prop.x, prop.y, scale);
 				else if (prop.kind === 'bush') drawBush(ctx, prop.x, prop.y, scale);
 				else if (prop.kind === 'rock') drawRock(ctx, prop.x, prop.y, scale);
@@ -459,6 +608,313 @@ function drawNature(
 				else drawGrass(ctx, prop.x, prop.y, scale, prop.seed);
 			}
 		}
+	}
+}
+
+/** Where the soldering cabin sits in the valley, clear of the shops, the portal and the lake */
+const CABIN = { x: 1300, y: 1620 };
+
+/** The clearings the heatsink moose wander */
+const MOOSE_SPOTS = [
+	{ x: 1380, y: 930, seed: 1 },
+	{ x: 2660, y: 1330, seed: 2 },
+	{ x: 4300, y: 1880, seed: 3 }
+];
+
+/**
+ * The cabin: a log hut with a warm window over a workbench of soldering gear, a chimney
+ * puffing, and a soldering station out on the porch.
+ */
+function drawCabin(ctx: CanvasRenderingContext2D, timeMs: number) {
+	const { x, y } = CABIN;
+	const glow = 0.16 + Math.sin(timeMs / 700) * 0.04;
+	ctx.save();
+	ctx.translate(x, y);
+	// Shadow on the ground
+	ctx.fillStyle = 'rgba(17,17,17,0.16)';
+	ctx.beginPath();
+	ctx.ellipse(0, 16, 48, 9, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	// The log walls
+	rounded(ctx, -38, -20, 76, 36, 3);
+	ctx.fillStyle = '#b08040';
+	ctx.fill();
+	ctx.stroke();
+	ctx.strokeStyle = 'rgba(17,17,17,0.32)';
+	ctx.lineWidth = 1.4;
+	for (let ly = -13; ly <= 9; ly += 7) {
+		ctx.beginPath();
+		ctx.moveTo(-37, ly);
+		ctx.lineTo(37, ly);
+		ctx.stroke();
+	}
+	// The roof: two slabs and a ridge
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.moveTo(-47, -20);
+	ctx.lineTo(0, -50);
+	ctx.lineTo(47, -20);
+	ctx.closePath();
+	ctx.fillStyle = '#a84a3a';
+	ctx.fill();
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.moveTo(-40, -24);
+	ctx.lineTo(0, -46);
+	ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+	ctx.lineWidth = 2;
+	ctx.stroke();
+	// Chimney and its smoke
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.fillStyle = '#9a9488';
+	ctx.fillRect(19, -52, 12, 22);
+	ctx.strokeRect(19, -52, 12, 22);
+	ctx.fillStyle = '#e8e1bc';
+	ctx.fillRect(17, -55, 16, 5);
+	ctx.strokeRect(17, -55, 16, 5);
+	for (let i = 0; i < 3; i++) {
+		const t = (((timeMs / 1800 + i / 3) % 1) + 1) % 1;
+		ctx.globalAlpha = (1 - t) * 0.55;
+		ctx.fillStyle = '#f2ead8';
+		ctx.strokeStyle = 'rgba(17,17,17,0.4)';
+		ctx.lineWidth = 1;
+		ctx.beginPath();
+		ctx.arc(25 + t * 12 + Math.sin(t * 6) * 3, -58 - t * 26, 3 + t * 6, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.globalAlpha = 1;
+	// The window: the workbench inside, lit warm
+	rounded(ctx, -27, -13, 27, 19, 2);
+	ctx.fillStyle = '#ffce48';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.stroke();
+	ctx.globalAlpha = glow;
+	ctx.fillStyle = '#ffce48';
+	ctx.beginPath();
+	ctx.ellipse(-13, -3, 26, 16, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.globalAlpha = 1;
+	// The bench and a soldering iron in the window
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.moveTo(-26, 1);
+	ctx.lineTo(-1, 1);
+	ctx.moveTo(-20, 1);
+	ctx.lineTo(-20, 5);
+	ctx.moveTo(-7, 1);
+	ctx.lineTo(-7, 5);
+	ctx.stroke();
+	ctx.strokeStyle = '#d8d8d0';
+	ctx.lineWidth = 1.6;
+	ctx.beginPath();
+	ctx.moveTo(-17, -1);
+	ctx.lineTo(-11, -5);
+	ctx.stroke();
+	ctx.fillStyle = '#e5484d';
+	ctx.beginPath();
+	ctx.arc(-18, 0, 2.2, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = '#ffce48';
+	ctx.beginPath();
+	ctx.arc(-10.5, -5.5, 1.4, 0, Math.PI * 2);
+	ctx.fill();
+	// The door
+	rounded(ctx, 9, -10, 19, 26, 2);
+	ctx.fillStyle = '#5a4a3a';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.stroke();
+	ctx.fillStyle = '#ffce48';
+	ctx.beginPath();
+	ctx.arc(24, 4, 1.6, 0, Math.PI * 2);
+	ctx.fill();
+	// The porch bench with the soldering station
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.fillStyle = '#8a6a42';
+	ctx.fillRect(-64, 8, 40, 6);
+	ctx.strokeRect(-64, 8, 40, 6);
+	ctx.beginPath();
+	ctx.moveTo(-60, 14);
+	ctx.lineTo(-60, 20);
+	ctx.moveTo(-28, 14);
+	ctx.lineTo(-28, 20);
+	ctx.stroke();
+	// The iron in its stand, and the little glow at the tip
+	ctx.strokeStyle = '#4a4f5a';
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.moveTo(-54, 8);
+	ctx.lineTo(-50, -4);
+	ctx.stroke();
+	ctx.strokeStyle = '#d8d8d0';
+	ctx.lineWidth = 1.8;
+	ctx.beginPath();
+	ctx.moveTo(-50, -4);
+	ctx.lineTo(-46, -10);
+	ctx.stroke();
+	ctx.globalAlpha = 0.5 + Math.sin(timeMs / 300) * 0.2;
+	ctx.fillStyle = '#ffce48';
+	ctx.beginPath();
+	ctx.arc(-45, -11, 3.5, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.globalAlpha = 1;
+	// A spool of solder and a screwdriver on the bench
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 1.8;
+	ctx.fillStyle = '#9aa3aa';
+	ctx.beginPath();
+	ctx.arc(-38, 5, 4, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#e5484d';
+	ctx.fillRect(-44, 2, 5, 3);
+	ctx.strokeRect(-44, 2, 5, 3);
+	// The sign, a little chip over the door
+	ctx.fillStyle = '#e8d9a8';
+	rounded(ctx, 11, -26, 16, 10, 2);
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 1.8;
+	ctx.stroke();
+	ctx.fillStyle = '#4a4f5a';
+	ctx.fillRect(15, -23, 8, 4);
+	ctx.strokeStyle = '#e0a93c';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(15, -23);
+	ctx.lineTo(23, -23);
+	ctx.moveTo(15, -19);
+	ctx.lineTo(23, -19);
+	ctx.stroke();
+	ctx.restore();
+}
+
+/** A moose built from heatsinks: finned body, pipe antlers with little fans on the tips */
+function drawMoose(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	timeMs: number,
+	seed: number
+) {
+	const step = Math.sin(timeMs / 900 + seed * 2) * 1.5;
+	const head = Math.sin(timeMs / 1300 + seed) * 0.08;
+	ctx.save();
+	ctx.translate(x, y + step);
+	ctx.fillStyle = 'rgba(17,17,17,0.16)';
+	ctx.beginPath();
+	ctx.ellipse(0, 12, 26, 5, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.2;
+	// The legs: four heat pipes with hooves
+	for (const [lx, ly] of [
+		[-14, 0],
+		[-8, 0],
+		[9, 0],
+		[15, 0]
+	] as const) {
+		ctx.beginPath();
+		ctx.moveTo(lx, ly);
+		ctx.lineTo(lx + (lx < 0 ? -1 : 1), 12);
+		ctx.stroke();
+		ctx.fillStyle = '#4a4f5a';
+		ctx.fillRect(lx - 1.6 + (lx < 0 ? -1 : 1), 11, 4, 2.5);
+	}
+	// The body: a stack of fins
+	rounded(ctx, -22, -14, 44, 16, 3);
+	ctx.fillStyle = '#6a7c9b';
+	ctx.fill();
+	ctx.stroke();
+	ctx.strokeStyle = 'rgba(17,17,17,0.45)';
+	ctx.lineWidth = 1.2;
+	for (let fin = -18; fin <= 18; fin += 5) {
+		ctx.beginPath();
+		ctx.moveTo(fin, -11);
+		ctx.lineTo(fin, -1);
+		ctx.stroke();
+	}
+	// A glowing GPU on its flank, like a brands mark
+	rounded(ctx, -5, -10, 12, 7, 1.5);
+	ctx.fillStyle = '#3a4a6a';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 1.4;
+	ctx.stroke();
+	ctx.fillStyle = '#7dd3fc';
+	ctx.beginPath();
+	ctx.arc(-2, -6.5, 2, 0, Math.PI * 2);
+	ctx.fill();
+	// The head: a smaller heatsink with a snout and ears
+	ctx.save();
+	ctx.translate(24, -12);
+	ctx.rotate(head);
+	rounded(ctx, -7, -8, 15, 13, 3);
+	ctx.fillStyle = '#6a7c9b';
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.2;
+	ctx.stroke();
+	rounded(ctx, 6, -3, 10, 7, 2);
+	ctx.fillStyle = '#c9b48a';
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = INK;
+	ctx.beginPath();
+	ctx.arc(2, -4, 1.4, 0, Math.PI * 2);
+	ctx.fill();
+	// The antlers: bent heat pipes ending in fans
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.moveTo(-3, -8);
+	ctx.quadraticCurveTo(-8, -18, -16, -18);
+	ctx.moveTo(1, -8);
+	ctx.quadraticCurveTo(6, -20, 14, -20);
+	ctx.stroke();
+	for (const [ax, ay] of [
+		[-16, -18],
+		[14, -20]
+	] as const) {
+		ctx.beginPath();
+		ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+		ctx.fillStyle = '#e8e1bc';
+		ctx.fill();
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.moveTo(ax - 3, ay);
+		ctx.lineTo(ax + 3, ay);
+		ctx.moveTo(ax, ay - 3);
+		ctx.lineTo(ax, ay + 3);
+		ctx.strokeStyle = '#4a4f5a';
+		ctx.lineWidth = 1;
+		ctx.stroke();
+	}
+	ctx.restore();
+	ctx.restore();
+}
+
+/** The cabin and the moose, drawn over the scattered nature */
+function drawSiliconLife(
+	ctx: CanvasRenderingContext2D,
+	timeMs: number,
+	cam: { x: number; y: number },
+	view: { width: number; height: number }
+) {
+	if (onScreen(CABIN.x, CABIN.y, 120, cam, view)) drawCabin(ctx, timeMs);
+	for (const moose of MOOSE_SPOTS) {
+		if (onScreen(moose.x, moose.y, 80, cam, view))
+			drawMoose(ctx, moose.x, moose.y, timeMs, moose.seed);
 	}
 }
 
@@ -504,6 +960,25 @@ function drawLake(ctx: CanvasRenderingContext2D, lake: Terrain, timeMs: number) 
 	ctx.fillStyle = '#f0a0c0';
 	ctx.fill();
 	ctx.stroke();
+
+	// The stream's data: zeros and ones drifting in the current
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(x, y, radius - 6, 0, Math.PI * 2);
+	ctx.clip();
+	ctx.font = `700 11px ${DISPLAY_FONT}`;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.fillStyle = '#ffffff';
+	for (let i = 0; i < 14; i++) {
+		const angle = (i / 14) * Math.PI * 2 + timeMs / 22000;
+		const distance = radius * (0.22 + ((i * 37) % 56) / 100);
+		const bx = x + Math.cos(angle) * distance;
+		const by = y + Math.sin(angle) * distance * 0.9;
+		ctx.globalAlpha = 0.28 + 0.22 * Math.max(0, Math.sin(timeMs / 500 + i));
+		ctx.fillText(i % 2 === 0 ? '1' : '0', bx, by);
+	}
+	ctx.restore();
 	ctx.restore();
 }
 
@@ -523,7 +998,7 @@ function drawForest(ctx: CanvasRenderingContext2D, forest: Terrain) {
 		const tx = forest.x + Math.cos(angle) * distance;
 		const ty = forest.y + Math.sin(angle) * distance;
 		const scale = 0.8 + ((i * 7) % 5) * 0.1;
-		if (i % 3 === 0) drawPine(ctx, tx, ty, scale);
+		if (i % 3 === 0) drawPine(ctx, tx, ty, scale, i);
 		else drawOak(ctx, tx, ty, scale);
 	}
 }
@@ -1277,6 +1752,25 @@ function drawWeather(
 		warm.addColorStop(1, 'rgba(255,214,140,0)');
 		ctx.fillStyle = warm;
 		ctx.fillRect(0, 0, view.width, view.height);
+		// Fireflies drifting over the dark: a soft halo and a bright little body
+		if (dark > 0.2) {
+			for (let i = 0; i < 26; i++) {
+				const fx = wrap(i * 197 + Math.sin(timeMs / 2100 + i) * 40 + timeMs * 0.012, view.width);
+				const fy = wrap(i * 131 + Math.cos(timeMs / 1700 + i * 2) * 30, view.height - 30) + 15;
+				const blink = Math.max(0, Math.sin(timeMs / 640 + i * 1.7));
+				ctx.globalAlpha = blink * 0.5 * Math.min(1, dark);
+				ctx.fillStyle = '#ffe27a';
+				ctx.beginPath();
+				ctx.arc(fx, fy, 5, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.globalAlpha = blink * 0.95;
+				ctx.fillStyle = '#fff8c0';
+				ctx.beginPath();
+				ctx.arc(fx, fy, 1.5, 0, Math.PI * 2);
+				ctx.fill();
+			}
+			ctx.globalAlpha = 1;
+		}
 	}
 
 	if (world.weather === 'rain') {
@@ -1362,6 +1856,7 @@ export function drawGrove(
 	drawRegions(ctx, art, cam, view);
 	drawTerrain(ctx, timeMs, cam, view);
 	drawNature(ctx, cam, view, timeMs);
+	drawSiliconLife(ctx, timeMs, cam, view);
 	for (const spawn of world.spawns) {
 		if (!onScreen(spawn.x, spawn.y, 48, cam, view)) continue;
 		const lit =
