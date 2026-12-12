@@ -22,9 +22,6 @@
 	import CloudImportDialog from '#lib/components/CloudImportDialog.svelte';
 	import CrossoverToast from '#lib/components/CrossoverToast.svelte';
 	import JuiceLayer from '#lib/components/JuiceLayer.svelte';
-	import { unseenDays } from '#lib/changelog.js';
-	import { lastSeenDay, markDaySeen } from '#lib/changelogSeen.js';
-	import { days } from '#lib/releases.js';
 	import { receive } from '#lib/stores/crossover.svelte.js';
 	import { ARCHIVE_COINS } from '#lib/game/crossover/gifts.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
@@ -80,7 +77,7 @@
 		// Early, while the URL hash still holds the Mini App launch parameters
 		void account.start();
 		// A `startapp=shop` or `startapp=profile` link opens that page instead of the start screen
-		void launchStartParam().then((param) => {
+		void launchStartParam().then(async (param) => {
 			// Inside Telegram the progress is mirrored to the account; a transfer link from the
 			// browser (`startapp=import_<code>`) offers taking that browser's progress over
 			void cloudSave().start(param);
@@ -133,6 +130,12 @@
 			}
 			// The version history is a page, not a sheet: a returning player lands on it once per
 			// release from the start screen. Opening the page marks the newest release as seen.
+			// Loaded here, not at the top, so the changelog stays out of every page's first bundle.
+			const [{ days }, { unseenDays }, { lastSeenDay, markDaySeen }] = await Promise.all([
+				import('#lib/releases.js'),
+				import('#lib/changelog.js'),
+				import('#lib/changelogSeen.js')
+			]);
 			const lastSeen = lastSeenDay();
 			if (!lastSeen) {
 				if (days[0]) markDaySeen(days[0].date);
