@@ -167,12 +167,6 @@
 		}
 	}
 
-	@keyframes rack-spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.rack-led,
 		.rack-fan {

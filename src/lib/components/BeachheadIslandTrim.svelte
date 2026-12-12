@@ -314,15 +314,6 @@
 		}
 	}
 
-	@keyframes palm-sway {
-		from {
-			transform: rotate(-2deg);
-		}
-		to {
-			transform: rotate(2.5deg);
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.tent-flag,
 		.palm-crown {

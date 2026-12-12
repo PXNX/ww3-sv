@@ -648,20 +648,7 @@
 	.revive-banner {
 		animation: revive-banner 1.2s ease-out forwards;
 	}
-	@keyframes revive-banner {
-		0% {
-			opacity: 0;
-			transform: translateY(-10px) scale(0.8);
-		}
-		20% {
-			opacity: 1;
-			transform: translateY(0) scale(1.06);
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-18px) scale(1);
-		}
-	}
+
 	/* The piece grows from the tray to board size when it is picked up */
 	@keyframes blocks-drag-pickup {
 		from {
@@ -770,15 +757,7 @@
 			transform: translateY(-14px) scale(0.98);
 		}
 	}
-	@keyframes banner-fade {
-		0%,
-		60% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0;
-		}
-	}
+
 	@media (prefers-reduced-motion: reduce) {
 		/* Still fade the banners out, or they would stay over the board for good */
 		.perfect-burst,

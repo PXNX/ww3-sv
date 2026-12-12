@@ -784,12 +784,6 @@
 		}
 	}
 
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@keyframes float {
 		0%,
 		100% {

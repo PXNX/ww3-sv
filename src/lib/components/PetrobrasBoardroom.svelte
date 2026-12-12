@@ -360,13 +360,6 @@
 		}
 	}
 
-	@keyframes live-dot {
-		to {
-			scale: 1.5;
-			box-shadow: 0 0 0 4px rgb(229 72 77 / 0.25);
-		}
-	}
-
 	@keyframes boardroom-danger {
 		to {
 			box-shadow: inset 0 0 22px 8px rgb(229 72 77 / 0.45);

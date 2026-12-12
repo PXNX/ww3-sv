@@ -225,16 +225,6 @@
 		animation: revive-area 1s ease-in-out infinite;
 	}
 
-	@keyframes shrink {
-		60% {
-			opacity: 1;
-		}
-		to {
-			scale: 0.6;
-			opacity: 0;
-		}
-	}
-
 	@keyframes burst {
 		0% {
 			scale: 1;

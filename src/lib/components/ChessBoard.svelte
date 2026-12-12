@@ -591,12 +591,6 @@
 		animation: piece-land 260ms var(--ease-spring);
 	}
 
-	@keyframes spin {
-		to {
-			rotate: 360deg;
-		}
-	}
-
 	@keyframes check-pulse {
 		50% {
 			opacity: 0.45;

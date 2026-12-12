@@ -325,12 +325,6 @@
 		}
 	}
 
-	@keyframes harbor-sweep {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@keyframes harbor-glide {
 		from {
 			transform: translate(-0.4px, 0.1px);

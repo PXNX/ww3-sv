@@ -1,4 +1,12 @@
-@import 'tailwindcss';
+/*
+ * Scan only the app's own source for class names. Left on automatic, Tailwind also reads the
+ * docs, the changelog and the message JSON, where ordinary words like "tab", "menu" or "input"
+ * look like daisyUI component classes and pull their whole stylesheets into the build.
+ */
+@import 'tailwindcss' source(none);
+@source './**/*.{svelte,ts,js,html}';
+@source not './lib/paraglide';
+
 @import './lib/styles/tokens.css';
 @import './lib/styles/playful.css';
 
