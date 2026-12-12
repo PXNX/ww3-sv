@@ -1,7 +1,8 @@
 <!--
 	One power source of Energiewende Panic: name, how much it delivers right now, how much it could
 	deliver (weather, outages), its state, and the slider that sets the target. Batteries have a
-	slider from charging (left) to discharging (right).
+	slider from charging (left) to discharging (right). The card is a sticker: taped at the top,
+	slightly tilted, and it straightens under the pointer.
 -->
 <script lang="ts">
 	import { isThermal, SOURCES } from '#lib/game/energiewende/sources.js';
@@ -14,12 +15,15 @@
 		view,
 		charge,
 		disabled = false,
+		tilt = 0,
 		onchange
 	}: {
 		view: SourceView;
 		/** Battery charge as a share of full, for the batteries only */
 		charge: number;
 		disabled?: boolean;
+		/** Degrees the card leans; the parent alternates it across the grid */
+		tilt?: number;
 		onchange: (value: number) => void;
 	} = $props();
 
@@ -59,8 +63,10 @@
 </script>
 
 <div
-	class="flex min-w-0 flex-col gap-1 rounded-[10px_6px_12px_7px] border-3 border-ink bg-paper p-1.5 shadow-[2px_2px_0_var(--color-ink)]"
+	class="source-card relative flex min-w-0 flex-col gap-1 rounded-[10px_6px_12px_7px] border-3 border-ink bg-paper p-1.5 shadow-[2px_2px_0_var(--color-ink)]"
+	style:--tilt="{tilt}deg"
 >
+	<span class="tape" aria-hidden="true"></span>
 	<div class="flex items-center justify-between gap-1">
 		<span class="flex min-w-0 items-center gap-1 font-display text-sm leading-none font-bold">
 			<span
@@ -111,3 +117,48 @@
 			: status}
 	</p>
 </div>
+
+<style>
+	.source-card {
+		rotate: var(--tilt, 0deg);
+		transition:
+			rotate 250ms var(--ease-spring),
+			translate 250ms var(--ease-spring);
+	}
+
+	.source-card:hover,
+	.source-card:focus-within {
+		rotate: 0deg;
+		translate: 0 -2px;
+	}
+
+	/* A strip of washi tape holding the card to the board */
+	.tape {
+		position: absolute;
+		top: -5px;
+		left: 50%;
+		width: 2.4rem;
+		height: 0.7rem;
+		translate: -50% 0;
+		rotate: -2deg;
+		border: 1.5px solid var(--color-ink);
+		background: repeating-linear-gradient(
+			115deg,
+			var(--color-mustard) 0 5px,
+			color-mix(in srgb, var(--color-mustard) 55%, var(--color-paper)) 5px 10px
+		);
+		opacity: 0.9;
+		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.source-card {
+			transition: none;
+		}
+
+		.source-card:hover,
+		.source-card:focus-within {
+			translate: none;
+		}
+	}
+</style>
