@@ -150,3 +150,29 @@ export function ropePath(knotX: number, tension: number): string {
 	const toEnd = `Q ${knotX + (100 - knotX) / 2} ${ROPE_Y + right} 100 ${ROPE_Y + 1.2}`;
 	return `${start} ${toKnot} ${toEnd}`;
 }
+
+/**
+ * The rope's height at a given x, so knots and tags can be pinned onto the curve. The left
+ * half is linear in x; the right half is solved by bisection.
+ */
+export function ropeYAt(x: number, knotX: number, tension: number): number {
+	const sag = 5.2 - 4.2 * clamp01(tension);
+	const left = sag * (0.3 + knotX / 100);
+	const right = sag * (0.3 + (100 - knotX) / 100);
+	const at = Math.min(100, Math.max(0, x));
+	if (at <= knotX) {
+		const t = knotX === 0 ? 1 : at / knotX;
+		return (1 - t) ** 2 * (ROPE_Y + 1.2) + 2 * (1 - t) * t * (ROPE_Y + left) + t ** 2 * ROPE_Y;
+	}
+	const xAt = (t: number) =>
+		(1 - t) ** 2 * knotX + 2 * (1 - t) * t * (knotX + (100 - knotX) / 2) + t ** 2 * 100;
+	let low = 0;
+	let high = 1;
+	for (let step = 0; step < 12; step += 1) {
+		const mid = (low + high) / 2;
+		if (xAt(mid) < at) low = mid;
+		else high = mid;
+	}
+	const t = (low + high) / 2;
+	return (1 - t) ** 2 * ROPE_Y + 2 * (1 - t) * t * (ROPE_Y + right) + t ** 2 * (ROPE_Y + 1.2);
+}

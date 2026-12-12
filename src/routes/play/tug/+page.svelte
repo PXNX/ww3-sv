@@ -12,6 +12,11 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import StartCard from '#lib/components/StartCard.svelte';
+	import TugDuckboards from '#lib/components/TugDuckboards.svelte';
+	import TugFrontLine from '#lib/components/TugFrontLine.svelte';
+	import TugSkyWatch from '#lib/components/TugSkyWatch.svelte';
+	import TugSmoke from '#lib/components/TugSmoke.svelte';
+	import TugTrenchEdge from '#lib/components/TugTrenchEdge.svelte';
 	import { juice } from '#lib/game/juice.svelte.js';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import {
@@ -24,6 +29,7 @@
 		TUFTS,
 		WIRE_POSTS,
 		ropePath,
+		ropeYAt,
 		tensionOf
 	} from '#lib/game/tug/scene.js';
 	import {
@@ -68,6 +74,9 @@
 	const tension = $derived(tensionOf(game.line, game.velocity));
 	const rope = $derived(ropePath(knotX, tension));
 	const lastStretch = $derived(Math.abs(game.line) >= 0.72);
+	/** Knots tied along the rope, pinned onto its curve */
+	const KNOTS = [14, 28, 72, 86];
+	const ropeKnots = $derived(KNOTS.map((x) => ({ x, y: ropeYAt(x, knotX, tension) })));
 
 	/** Drives the duel until the run ends; restart starts it again */
 	function startLoop() {
@@ -222,7 +231,8 @@
 			/>
 		{:else}
 			<div
-				class="flex items-center justify-between gap-2 rounded-lg border-3 border-ink bg-paper px-3 py-1.5 font-display text-sm font-bold tabular-nums"
+				class="sticker flex items-center justify-between gap-2 px-3 py-1.5 font-display text-sm font-bold tabular-nums"
+				style:--tilt="-0.5deg"
 			>
 				<span dir="auto">{m.tug_round({ round: game.round })}</span>
 				{#if game.combo > 0}
@@ -277,6 +287,10 @@
 							/>
 						</svg>
 					</div>
+
+					<!-- the shelling smoke, a hanging flare and the crows over the line -->
+					<div class="tug-smoke-layer" aria-hidden="true"><TugSmoke /></div>
+					<div class="tug-sky-watch-layer" aria-hidden="true"><TugSkyWatch /></div>
 
 					<!-- the mud, its shell holes and puddles -->
 					<div class="tug-ground" aria-hidden="true">
@@ -391,31 +405,56 @@
 						</div>
 					</div>
 
+					<!-- the centre marker where the line started -->
+					<div class="tug-frontline-layer" aria-hidden="true"><TugFrontLine /></div>
+
 					<!-- a standard for each army -->
-					<svg class="tug-standard standard-enemy" viewBox="0 0 46 92" aria-hidden="true">
-						<line class="pole" x1="5" y1="7" x2="5" y2="90" />
-						<circle class="pole-cap" cx="5" cy="6" r="3" />
+					<svg class="tug-standard standard-enemy" viewBox="0 0 52 100" aria-hidden="true">
+						<g class="standard-shadow" transform="translate(1.8 2.2)">
+							<path d="M7 10 V98" />
+							<path d="M7 10 C21 6 36 14 49 9 L44 21 L50 33 C36 28 22 35 7 31 Z" />
+						</g>
+						<line class="pole" x1="6" y1="10" x2="6" y2="98" />
+						<path class="pole-tip" d="M6 1 L10 10 L2 10 Z" />
+						<circle class="pole-cap" cx="6" cy="10" r="2.6" />
+						<path class="pole-wrap" d="M4 38 h4 M4 42 h4 M4 46 h4" />
 						<path
 							class="cloth cloth-enemy"
-							d="M6 8 C16 5 28 11 40 7 L36 18 L41 30 C28 26 16 31 6 29 Z"
+							d="M7 10 C21 6 36 14 49 9 L44 21 L50 33 C36 28 22 35 7 31 Z"
 						/>
-						<path class="cloth-mark" d="M13 14 L19 20 L13 25 M25 13 L31 19 L25 25" />
+						<path class="cloth-shadow" d="M7 28 C22 34 36 27 50 32 L50 33 C36 28 22 35 7 31 Z" />
+						<path class="cloth-mark" d="M15 15 L21 21 L15 27 M28 14 L34 20 L28 26" />
+						<path
+							class="streamer streamer-enemy"
+							d="M7 32 C17 37 26 30 36 34 C29 39 16 37 7 36 Z"
+						/>
 					</svg>
-					<svg class="tug-standard standard-own" viewBox="0 0 46 92" aria-hidden="true">
-						<line class="pole" x1="5" y1="7" x2="5" y2="90" />
-						<circle class="pole-cap" cx="5" cy="6" r="3" />
+					<svg class="tug-standard standard-own" viewBox="0 0 52 100" aria-hidden="true">
+						<g class="standard-shadow" transform="translate(1.8 2.2)">
+							<path d="M7 10 V98" />
+							<path d="M7 10 C21 6 36 14 49 9 L44 21 L50 33 C36 28 22 35 7 31 Z" />
+						</g>
+						<line class="pole" x1="6" y1="10" x2="6" y2="98" />
+						<path class="pole-tip" d="M6 1 L10 10 L2 10 Z" />
+						<circle class="pole-cap" cx="6" cy="10" r="2.6" />
+						<path class="pole-wrap" d="M4 38 h4 M4 42 h4 M4 46 h4" />
 						<path
 							class="cloth cloth-own"
-							d="M6 8 C16 5 28 11 40 7 L36 18 L41 30 C28 26 16 31 6 29 Z"
+							d="M7 10 C21 6 36 14 49 9 L44 21 L50 33 C36 28 22 35 7 31 Z"
 						/>
-						<path class="cloth-band" d="M6 22 C16 19 28 24 40 20 L40 25 C28 29 16 24 6 27 Z" />
+						<path class="cloth-shadow" d="M7 28 C22 34 36 27 50 32 L50 33 C36 28 22 35 7 31 Z" />
+						<path class="cloth-band" d="M7 21 C21 17 36 24 49 20 L49 26 C36 30 21 23 7 27 Z" />
+						<path class="streamer streamer-own" d="M7 32 C17 37 26 30 36 34 C29 39 16 37 7 36 Z" />
 					</svg>
 
-					<!-- the two sides heaving on the rope -->
+					<!-- the ranks heaving on the rope -->
 					<span class="tug-fighter fighter-enemy" style:--i={0} class:surge={game.surging}>
 						{@render soldier('enemy')}
 					</span>
 					<span class="tug-fighter fighter-enemy" style:--i={1} class:surge={game.surging}>
+						{@render soldier('enemy')}
+					</span>
+					<span class="tug-fighter fighter-enemy" style:--i={2} class:surge={game.surging}>
 						{@render soldier('enemy')}
 					</span>
 					{#key pullKey}
@@ -423,6 +462,9 @@
 							{@render soldier('own')}
 						</span>
 						<span class="tug-fighter fighter-own" style:--i={1}>
+							{@render soldier('own')}
+						</span>
+						<span class="tug-fighter fighter-own" style:--i={2}>
 							{@render soldier('own')}
 						</span>
 					{/key}
@@ -437,11 +479,24 @@
 						<path class="rope-outline" d={rope} />
 						<path class="rope-body" d={rope} />
 						<path class="rope-twist" d={rope} />
+						{#each ropeKnots as knot (knot.x)}
+							<g transform="translate({knot.x} {knot.y})">
+								<path
+									class="rope-knot"
+									d="M-1.5 0 C-0.8 -1.3 0.8 -1.3 1.5 0 C0.8 1.3 -0.8 1.3 -1.5 0 Z"
+								/>
+								<path class="rope-knot-fray" d="M1.3 -0.6 L2.2 -1.3 M1.4 0.5 L2.4 1" />
+							</g>
+						{/each}
 					</svg>
 					<span class="tug-knot" style:top="{ROPE_Y}%" style:left="{knotX}%" aria-hidden="true">
 						<span class="knot-fray"></span>
 						<span class="knot-flag"></span>
 					</span>
+
+					<!-- the near trench lip and the duckboards over it -->
+					<div class="tug-trench-layer" aria-hidden="true"><TugTrenchEdge /></div>
+					<div class="tug-duckboards-layer" aria-hidden="true"><TugDuckboards /></div>
 
 					<!-- mud kicked up by a yank -->
 					{#if pullKey > 0}
@@ -468,8 +523,14 @@
 								class="drum-rope"
 								d="M20 29 L28 35 L20 42 M32 31 L40 37 L32 43 M44 32 L52 38 L44 44 M56 32 L64 38 L56 44 M68 31 L76 36 L68 42"
 							/>
+							<path class="drum-strap" d="M22 30 C32 37 64 37 74 30" />
 							<ellipse class="drum-skin" cx="48" cy="26" rx="32" ry="8" />
 							<path class="drum-rim" d="M16 26 C16 34 80 34 80 26" />
+							<circle class="drum-badge" cx="48" cy="40" r="5" />
+							<path
+								class="drum-badge-mark"
+								d="M48 37 L49 39.4 L51.5 40 L49.5 41.8 L50 44.3 L48 43 L46 44.3 L46.5 41.8 L44.5 40 L47 39.4 Z"
+							/>
 							<path class="drum-stick" d="M24 8 L40 21 M72 8 L56 21" />
 							<circle class="drum-tip" cx="40" cy="21" r="2.4" />
 							<circle class="drum-tip" cx="56" cy="21" r="2.4" />
@@ -538,6 +599,10 @@
 		--scene-red: #b8433f;
 		--scene-blue: #4a7fae;
 		--scene-gold: #e6c14d;
+		/* The yard is painted daylight in both themes, so its paper and earth tones stay put */
+		--scene-paper: #f4ecd6;
+		--scene-sand: #d8c393;
+		--scene-slate: #6a7c9b;
 		isolation: isolate;
 		background: #b3b8b4;
 	}
@@ -597,6 +662,69 @@
 		bottom: 0;
 		width: 100%;
 		height: 34%;
+	}
+
+	/* the new scenery layers, each a decorative SVG in its own wrapper */
+	.tug-smoke-layer {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.tug-smoke-layer :global(svg) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	.tug-sky-watch-layer {
+		position: absolute;
+		top: 3%;
+		right: 1%;
+		width: min(46%, 230px);
+		pointer-events: none;
+	}
+	.tug-sky-watch-layer :global(svg) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.tug-frontline-layer {
+		position: absolute;
+		left: 50%;
+		bottom: 8%;
+		height: 40%;
+		aspect-ratio: 30 / 120;
+		translate: -50% 0;
+		pointer-events: none;
+	}
+	.tug-frontline-layer :global(svg) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	.tug-trench-layer {
+		position: absolute;
+		inset-inline: 0;
+		bottom: 0;
+		height: 18%;
+		pointer-events: none;
+	}
+	.tug-trench-layer :global(svg) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	.tug-duckboards-layer {
+		position: absolute;
+		left: 8%;
+		right: 8%;
+		bottom: 4.5%;
+		height: 6%;
+		pointer-events: none;
+	}
+	.tug-duckboards-layer :global(svg) {
+		display: block;
+		width: 100%;
+		height: 100%;
 	}
 
 	/* ---------------------------------------------------------------- the mud */
@@ -722,7 +850,7 @@
 		bottom: 26%;
 		height: 46%;
 		width: auto;
-		aspect-ratio: 46 / 92;
+		aspect-ratio: 52 / 100;
 		overflow: visible;
 	}
 	.standard-enemy {
@@ -740,12 +868,48 @@
 	.tug-standard .pole-cap {
 		fill: #2e2a20;
 	}
+	.standard-shadow path {
+		fill: #2e2a20;
+		stroke: #2e2a20;
+		stroke-width: 3;
+		opacity: 0.32;
+	}
+	.standard-shadow path:first-child {
+		fill: none;
+	}
+	.pole-tip {
+		fill: var(--scene-gold);
+		stroke: #2e2a20;
+		stroke-width: 1.5;
+		stroke-linejoin: round;
+	}
+	.pole-wrap {
+		stroke: #2e2a20;
+		stroke-width: 1.5;
+		opacity: 0.65;
+	}
 	.tug-standard .cloth {
 		stroke: #2e2a20;
 		stroke-width: 2;
 		stroke-linejoin: round;
-		transform-origin: 6px 20px;
+		transform-origin: 7px 20px;
 		animation: tug-flag-wave 2.4s ease-in-out infinite alternate;
+	}
+	.cloth-shadow {
+		fill: rgb(0 0 0 / 0.16);
+	}
+	.streamer {
+		stroke: #2e2a20;
+		stroke-width: 1.5;
+		stroke-linejoin: round;
+		transform-origin: 7px 33px;
+		animation: tug-flag-wave 2.4s ease-in-out -0.8s infinite alternate;
+	}
+	.streamer-enemy {
+		fill: var(--scene-red);
+	}
+	.streamer-own {
+		fill: var(--scene-blue);
 	}
 	.cloth-enemy {
 		fill: var(--scene-red);
@@ -794,6 +958,7 @@
 		width: 100%;
 		height: 100%;
 		overflow: visible;
+		filter: drop-shadow(2px 2px 0 rgb(46 43 35 / 0.35));
 	}
 	.soldier-enemy {
 		animation: tug-enemy-heave 1.5s ease-in-out infinite alternate;
@@ -888,6 +1053,15 @@
 		stroke-width: 2;
 		stroke-dasharray: 3 6;
 		opacity: 0.85;
+	}
+	.tug-rope-svg .rope-knot {
+		fill: #8a6a3c;
+		stroke: var(--scene-ink);
+		stroke-width: 1;
+	}
+	.tug-rope-svg .rope-knot-fray {
+		stroke: #8a6a3c;
+		stroke-width: 1;
 	}
 	.straining .tug-rope-svg {
 		animation: tug-rope-jitter 150ms steps(2) infinite;
@@ -1066,6 +1240,20 @@
 	.drum-tip {
 		fill: #6b5636;
 	}
+	.drum-strap {
+		fill: none;
+		stroke: #6b5636;
+		stroke-width: 3;
+		opacity: 0.8;
+	}
+	.drum-badge {
+		fill: var(--scene-gold);
+		stroke: var(--scene-ink);
+		stroke-width: 1.5;
+	}
+	.drum-badge-mark {
+		fill: var(--scene-ink);
+	}
 	.beat-ring {
 		position: absolute;
 		left: 50%;
@@ -1161,6 +1349,7 @@
 		.tug-cloud,
 		.soldier-enemy,
 		.tug-standard .cloth,
+		.streamer,
 		.knot-fray,
 		.straining .tug-rope-svg,
 		.drum-hit {
