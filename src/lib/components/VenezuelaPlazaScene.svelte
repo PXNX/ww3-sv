@@ -529,12 +529,6 @@
 		animation: vz-sway 6.4s ease-in-out infinite;
 	}
 
-	@keyframes vz-spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@keyframes vz-flag {
 		50% {
 			transform: rotate(4deg);
@@ -544,32 +538,6 @@
 	@keyframes vz-water {
 		50% {
 			opacity: 0.6;
-		}
-	}
-
-	@keyframes vz-steam {
-		0% {
-			opacity: 0;
-			transform: translateY(2px) scale(0.7);
-		}
-		30% {
-			opacity: 0.85;
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-10px) scale(1.1);
-		}
-	}
-
-	@keyframes vz-parrot {
-		50% {
-			transform: translateY(-1.5px) rotate(-3deg);
-		}
-	}
-
-	@keyframes vz-sway {
-		50% {
-			transform: rotate(2.5deg);
 		}
 	}
 

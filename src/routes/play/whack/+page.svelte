@@ -183,20 +183,7 @@
 	.revive-banner {
 		animation: revive-banner 1.2s ease-out forwards;
 	}
-	@keyframes revive-banner {
-		0% {
-			opacity: 0;
-			transform: translateY(-10px) scale(0.8);
-		}
-		20% {
-			opacity: 1;
-			transform: translateY(0) scale(1.06);
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-18px) scale(1);
-		}
-	}
+
 	@keyframes revive-fade {
 		0%,
 		70% {

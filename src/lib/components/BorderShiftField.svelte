@@ -355,36 +355,6 @@
 		}
 	}
 
-	@keyframes notice {
-		0% {
-			opacity: 0;
-			transform: scale(0.7);
-		}
-		12% {
-			opacity: 1;
-			transform: scale(1.08);
-		}
-		20% {
-			transform: scale(1);
-		}
-		75% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-0.75rem);
-		}
-	}
-
-	@keyframes hurt {
-		from {
-			opacity: 0.85;
-		}
-		to {
-			opacity: 0;
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.notice {
 			animation: none;

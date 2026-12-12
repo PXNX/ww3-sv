@@ -712,12 +712,6 @@
 		animation: vz-parrot 2.8s ease-in-out infinite;
 	}
 
-	@keyframes vz-spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@keyframes vz-flash {
 		0%,
 		100% {
@@ -751,32 +745,6 @@
 	@keyframes vz-bob {
 		50% {
 			transform: translateY(-2.5px);
-		}
-	}
-
-	@keyframes vz-sway {
-		50% {
-			transform: rotate(2.5deg);
-		}
-	}
-
-	@keyframes vz-steam {
-		0% {
-			opacity: 0;
-			transform: translateY(2px) scale(0.7);
-		}
-		30% {
-			opacity: 0.85;
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-10px) scale(1.1);
-		}
-	}
-
-	@keyframes vz-parrot {
-		50% {
-			transform: translateY(-1.5px) rotate(-3deg);
 		}
 	}
 

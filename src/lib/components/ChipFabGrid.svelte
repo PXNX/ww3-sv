@@ -302,16 +302,6 @@
 		animation: shrink 260ms ease-in both;
 	}
 
-	@keyframes shrink {
-		60% {
-			opacity: 1;
-		}
-		to {
-			scale: 0.6;
-			opacity: 0;
-		}
-	}
-
 	@keyframes merged-pop {
 		0% {
 			scale: 0.82;

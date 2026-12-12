@@ -173,16 +173,7 @@
 		transform-origin: center;
 		animation: dw-smoke 4.4s ease-out infinite;
 	}
-	@keyframes dw-blink {
-		0%,
-		55% {
-			opacity: 1;
-		}
-		56%,
-		100% {
-			opacity: 0.15;
-		}
-	}
+
 	@keyframes dw-smoke {
 		0% {
 			transform: translateY(4px) scale(0.6);

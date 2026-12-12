@@ -481,16 +481,6 @@
 	.beacon {
 		animation: beacon-blink 2.6s steps(2, end) infinite;
 	}
-	@keyframes beacon-blink {
-		0%,
-		55% {
-			opacity: 1;
-		}
-		56%,
-		100% {
-			opacity: 0.15;
-		}
-	}
 
 	.tug {
 		transform-box: fill-box;

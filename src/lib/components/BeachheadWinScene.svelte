@@ -377,15 +377,6 @@
 		}
 	}
 
-	@keyframes gull-flap {
-		from {
-			transform: scaleY(1);
-		}
-		to {
-			transform: scaleY(0.5) translateY(1px);
-		}
-	}
-
 	@keyframes smoke-drift {
 		from {
 			transform: translate(0, 0) skewX(-2deg);
@@ -411,15 +402,6 @@
 		}
 		to {
 			transform: skewY(3deg) scaleX(1);
-		}
-	}
-
-	@keyframes palm-sway {
-		from {
-			transform: rotate(-2deg);
-		}
-		to {
-			transform: rotate(2.5deg);
 		}
 	}
 

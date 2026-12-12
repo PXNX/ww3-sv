@@ -864,52 +864,9 @@
 		}
 	}
 
-	@keyframes hangar-prop {
-		from {
-			transform: rotate(-8deg);
-		}
-		to {
-			transform: rotate(8deg);
-		}
-	}
-
 	@keyframes hangar-charge {
 		50% {
 			opacity: 0.55;
-		}
-	}
-
-	@keyframes hangar-curtain {
-		from {
-			transform: skewX(-1.2deg);
-		}
-		to {
-			transform: skewX(1.2deg);
-		}
-	}
-
-	@keyframes hangar-mist {
-		0% {
-			transform: translate(0, 0) scale(0.6);
-			opacity: 0;
-		}
-		30% {
-			opacity: 0.55;
-		}
-		100% {
-			transform: translate(6px, -4px) scale(1.2);
-			opacity: 0;
-		}
-	}
-
-	@keyframes hangar-beacon {
-		0%,
-		60% {
-			opacity: 1;
-		}
-		61%,
-		100% {
-			opacity: 0.3;
 		}
 	}
 

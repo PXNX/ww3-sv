@@ -487,12 +487,6 @@
 		}
 	}
 
-	@keyframes harbor-sweep {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@keyframes harbor-blip {
 		0%,
 		70% {

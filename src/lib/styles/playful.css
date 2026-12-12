@@ -405,3 +405,231 @@
 		}
 	}
 }
+
+/* Keyframes shared by several modes, kept here once instead of in every component */
+@keyframes harbor-sweep {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes hurt {
+	from {
+		opacity: 0.85;
+	}
+	to {
+		opacity: 0;
+	}
+}
+@keyframes live-dot {
+	to {
+		scale: 1.5;
+		box-shadow: 0 0 0 4px rgb(229 72 77 / 0.25);
+	}
+}
+@keyframes vz-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes vz-sway {
+	50% {
+		transform: rotate(2.5deg);
+	}
+}
+@keyframes vz-steam {
+	0% {
+		opacity: 0;
+		transform: translateY(2px) scale(0.7);
+	}
+	30% {
+		opacity: 0.85;
+	}
+	100% {
+		opacity: 0;
+		transform: translateY(-10px) scale(1.1);
+	}
+}
+@keyframes vz-parrot {
+	50% {
+		transform: translateY(-1.5px) rotate(-3deg);
+	}
+}
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes dw-blink {
+	0%,
+	55% {
+		opacity: 1;
+	}
+	56%,
+	100% {
+		opacity: 0.15;
+	}
+}
+@keyframes notice {
+	0% {
+		opacity: 0;
+		transform: scale(0.7);
+	}
+	12% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+	20% {
+		transform: scale(1);
+	}
+	75% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translateY(-0.75rem);
+	}
+}
+@keyframes beacon-blink {
+	0%,
+	55% {
+		opacity: 1;
+	}
+	56%,
+	100% {
+		opacity: 0.15;
+	}
+}
+@keyframes shrink {
+	60% {
+		opacity: 1;
+	}
+	to {
+		scale: 0.6;
+		opacity: 0;
+	}
+}
+@keyframes gull-flap {
+	from {
+		transform: scaleY(1);
+	}
+	to {
+		transform: scaleY(0.5) translateY(1px);
+	}
+}
+@keyframes scene-spark {
+	0%,
+	100% {
+		opacity: 0.15;
+		transform: scale(0.7);
+	}
+	40%,
+	60% {
+		opacity: 1;
+		transform: scale(1.1);
+	}
+}
+@keyframes palm-sway {
+	from {
+		transform: rotate(-2deg);
+	}
+	to {
+		transform: rotate(2.5deg);
+	}
+}
+@keyframes rotate-hint {
+	0%,
+	30% {
+		rotate: 0deg;
+	}
+	60%,
+	100% {
+		rotate: -90deg;
+	}
+}
+@keyframes toast {
+	0% {
+		opacity: 0;
+		transform: scale(0.7);
+	}
+	12% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+	20% {
+		transform: scale(1);
+	}
+	75% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translateY(-0.75rem);
+	}
+}
+@keyframes hangar-prop {
+	from {
+		transform: rotate(-8deg);
+	}
+	to {
+		transform: rotate(8deg);
+	}
+}
+@keyframes hangar-curtain {
+	from {
+		transform: skewX(-1.2deg);
+	}
+	to {
+		transform: skewX(1.2deg);
+	}
+}
+@keyframes hangar-mist {
+	0% {
+		transform: translate(0, 0) scale(0.6);
+		opacity: 0;
+	}
+	30% {
+		opacity: 0.55;
+	}
+	100% {
+		transform: translate(6px, -4px) scale(1.2);
+		opacity: 0;
+	}
+}
+@keyframes hangar-beacon {
+	0%,
+	60% {
+		opacity: 1;
+	}
+	61%,
+	100% {
+		opacity: 0.3;
+	}
+}
+@keyframes rack-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes revive-banner {
+	0% {
+		opacity: 0;
+		transform: translateY(-10px) scale(0.8);
+	}
+	20% {
+		opacity: 1;
+		transform: translateY(0) scale(1.06);
+	}
+	100% {
+		opacity: 0;
+		transform: translateY(-18px) scale(1);
+	}
+}
+@keyframes banner-fade {
+	0%,
+	60% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}

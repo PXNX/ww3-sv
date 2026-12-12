@@ -80,17 +80,6 @@
 		animation: rotate-hint 1.6s ease-in-out infinite;
 	}
 
-	@keyframes rotate-hint {
-		0%,
-		30% {
-			rotate: 0deg;
-		}
-		60%,
-		100% {
-			rotate: -90deg;
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		:global(.rotate-hint) {
 			animation: none;

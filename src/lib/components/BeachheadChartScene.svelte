@@ -454,15 +454,6 @@
 		}
 	}
 
-	@keyframes gull-flap {
-		from {
-			transform: scaleY(1);
-		}
-		to {
-			transform: scaleY(0.5) translateY(1px);
-		}
-	}
-
 	@keyframes balloon-sway {
 		0%,
 		100% {
