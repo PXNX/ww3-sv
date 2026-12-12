@@ -52,6 +52,7 @@ export interface TelegramWebApp {
 	ready?: () => void;
 	expand?: () => void;
 	isVersionAtLeast?: (version: string) => boolean;
+	enableClosingConfirmation?: () => void;
 	disableVerticalSwipes?: () => void;
 	Serverless?: ServerlessApi;
 	openInvoice?: (url: string, callback: (status: string) => void) => void;
@@ -113,7 +114,9 @@ const prepared = new WeakSet<object>();
 /**
  * Gets the Mini App ready once: tells Telegram it is up, opens it to full height and turns off the
  * swipe down that closes it. The games are full of swipes, and on Android a downward one would
- * otherwise drag the whole app shut. Older clients lack the swipe setting; a refusal is harmless.
+ * otherwise drag the whole app shut. Closing confirmation is the fallback for clients where the
+ * swipe itself cannot be turned off (7.6+): a pull then asks before it throws the run away. Older
+ * clients lack both settings; a refusal is harmless.
  */
 function prepare(app: TelegramWebApp): void {
 	if (prepared.has(app)) return;
@@ -121,6 +124,9 @@ function prepare(app: TelegramWebApp): void {
 	try {
 		app.ready?.();
 		app.expand?.();
+		if (!app.isVersionAtLeast || app.isVersionAtLeast('7.6')) {
+			app.enableClosingConfirmation?.();
+		}
 		if (!app.isVersionAtLeast || app.isVersionAtLeast('7.7')) app.disableVerticalSwipes?.();
 	} catch {
 		// Best-effort: the game works without it
