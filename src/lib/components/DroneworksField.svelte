@@ -32,7 +32,9 @@
 	import DroneworksBelt from './DroneworksBelt.svelte';
 	import DroneworksBuilding from './DroneworksBuilding.svelte';
 	import DroneworksDrone from './DroneworksDrone.svelte';
+	import DroneworksHangarScene from './DroneworksHangarScene.svelte';
 	import DroneworksLedger from './DroneworksLedger.svelte';
+	import DroneworksSiren from './DroneworksSiren.svelte';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import {
 		buildingAbout,
@@ -100,6 +102,19 @@
 			],
 			{ duration: 240, easing: 'ease-out' }
 		);
+	});
+
+	// The strike siren lights for a moment after every hit, then winds down
+	let alarm = $state(false);
+	$effect(() => {
+		const count = game.hitCount;
+		if (count === 0) {
+			alarm = false;
+			return;
+		}
+		alarm = true;
+		const timer = setTimeout(() => (alarm = false), 1800);
+		return () => clearTimeout(timer);
 	});
 
 	const building = $derived(selected === null ? null : game.slots[selected]);
@@ -279,9 +294,19 @@
 
 	<!-- Shop floor: a hangar with twelve pads on a serpentine conveyor line -->
 	<div
-		class="relative overflow-hidden rounded-2xl border-3 border-ink bg-stage shadow-[3px_3px_0_var(--color-ink)]"
+		class="relative overflow-hidden rounded-2xl border-3 border-ink bg-sand shadow-[3px_3px_0_var(--color-ink)]"
 	>
 		<DroneworksBackdrop reducedMotion={game.reducedMotion} stock={game.stock} />
+		<div
+			class="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center"
+			aria-hidden="true"
+		>
+			<DroneworksSiren
+				alert={alarm}
+				reducedMotion={game.reducedMotion}
+				class="h-7 w-14 sm:h-8 sm:w-16"
+			/>
+		</div>
 		<div class="relative z-10 px-2 pt-12 pb-6 sm:px-3 sm:pt-14">
 			<div class="floor" role="group">
 				{#each rows as row (row)}
@@ -579,12 +604,14 @@
 			class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-ink/35 p-4"
 		>
 			<div
-				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
+				class="sticker pop-in flex w-full max-w-sm flex-col items-center gap-3 p-4 text-center"
 				style:--tilt="-1.5deg"
 			>
-				<svg class="h-16 w-24" viewBox="-28 -17 56 34" aria-hidden="true">
-					<DroneworksDrone drone={game.drone} reducedMotion={game.reducedMotion} />
-				</svg>
+				<DroneworksHangarScene
+					drone={game.drone}
+					reducedMotion={game.reducedMotion}
+					class="w-full"
+				/>
 				<p dir="auto" class="text-sm leading-snug font-semibold">{m.droneworks_ready_hint()}</p>
 				{#if game.best !== null}
 					<p class="text-sm font-semibold">{m.droneworks_best({ score: game.best })}</p>
