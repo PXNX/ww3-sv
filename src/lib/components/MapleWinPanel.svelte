@@ -4,6 +4,8 @@
 	import type { ScoreBreakdown } from '#lib/game/maple/state.js';
 	import type { ScoreCard } from '#lib/services/share.js';
 	import Confetti from './Confetti.svelte';
+	import MapleDinerShelf from './MapleDinerShelf.svelte';
+	import MapleHockeyTrophy from './MapleHockeyTrophy.svelte';
 	import MaplePancakes from './MaplePancakes.svelte';
 	import MapleStars from './MapleStars.svelte';
 	import ShareButton from './ShareButton.svelte';
@@ -74,8 +76,22 @@
 			<Confetti />
 		{/if}
 
+		<!-- The diner shelf above the celebration -->
+		<div
+			class="-mx-1 w-[calc(100%+0.5rem)] overflow-hidden rounded-[10px_6px_12px_8px] border-2 border-ink"
+		>
+			<MapleDinerShelf class="w-full" />
+		</div>
+
 		<h2 id="maple-win-title" class="text-3xl font-bold">{m.maple_win_title()}</h2>
-		<MapleStars {stars} class="size-12" />
+		<div class="flex items-end justify-center gap-2">
+			<MapleStars {stars} class="size-12" />
+			{#if stars === 3}
+				<svg viewBox="0 0 64 78" class="h-16 w-14" aria-hidden="true" focusable="false">
+					<MapleHockeyTrophy />
+				</svg>
+			{/if}
+		</div>
 
 		<div class="flex flex-col items-center">
 			<span class="text-sm font-bold uppercase">{m.gameover_final_score()}</span>
