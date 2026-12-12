@@ -384,10 +384,10 @@
 			: ''} flex max-h-[92dvh] flex-col items-center overflow-y-auto rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper px-4 pt-2 pb-4 text-center shadow-(--shadow-hard) sm:px-6 sm:pb-5"
 		style:--tilt="-1deg"
 	>
-		<div class="relative -mt-1 flex h-7 w-full shrink-0 items-center justify-center">
+		<div class="relative -mt-1 flex h-8 w-full shrink-0 items-center justify-center">
 			<button
 				type="button"
-				class="flex h-7 w-full cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing"
+				class="flex h-8 w-full cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing"
 				aria-label={peeked ? m.gameover_peek_show() : m.gameover_peek_hide()}
 				aria-expanded={!peeked}
 				onpointerdown={startDrag}

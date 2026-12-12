@@ -37,13 +37,46 @@
 	} = $props();
 
 	let resumeButton: HTMLButtonElement | undefined = $state();
+	let overlay: HTMLDivElement | undefined = $state();
 
-	$effect(() => resumeButton?.focus());
+	// Focus lands on Resume while paused, and goes back where it was once the game resumes
+	$effect(() => {
+		const previous = document.activeElement as HTMLElement | null;
+		resumeButton?.focus();
+		return () => previous?.focus?.();
+	});
+
+	// The card behaves like a real dialog: Tab stays inside it, Escape resumes
+	function onKeyDown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			onResume();
+			return;
+		}
+		if (event.key !== 'Tab' || !overlay) return;
+		const focusables = [
+			...overlay.querySelectorAll<HTMLElement>(
+				'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+			)
+		].filter((el) => el.getClientRects().length > 0);
+		if (focusables.length === 0) return;
+		const first = focusables[0];
+		const last = focusables[focusables.length - 1];
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
 
 	const shownHint = $derived(hint ?? m.game_paused_hint());
 </script>
 
 <div
+	bind:this={overlay}
 	class="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center rounded-[inherit] p-4 {terminal
 		? 'hk-theme bg-black/90'
 		: cover
@@ -52,6 +85,7 @@
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="pause-overlay-title"
+	onkeydown={onKeyDown}
 >
 	<div
 		class="sticker pop-in flex max-w-xs flex-col items-center gap-3 p-5 text-center"
