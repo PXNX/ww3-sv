@@ -4,6 +4,25 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2026-12-12
+
+### New
+#### modelhearing
+- A hearing room with bench, gallery and press row
+
+#### energiewende
+- A transition landscape with turbines, pylons and barge
+
+#### alignment
+- A reward lab with the model in its tank
+
+#### gpugrid
+- A data-centre hall with live racks and coolant
+
+### Fixed
+#### blend
+- Keep the gauge band gradient parseable
+
 ## 2026-12-11
 
 More catalogue art: Maginot, Pfand, Pipeline, Meat Grinder, Iron Dome, Recon, Run Comrade, Red Square, Slice, Border Shift, Centrifuge, Chess, Chip Fab and Whack
@@ -86,6 +105,18 @@ More catalogue art: Maginot, Pfand, Pipeline, Meat Grinder, Iron Dome, Recon, Ru
 
 #### hackers
 - Hand-drawn scenery for every camera feed
+
+#### purrpentagram
+- A candle-lit parlour with cat, crystal ball and tarot
+
+#### merge
+- A shipyard harbor with dry dock, crane and tugboat
+
+#### blend
+- A terminal yard with tanks, manifold and quality gauge
+
+#### feedtuner
+- A ranking control room with dials, ticker and stamp press
 
 ### Fixed
 #### pipeline
