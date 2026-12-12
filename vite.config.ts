@@ -30,6 +30,9 @@ export default defineConfig({
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
+			// Physical message files on disk: the virtual modules of the default structure only
+			// resolve inside the Vite plugin, and vitest imports the messages directly.
+			outputStructure: 'message-modules',
 			// A manual choice is remembered in local storage; otherwise the browser language decides
 			strategy: ['localStorage', 'preferredLanguage', 'baseLocale']
 		}),
