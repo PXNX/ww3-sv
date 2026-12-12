@@ -1395,3 +1395,373 @@ The first public build: the game collection, the career and the Telegram bot.
 
 #### career
 - Personal records, streaks, coins and a shop across every mode
+
+## 2026-10-26
+
+### New
+#### career
+- Shared coins, levels, a daily streak and a supply depot across the games
+
+#### blocks
+- Objective cards and a cascade meter
+
+#### whack
+- Statement categories that turn reflex into reading
+
+#### ui
+- Call the career currency Fake News
+
+## 2026-10-24
+
+### New
+#### raid
+- Live events, sprint, daily quests, a landscape lobby with the season screen and full weapon pages
+
+## 2026-10-23
+
+### New
+#### games
+- Fill the whole screen in raid, magyar's birds, flamingo flight, convoy runner and gps liar
+- Full screen landscape games, edge-to-edge playfields and tutorials instead of in-game hints
+
+#### fleethunt
+- Black Sea Fleet Hunt, buyable revivals in four games and monetization plans
+
+#### home
+- Game cards show a faint gameplay screenshot, a bigger icon and the title only
+- Dark game cards with the logo and white title on the left
+
+#### raid
+- Crystals, a monthly season track, new enemies, weapons, armour perks, terrain and weapon detail pages
+
+## 2026-10-22
+
+### New
+#### raid
+- Two skills for every weapon and lint fixes without disables
+
+## 2026-10-21
+
+### New
+#### tycoon
+- Production cycles, a nationalization shop, more producers and achievement boosts
+
+### Fixed
+- Restore the build and close the remaining offline gaps
+
+## 2026-10-15
+
+### New
+#### tycoon
+- Add Oil Tycoon idle clicker mode
+
+#### wordle
+- Add Sanctions Wordle mode
+
+#### maple
+- Add Maple Reserve Heist mode
+
+#### rareearth
+- Add Rare Earth Squeeze mode
+
+## 2026-10-14
+
+### New
+#### blocks
+- Dash of light shoots along cleared rows and columns
+
+#### sound
+- FPV-style electric whine for the Run Comrade drone
+- Play a recorded laugh when a piece is taken in chess
+- Use a recorded FPV drone for the Run Comrade chase
+
+#### seo
+- Open Graph and Twitter tags for the start screen, about page and every game
+- Per-game link preview images with the game's icon
+
+#### centrifuge
+- Full roulette bowl with a ring of NOTHING pockets and red SOMETHING
+- Redraw the calm one as the scowling marker-style chud
+
+#### games
+- Fuller playfields and new El Presidente moves
+
+#### purrpentagram
+- Possessed cat, look clues, poetic riddle, result sheet, lively cats
+- Horned cat rises in the finished star, gentler purr, purr hearts back
+
+#### flamingo
+- Wildberries warehouse and Yandex datacenter targets, Pantsir towers and drone nets, weather
+- Bring barrage balloons back as a top obstacle next to drone nets; drop focus ring on try again button
+
+#### suez
+- Add Suez Stuck mode
+
+#### chipfab
+- Add Chip Fab Rush mode
+- Jason Huang of Novideo replaces The Jacket; RAM and GPU price tags, stronger relief from big modules
+
+#### vault
+- Add Gold & Cheese Vault mode
+
+#### veto
+- Add Security Council Veto mode
+
+#### balloon
+- Add Wandering Balloon mode
+
+#### dome
+- Add Iron Dome Juggler mode
+
+#### gpsliar
+- Add GPS Liar mode
+
+#### leakpatrol
+- Add Leak Patrol mode
+
+### Fixed
+- Add the missing Suez preview image and clear the lint errors on main
+
+#### vault
+- Rename the banner class so daisyUI's .toast no longer stretches it
+
+## 2026-10-13
+
+### New
+#### venezuela
+- Add El Presidente platformer mode
+
+#### sondage
+- Add Sondage Surge mode
+
+#### home
+- Leader flags and filter, result-sheet character, update hint
+- Add leaders and result character to Sondage Surge and El Presidente
+- Country-based leaders, Kim and Maduro, draggable result sheet
+
+#### centrifuge
+- Roulette-wheel dial, ゴゴゴ scares and suited chud, closer to the nothing ever happens meme
+
+### Fixed
+#### purrpentagram
+- Petting by holding, clearer riddle progress and cats
+
+## 2026-10-10
+
+### New
+#### beltroad
+- Add Belt & Road: Fill Grid mode
+
+#### chess
+- Drop the hint under the cards and sit the hand closer to the board
+- Confirm leaving a running game and selling a defense, fade out the welcome clip, stop sound on leaving
+
+#### maze
+- Add Bureaucracy Maze mode
+
+#### purrpentagram
+- Add Purr Pentagram riddle mode
+
+#### energiewende
+- Add Energiewende Panic mode
+
+#### dronewall
+- 7 new maps incl. scrolling big ones, elite levels, weather, new units and powers
+
+#### centrifuge
+- Add Centrifuge Spin mode
+
+### Fixed
+#### fury
+- Trigger the bird ability on a mouse click outside the canvas
+
+## 2026-10-08
+
+### New
+#### runcomrade
+- Add Run Comrade endless runner mode
+- Glance-back, weather, drone maneuver sounds and scared-face cameo
+
+#### dronewall
+- Bigger field, four maps, new enemies, Azov and Leopard melee units
+
+#### chess
+- Show a tapped card in full in a dialog with a button to use it
+
+## 2026-10-07
+
+### New
+#### i18n
+- Add Ukrainian and Russian locales, drop switcher focus ring
+
+#### games
+- Difficulty picker, animated oil flow, bigger shootdown, blocks blast
+
+#### theme
+- Add SVG caricatures for mascot poses and cameo portraits
+- Redraw characters in the freeonis style, add Vance and more cameo jokes
+- Give the mascot a neck back and add angry and sad Putin portraits
+
+#### fury
+- Random levels, three new birds, new structures, hills and changing backgrounds
+- Phoenix and parrot, levels built around the new birds, ability sounds
+- Play a recorded Ukraine welcome clip on a three-star win
+
+#### chess
+- Playing-card hand, filled pieces, Ukraine and USA cards, sharper Putin
+- Putin laughs when he takes a piece, board and cards fit without scrolling
+- Show Zelensky as the player opposite Putin
+
+#### dronewall
+- Add Drone Wall tower defense mode
+- Auto-collected Soviet helmets, x1/x2/x4 speed, FPV swarms, aircraft and Patriots
+
+#### parking
+- Add Tanker Parking sliding-block puzzle mode
+
+#### home
+- Show every cameo in the header, fix Tanker Parking level select from the win panel
+
+#### slice
+- Add Radar Slice swipe mode
+
+#### blocks
+- Sweep a subtle blast along cleared lines and add place/clear sounds
+- Puff a little dust off cleared cells
+
+#### cameos
+- Country flags behind every character, drop coffee, croissant and striped cloth
+- Drop Putin's table, keep him small with his torso at the bottom edge
+
+#### whack
+- Add Whack-a-Spokesperson mode
+
+#### gameover
+- Show the mascot in a random game-over pose
+
+### Fixed
+#### build
+- Migrate service worker to SvelteKit 3 modules
+
+#### theme
+- Slim down the mascot neck and lower the chin so it looks normal
+
+#### lint
+- Drop the svelte.config.js import removed by the SvelteKit 3 migration
+
+#### blocks
+- Move sweep gradients into CSS so formatting cannot break the template
+
+#### pwa
+- Drop SVG manifest icon and keep service worker install from failing on a single asset
+
+#### cameos
+- Extend Erdogan's torso to the bottom edge of his portrait
+
+## 2026-10-06
+
+### New
+#### lives
+- Add LivesBar with deep red hearts and use it in convoy, shootdown and minefield
+
+#### shared
+- Add pause overlay, cameo slot, daily seeds, About note and message helpers
+
+#### drag
+- Direct-manipulation touch controls for Blocks and Convoy with a shared pointer drag helper
+
+#### i18n
+- Add Arabic locale with Baloo Bhaijaan 2 font
+
+## 2026-09-30
+
+### New
+#### convoy
+- Let a single touch drag cross several lanes smoothly
+
+#### pipeline
+- Trim the mobile UI to essentials and fit the board without scrolling
+
+## 2026-09-29
+
+### New
+#### sound
+- Add recorded clips for mines, Patriot, Shahed, refinery hits and losses
+- Add slingshot, impact and break sounds to Magyar's Birds, play the flamingo fart on the crash
+
+#### games
+- Show tutorial only on first play, trim mobile chrome
+
+#### fury
+- Rename to Magyar's Birds, add landmarks, rework pelican
+
+#### blocks
+- Make the board, tray pieces and dragged piece bigger
+- Smoother touch dragging, ripple animation for cleared cells, keep dragging over illegal spots
+
+#### merge
+- Earn submarines with triple merges, show a how-to-play screen instead of permanent text
+
+#### pwa
+- Show install hint, drop redundant Shahed buttons, fit Magyar's Birds and Blocks without scrolling
+
+#### convoy
+- Widen the strait to five lanes and let the shore narrow in
+
+### Fixed
+#### assets
+- Redraw flamingo bird SVGs, drop scratch preview renders
+
+#### fury
+- Style the placeholder dome after Red Square's onion domes
+- Dome mirror symmetry, revert variable-height towers to canvas
+
+#### pwa
+- Add manifest, service worker and icons so World War 3 is installable
+
+## 2026-09-28
+
+### New
+- Add shared services and game-over cameo
+- Add shared placeholder sprites
+
+#### blocks
+- Add Block Puzzle mode
+- Drag pieces onto the board, SVG assets, explosion sprite
+
+#### minefield
+- Add Minefield mode
+
+#### merge
+- Add Merge Tankers mode
+
+#### convoy
+- Add Convoy Runner mode
+
+#### shootdown
+- Add Shahed Shootdown mode
+
+#### pipeline
+- Add Pipeline Panic mode
+
+#### flamingo
+- Add Flamingo Flight mode
+
+#### sound
+- Add synthesized sound effects with mute toggle
+
+#### fury
+- Add Feathered Fury mode
+
+#### assets
+- Add mascot idle art and convert canvas placeholders to SVG
+
+### Fixed
+- Stop tracking local agent worktrees
+- Let Tailwind utilities override the playful button and card styles
+
+#### convoy
+- Keep the mascot intro line gender-neutral
+
+#### shootdown
+- Keep the German blimp line gender-neutral

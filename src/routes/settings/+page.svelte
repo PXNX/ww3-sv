@@ -12,7 +12,6 @@
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import { appearance, THEME_CHOICES, type ThemeChoice } from '#lib/stores/appearance.svelte.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
-	import { changelogSheet } from '#lib/stores/changelog.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import IconChart from '~icons/lucide/chart-column';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
@@ -164,11 +163,10 @@
 			<LanguageSelect />
 		</div>
 
-		<!-- Version history: opens the same sheet as the automatic "what's new" nudge -->
-		<button
-			type="button"
+		<!-- Version history: the page the automatic "what's new" nudge opens too -->
+		<a
+			href={resolve('/changelog')}
 			class="flex w-full items-center justify-between gap-3 p-4 text-start transition-colors hover:bg-sand/60"
-			onclick={() => changelogSheet.show()}
 		>
 			<span>
 				<span class="block font-display text-lg leading-tight font-bold">{m.changelog_title()}</span
@@ -176,7 +174,7 @@
 				<span class="block text-xs leading-snug opacity-70">{m.changelog_settings_hint()}</span>
 			</span>
 			<IconClock class="size-6 shrink-0" aria-hidden="true" />
-		</button>
+		</a>
 
 		<!-- Local-only diagnostics -->
 		<a
