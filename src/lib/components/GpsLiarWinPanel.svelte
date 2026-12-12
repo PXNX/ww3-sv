@@ -4,6 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ScoreCard } from '#lib/services/share.js';
 	import Confetti from './Confetti.svelte';
+	import GpsLiarSpoofVan from './GpsLiarSpoofVan.svelte';
 	import GpsLiarStars from './GpsLiarStars.svelte';
 	import ShareButton from './ShareButton.svelte';
 	import IconArrowRight from '~icons/lucide/arrow-right';
@@ -86,6 +87,17 @@
 		{/if}
 
 		<h2 id="gpsliar-win-title" class="text-3xl font-bold">{m.gpsliar_win_title()}</h2>
+
+		<!-- the spoofing van, parked in the corner of the certificate -->
+		<svg
+			viewBox="-100 -125 200 140"
+			class="-mt-1 h-16 w-24 -rotate-3"
+			aria-hidden="true"
+			focusable="false"
+		>
+			<GpsLiarSpoofVan />
+		</svg>
+
 		<GpsLiarStars {stars} class="size-12" />
 
 		<div class="flex flex-col items-center">

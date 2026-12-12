@@ -19,6 +19,7 @@
 	import { isSteerKey } from '#lib/game/gpsliar/input.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import type { GpsLiarGame } from '#lib/stores/gpsliarGame.svelte.js';
+	import GpsLiarSpoofVan from './GpsLiarSpoofVan.svelte';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import IconList from '~icons/lucide/list';
 	import IconPlay from '~icons/lucide/play';
@@ -325,6 +326,14 @@
 				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
 				style:--tilt="-1.5deg"
 			>
+				<svg
+					viewBox="-100 -125 200 140"
+					class="h-16 w-24 -rotate-2"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<GpsLiarSpoofVan />
+				</svg>
 				<h2 dir="auto" class="font-display text-2xl leading-tight font-bold">{levelName}</h2>
 				{#if game.best !== null}
 					<p class="text-sm font-semibold">{m.gpsliar_level_best({ score: game.best })}</p>
