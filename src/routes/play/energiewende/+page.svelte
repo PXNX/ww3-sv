@@ -7,6 +7,7 @@
 	import { onMount } from 'svelte';
 	import EnergiewendeCameo from '#lib/components/EnergiewendeCameo.svelte';
 	import EnergiewendeChart from '#lib/components/EnergiewendeChart.svelte';
+	import EnergiewendeScene from '#lib/components/EnergiewendeScene.svelte';
 	import EnergiewendeSourceCard from '#lib/components/EnergiewendeSourceCard.svelte';
 	import EnergiewendeSourceIcon from '#lib/components/EnergiewendeSourceIcon.svelte';
 	import {
@@ -309,11 +310,12 @@
 			</div>
 
 			<div data-tutorial="sources" class="grid grid-cols-3 gap-1.5 sm:gap-2">
-				{#each game.sources as view (view.id)}
+				{#each game.sources as view, index (view.id)}
 					<EnergiewendeSourceCard
 						{view}
 						charge={game.charge}
 						disabled={game.status !== 'playing'}
+						tilt={index % 2 === 0 ? -0.7 : 0.6}
 						onchange={(value) => game.setTarget(view.id, value)}
 					/>
 				{/each}
@@ -336,6 +338,7 @@
 						class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
 						style:--tilt="-1.5deg"
 					>
+						<EnergiewendeScene />
 						<p dir="auto" class="text-sm leading-snug font-semibold">
 							{m.energiewende_ready_hint()}
 						</p>
@@ -379,6 +382,7 @@
 		drawBoard={game.drawBoard}
 		onRetry={() => game.start()}
 	>
+		<EnergiewendeScene class="max-w-md" />
 		<dl class="grid grid-cols-2 gap-2 font-display text-sm">
 			<div class="flex flex-col items-center rounded-md border-2 border-ink bg-sand p-2">
 				<dt class="font-bold">{m.energiewende_stat_days()}</dt>
