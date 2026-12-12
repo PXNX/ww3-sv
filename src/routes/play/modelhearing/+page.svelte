@@ -2,6 +2,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
+	import ModelhearingBench from '#lib/components/ModelhearingBench.svelte';
+	import ModelhearingGavel from '#lib/components/ModelhearingGavel.svelte';
+	import ModelhearingScene from '#lib/components/ModelhearingScene.svelte';
+	import ModelhearingWitnessMic from '#lib/components/ModelhearingWitnessMic.svelte';
 	import {
 		answer,
 		BAND_HIGH,
@@ -14,9 +18,6 @@
 	import { createRandom, randomSeed } from '#lib/game/random.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { highscores } from '#lib/services/highscore.js';
-	import IconLandmark from '~icons/lucide/landmark';
-	import IconGavel from '~icons/lucide/gavel';
-	import IconMic from '~icons/lucide/mic';
 	import IconBan from '~icons/lucide/ban';
 	import IconKey from '~icons/lucide/key-round';
 	import IconMicroscope from '~icons/lucide/microscope';
@@ -75,18 +76,18 @@
 
 <GameShell title={modeName} score={game.score} {best}>
 	<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
+		<div class="hearing-frame sticker overflow-hidden p-1" style:--tilt="-0.8deg">
+			<ModelhearingScene class="block w-full rounded-[4px_2px_5px_3px]" />
+		</div>
+
 		<p class="text-sm leading-snug" dir="auto">
 			{m.hearing_goal({ low: BAND_LOW, high: BAND_HIGH })}
 		</p>
 
 		<!-- The hearing room: the committee, the witness stand and the bench -->
 		<div
-			class="relative overflow-hidden rounded-[16px_9px_18px_8px] border-3 border-ink bg-[linear-gradient(180deg,#243447,#17202e)] px-3 pt-3 text-paper shadow-[4px_4px_0_var(--color-ink)]"
+			class="hearing-hud relative overflow-hidden rounded-[16px_9px_18px_8px] border-3 border-ink px-3 pt-3 text-ink shadow-[4px_4px_0_var(--color-ink)]"
 		>
-			<IconLandmark
-				class="pointer-events-none absolute -top-3 right-1 size-24 opacity-10"
-				aria-hidden="true"
-			/>
 			<div class="relative flex items-end justify-center gap-5">
 				<div class="flex flex-col items-center gap-1">
 					<img
@@ -94,15 +95,15 @@
 						alt=""
 						class="size-14 rounded-full border-3 border-ink bg-paper object-cover"
 					/>
-					<span class="rounded-full bg-paper/15 px-2 text-[0.6rem] leading-4 font-bold">
+					<span class="rounded-full bg-paper/80 px-2 text-[0.6rem] leading-4 font-bold">
 						{m.leader_huang_name()}
 					</span>
 				</div>
 				<div class="flex flex-col items-center gap-1">
-					<span
-						class="grid size-16 place-items-center rounded-full border-3 border-ink bg-sand text-ink"
-					>
-						<IconMic class="size-8" aria-hidden="true" />
+					<span class="grid size-16 place-items-center rounded-full border-3 border-ink bg-sand">
+						<svg viewBox="-11 -31 22 37" class="size-9" aria-hidden="true" focusable="false">
+							<ModelhearingWitnessMic />
+						</svg>
 					</span>
 					<span
 						class="rounded-full bg-explosion-yellow px-2 text-[0.6rem] leading-4 font-bold text-ink"
@@ -116,16 +117,14 @@
 						alt=""
 						class="size-14 rounded-full border-3 border-ink bg-paper object-cover"
 					/>
-					<span class="rounded-full bg-paper/15 px-2 text-[0.6rem] leading-4 font-bold">
+					<span class="rounded-full bg-paper/80 px-2 text-[0.6rem] leading-4 font-bold">
 						{m.leader_amodei_name()}
 					</span>
 				</div>
 			</div>
 			<!-- the bench -->
-			<div
-				class="relative -mx-3 mt-2 flex h-6 items-center justify-center border-t-3 border-ink bg-[#6a4a2a]"
-			>
-				<IconGavel class="size-5 text-paper/80" aria-hidden="true" />
+			<div class="-mx-3 mt-2 border-y-3 border-ink">
+				<ModelhearingBench class="block h-7 w-full" />
 			</div>
 			<div class="flex items-center justify-between gap-2 py-1.5 text-[0.65rem] font-bold">
 				<span class="flex items-center gap-1" dir="auto">
@@ -191,7 +190,9 @@
 					class="grid size-10 shrink-0 place-items-center rounded-full border-3 border-ink bg-sand"
 					aria-hidden="true"
 				>
-					<IconMic class="size-5" />
+					<svg viewBox="-11 -31 22 37" class="size-7" focusable="false">
+						<ModelhearingWitnessMic />
+					</svg>
 				</span>
 				<div
 					class="relative flex-1 rounded-[14px_10px_14px_4px] border-3 border-ink bg-paper px-4 py-3 shadow-[3px_3px_0_var(--color-ink)]"
@@ -255,7 +256,14 @@
 							? 'bg-khaki'
 							: 'bg-tie-red text-paper'}"
 					>
-						<IconGavel class="size-8" aria-hidden="true" />
+						<svg
+							viewBox="-24 -26 52 34"
+							class="result-gavel size-10"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<ModelhearingGavel />
+						</svg>
 					</span>
 					<h2 class="font-display text-2xl leading-tight font-bold" dir="auto">
 						{game.status === 'won' ? m.hearing_result_win() : m.hearing_result_lose()}
@@ -271,3 +279,53 @@
 		{/if}
 	</section>
 </GameShell>
+
+<style>
+	/* The hearing room HUD: warm paper wall with the pendant lamp's glow at the top */
+	.hearing-hud {
+		background:
+			radial-gradient(
+				120% 90% at 50% 0%,
+				color-mix(in srgb, var(--color-explosion-yellow) 26%, transparent),
+				transparent 70%
+			),
+			linear-gradient(180deg, var(--color-paper), var(--color-sand));
+	}
+
+	/* The panorama is decoration: on a short screen the game gets the room instead */
+	@media (max-height: 720px) {
+		.hearing-frame {
+			display: none;
+		}
+	}
+
+	/* The committee's gavel knocks once when the verdict card opens */
+	.result-gavel {
+		transform-origin: 50% 80%;
+		animation: gavel-knock 700ms var(--ease-spring) 150ms both;
+	}
+
+	@keyframes gavel-knock {
+		0% {
+			rotate: 0deg;
+		}
+		30% {
+			rotate: -16deg;
+		}
+		55% {
+			rotate: 7deg;
+		}
+		75% {
+			rotate: -3deg;
+		}
+		100% {
+			rotate: 0deg;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.result-gavel {
+			animation: none;
+		}
+	}
+</style>
