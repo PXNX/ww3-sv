@@ -50,3 +50,50 @@ describe('Mini App launch', () => {
 		await expect(loadTelegram()).resolves.toMatchObject({ initData: 'user=1&hash=abc' });
 	});
 });
+
+describe('the launch hash kept for the session', () => {
+	const HASH = '#tgWebAppData=user%3D1&hash=abc';
+
+	beforeEach(() => {
+		vi.resetModules();
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the launch and returns it once the router dropped it from the URL', async () => {
+		const stored = new Map<string, string>();
+		vi.stubGlobal('sessionStorage', {
+			getItem: (key: string) => stored.get(key) ?? null,
+			setItem: (key: string, value: string) => stored.set(key, value)
+		});
+		vi.stubGlobal('window', { location: { hash: HASH } });
+		const { launchHash } = await import('./telegram.js');
+		expect(launchHash()).toBe(HASH);
+		expect(stored.size).toBe(1);
+		(window.location as { hash: string }).hash = '';
+		expect(launchHash()).toBe(HASH);
+	});
+
+	it('is null without a launch or a stored one', async () => {
+		vi.stubGlobal('sessionStorage', { getItem: () => null, setItem: () => {} });
+		vi.stubGlobal('window', { location: { hash: '' } });
+		const { launchHash } = await import('./telegram.js');
+		expect(launchHash()).toBeNull();
+	});
+
+	it('still reads the launch when storage refuses, as in private mode', async () => {
+		vi.stubGlobal('sessionStorage', {
+			getItem: () => {
+				throw new Error('denied');
+			},
+			setItem: () => {
+				throw new Error('denied');
+			}
+		});
+		vi.stubGlobal('window', { location: { hash: HASH } });
+		const { launchHash } = await import('./telegram.js');
+		expect(launchHash()).toBe(HASH);
+	});
+});

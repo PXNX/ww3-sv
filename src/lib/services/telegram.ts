@@ -4,9 +4,10 @@
  * checks the signature. Telegram's own Serverless bridge is used only when no such server is
  * configured, for a game hosted on Telegram Serverless. Either way the game never handles the bot
  * token. Telegram's script is injected only when the page was opened as a Mini App (the launch puts
- * `tgWebAppData` in the URL hash); a browser visit loads nothing extra. The initData is never read
- * into storage or logs here. A development stand-in for all of this, behind the opt-in
- * `?telegram=mock` flag, lives in telegramMock.ts.
+ * `tgWebAppData` in the URL hash); a browser visit loads nothing extra. The launch hash is kept for
+ * the session (never the initData itself in a log), so the login survives the router dropping the
+ * hash on its first navigation and a reload after it. A development stand-in for all of this,
+ * behind the opt-in `?telegram=mock` flag, lives in telegramMock.ts.
  */
 
 import {
@@ -75,6 +76,24 @@ export function isTelegramLaunch(hash: string): boolean {
 	return Boolean(new URLSearchParams(raw).get('tgWebAppData'));
 }
 
+/** Where the launch hash is kept for the session (the router drops it on the first navigation) */
+const LAUNCH_KEY = 'ww3:telegram-launch';
+
+/**
+ * The launch hash of this Mini App session: the one in the URL, stored again for later, or the one
+ * kept from earlier when the router already dropped it. Null outside a Mini App launch.
+ */
+export function launchHash(): string | null {
+	const current = isTelegramLaunch(window.location.hash) ? window.location.hash : null;
+	try {
+		if (current) sessionStorage.setItem(LAUNCH_KEY, current);
+		else return sessionStorage.getItem(LAUNCH_KEY);
+	} catch {
+		// No storage (private mode): the launch lasts as long as the hash does
+	}
+	return current;
+}
+
 function webApp(): TelegramWebApp | undefined {
 	return typeof window === 'undefined' ? undefined : (window as TelegramWindow).Telegram?.WebApp;
 }
@@ -125,7 +144,16 @@ export function loadTelegram(): Promise<TelegramWebApp | null> {
 		prepare(existing);
 		return (loading = Promise.resolve(existing));
 	}
-	if (!isTelegramLaunch(window.location.hash)) return Promise.resolve(null);
+	const launch = launchHash();
+	if (!launch) return Promise.resolve(null);
+	// A reload after the router dropped the hash: put the launch back for Telegram's script to read
+	if (!isTelegramLaunch(window.location.hash)) {
+		try {
+			history.replaceState(history.state, '', launch);
+		} catch {
+			// Without history the script simply gets no launch and the game stays in browser mode
+		}
+	}
 
 	loading = new Promise((resolve) => {
 		const script = document.createElement('script');
