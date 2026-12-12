@@ -22,7 +22,9 @@
 	import CloudImportDialog from '#lib/components/CloudImportDialog.svelte';
 	import CrossoverToast from '#lib/components/CrossoverToast.svelte';
 	import JuiceLayer from '#lib/components/JuiceLayer.svelte';
-	import WhatsNewSheet from '#lib/components/WhatsNewSheet.svelte';
+	import { unseenDays } from '#lib/changelog.js';
+	import { lastSeenDay, markDaySeen } from '#lib/changelogSeen.js';
+	import { days } from '#lib/releases.js';
 	import { receive } from '#lib/stores/crossover.svelte.js';
 	import { ARCHIVE_COINS } from '#lib/game/crossover/gifts.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
@@ -125,7 +127,22 @@
 				return;
 			}
 			const route = startRoute(param);
-			if (route && page.url.pathname === resolve('/')) void goto(resolve(route));
+			if (route && page.url.pathname === resolve('/')) {
+				void goto(resolve(route));
+				return;
+			}
+			// The version history is a page, not a sheet: a returning player lands on it once per
+			// release from the start screen. Opening the page marks the newest release as seen.
+			const lastSeen = lastSeenDay();
+			if (!lastSeen) {
+				if (days[0]) markDaySeen(days[0].date);
+			} else if (
+				!account.groupGame &&
+				page.url.pathname === resolve('/') &&
+				unseenDays(days, lastSeen).length
+			) {
+				void goto(resolve('/changelog'), { replaceState: true });
+			}
 		});
 		if ('serviceWorker' in navigator) {
 			navigator.serviceWorker.register('/service-worker.js', {
@@ -154,4 +171,3 @@
 <CloudImportDialog />
 <CrossoverToast />
 <JuiceLayer />
-<WhatsNewSheet />

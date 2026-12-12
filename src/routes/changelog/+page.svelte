@@ -1,7 +1,7 @@
 <!--
-	Public version history. The same release list as the "what's new" sheet, but as a page that can be
-	linked to from the About page, the settings and link previews. Opening it counts as seeing the
-	newest release, so the sheet does not pop up afterwards.
+	Public version history, the one place the release list opens: from the automatic "what's new"
+	nudge on the start screen, the settings, the About page and link previews. Opening it counts as
+	seeing the newest release, so the nudge comes back only with the next one.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';

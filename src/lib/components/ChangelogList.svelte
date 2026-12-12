@@ -1,5 +1,5 @@
 <!--
-	The day list shared by the "what's new" sheet and the public page. Each day is a disclosure;
+	The day list of the version history page. Each day is a disclosure;
 	inside, entries are grouped first by change type and then by the Conventional Commit scope they
 	came from. Notes are written in English on purpose, like the commit subjects they are cut from.
 -->
