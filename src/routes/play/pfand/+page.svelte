@@ -154,8 +154,14 @@
 
 <svelte:window onkeydown={onKey} />
 
-<GameShell title={modeName} score={game.score} {best} compact>
-	<section class="mx-auto flex w-full max-w-md flex-col gap-2">
+<GameShell
+	title={modeName}
+	score={game.score}
+	{best}
+	compact
+	confirmLeave={started && game.status === 'playing'}
+>
+	<section class="mx-auto flex w-full max-w-md flex-col gap-2 [@media(min-height:900px)]:max-w-xl">
 		{#if !started}
 			<StartCard
 				title={m.pfand_start_title()}

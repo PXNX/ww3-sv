@@ -60,6 +60,8 @@
 	} = $props();
 
 	let board: HTMLDivElement | undefined = $state();
+	/** Roving tab stop: the board is one Tab stop and the arrow keys move inside it */
+	let focusIndex = $state(0);
 
 	const grid = $derived(view.grid);
 	const columns = $derived(`repeat(${grid.cols}, minmax(0, 1fr))`);
@@ -140,6 +142,11 @@
 	function focusCell(cell: number) {
 		board?.querySelector<HTMLButtonElement>(`[data-cell="${cell}"]`)?.focus();
 	}
+
+	// A new board starts its tab stop over at the first tile
+	$effect(() => {
+		if (gameId) focusIndex = 0;
+	});
 
 	const MOVES: Record<string, [number, number]> = {
 		ArrowUp: [-1, 0],
@@ -289,6 +296,8 @@
 								: 'bg-sand'}"
 							aria-label={tileLabel(cell)}
 							aria-disabled={disabled}
+							tabindex={cell === focusIndex ? 0 : -1}
+							onfocus={() => (focusIndex = cell)}
 							onclick={() => onClick(cell)}
 							onpointerdown={(event) => onPointerDown(event, cell)}
 							onpointerup={onRepairEnd}
@@ -324,7 +333,11 @@
 								aria-label={strike.kind === 'drone'
 									? m.pipeline_intercept_drone()
 									: m.pipeline_intercept_rocket()}
-								onclick={() => onIntercept(strike.id)}
+								onclick={() => {
+									onIntercept(strike.id);
+									// The marker disappears with the strike: keep the keyboard on the tile
+									focusCell(cell);
+								}}
 							>
 								<span class="pointer-events-none absolute inset-[8%]" aria-hidden="true">
 									<svg viewBox="0 0 100 100" class="absolute inset-0 size-full">

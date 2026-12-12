@@ -67,6 +67,11 @@
 	const drawBoard = $derived(drawMergeBoard(game.state.board));
 
 	let scorePopEl = $state<HTMLDivElement | null>(null);
+	let celebrationButton = $state<HTMLButtonElement>();
+	// The celebration covers the board: keyboard players land on its one action
+	$effect(() => {
+		if (game.celebrating) celebrationButton?.focus();
+	});
 	let lastSeenScore = 0;
 	let scoreReady = false;
 	function showScorePop(value: number) {
@@ -116,7 +121,15 @@
 	};
 
 	function onKeyDown(event: KeyboardEvent) {
-		if (game.over || showTutorial || event.altKey || event.ctrlKey || event.metaKey) return;
+		if (
+			game.over ||
+			game.celebrating ||
+			showTutorial ||
+			event.altKey ||
+			event.ctrlKey ||
+			event.metaKey
+		)
+			return;
 		if (event.key === 'Escape') {
 			// A revival pick cannot be cancelled once the token is spent
 			return;
@@ -162,7 +175,7 @@
 		</button>
 	{/snippet}
 
-	<div class="mx-auto flex w-full max-w-md flex-col gap-3">
+	<div class="mx-auto flex w-full max-w-md flex-col gap-3 [@media(min-height:900px)]:max-w-xl">
 		{#if game.revived > 0}
 			<!-- Zero-height anchor: the banner floats over the page instead of pushing the board down -->
 			<div class="relative h-0">
@@ -274,6 +287,7 @@
 						<h2 class="text-2xl font-bold">{m.merge_mega_title()}</h2>
 						<p class="leading-snug">{m.merge_mega_message({ characterName })}</p>
 						<button
+							bind:this={celebrationButton}
 							type="button"
 							class="btn-chunky bg-explosion-yellow"
 							onclick={() => game.dismissCelebration()}
