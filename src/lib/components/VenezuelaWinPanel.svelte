@@ -4,6 +4,9 @@
 	import type { ScoreCard } from '#lib/services/share.js';
 	import Confetti from './Confetti.svelte';
 	import ShareButton from './ShareButton.svelte';
+	import VenezuelaCapybara from './VenezuelaCapybara.svelte';
+	import VenezuelaParrot from './VenezuelaParrot.svelte';
+	import VenezuelaPlazaScene from './VenezuelaPlazaScene.svelte';
 	import VenezuelaStars from './VenezuelaStars.svelte';
 	import IconArrowRight from '~icons/lucide/arrow-right';
 	import IconList from '~icons/lucide/list';
@@ -65,7 +68,15 @@
 			<Confetti />
 		{/if}
 
-		<h2 id="venezuela-win-title" class="text-3xl font-bold">{m.venezuela_win_title()}</h2>
+		<div class="-rotate-1">
+			<VenezuelaPlazaScene />
+		</div>
+
+		<div class="flex items-center justify-center gap-1">
+			<VenezuelaCapybara class="size-12 shrink-0 -rotate-3" />
+			<h2 id="venezuela-win-title" class="text-3xl font-bold">{m.venezuela_win_title()}</h2>
+			<VenezuelaParrot class="size-12 shrink-0 rotate-6" />
+		</div>
 		<VenezuelaStars {stars} class="size-12" />
 
 		<div class="flex flex-col items-center">

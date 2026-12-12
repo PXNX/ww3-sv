@@ -179,12 +179,145 @@ function drawDerrick(
 	ctx.stroke();
 }
 
+/** A palm on the near shore: a leaning trunk and drooping fronds */
+function drawPalm(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	baseY: number,
+	size: number,
+	color: string
+) {
+	ctx.save();
+	ctx.strokeStyle = color;
+	ctx.lineCap = 'round';
+	const topX = x + size * 0.3;
+	const topY = baseY - size * 2;
+	ctx.beginPath();
+	ctx.moveTo(x, baseY);
+	ctx.quadraticCurveTo(x + size * 0.55, baseY - size, topX, topY);
+	ctx.lineWidth = 0.1;
+	ctx.stroke();
+	for (let i = 0; i < 5; i++) {
+		const angle = -Math.PI / 2 + (i - 2) * 0.62;
+		ctx.beginPath();
+		ctx.moveTo(topX, topY);
+		ctx.quadraticCurveTo(
+			topX + Math.cos(angle) * size * 0.7,
+			topY + Math.sin(angle) * size * 0.7 - size * 0.3,
+			topX + Math.cos(angle) * size * 1.15,
+			topY + Math.sin(angle) * size * 1.15 + size * 0.25
+		);
+		ctx.lineWidth = 0.08;
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** A tanker at anchor on the lake, seen small from the shore */
+function drawTanker(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	size: number,
+	color: string
+) {
+	ctx.save();
+	ctx.fillStyle = color;
+	ctx.strokeStyle = color;
+	ctx.lineJoin = 'round';
+	ctx.beginPath();
+	ctx.moveTo(x - size, y);
+	ctx.lineTo(x + size, y);
+	ctx.quadraticCurveTo(x + size * 0.85, y + size * 0.34, x + size * 0.5, y + size * 0.34);
+	ctx.lineTo(x - size * 0.7, y + size * 0.34);
+	ctx.quadraticCurveTo(x - size, y + size * 0.22, x - size, y);
+	ctx.closePath();
+	ctx.fill();
+	ctx.fillRect(x - size * 0.6, y - size * 0.28, size * 0.9, size * 0.2);
+	ctx.fillRect(x + size * 0.34, y - size * 0.66, size * 0.24, size * 0.58);
+	ctx.fillRect(x + size * 0.4, y - size * 0.88, size * 0.11, size * 0.22);
+	ctx.lineWidth = 0.06;
+	ctx.beginPath();
+	ctx.moveTo(x - size * 0.55, y - size * 0.28);
+	ctx.lineTo(x - size * 0.55, y - size * 0.78);
+	ctx.lineTo(x - size, y - size * 0.78);
+	ctx.stroke();
+	ctx.restore();
+}
+
+/** A zigzag bolt, drawn twice: a wide faint glow and a thin bright core */
+function drawLightning(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	topY: number,
+	height: number,
+	alpha: number
+) {
+	if (alpha <= 0) return;
+	ctx.save();
+	ctx.globalAlpha = alpha;
+	ctx.lineJoin = 'round';
+	ctx.lineCap = 'round';
+	const bolt = (width: number, color: string) => {
+		ctx.beginPath();
+		ctx.moveTo(x, topY);
+		let cx = x;
+		let cy = topY;
+		for (let i = 0; i < 4; i++) {
+			cx += (i % 2 === 0 ? -1 : 1) * (0.16 + i * 0.05);
+			cy += height / 4;
+			ctx.lineTo(cx, cy);
+		}
+		ctx.lineWidth = width;
+		ctx.strokeStyle = color;
+		ctx.stroke();
+	};
+	bolt(0.18, 'rgba(245, 200, 58, 0.35)');
+	bolt(0.07, '#fff3b0');
+	ctx.restore();
+}
+
+/** How bright the Catatumbo storm is right now: a short double flash, then a long rest */
+function flashAlpha(time: number, seed: number): number {
+	const phase = (time + seed * 2.7) % 6.5;
+	if (phase < 0.1) return 1;
+	if (phase < 0.22) return 0.2;
+	if (phase < 0.32) return 0.85;
+	return 0;
+}
+
+/** Three little birds, a classic warm-sky doodle */
+function drawBirds(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	size: number,
+	color: string
+) {
+	ctx.save();
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 0.05;
+	ctx.lineCap = 'round';
+	for (const [dx, dy] of [
+		[0, 0],
+		[size * 0.9, -size * 0.35],
+		[size * 1.8, size * 0.2]
+	]) {
+		ctx.beginPath();
+		ctx.moveTo(x + dx - size * 0.22, y + dy);
+		ctx.quadraticCurveTo(x + dx, y + dy - size * 0.2, x + dx + size * 0.22, y + dy);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
 function drawBackdrop(
 	ctx: CanvasRenderingContext2D,
 	theme: Theme,
 	camX: number,
 	time: number,
-	viewW: number
+	viewW: number,
+	reducedMotion: boolean
 ) {
 	const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
 	sky.addColorStop(0, theme.skyTop);
@@ -197,6 +330,20 @@ function drawBackdrop(
 	ctx.arc(viewW - 3 - camX * 0.02, 2, 0.9, 0, Math.PI * 2);
 	ctx.fillStyle = theme.sun;
 	ctx.fill();
+
+	// The Catatumbo storm flickering over the lake, far behind everything
+	if (!reducedMotion) {
+		const boltShift = camX * 0.08;
+		for (
+			let k = Math.floor(boltShift / 23) - 1;
+			k < Math.floor((boltShift + viewW) / 23) + 2;
+			k++
+		) {
+			const alpha = flashAlpha(time, k);
+			if (alpha > 0) drawLightning(ctx, k * 23 + 6 - boltShift, 1.1, 3.6, alpha);
+		}
+	}
+	drawBirds(ctx, 3.5 - camX * 0.05, 2.4, 0.5, mix(theme.skyTop, '#000000', 0.25));
 
 	// Far dunes and derricks (slow parallax)
 	const farShift = camX * 0.2;
@@ -236,6 +383,15 @@ function drawBackdrop(
 		ctx.ellipse(x, 4.75, flicker, flicker * 1.7, 0, 0, Math.PI * 2);
 		ctx.fillStyle = '#ffb347';
 		ctx.fill();
+	}
+
+	// The shore in front: palms and a tanker riding at anchor, kept low so the tiles stay readable
+	const shore = mix(theme.near, '#000000', 0.32);
+	for (let k = Math.floor(nearShift / 17) - 1; k < Math.floor((nearShift + viewW) / 17) + 2; k++) {
+		drawPalm(ctx, k * 17 + 3 - nearShift, 7.5, 0.8, shore);
+	}
+	for (let k = Math.floor(nearShift / 41) - 1; k < Math.floor((nearShift + viewW) / 41) + 2; k++) {
+		drawTanker(ctx, k * 41 + 14 - nearShift, 7.35, 0.9, mix(theme.near, '#000000', 0.26));
 	}
 }
 
@@ -403,7 +559,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, world: World, extras: S
 	ctx.rect(0, 0, viewW, VIEW_H);
 	ctx.clip();
 
-	drawBackdrop(ctx, theme, camX, time, viewW);
+	drawBackdrop(ctx, theme, camX, time, viewW, extras.reducedMotion);
 
 	ctx.save();
 	if (extras.shake && !extras.reducedMotion) {
