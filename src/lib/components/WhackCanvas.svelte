@@ -206,6 +206,22 @@
 		target instanceof HTMLElement &&
 		target.closest('button, a, input, select, textarea, [contenteditable]') !== null;
 
+	// The board choice is one radio group: one tab stop, arrows move between the boards
+	function onBoardKey(event: KeyboardEvent) {
+		const index = BOARD_IDS.indexOf(game.board);
+		let next = index;
+		if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
+			next = (index + 1) % BOARD_IDS.length;
+		else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
+			next = (index - 1 + BOARD_IDS.length) % BOARD_IDS.length;
+		else if (event.key === 'Home') next = 0;
+		else if (event.key === 'End') next = BOARD_IDS.length - 1;
+		else return;
+		event.preventDefault();
+		game.selectBoard(BOARD_IDS[next]);
+		document.getElementById(`whack-board-${BOARD_IDS[next]}`)?.focus();
+	}
+
 	function onKey(event: KeyboardEvent) {
 		if (game.status === 'over' || event.ctrlKey || event.metaKey || event.altKey) return;
 		if (event.code === 'Escape') {
@@ -276,10 +292,13 @@
 							<button
 								type="button"
 								role="radio"
+								id="whack-board-{board}"
+								tabindex={game.board === board ? 0 : -1}
 								aria-checked={game.board === board}
 								class="board-choice flex items-center gap-3 rounded-[10px_6px_12px_8px] border-3 border-ink bg-paper p-1.5 text-start font-display text-base leading-tight font-bold shadow-[2px_2px_0_var(--color-ink)]"
 								class:selected={game.board === board}
 								onclick={() => game.selectBoard(board)}
+								onkeydown={onBoardKey}
 							>
 								<WhackBoardThumb {board} class="h-10 w-[4.5rem] shrink-0" />
 								<span dir="auto" class="flex-1">{boardNames[board]()}</span>

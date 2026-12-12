@@ -11,6 +11,7 @@
 	import IconLanguages from '~icons/lucide/languages';
 
 	let open = $state(false);
+	let trigger: HTMLElement | undefined = $state();
 
 	const current = $derived(getLocale());
 
@@ -33,6 +34,8 @@
 		function onKeyDown(event: KeyboardEvent) {
 			if (event.key !== 'Escape') return;
 			open = false;
+			// Closing from the list puts the focus back on the trigger, not on the body
+			trigger?.focus();
 		}
 
 		document.addEventListener('pointerdown', onPointerDown);
@@ -46,6 +49,7 @@
 
 <details class="dropdown w-full" bind:open>
 	<summary
+		bind:this={trigger}
 		class="btn-chunky w-full list-none justify-between px-3 py-2 text-base [&::-webkit-details-marker]:hidden"
 	>
 		<span class="flex min-w-0 items-center gap-2">
@@ -59,7 +63,7 @@
 	</summary>
 
 	<ul
-		class="menu dropdown-content z-30 mt-2 w-full gap-1 rounded-[14px_8px_12px_9px] border-3 border-ink bg-paper p-2 shadow-[4px_4px_0_var(--color-ink)]"
+		class="dropdown-content menu z-30 mt-2 w-full gap-1 rounded-[14px_8px_12px_9px] border-3 border-ink bg-paper p-2 shadow-[4px_4px_0_var(--color-ink)]"
 		aria-label={m.language_label()}
 	>
 		{#each locales as locale (locale)}

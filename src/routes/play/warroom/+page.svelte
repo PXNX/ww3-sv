@@ -73,8 +73,22 @@
 		if (event.code === 'Digit2') tab = 'industry';
 		if (event.code === 'Digit3') tab = 'recruit';
 		if (event.code === 'Digit4') tab = 'council';
-		if (event.code === 'KeyN') game.endTurn();
+		if (event.code === 'KeyN' && !event.repeat) game.endTurn();
 		if (event.code === 'Escape') game.clearSelection();
+	}
+
+	// The tabs follow the ARIA tabs pattern: one tab stop, arrows move between tabs
+	function onTabKey(event: KeyboardEvent) {
+		const index = tabs.findIndex((entry) => entry.id === tab);
+		let next = index;
+		if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+		else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+		else if (event.key === 'Home') next = 0;
+		else if (event.key === 'End') next = tabs.length - 1;
+		else return;
+		event.preventDefault();
+		tab = tabs[next].id;
+		document.getElementById(`warroom-tab-${tab}`)?.focus();
 	}
 </script>
 
@@ -176,6 +190,7 @@
 							role="tab"
 							data-tutorial="tab-{entry.id}"
 							id="warroom-tab-{entry.id}"
+							tabindex={tab === entry.id ? 0 : -1}
 							aria-selected={tab === entry.id}
 							aria-controls="warroom-panel-{entry.id}"
 							class="tab-card btn-chunky relative justify-center px-1 py-1.5 text-center text-xs leading-tight sm:text-sm {tab ===
@@ -183,6 +198,7 @@
 								? 'tab-active bg-explosion-yellow'
 								: 'bg-paper'}"
 							onclick={() => (tab = entry.id)}
+							onkeydown={onTabKey}
 						>
 							<span class="tab-pin" aria-hidden="true"></span>
 							<span dir="auto">{entry.label()}</span>
