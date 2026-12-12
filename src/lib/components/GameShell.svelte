@@ -168,6 +168,12 @@
 
 	// Nothing a game started (a voice line, a long explosion) keeps sounding on the next page
 	$effect(() => () => soundManager().stopAll());
+
+	// Pull-to-refresh would reload the page and throw the run away, so a play page locks it
+	$effect(() => {
+		document.documentElement.dataset.pullLock = '';
+		return () => delete document.documentElement.dataset.pullLock;
+	});
 </script>
 
 {#snippet backLink()}

@@ -72,13 +72,20 @@
 	direction: ltr;
 }
 
-/* No pull-to-refresh or rubber band at the ends of a page, which inside a Mini App starts a swipe
-   that can close it */
 html,
 body {
-	overscroll-behavior-y: none;
 	/* Tilted stickers and full-bleed canvases must never leave a sideways scrollbar on a phone */
 	overflow-x: clip;
+}
+
+/* Pull-to-refresh stays available in a plain browser, but a pull would reload the page and throw
+   a run away, so a game page locks it (GameShell); inside Telegram the pull belongs to the app,
+   which can close it on clients without the swipe setting. */
+html[data-pull-lock],
+html[data-telegram],
+html[data-pull-lock] body,
+html[data-telegram] body {
+	overscroll-behavior-y: none;
 }
 
 /* A faint newsprint grain warms the flat paper without costing a background image request */

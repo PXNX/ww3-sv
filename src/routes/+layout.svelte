@@ -47,6 +47,12 @@
 			?.setAttribute('content', dark ? '#0e1628' : '#e8e1bc');
 	});
 
+	// Inside Telegram a pull down belongs to the app (it can close on older clients), not to the
+	// browser's pull-to-refresh
+	$effect(() => {
+		document.documentElement.toggleAttribute('data-telegram', account.inTelegram);
+	});
+
 	// Inside Telegram the bot learns when the streak breaks, to remind the player two hours before;
 	// this runs again after every claim, which moves the deadline a day on
 	$effect(() => {
