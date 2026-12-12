@@ -119,6 +119,7 @@
 						style:--tilt="{pinTilt(index)}deg"
 						style:--nudge="{pinNudge(index)}px"
 						data-owner={cell.owner ?? 'free'}
+						tabindex={active && free ? 0 : -1}
 						aria-label={tileLabel(cell, hint)}
 						aria-disabled={!(active && free)}
 						onclick={() => onrally(index)}

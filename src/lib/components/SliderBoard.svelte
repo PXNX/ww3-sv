@@ -432,6 +432,10 @@
 						game.tapTarget(target.id);
 					}
 				}}
+				onclick={(event) => {
+					// A click with no pointer behind it (detail 0) comes from assistive tech
+					if (event.detail === 0) game.tapTarget(target.id);
+				}}
 			>
 				<svg viewBox="0 0 40 40" class="ring" aria-hidden="true">
 					<circle
@@ -501,6 +505,10 @@
 				event.preventDefault();
 				game.press();
 			}
+		}}
+		onclick={(event) => {
+			// A click with no pointer behind it (detail 0) comes from assistive tech
+			if (event.detail === 0) game.press();
 		}}
 	>
 		<span

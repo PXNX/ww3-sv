@@ -98,8 +98,11 @@
 			{#if game.focus > 0}
 				<span
 					class="relative h-3.5 w-12 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-paper sm:w-14"
-					role="img"
+					role="progressbar"
 					aria-label={m.slice_hud_focus()}
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={Math.round(game.focus * 100)}
 				>
 					<span
 						class="focus-fill block h-full rounded-full"
