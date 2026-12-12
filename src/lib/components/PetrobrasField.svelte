@@ -3,10 +3,11 @@
 	suits, takeover shark and vulture, and the society feed as a glowing phone under the algorithm's
 	eye - each with its tension meter, the round ticker above them, the problem on the front in play
 	with its clock and a spotlight on the algorithm's round, the two calls, and the fixed-step loop.
-	The overlays stay: start card, pause card, the verdict toast, the quiet note about the ignored
-	front, the red flash for a lost point and the stamp on a settled prompt. The playfield stays
-	left to right and never scrolls. Reduced motion: no shark drift, tape, blink or sway; the toasts
-	simply fade.
+	Behind it all lies the Atlantic: the Rio shoreline on the horizon, a rig silhouette and the slow
+	swell. The overlays stay: the start card with the offshore rig, the pause card with the
+	boardroom briefing, the verdict toast, the quiet note about the ignored front, the red flash for
+	a lost point and the stamp on a settled prompt. The playfield stays left to right and never
+	scrolls. Reduced motion: no shark drift, tape, blink, sway or swell; the toasts simply fade.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -16,8 +17,11 @@
 	import type { Choice } from '#lib/game/petrobras/scenarios.js';
 	import PauseOverlay from './PauseOverlay.svelte';
 	import PetrobrasBoardroom from './PetrobrasBoardroom.svelte';
+	import PetrobrasBriefing from './PetrobrasBriefing.svelte';
 	import PetrobrasFeed from './PetrobrasFeed.svelte';
+	import PetrobrasPlatformScene from './PetrobrasPlatformScene.svelte';
 	import PetrobrasRoundTicker from './PetrobrasRoundTicker.svelte';
+	import PetrobrasSeascape from './PetrobrasSeascape.svelte';
 	import PetrobrasTension from './PetrobrasTension.svelte';
 	import { choiceName, frontName, scenarioText } from './petrobrasText.js';
 	import IconBriefcase from '~icons/lucide/briefcase-business';
@@ -114,9 +118,15 @@
 	bind:this={field}
 	data-playfield
 	dir="ltr"
-	class="field-room relative flex w-full touch-none flex-col gap-2 overflow-hidden rounded-[14px_8px_16px_10px] border-3 border-ink bg-sand p-2 shadow-[4px_4px_0_var(--color-ink)] select-none sm:p-3"
+	class="field-room relative isolate flex w-full touch-none flex-col gap-2 overflow-hidden rounded-[14px_8px_16px_10px] border-3 border-ink bg-sand p-2 shadow-[4px_4px_0_var(--color-ink)] select-none sm:p-3"
 	style:touch-action="none"
 >
+	<!-- The Atlantic behind everything: a paper sky over the shoreline and the swell -->
+	<div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+		<div class="absolute inset-0 bg-linear-to-b from-sand via-sand to-flag-blue/40"></div>
+		<PetrobrasSeascape class="absolute inset-x-0 bottom-0 h-[58%] w-full opacity-80" />
+	</div>
+
 	<PetrobrasRoundTicker
 		round={game.round}
 		boss={game.boss}
@@ -288,7 +298,8 @@
 			>
 				<span
 					class="pointer-events-none absolute inset-0 opacity-[0.07]"
-					style:background="repeating-linear-gradient(135deg, var(--color-ink) 0 2px, transparent 2px 8px)"
+					style:background="repeating-linear-gradient(135deg, var(--color-ink) 0 2px, transparent
+					2px 8px)"
 					aria-hidden="true"
 				></span>
 				<span
@@ -345,9 +356,10 @@
 			class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-ink/40 p-4"
 		>
 			<div
-				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
+				class="sticker pop-in flex w-full max-w-sm flex-col items-center gap-3 p-3 text-center sm:p-4"
 				style:--tilt="-1.5deg"
 			>
+				<PetrobrasPlatformScene />
 				<p dir="auto" class="text-sm leading-snug font-semibold">{m.petrobras_ready_hint()}</p>
 				{#if game.best !== null}
 					<p class="text-sm font-semibold">{m.petrobras_best({ score: game.best })}</p>
@@ -359,7 +371,9 @@
 			</div>
 		</div>
 	{:else if game.status === 'paused'}
-		<PauseOverlay onResume={() => game.resume()} />
+		<PauseOverlay onResume={() => game.resume()}>
+			<PetrobrasBriefing class="w-full" />
+		</PauseOverlay>
 	{/if}
 </div>
 
