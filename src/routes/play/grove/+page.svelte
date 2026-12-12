@@ -10,7 +10,6 @@
 	import GameShell from '#lib/components/GameShell.svelte';
 	import GroveHardwareCard from '#lib/components/GroveHardwareCard.svelte';
 	import GroveCabinScene from '#lib/components/GroveCabinScene.svelte';
-	import GroveGearArt from '#lib/components/GroveGearArt.svelte';
 	import GroveSiliconScene from '#lib/components/GroveSiliconScene.svelte';
 	import TutorialModal from '#lib/components/TutorialModal.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
@@ -1297,15 +1296,6 @@
 									? 'bg-khaki/40'
 									: 'bg-paper'}"
 							>
-								<span
-									class="grid place-items-center rounded-full border-3 border-ink transition-[width,height]"
-									style:width="{64 + level * 6}px"
-									style:height="{64 + level * 6}px"
-									style:background={owned ? 'var(--color-khaki)' : 'var(--color-sand)'}
-									aria-hidden="true"
-								>
-									<GroveGearArt {gear} {level} class="w-3/5" />
-								</span>
 								<p class="font-display text-sm leading-tight font-bold">{upgradeName(gear)}</p>
 								<p class="text-xs font-bold tabular-nums">{m.grove_level_badge({ level })}</p>
 								<div class="flex flex-col gap-0.5 text-xs leading-snug opacity-70">
