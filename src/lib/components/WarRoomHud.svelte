@@ -13,6 +13,7 @@
 	} from '#lib/game/warroom/config.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { WarRoomGame } from '#lib/stores/warroomGame.svelte.js';
+	import WarRoomClock from './WarRoomClock.svelte';
 	import WarRoomMeter from './WarRoomMeter.svelte';
 	import { equipmentName, regionName, resourceName } from './warroomText.js';
 	import IconAnvil from '~icons/lucide/anvil';
@@ -66,12 +67,17 @@
 	class="flex flex-col gap-2 rounded-2xl border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
 >
 	<div class="flex items-center justify-between gap-3">
-		<p
-			dir="auto"
-			class="rounded-xl border-3 border-ink bg-explosion-yellow px-2.5 py-1 font-display text-base leading-tight font-bold tabular-nums"
-		>
-			{m.warroom_hud_day({ day, total: MAX_DAYS })}
-		</p>
+		<div class="flex items-center gap-1.5">
+			<svg viewBox="-20 -20 40 40" class="size-6 shrink-0" aria-hidden="true" focusable="false">
+				<WarRoomClock rotate={-6} />
+			</svg>
+			<p
+				dir="auto"
+				class="rounded-xl border-3 border-ink bg-explosion-yellow px-2.5 py-1 font-display text-base leading-tight font-bold tabular-nums"
+			>
+				{m.warroom_hud_day({ day, total: MAX_DAYS })}
+			</p>
+		</div>
 		<div class="flex flex-wrap justify-end gap-1.5 font-display text-xs font-bold tabular-nums">
 			<span class="rounded-full border-2 border-ink bg-sand px-2 py-0.5" dir="auto">
 				{game.armistice === 1
