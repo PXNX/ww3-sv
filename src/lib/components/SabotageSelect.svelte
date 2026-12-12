@@ -4,6 +4,8 @@
 	starts a run there; the run goes on to the following gigs until three busts end it.
 -->
 <script lang="ts">
+	import SabotagePlantScene from '#lib/components/SabotagePlantScene.svelte';
+	import SabotageWorkshopScene from '#lib/components/SabotageWorkshopScene.svelte';
 	import { THEME_NAMES, SABOTAGE_TEXT } from '#lib/game/sabotage/text.js';
 	import type { Theme } from '#lib/game/sabotage/levels.js';
 	import type { SabotageGame } from '#lib/stores/sabotageGame.svelte.js';
@@ -30,17 +32,19 @@
 </script>
 
 <section class="mx-auto flex w-full max-w-md flex-col gap-3 pb-2">
-	<div
-		class="rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 text-center shadow-[3px_3px_0_var(--color-ink)]"
-	>
-		<h2 dir="auto" class="font-display text-2xl leading-tight font-bold">
-			{SABOTAGE_TEXT.selectTitle}
-		</h2>
-		<p dir="auto" class="text-sm">{SABOTAGE_TEXT.selectIntro}</p>
-		<p class="mt-1 flex items-center justify-center gap-1 font-display text-sm font-bold">
-			<IconStar class="size-4 [&_path]:fill-current" aria-hidden="true" />
-			{SABOTAGE_TEXT.starsTotal(game.totalStars, game.maxStars)}
-		</p>
+	<!-- The plant poster: the yard at night, with the brief tucked under it -->
+	<div class="sticker overflow-hidden p-0" style:--tilt="-0.7deg">
+		<SabotagePlantScene class="block w-full" />
+		<div class="border-t-3 border-ink px-3 py-2 text-center">
+			<h2 dir="auto" class="font-display text-2xl leading-tight font-bold">
+				{SABOTAGE_TEXT.selectTitle}
+			</h2>
+			<p dir="auto" class="text-sm">{SABOTAGE_TEXT.selectIntro}</p>
+			<p class="mt-1 flex items-center justify-center gap-1 font-display text-sm font-bold">
+				<IconStar class="size-4 [&_path]:fill-current" aria-hidden="true" />
+				{SABOTAGE_TEXT.starsTotal(game.totalStars, game.maxStars)}
+			</p>
+		</div>
 	</div>
 
 	{#each groups as group (group.theme)}
@@ -86,5 +90,11 @@
 		</div>
 	{/each}
 
-	<p dir="auto" class="px-1 text-center text-xs opacity-80">{SABOTAGE_TEXT.runHint}</p>
+	<!-- The workshop: where the kit comes from -->
+	<div class="sticker overflow-hidden p-0" style:--tilt="0.6deg">
+		<SabotageWorkshopScene class="block w-full" />
+		<p dir="auto" class="border-t-3 border-ink px-3 py-1.5 text-center text-xs opacity-80">
+			{SABOTAGE_TEXT.runHint}
+		</p>
+	</div>
 </section>

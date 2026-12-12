@@ -132,7 +132,11 @@
 
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} />
 
-<div data-playfield dir="ltr" class="relative min-h-0 flex-1 overflow-hidden select-none">
+<div
+	data-playfield
+	dir="ltr"
+	class="relative min-h-0 flex-1 overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink shadow-[3px_3px_0_var(--color-ink)] select-none"
+>
 	<canvas
 		bind:this={canvas}
 		class="absolute inset-0 block size-full touch-none"
