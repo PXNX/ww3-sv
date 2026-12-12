@@ -187,6 +187,7 @@
 				role="dialog"
 				aria-modal="true"
 				aria-label={m.tycoon_welcome_title()}
+				tabindex="-1"
 				onkeydown={onWelcomeKey}
 			>
 				<div
@@ -441,6 +442,7 @@
 			role="tablist"
 			aria-label={m.tycoon_tabs_label()}
 			class="grid grid-cols-4 gap-1.5"
+			tabindex="-1"
 			onkeydown={onTabKey}
 		>
 			{#each tabs as entry (entry.id)}
