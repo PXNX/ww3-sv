@@ -1,7 +1,8 @@
 <!--
-	Leak Patrol detector dial: a chunky pressure gauge with a paper face, ink ticks, a three-zone
-	arc and a needle that leans into the red as the leak pressure rises. Purely decorative: hidden
-	from screen readers, and under reduced motion the needle settles without a spring or a wobble.
+	Leak Patrol press-pressure dial: a chunky gauge with a paper face, ink ticks, a three-zone arc
+	and a needle that leans into the red as the leak pressure rises. A little microphone and two
+	headline rules on the face mark it as the press room's dial. Purely decorative: hidden from
+	screen readers, and under reduced motion the needle settles without a spring or a wobble.
 -->
 <script lang="ts">
 	let {
@@ -85,6 +86,33 @@
 		stroke-linecap="round"
 		opacity="0.7"
 	/>
+
+	<!-- the press pass on the face: headline rules and a little microphone -->
+	<path
+		d="M-9 8.6 H9 M-6 11 H6"
+		stroke="var(--color-ink)"
+		stroke-width="0.9"
+		stroke-linecap="round"
+		opacity="0.45"
+	/>
+	<g transform="translate(0 5)">
+		<rect
+			x="-1.8"
+			y="-4.2"
+			width="3.6"
+			height="5"
+			rx="1.8"
+			fill="var(--color-tie-red)"
+			stroke="var(--color-ink)"
+			stroke-width="0.8"
+		/>
+		<path
+			d="M0 0.8 V2.2 M-2 2.2 H2"
+			stroke="var(--color-ink)"
+			stroke-width="0.8"
+			stroke-linecap="round"
+		/>
+	</g>
 
 	<!-- the needle: an invisible circle keeps the rotation centred on the dial -->
 	<g class="gauge-wobble">

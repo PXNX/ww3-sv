@@ -17,13 +17,19 @@ import {
 	FIX_MS,
 	FLOOD_RESET,
 	FLOOD_SPREAD,
+	HOT_FILES,
+	HOT_FIX_MULT,
+	HOT_FLOOD_LIVES,
+	HOT_LEAK_MULT,
+	HOT_SCORE_BONUS,
 	MAX_LEAKS_PER_ROOM,
 	MAX_PICKUPS,
 	PICKUP_EVERY_MS,
 	PICKUP_LIFE_MS,
 	ROOM_COUNT,
 	STARTING_LIVES,
-	TAPE_MS
+	TAPE_MS,
+	type HotFileId
 } from './config.js';
 import { pluggingIds, pressHold, releaseHold } from './fingers.js';
 import {
@@ -40,6 +46,7 @@ import { adjacentRooms } from './rooms.js';
 import {
 	dialogEveryMs,
 	dialogWindowMs,
+	hotChance,
 	leakRate,
 	maxLeaks,
 	scoreFor,
@@ -57,6 +64,10 @@ export interface Leak {
 	ageMs: number;
 	/** A burst leak from an ignored group chat: floods faster and takes longer to fix */
 	big: boolean;
+	/** A hot file: fills the room faster, takes longer to fix and pays a bonus */
+	hot?: boolean;
+	/** The document a hot leak carries */
+	file?: HotFileId | null;
 	/** Time this leak has been held in total; reaching the fix time ends it */
 	fixMs: number;
 	/** Time the tape still holds, 0 when not taped */
@@ -94,6 +105,16 @@ export interface LeakPatrolState {
 	lives: number;
 	/** Leaks fixed for good or sealed with the Sharpie */
 	plugged: number;
+	/** Score banked from hot files, added on top of seconds times plugged */
+	bonus: number;
+	/** Hot files fixed for good */
+	hotFixed: number;
+	/** Rooms flooded while a hot file was flowing */
+	hotFloods: number;
+	/** The room of the last hot file flood, for the popup */
+	lastHotFloodRoom: number | null;
+	/** The file of the last hot leak fixed, for the popup */
+	lastHotFile: HotFileId | null;
 	floods: number;
 	absorbed: number;
 	bursts: number;
@@ -110,7 +131,15 @@ export type PlugKind = 'held' | 'sharpie';
 export type LeakPatrolEvent =
 	| { type: 'drip'; leakId: number; room: number }
 	| { type: 'open'; leakId: number; room: number; big: boolean }
-	| { type: 'plug'; leakId: number; room: number; how: PlugKind; plugged: number }
+	| {
+			type: 'plug';
+			leakId: number;
+			room: number;
+			how: PlugKind;
+			plugged: number;
+			/** Score bonus when the plug finished a hot file */
+			bonus?: number;
+	  }
 	| { type: 'tape'; leakId: number; room: number }
 	| { type: 'untape'; leakId: number; room: number }
 	| { type: 'pickup-spawn'; pickupId: number; room: number; tool: ToolKind }
@@ -120,7 +149,7 @@ export type LeakPatrolEvent =
 	| { type: 'dismiss' }
 	| { type: 'burst'; room: number; absorbed: boolean }
 	| { type: 'wave'; wave: number }
-	| { type: 'flood'; room: number; lives: number }
+	| { type: 'flood'; room: number; lives: number; hot?: boolean }
 	| { type: 'spread'; from: number; to: number }
 	| { type: 'game-over' };
 
@@ -138,6 +167,11 @@ export function createGame(): LeakPatrolState {
 		dialog: null,
 		lives: STARTING_LIVES,
 		plugged: 0,
+		bonus: 0,
+		hotFixed: 0,
+		hotFloods: 0,
+		lastHotFloodRoom: null,
+		lastHotFile: null,
 		floods: 0,
 		absorbed: 0,
 		bursts: 0,
@@ -175,9 +209,14 @@ export function pressableLeak(state: LeakPatrolState, room: number): Leak | unde
 		.sort((a, b) => Number(isFlowing(b)) - Number(isFlowing(a)) || b.fixMs - a.fixMs)[0];
 }
 
+/** How long a leak takes to fix for good: a burst and a hot file both take longer */
+export function fixTime(leak: Leak): number {
+	return (leak.big ? BIG_FIX_MS : FIX_MS) * (leak.hot ? HOT_FIX_MULT : 1);
+}
+
 /** How far a leak is from being fixed for good, 0 to 1 */
 export function fixProgress(leak: Leak): number {
-	return Math.min(1, leak.fixMs / (leak.big ? BIG_FIX_MS : FIX_MS));
+	return Math.min(1, leak.fixMs / fixTime(leak));
 }
 
 function removeLeak(state: LeakPatrolState, id: number) {
@@ -185,18 +224,32 @@ function removeLeak(state: LeakPatrolState, id: number) {
 	state.held = releaseHold(state.held, id);
 }
 
-function addLeak(state: LeakPatrolState, room: number, big: boolean): Leak {
+function addLeak(
+	state: LeakPatrolState,
+	room: number,
+	big: boolean,
+	file: HotFileId | null = null
+): Leak {
 	const leak: Leak = {
 		id: state.nextId++,
 		room,
 		phase: big ? 'open' : 'drip',
 		ageMs: 0,
 		big,
+		hot: file !== null,
+		file,
 		fixMs: 0,
 		tapeMs: 0
 	};
 	state.leaks.push(leak);
 	return leak;
+}
+
+/** The file a fresh leak carries: none before wave 2, then a chance that grows with the wave */
+function hotFile(wave: number, random: Random): HotFileId | null {
+	if (wave < 2) return null;
+	if (random() >= hotChance(wave)) return null;
+	return pickOne(random, HOT_FILES);
 }
 
 /** A room with space for another ordinary leak, picked at random; -1 when every room is busy */
@@ -225,7 +278,22 @@ function burst(state: LeakPatrolState, random: Random): LeakPatrolEvent[] {
 function resolveLeak(state: LeakPatrolState, leak: Leak, how: PlugKind): LeakPatrolEvent {
 	removeLeak(state, leak.id);
 	state.plugged += 1;
-	return { type: 'plug', leakId: leak.id, room: leak.room, how, plugged: state.plugged };
+	let bonus = 0;
+	if (leak.hot) {
+		bonus = HOT_SCORE_BONUS;
+		state.bonus += bonus;
+		state.hotFixed += 1;
+		state.lastHotFile = leak.file ?? null;
+	}
+	state.score = scoreFor(state.elapsedMs, state.plugged) + state.bonus;
+	return {
+		type: 'plug',
+		leakId: leak.id,
+		room: leak.room,
+		how,
+		plugged: state.plugged,
+		...(bonus > 0 ? { bonus } : {})
+	};
 }
 
 /** A finger comes down on a leak: applies the armed tool, or starts plugging it */
@@ -311,7 +379,7 @@ function tickLeaks(state: LeakPatrolState, dtMs: number, events: LeakPatrolEvent
 			if (leak.tapeMs === 0) events.push({ type: 'untape', leakId: leak.id, room: leak.room });
 		} else if (plugging.includes(leak.id)) {
 			leak.fixMs += dtMs;
-			if (leak.fixMs >= (leak.big ? BIG_FIX_MS : FIX_MS)) {
+			if (leak.fixMs >= fixTime(leak)) {
 				events.push(resolveLeak(state, leak, 'held'));
 			}
 		}
@@ -323,9 +391,11 @@ function tickRooms(state: LeakPatrolState, dtMs: number, events: LeakPatrolEvent
 	const seconds = dtMs / 1000;
 	for (let room = 0; room < ROOM_COUNT; room++) {
 		let rate = 0;
+		let hot = false;
 		for (const leak of state.leaks) {
 			if (leak.room !== room || !isFlowing(leak) || isPlugging(state, leak)) continue;
-			rate += leak.big ? BIG_LEAK_RATE : leakRate(state.wave);
+			rate += (leak.big ? BIG_LEAK_RATE : leakRate(state.wave)) * (leak.hot ? HOT_LEAK_MULT : 1);
+			if (leak.hot) hot = true;
 		}
 		state.rooms[room] =
 			rate > 0
@@ -334,9 +404,14 @@ function tickRooms(state: LeakPatrolState, dtMs: number, events: LeakPatrolEvent
 		if (state.rooms[room] < 1) continue;
 		state.rooms[room] = FLOOD_RESET;
 		for (const leak of leaksInRoom(state, room)) removeLeak(state, leak.id);
-		state.lives = Math.max(0, state.lives - 1);
+		const lost = hot ? HOT_FLOOD_LIVES : 1;
+		state.lives = Math.max(0, state.lives - lost);
 		state.floods += 1;
-		events.push({ type: 'flood', room, lives: state.lives });
+		if (hot) {
+			state.hotFloods += 1;
+			state.lastHotFloodRoom = room;
+		}
+		events.push({ type: 'flood', room, lives: state.lives, ...(hot ? { hot: true } : {}) });
 		for (const neighbour of adjacentRooms(room)) {
 			state.rooms[neighbour] = Math.min(0.95, state.rooms[neighbour] + FLOOD_SPREAD);
 			events.push({ type: 'spread', from: room, to: neighbour });
@@ -363,7 +438,7 @@ export function step(state: LeakPatrolState, dtMs: number, random: Random): Leak
 		state.nextLeakMs = spawnMs(state.wave);
 		const room = state.leaks.length < maxLeaks(state.wave) ? leakRoom(state, random) : -1;
 		if (room >= 0) {
-			const leak = addLeak(state, room, false);
+			const leak = addLeak(state, room, false, hotFile(state.wave, random));
 			events.push({ type: 'drip', leakId: leak.id, room });
 		}
 	}
@@ -372,7 +447,7 @@ export function step(state: LeakPatrolState, dtMs: number, random: Random): Leak
 
 	if (!tickRooms(state, dtMs, events)) {
 		state.phase = 'over';
-		state.score = scoreFor(state.elapsedMs, state.plugged);
+		state.score = scoreFor(state.elapsedMs, state.plugged) + state.bonus;
 		events.push({ type: 'game-over' });
 		return events;
 	}
@@ -416,6 +491,6 @@ export function step(state: LeakPatrolState, dtMs: number, random: Random): Leak
 		}
 	}
 
-	state.score = scoreFor(state.elapsedMs, state.plugged);
+	state.score = scoreFor(state.elapsedMs, state.plugged) + state.bonus;
 	return events;
 }
