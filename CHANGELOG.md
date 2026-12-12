@@ -6,6 +6,8 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-12
 
+Caves underground, a full-history changelog and a calmer pull-down
+
 ### New
 #### grove
 - Enterable caves with an underground layer, stalagmites and stalactites
@@ -129,6 +131,12 @@ section. The in-app version history and public `/changelog` page read this file.
 
 #### blend
 - Keep the gauge band gradient parseable
+
+#### telegram
+- Confirm before a pull-down closes the Mini App
+
+#### app
+- Lock pull-to-refresh only during a game and inside Telegram
 
 ## 2026-12-11
 
@@ -628,7 +636,6 @@ Massed armies and a calmer start page
 
 #### pfand
 - Unique bottle ids so the field can key them
-
 - Clear the remaining type errors across the games
 
 #### changelog
@@ -800,7 +807,6 @@ Sharper drags and a smarter revival
 #### ci
 - Use Rust 1.88 for the bot Docker build
 - Use rust 1.88 for bot Docker build
-
 - Stale story mode and telemetry/profile headers
 
 #### ui
@@ -836,7 +842,6 @@ Home fix and revive feedback · Game-over random pick · GFW firewall mode, revi
 - Add a random game button for quick pick-up play
 - Show playable game count on random button
 - Add daily featured mission card
-
 - Add whack revive and random game picker
 - Add revivals for blocks, chess, and merge
 
@@ -1224,7 +1229,6 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 ### Fixed
 #### purrpentagram
 - Fix random errors when a riddle uses a "between purrs" or lookalike clue by adding the missing translations
-
 - Stabilize purr pentagram clues and flamingo top clamp
 
 #### flamingo
@@ -1889,7 +1893,6 @@ The five-mode pass: the new arcades made playable, animated and translated.
 - Azov commander, dojo and card drops
 - Multiple upgradable warehouses per resource
 - Takebacks, fortifications and radar chart
-
 - (beachhead): Isometric base building
 
 ### Fixed
@@ -2116,7 +2119,6 @@ A wave of rebuilt classics and a first set of brand-new modes.
 - Tier upgrade shows Double production/speed + glowing wave over producer card when ready
 - Fullscreen animated welcome-back overview (offline production)
 - Green buy button when producer upgrade available (upgradeReady)
-
 - Add all new mode cards to registry + styles (shuffle/slider/grain/curling/sabotage/killswitch shown on root page)
 
 #### gpsliar
@@ -2145,7 +2147,6 @@ A wave of rebuilt classics and a first set of brand-new modes.
 - Grey out with 40% opacity on correct color (white/yellow) instead of grey bg
 - White button for level up, yellow for tier upgrade, greyed when unaffordable
 - Button colors — green tier upgrade / yellow level / greyed out if unaffordable
-
 - Add missing oil tycoon translations\n\nAdd message keys for the click, global and event upgrades plus the\nevents upgrade effect that were defined in the game config but missing\nfrom every language file, so the Oil Tycoon mode is fully translated in\nen, de, fa, ru, uk and ar
 - Slider extra closing tag
 - Clean svelte pages for shuffle/slider/grain/killswitch/hackers (no nested tags)
@@ -2220,7 +2221,6 @@ Telegram sign-in, a custom agent, the raid and Oil Tycoon.
 - Add small Lula-style hat (lula) for Brazil closer look
 - Ready-made looks with locked presets in the editor
 - Ready-made Agent 47 and ogre looks
-
 - Group the games by playstyle, and only show landscape games sideways
 - Friends invite button, tycoon hats on the agent, and a nationalization celebration
 - Gift codes in the shop, a leaner shop, and a calmer settings page with a volume slider
@@ -2257,7 +2257,6 @@ Telegram sign-in, a custom agent, the raid and Oil Tycoon.
 ### Fixed
 #### layout
 - Game controls stay clear of Telegram's fullscreen buttons
-
 - The build, the raid and the swipe that closes the Mini App
 - Friends account retry, lint errors and formatting
 
@@ -2296,7 +2295,6 @@ Telegram sign-in, a custom agent, the raid and Oil Tycoon.
 - Elite Pion, reserved minimap colours, dust devils, boss stars, defense and boss fight HUD
 - Restyled season rewards, a squad section in the lobby and squad links shared through Telegram
 - Mo.co style HUD, leave screen, result screen and weapon pages
-
 - Send the chat's leaderboard back with every score, and post games with Telegram's Play button only
 - Play games only in groups, and point private chats to one
 - Group leaderboards with Telegram games, starting with Block Puzzle
@@ -2348,7 +2346,6 @@ Telegram sign-in, a custom agent, the raid and Oil Tycoon.
 
 #### warroom
 - Use hasFreeSlot for empty industry state; format WarRoomIndustry
-
 - Open the game page from Play, with the session as the credential
 
 #### telegram
@@ -2403,7 +2400,6 @@ The first public build: the game collection, the career and the Telegram bot.
 - Invite friends from the profile and earn a revival token for each who starts the bot
 - /set_cmd also makes the menu button open the game as a Mini App
 - Dress up your agent and a profile page
-
 - Reward players with a revival token for each friend who starts the bot with their invite link
 - Remind players on Telegram two hours before their streak ends
 - Run the bot on nyx while Serverless is waitlisted, and set its profile with /set_cmd
@@ -2583,7 +2579,6 @@ The first public build: the game collection, the career and the Telegram bot.
 ### Fixed
 #### vault
 - Rename the banner class so daisyUI's .toast no longer stretches it
-
 - Add the missing Suez preview image and clear the lint errors on main
 
 ## 2026-10-13
@@ -2624,7 +2619,6 @@ The first public build: the game collection, the career and the Telegram bot.
 
 #### maze
 - Add Bureaucracy Maze mode
-
 - Confirm leaving a running game and selling a defense, fade out the welcome clip, stop sound on leaving
 
 #### chess
@@ -2775,7 +2769,6 @@ The first public build: the game collection, the career and the Telegram bot.
 ### Fixed
 #### pwa
 - Add manifest, service worker and icons so World War 3 is installable
-
 - Dome mirror symmetry, revert variable-height towers to canvas
 
 #### fury
@@ -2817,7 +2810,6 @@ The first public build: the game collection, the career and the Telegram bot.
 
 #### minefield
 - Add Minefield mode
-
 - Add shared placeholder sprites
 - Add shared services and game-over cameo
 
@@ -2830,6 +2822,5 @@ The first public build: the game collection, the career and the Telegram bot.
 
 #### convoy
 - Keep the mascot intro line gender-neutral
-
 - Let Tailwind utilities override the playful button and card styles
 - Stop tracking local agent worktrees
