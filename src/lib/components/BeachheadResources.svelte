@@ -209,7 +209,8 @@
 					type="button"
 					onclick={() => (detail = detail === resource.kind ? null : resource.kind)}
 					aria-expanded={detail === resource.kind}
-					class="relative flex h-8 items-center ps-4"
+					aria-label={`${resource.label()} ${game.resources[resource.kind]}/${capacity}`}
+					class="relative flex h-8 cursor-pointer items-center ps-4"
 					title={`${resource.label()} — ${m.beachhead_resource_capacity({ capacity })} · ${m.beachhead_resource_rate({ amount: game.income[resource.kind] })}`}
 				>
 					<span
@@ -243,9 +244,12 @@
 				<button
 					type="button"
 					onclick={showProHint}
-					class="relative flex size-12 items-center justify-center rounded-full border-3 border-ink shadow-[2px_2px_0_var(--color-ink)] {slot.busy
+					class="relative flex size-12 cursor-pointer items-center justify-center rounded-full border-3 border-ink shadow-[2px_2px_0_var(--color-ink)] {slot.busy
 						? 'bg-sand'
 						: 'bg-paper'}"
+					aria-label={slot.busy
+						? m.beachhead_building_remaining({ time: short(slot.left) })
+						: m.beachhead_builders({ busy: game.buildersBusy, total: game.builderSlots })}
 					title={slot.busy
 						? m.beachhead_building_remaining({ time: short(slot.left) })
 						: m.beachhead_builders({ busy: game.buildersBusy, total: game.builderSlots })}
