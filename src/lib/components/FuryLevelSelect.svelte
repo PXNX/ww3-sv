@@ -1,12 +1,16 @@
 <!--
-	Level select for Magyar's Birds: fifteen tilted level cards with stars, best score and locks,
-	followed by the generated levels once the prepared ones are won
+	Level select for Magyar's Birds: the birds' seaside headquarters painted above fifteen tilted
+	level cards with stars, best score and locks, followed by the generated levels once the
+	prepared ones are won, and a boardwalk closing the page.
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { LEVEL_IDS, type FuryGame } from '#lib/stores/furyGame.svelte.js';
 	import { levelIdAt } from '#lib/game/fury/levels/index.js';
 	import { totalStars } from '#lib/game/fury/progress.js';
+	import FuryBoardwalk from './FuryBoardwalk.svelte';
+	import FuryGull from './FuryGull.svelte';
+	import FuryHarborScene from './FuryHarborScene.svelte';
 	import FuryStars from './FuryStars.svelte';
 	import IconLock from '~icons/lucide/lock';
 
@@ -17,9 +21,27 @@
 </script>
 
 <section class="flex flex-col gap-4" aria-labelledby="fury-level-select">
+	<!-- the birds' seaside headquarters, painted around the level list -->
+	<div
+		class="overflow-hidden rounded-[14px_9px_16px_8px] shadow-(--shadow-hard)"
+		aria-hidden="true"
+	>
+		<FuryHarborScene class="w-full" />
+	</div>
+
 	<div class="flex flex-wrap items-end justify-between gap-2">
 		<div>
-			<h2 id="fury-level-select" class="text-2xl font-bold">{m.fury_level_select()}</h2>
+			<div class="flex items-center gap-2">
+				<h2 id="fury-level-select" class="text-2xl font-bold">{m.fury_level_select()}</h2>
+				<svg
+					class="w-9 shrink-0 -rotate-3"
+					viewBox="0 0 72 48"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<FuryGull />
+				</svg>
+			</div>
 			<p>{m.fury_intro()}</p>
 		</div>
 		<p class="rounded-md border-2 border-ink bg-paper px-2 py-0.5 font-display font-bold">
@@ -64,4 +86,8 @@
 			</li>
 		{/each}
 	</ol>
+
+	<div class="mt-1 overflow-hidden" aria-hidden="true">
+		<FuryBoardwalk class="w-full" />
+	</div>
 </section>

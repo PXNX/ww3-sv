@@ -4,6 +4,7 @@
 	import type { ScoreCard } from '#lib/services/share.js';
 	import Confetti from './Confetti.svelte';
 	import ResultCharacter from './ResultCharacter.svelte';
+	import FuryGull from './FuryGull.svelte';
 	import FuryStars from './FuryStars.svelte';
 	import ShareButton from './ShareButton.svelte';
 	import IconArrowRight from '~icons/lucide/arrow-right';
@@ -57,6 +58,15 @@
 		class="sticker relative modal-box flex max-h-[92dvh] flex-col items-center gap-3 overflow-y-auto border-3 border-ink p-5 text-center"
 		style:--tilt="1deg"
 	>
+		<svg
+			class="pointer-events-none absolute end-2 top-2 hidden w-10 -rotate-6 sm:block"
+			viewBox="0 0 72 48"
+			aria-hidden="true"
+			focusable="false"
+		>
+			<FuryGull />
+		</svg>
+
 		{#if isNewBest}
 			<Confetti />
 		{/if}
