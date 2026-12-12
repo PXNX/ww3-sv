@@ -18,6 +18,17 @@ import {
 } from '#lib/game/grove/quests.js';
 import { hiddenNear, type HiddenThing } from '#lib/game/grove/hidden.js';
 import {
+	craftBooster,
+	harvestMultiplier,
+	steadyHands,
+	tickBoosters,
+	type BoosterId
+} from '#lib/game/grove/boosters.js';
+import {
+	installHardware,
+	removeHardware as removeServerHardware
+} from '#lib/game/grove/homeServer.js';
+import {
 	beginHarvest,
 	buyUpgrade,
 	carryCap,
@@ -131,6 +142,9 @@ export class GroveGame {
 	#pingMs = 0;
 	#pollMs = 0;
 	#polling = false;
+	/** Play time since the boosters were last ticked, and saved */
+	#boosterTickMs = 0;
+	#boosterSaveMs = 0;
 	/** The position last published, so standing still only sends a heartbeat */
 	#sent = { x: -1, y: -1 };
 
@@ -161,6 +175,7 @@ export class GroveGame {
 	step(dtMs: number) {
 		this.#updateRoom(dtMs);
 		this.#walkFriends(dtMs);
+		this.#stepBoosters(dtMs);
 		if (this.harvest) {
 			this.harvest = stepHarvest(this.harvest, dtMs);
 			return;
@@ -168,10 +183,36 @@ export class GroveGame {
 		if (this.found) return;
 		movePlayer(this.world, this.#move.x, this.#move.y, dtMs);
 		const sky = this.room ? { room: this.room, nowMs: Date.now() } : null;
-		for (const event of stepWorld(this.world, dtMs, this.#random, this.save.upgrades, sky)) {
+		for (const event of stepWorld(
+			this.world,
+			dtMs,
+			this.#random,
+			this.save.upgrades,
+			sky,
+			this.save.boosters
+		)) {
 			this.#react(event);
 		}
 		this.#sync();
+	}
+
+	/**
+	 * Runs the play clock and the boosters down. The HUD only shows whole seconds, so they are
+	 * ticked once a second, and the save is written every few seconds while one runs.
+	 */
+	#stepBoosters(dtMs: number) {
+		this.#boosterTickMs += Math.max(0, dtMs);
+		if (this.#boosterTickMs < 1000) return;
+		const elapsed = this.#boosterTickMs;
+		this.#boosterTickMs = 0;
+		this.save.playMs += elapsed;
+		if (Object.keys(this.save.boosters).length === 0) return;
+		const expired = tickBoosters(this.save.boosters, elapsed);
+		this.#boosterSaveMs += elapsed;
+		if (expired || this.#boosterSaveMs >= 5000) {
+			this.#boosterSaveMs = 0;
+			this.persist();
+		}
 	}
 
 	/** Whether the backpack has room for one more find */
@@ -192,7 +233,8 @@ export class GroveGame {
 			{ ...spawn, vramGb: grown },
 			this.#random,
 			this.save.upgrades,
-			this.world.buffMs > 0
+			this.world.buffMs > 0,
+			steadyHands(this.save.boosters)
 		);
 		soundManager().play('pickup', 0.5);
 	}
@@ -209,7 +251,12 @@ export class GroveGame {
 			return;
 		}
 		this.harvest = null;
-		this.found = harvestRecord(next);
+		const record = harvestRecord(next);
+		// An overclock booster pays double for the same cut
+		this.found = {
+			...record,
+			coins: Math.round(record.coins * harvestMultiplier(this.save.boosters))
+		};
 		this.foundIsNew = !(this.found.card in this.save.collection);
 		soundManager().play(this.foundIsNew || this.found.grade === 'perfect' ? 'chime-big' : 'chime');
 	}
@@ -416,6 +463,38 @@ export class GroveGame {
 			soundManager().play('chime');
 		}
 		return bought;
+	}
+
+	/** Spends racked cards on a booster; false when the rack is short of the recipe */
+	craft(id: BoosterId): boolean {
+		const crafted = craftBooster(this.save, id);
+		if (crafted) {
+			this.#boosterTickMs = 0;
+			this.persist();
+			soundManager().play('chime');
+			haptic().play(0.2);
+		}
+		return crafted;
+	}
+
+	/** Moves a racked card into the home server; false when the slot is taken */
+	install(carryIndex: number, slot?: number): boolean {
+		const installed = installHardware(this.save, carryIndex, slot);
+		if (installed) {
+			this.persist();
+			soundManager().play('blocks-place', 0.6);
+		}
+		return installed;
+	}
+
+	/** Pulls a card out of the home server back into the rack */
+	uninstall(slot: number): boolean {
+		const removed = removeServerHardware(this.save, slot);
+		if (removed) {
+			this.persist();
+			soundManager().play('pickup', 0.6);
+		}
+		return removed;
 	}
 
 	#react(event: WorldEvent) {
