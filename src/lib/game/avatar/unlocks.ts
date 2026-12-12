@@ -609,6 +609,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		value: '#e5484d',
 		// Playing grove opens one more piece for the agent
 		requirement: { kind: 'game', modes: ['grove'] }
+	},
+	{
+		id: 'play-boxfight',
+		part: 'hairColor',
+		value: '#111111',
+		// Playing boxfight opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['boxfight'] }
 	}
 ];
 
