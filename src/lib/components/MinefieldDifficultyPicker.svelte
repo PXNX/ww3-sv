@@ -16,6 +16,7 @@
 	import { highscores } from '#lib/services/highscore.js';
 	import { bestParts } from '#lib/stores/minefieldGame.svelte.js';
 	import { spriteSrc } from '#lib/theme/sprites.js';
+	import MinefieldSonarRings from './MinefieldSonarRings.svelte';
 	import IconBomb from '~icons/lucide/bomb';
 	import IconGrid from '~icons/lucide/grid-3x3';
 	import IconTimer from '~icons/lucide/timer';
@@ -31,7 +32,13 @@
 
 <section class="flex flex-col gap-4" aria-labelledby="minefield-difficulty">
 	<p class="leading-snug">{m.minefield_intro()}</p>
-	<h2 id="minefield-difficulty" class="text-2xl font-bold">{m.minefield_choose_difficulty()}</h2>
+	<h2 id="minefield-difficulty" class="flex items-center gap-2 text-2xl font-bold">
+		<svg viewBox="-48 -18 96 36" class="size-9 shrink-0" aria-hidden="true" focusable="false">
+			<MinefieldSonarRings rings={2} />
+			<circle r="2.8" fill="var(--color-tie-red)" stroke="var(--color-ink)" stroke-width="1.2" />
+		</svg>
+		{m.minefield_choose_difficulty()}
+	</h2>
 	<ul class="grid gap-4 sm:grid-cols-3">
 		{#each DIFFICULTY_IDS as id (id)}
 			{@const level = DIFFICULTIES[id]}
@@ -76,6 +83,22 @@
 							{m.minefield_best_time({ time: formatTime(bestTime) })}
 						</span>
 					{/if}
+					<!-- a little waterline, so each difficulty reads as its own island -->
+					<svg
+						viewBox="0 0 120 10"
+						preserveAspectRatio="none"
+						class="mt-auto w-full pt-1"
+						aria-hidden="true"
+						focusable="false"
+					>
+						<path
+							d="M0 6 Q10 1 20 6 T40 6 T60 6 T80 6 T100 6 T120 6 V10 H0 Z"
+							fill="var(--color-flag-blue)"
+							stroke="var(--color-ink)"
+							stroke-width="1.6"
+							vector-effect="non-scaling-stroke"
+						/>
+					</svg>
 				</button>
 			</li>
 		{/each}

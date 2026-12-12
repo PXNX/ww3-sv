@@ -19,7 +19,7 @@
 </script>
 
 <dl
-	class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 rounded-[10px_6px_12px_8px] border-3 border-ink bg-sand px-3 py-2 text-start text-sm"
+	class="grid shrink-0 grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 overflow-hidden rounded-[10px_6px_12px_8px] border-3 border-ink bg-sand px-3 pt-2 pb-0 text-start text-sm"
 >
 	{#each rows as row (row.label)}
 		<dt>{row.label}</dt>
@@ -27,4 +27,20 @@
 	{/each}
 	<dt>{m.minefield_stat_multiplier()}</dt>
 	<dd class="text-end font-display font-bold tabular-nums">× {score.multiplier}</dd>
+	<!-- a waterline closing the tally, like the one under each difficulty card -->
+	<svg
+		viewBox="0 0 120 8"
+		preserveAspectRatio="none"
+		class="col-span-2 -mx-3 mt-1 block w-[calc(100%+1.5rem)]"
+		aria-hidden="true"
+		focusable="false"
+	>
+		<path
+			d="M0 4 Q8 0 16 4 T32 4 T48 4 T64 4 T80 4 T96 4 T112 4 T120 4 V8 H0 Z"
+			fill="var(--color-flag-blue)"
+			stroke="var(--color-ink)"
+			stroke-width="1.4"
+			vector-effect="non-scaling-stroke"
+		/>
+	</svg>
 </dl>
