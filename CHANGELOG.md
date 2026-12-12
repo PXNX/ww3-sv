@@ -80,6 +80,9 @@ section. The in-app version history and public `/changelog` page read this file.
 #### shootdown,runcomrade
 - Immersive full-screen play
 
+#### telegram
+- Keep the Mini App login for the session
+
 ### Fixed
 #### blend
 - Keep the gauge band gradient parseable
