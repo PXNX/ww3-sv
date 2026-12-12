@@ -85,6 +85,7 @@
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="pause-overlay-title"
+	tabindex="-1"
 	onkeydown={onKeyDown}
 >
 	<div
