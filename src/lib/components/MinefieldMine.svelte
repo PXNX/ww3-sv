@@ -17,7 +17,9 @@
 	} = $props();
 
 	const spikes = Array.from({ length: 8 }, (_, index) => (index / 8) * Math.PI * 2);
-	const links = Array.from({ length: Math.max(3, Math.round(chain / 6.5)) }, (_, index) => index);
+	const links = $derived(
+		Array.from({ length: Math.max(3, Math.round(chain / 6.5)) }, (_, index) => index)
+	);
 </script>
 
 <g class="mine {className}" aria-hidden="true">
