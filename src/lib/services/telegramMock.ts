@@ -165,6 +165,7 @@ export function mockWebApp(): TelegramWebApp {
 		ready() {},
 		expand() {},
 		isVersionAtLeast: () => true,
+		enableClosingConfirmation() {},
 		disableVerticalSwipes() {}
 	};
 	return webApp;
