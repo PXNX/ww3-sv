@@ -9,13 +9,16 @@
 		modeName,
 		score,
 		drawBoard,
-		compact = false
+		compact = false,
+		iconOnly = false
 	}: {
 		modeName: string;
 		score: number;
 		drawBoard?: ScoreCard['drawBoard'];
 		/** A small inline button, for the row of actions on the result sheet */
 		compact?: boolean;
+		/** Just the share glyph in a square button, for a corner of the result sheet */
+		iconOnly?: boolean;
 	} = $props();
 
 	let busy = $state(false);
@@ -50,17 +53,35 @@
 	}
 </script>
 
-<div class="flex flex-col items-center gap-1">
-	<button
-		type="button"
-		class="btn-chunky bg-flag-blue {compact ? 'px-3 py-1.5 text-sm' : ''}"
-		onclick={share}
-		disabled={busy}
-	>
-		<IconShare class={compact ? 'size-4' : 'size-5'} aria-hidden="true" />
-		{m.share_button()}
-	</button>
-	{#if status}
-		<p class="text-sm" role="status">{status}</p>
-	{/if}
-</div>
+{#if iconOnly}
+	<div class="flex flex-col items-end gap-0.5">
+		<button
+			type="button"
+			class="btn-chunky grid size-8 place-items-center bg-flag-blue p-0"
+			aria-label={m.share_button()}
+			title={m.share_button()}
+			onclick={share}
+			disabled={busy}
+		>
+			<IconShare class="size-4" aria-hidden="true" />
+		</button>
+		{#if status}
+			<p class="max-w-28 text-end text-[0.6rem] leading-tight" role="status">{status}</p>
+		{/if}
+	</div>
+{:else}
+	<div class="flex flex-col items-center gap-1">
+		<button
+			type="button"
+			class="btn-chunky bg-flag-blue {compact ? 'px-3 py-1.5 text-sm' : ''}"
+			onclick={share}
+			disabled={busy}
+		>
+			<IconShare class={compact ? 'size-4' : 'size-5'} aria-hidden="true" />
+			{m.share_button()}
+		</button>
+		{#if status}
+			<p class="text-sm" role="status">{status}</p>
+		{/if}
+	</div>
+{/if}
