@@ -537,19 +537,6 @@
 		}
 	}
 
-	@keyframes scene-spark {
-		0%,
-		100% {
-			opacity: 0.15;
-			transform: scale(0.7);
-		}
-		40%,
-		60% {
-			opacity: 1;
-			transform: scale(1.1);
-		}
-	}
-
 	@keyframes scene-steam {
 		0% {
 			transform: translateY(2px) scale(0.7);

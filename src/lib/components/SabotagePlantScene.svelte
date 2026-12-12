@@ -639,19 +639,6 @@
 		}
 	}
 
-	@keyframes scene-spark {
-		0%,
-		100% {
-			opacity: 0.15;
-			transform: scale(0.7);
-		}
-		40%,
-		60% {
-			opacity: 1;
-			transform: scale(1.1);
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.scene-smoke,
 		.scene-steam,

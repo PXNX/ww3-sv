@@ -252,12 +252,6 @@
 		animation: fade-up 400ms 1500ms ease-out both;
 	}
 
-	@keyframes spin {
-		to {
-			rotate: 360deg;
-		}
-	}
-
 	@keyframes fall {
 		0% {
 			opacity: 0;

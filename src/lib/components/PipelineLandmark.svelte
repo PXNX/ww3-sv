@@ -295,12 +295,6 @@
 		animation: flicker 800ms ease-in-out infinite alternate;
 	}
 
-	@keyframes spin {
-		to {
-			rotate: 360deg;
-		}
-	}
-
 	@keyframes beads {
 		to {
 			stroke-dashoffset: -16.1;

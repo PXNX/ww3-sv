@@ -434,15 +434,6 @@
 		animation: hurt 420ms ease-out forwards;
 	}
 
-	@keyframes hurt {
-		from {
-			opacity: 0.85;
-		}
-		to {
-			opacity: 0;
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.hurt {
 			animation-duration: 1ms;

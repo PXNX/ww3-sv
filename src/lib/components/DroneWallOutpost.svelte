@@ -492,16 +492,7 @@
 			transform: rotate(9deg);
 		}
 	}
-	@keyframes dw-blink {
-		0%,
-		55% {
-			opacity: 1;
-		}
-		56%,
-		100% {
-			opacity: 0.15;
-		}
-	}
+
 	@keyframes dw-flicker {
 		0%,
 		92%,

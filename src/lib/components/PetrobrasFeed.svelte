@@ -380,13 +380,6 @@
 		}
 	}
 
-	@keyframes live-dot {
-		to {
-			scale: 1.5;
-			box-shadow: 0 0 0 4px rgb(229 72 77 / 0.25);
-		}
-	}
-
 	.still .chip,
 	.still .signal,
 	.still .data-line,

@@ -261,12 +261,6 @@
 		animation: rack-alarm 0.9s ease-in-out infinite alternate;
 	}
 
-	@keyframes rack-spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@keyframes rack-blink {
 		0%,
 		55% {

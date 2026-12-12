@@ -28,7 +28,11 @@
 			<circle cx="150" cy="30" r="1.4" fill="var(--color-ink)" stroke="none" />
 			<circle cx="238" cy="18" r="1.6" fill="var(--color-ink)" stroke="none" />
 			<circle cx="290" cy="38" r="1.2" fill="var(--color-ink)" stroke="none" />
-			<path d="M300 12 A12 12 0 0 1 288 24 A14 14 0 0 0 300 12Z" fill="var(--color-ink)" opacity="0.7" />
+			<path
+				d="M300 12 A12 12 0 0 1 288 24 A14 14 0 0 0 300 12Z"
+				fill="var(--color-ink)"
+				opacity="0.7"
+			/>
 			<!-- skyline -->
 			<path
 				d="M0 132 H28 V112 H44 V132 H60 V104 H72 V132 H96 V118 H112 V132 H132 V100 H146 V132 H170 V120 H186 V132 H214 V108 H228 V132 H252 V116 H268 V132 H320"
@@ -48,11 +52,24 @@
 			<path d="M96 40 Q130 18 164 40" stroke-dasharray="2 5" opacity="0.7" />
 			<circle cx="164" cy="40" r="3.4" fill="var(--color-paper)" />
 			<path d="M180 56 l10 -4" class="paddle" />
-			<ellipse cx="192" cy="50" rx="8" ry="6" fill="var(--color-explosion-yellow)" transform="rotate(-18 192 50)" />
+			<ellipse
+				cx="192"
+				cy="50"
+				rx="8"
+				ry="6"
+				fill="var(--color-explosion-yellow)"
+				transform="rotate(-18 192 50)"
+			/>
 		</g>
 	{:else if mode === 'tycoon'}
 		<!-- Oil Tycoon: a nodding pumpjack, a derrick and tanks counting barrels -->
-		<g class="scene scene-tycoon" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-tycoon"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<circle cx="276" cy="26" r="12" fill="var(--color-mustard)" opacity="0.75" stroke="none" />
 			<path d="M0 142 H320" stroke-width="2.5" />
 			<!-- derrick -->
@@ -84,7 +101,13 @@
 		</g>
 	{:else if mode === 'chipfab'}
 		<!-- Chip Fab: the clean room, a wafer, and a leather jacket supervising -->
-		<g class="scene scene-chipfab" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-chipfab"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<path d="M0 140 H320" stroke-width="2.5" />
 			<!-- lithography machines -->
 			<g fill="var(--color-explosion-yellow)">
@@ -119,7 +142,13 @@
 		</g>
 	{:else if mode === 'maple'}
 		<!-- Maple: a moose at the syrup reserve, a sugar shack and falling leaves -->
-		<g class="scene scene-maple" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-maple"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<!-- pines -->
 			<g fill="var(--color-explosion-yellow)">
 				<path d="M20 140 L34 96 L48 140Z" />
@@ -163,14 +192,27 @@
 		</g>
 	{:else if mode === 'petrobras'}
 		<!-- Petrobras: a platform leaking samba -->
-		<g class="scene scene-petrobras" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-petrobras"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<circle cx="48" cy="34" r="14" fill="var(--color-mustard)" opacity="0.75" stroke="none" />
 			<path d="M0 132 H320" stroke-width="2.5" />
 			<!-- waves -->
-			<path d="M0 146 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" opacity="0.7" />
+			<path
+				d="M0 146 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0"
+				fill="none"
+				opacity="0.7"
+			/>
 			<path d="M0 160 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0" fill="none" opacity="0.4" />
 			<!-- platform -->
-			<path d="M196 132 V96 M232 132 V96 M180 96 H248 V120 H180Z" fill="var(--color-explosion-yellow)" />
+			<path
+				d="M196 132 V96 M232 132 V96 M180 96 H248 V120 H180Z"
+				fill="var(--color-explosion-yellow)"
+			/>
 			<path d="M196 120 L214 96 M232 120 L214 96" fill="none" />
 			<path d="M214 96 V66" />
 			<path d="M214 66 H240" />
@@ -192,7 +234,13 @@
 		</g>
 	{:else if mode === 'whack'}
 		<!-- Whack: the moles have unionised -->
-		<g class="scene scene-whack" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-whack"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<path d="M0 138 H320" stroke-width="2.5" />
 			<!-- union banner -->
 			<path d="M242 138 V84 M272 138 V84 M242 84 H272" fill="none" />
@@ -221,27 +269,59 @@
 			</g>
 			<!-- mallets left in the grass -->
 			<path d="M110 138 L126 112" />
-			<rect x="120" y="100" width="18" height="12" rx="3" fill="var(--color-explosion-yellow)" transform="rotate(24 129 106)" />
+			<rect
+				x="120"
+				y="100"
+				width="18"
+				height="12"
+				rx="3"
+				fill="var(--color-explosion-yellow)"
+				transform="rotate(24 129 106)"
+			/>
 			<path d="M214 138 L226 118" />
-			<rect x="220" y="108" width="16" height="11" rx="3" fill="var(--color-explosion-yellow)" transform="rotate(18 228 113)" />
+			<rect
+				x="220"
+				y="108"
+				width="16"
+				height="11"
+				rx="3"
+				fill="var(--color-explosion-yellow)"
+				transform="rotate(18 228 113)"
+			/>
 			<!-- grass tufts -->
-			<path d="M28 138 q2 -6 4 0 M96 140 q2 -6 4 0 M140 138 q2 -6 4 0 M292 140 q2 -6 4 0" fill="none" />
+			<path
+				d="M28 138 q2 -6 4 0 M96 140 q2 -6 4 0 M140 138 q2 -6 4 0 M292 140 q2 -6 4 0"
+				fill="none"
+			/>
 		</g>
 	{:else if mode === 'convoy'}
 		<!-- Convoy: tanker no. 7, lost at sea -->
-		<g class="scene scene-convoy" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-convoy"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<circle cx="270" cy="30" r="14" fill="var(--color-explosion-yellow)" />
 			<circle cx="264" cy="26" r="12" fill="var(--color-paper)" stroke="none" />
 			<circle cx="60" cy="22" r="1.4" fill="var(--color-ink)" stroke="none" />
 			<circle cx="140" cy="16" r="1.2" fill="var(--color-ink)" stroke="none" />
 			<circle cx="200" cy="34" r="1.4" fill="var(--color-ink)" stroke="none" />
 			<path d="M0 118 H320" stroke-width="2.5" />
-			<path d="M0 146 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" opacity="0.6" />
+			<path
+				d="M0 146 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0"
+				fill="none"
+				opacity="0.6"
+			/>
 			<path d="M0 164 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0" fill="none" opacity="0.35" />
 			<!-- tanker -->
 			<g class="ship">
 				<path d="M84 118 H236 L224 140 H96Z" fill="var(--color-explosion-yellow)" />
-				<path d="M120 118 V104 H150 V118 M170 118 V100 H200 V118" fill="var(--color-explosion-yellow)" />
+				<path
+					d="M120 118 V104 H150 V118 M170 118 V100 H200 V118"
+					fill="var(--color-explosion-yellow)"
+				/>
 				<rect x="104" y="108" width="12" height="10" fill="var(--color-explosion-yellow)" />
 				<path d="M220 118 V96 H232 V118" fill="var(--color-explosion-yellow)" />
 				<path d="M226 96 V88" />
@@ -261,7 +341,13 @@
 		</g>
 	{:else if mode === 'chess'}
 		<!-- Chess: the king has been hiding in the corner -->
-		<g class="scene scene-chess" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-chess"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<!-- board seen at an angle -->
 			<path d="M0 180 L96 96 H320 V180Z" fill="var(--color-explosion-yellow)" />
 			<g stroke="none" opacity="0.35" fill="var(--color-paper)">
@@ -288,13 +374,27 @@
 			<path d="M214 128 q6 -2 8 4" fill="none" />
 			<circle cx="222" cy="124" r="1.6" fill="var(--color-ink)" />
 			<!-- a fallen rook -->
-			<path d="M270 158 v-10 h12 v10 M268 148 v-6 h4 v4 h4 v-4 h4 v6" fill="var(--color-explosion-yellow)" />
+			<path
+				d="M270 158 v-10 h12 v10 M268 148 v-6 h4 v4 h4 v-4 h4 v6"
+				fill="var(--color-explosion-yellow)"
+			/>
 			<!-- sweat drop of the king -->
-			<path d="M8 60 q-4 6 0 8 q4 -2 0 -8Z" fill="var(--color-ink)" stroke="none" class="king-sweat" />
+			<path
+				d="M8 60 q-4 6 0 8 q4 -2 0 -8Z"
+				fill="var(--color-ink)"
+				stroke="none"
+				class="king-sweat"
+			/>
 		</g>
 	{:else if mode === 'flamingo'}
 		<!-- Flamingo: one bird, one leg, judging you -->
-		<g class="scene scene-flamingo" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-flamingo"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<path d="M0 118 H320" stroke-width="2.5" />
 			<ellipse cx="180" cy="132" rx="90" ry="10" fill="var(--color-explosion-yellow)" />
 			<!-- reeds -->
@@ -302,8 +402,15 @@
 			<path d="M36 78 q-8 -6 -2 -12 M54 82 q6 -8 12 -4 M274 80 q-6 -8 -14 -4" fill="none" />
 			<!-- the flamingo -->
 			<g class="flamingo">
-				<path d="M150 118 q-6 -26 14 -34 q22 -10 34 6 l-8 10 q-12 -8 -20 -2 q-8 6 -6 20Z" fill="var(--color-explosion-yellow)" />
-				<path d="M156 118 v-42 q0 -18 10 -26 q10 -8 14 2 q4 8 -6 12 q-8 4 -8 14 v40" fill="none" stroke-width="3" />
+				<path
+					d="M150 118 q-6 -26 14 -34 q22 -10 34 6 l-8 10 q-12 -8 -20 -2 q-8 6 -6 20Z"
+					fill="var(--color-explosion-yellow)"
+				/>
+				<path
+					d="M156 118 v-42 q0 -18 10 -26 q10 -8 14 2 q4 8 -6 12 q-8 4 -8 14 v40"
+					fill="none"
+					stroke-width="3"
+				/>
 				<circle cx="176" cy="52" r="6" fill="var(--color-explosion-yellow)" />
 				<path d="M182 52 l10 4 l-10 4Z" fill="var(--color-mustard)" />
 				<circle cx="178" cy="50" r="1.4" fill="var(--color-ink)" stroke="none" class="eye" />
@@ -312,13 +419,23 @@
 			<!-- one leg, one knee -->
 			<path d="M158 118 v-24 q2 10 10 12 q8 2 6 -12" fill="none" />
 			<!-- pond ripples -->
-			<path d="M120 148 q14 -6 28 0 M220 150 q14 -6 28 0 M160 160 q14 -6 28 0" fill="none" opacity="0.5" />
+			<path
+				d="M120 148 q14 -6 28 0 M220 150 q14 -6 28 0 M160 160 q14 -6 28 0"
+				fill="none"
+				opacity="0.5"
+			/>
 			<!-- a judging eyebrow -->
 			<path d="M170 42 l12 2" />
 		</g>
 	{:else if mode === 'centrifuge'}
 		<!-- Centrifuge: spinning. Still spinning -->
-		<g class="scene scene-centrifuge" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-centrifuge"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<path d="M0 142 H320" stroke-width="2.5" />
 			<!-- hall walls -->
 			<path d="M0 142 V40 H320 V142" fill="none" opacity="0.35" />
@@ -335,7 +452,9 @@
 			<path d="M204 76 l5 -4" class="needle" />
 			<!-- warning stripes at the base -->
 			<g stroke="none" fill="var(--color-mustard)">
-				<path d="M96 130 l8 -8 h8 l-8 8Z M120 130 l8 -8 h8 l-8 8Z M144 130 l8 -8 h8 l-8 8Z M168 130 l8 -8 h8 l-8 8Z M192 130 l8 -8 h8 l-8 8Z" />
+				<path
+					d="M96 130 l8 -8 h8 l-8 8Z M120 130 l8 -8 h8 l-8 8Z M144 130 l8 -8 h8 l-8 8Z M168 130 l8 -8 h8 l-8 8Z M192 130 l8 -8 h8 l-8 8Z"
+				/>
 			</g>
 			<!-- pipes feeding it -->
 			<path d="M96 92 H48 V138 M224 92 H272 V138" fill="none" />
@@ -350,7 +469,13 @@
 		</g>
 	{:else if mode === 'raid'}
 		<!-- Raid: the squad, arguing about the hammer -->
-		<g class="scene scene-raid" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-raid"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<path d="M0 142 H320" stroke-width="2.5" />
 			<circle cx="266" cy="30" r="12" fill="var(--color-explosion-yellow)" />
 			<!-- tent -->
@@ -359,8 +484,16 @@
 			<path d="M52 142 l12 -30 l12 30" fill="var(--color-paper)" />
 			<!-- campfire -->
 			<g class="fire">
-				<path d="M160 142 q-8 -14 2 -22 q2 8 8 10 q8 -10 4 -20 q14 12 10 24 q-2 8 -2 8Z" fill="var(--color-mustard)" />
-				<path d="M164 142 q-4 -8 2 -12 q2 6 6 6 q4 -6 2 -10 q8 8 4 16Z" fill="var(--color-ink)" stroke="none" opacity="0.5" />
+				<path
+					d="M160 142 q-8 -14 2 -22 q2 8 8 10 q8 -10 4 -20 q14 12 10 24 q-2 8 -2 8Z"
+					fill="var(--color-mustard)"
+				/>
+				<path
+					d="M164 142 q-4 -8 2 -12 q2 6 6 6 q4 -6 2 -10 q8 8 4 16Z"
+					fill="var(--color-ink)"
+					stroke="none"
+					opacity="0.5"
+				/>
 			</g>
 			<path d="M146 142 l28 -8 M174 142 l-28 -8" fill="none" />
 			<!-- the squad -->
@@ -386,7 +519,13 @@
 		</g>
 	{:else}
 		<!-- Fury (Birds): a pelican with a whiteboard, planning something -->
-		<g class="scene scene-fury" stroke="var(--color-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<g
+			class="scene scene-fury"
+			stroke="var(--color-ink)"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
 			<path d="M0 142 H320" stroke-width="2.5" />
 			<!-- windsock -->
 			<path d="M300 142 V88" fill="none" />
@@ -404,7 +543,10 @@
 			</g>
 			<!-- the pelican -->
 			<g class="pelican">
-				<path d="M60 142 q-6 -30 12 -40 q-10 -10 0 -22 q12 -12 24 0 q10 10 2 20 q-4 6 -14 6 q10 10 4 36Z" fill="var(--color-explosion-yellow)" />
+				<path
+					d="M60 142 q-6 -30 12 -40 q-10 -10 0 -22 q12 -12 24 0 q10 10 2 20 q-4 6 -14 6 q10 10 4 36Z"
+					fill="var(--color-explosion-yellow)"
+				/>
 				<path d="M96 84 q14 2 18 12 q-10 4 -20 -2" fill="var(--color-mustard)" />
 				<circle cx="92" cy="82" r="1.8" fill="var(--color-ink)" />
 			</g>
@@ -454,11 +596,6 @@
 	.spin {
 		transform-origin: 160px 102px;
 		animation: spin 1.6s linear infinite;
-	}
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
 	}
 
 	.needle {
