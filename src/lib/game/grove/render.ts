@@ -10,6 +10,7 @@ import {
 	mutationById,
 	regionById,
 	vramAt,
+	type CardType,
 	type RegionId
 } from './cards.js';
 import { HIDDEN_GLIMMER, HIDDEN_REACH, HIDDEN_THINGS, type HiddenId } from './hidden.js';
@@ -1069,7 +1070,131 @@ function drawTerrain(
 	}
 }
 
-/** A growing card: a mini graphics card on a little stem */
+/**
+ * The inside of a card: every kind of hardware gets its own little shape on the same sticker
+ * silhouette - fans and a bracket for a GPU, a heat spreader on pins for a CPU, a stick of
+ * chips for RAM, a drive with a connector, a boxed PSU with a fan grille, a board with slots.
+ */
+function drawHardware(
+	ctx: CanvasRenderingContext2D,
+	card: CardType,
+	x: number,
+	y: number,
+	w: number,
+	h: number
+) {
+	const midY = y + h / 2;
+	if (card.kind === 'gpu') {
+		// The bracket on the left, the shroud's fans across the rest
+		ctx.fillStyle = '#c9d0d6';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 1;
+		ctx.fillRect(x + 1, y + 2, 3, h - 4);
+		ctx.strokeRect(x + 1, y + 2, 3, h - 4);
+		ctx.fillStyle = '#d8d8d0';
+		for (let i = 0; i < card.fans; i++) {
+			const fx = x + 8 + (i * (w - 14)) / Math.max(1, card.fans - 1 || 1);
+			ctx.beginPath();
+			ctx.arc(card.fans === 1 ? x + w / 2 + 1 : fx, midY, 3.4, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		return;
+	}
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 1;
+	if (card.kind === 'cpu') {
+		// A square heat spreader over a bed of golden pins
+		ctx.fillStyle = '#e0b13c';
+		for (let px = x + 10; px <= x + w - 9; px += 3) {
+			ctx.fillRect(px, y + 2, 1.4, 2);
+			ctx.fillRect(px, y + h - 4, 1.4, 2);
+		}
+		rounded(ctx, x + 8, y + 3.5, w - 16, h - 7, 2);
+		ctx.fillStyle = '#c9c9c9';
+		ctx.fill();
+		ctx.stroke();
+		rounded(ctx, x + 11, y + 6, w - 22, h - 12, 1);
+		ctx.stroke();
+		// The corner notch
+		ctx.fillStyle = INK;
+		ctx.beginPath();
+		ctx.moveTo(x + 8, y + 6);
+		ctx.lineTo(x + 10.5, y + 3.5);
+		ctx.lineTo(x + 8, y + 3.5);
+		ctx.closePath();
+		ctx.fill();
+	} else if (card.kind === 'ram') {
+		// A long PCB with chips and a row of gold fingers along the bottom
+		ctx.fillStyle = '#2f4a3a';
+		ctx.fillRect(x + 3, y + 3, w - 6, h - 7);
+		ctx.strokeRect(x + 3, y + 3, w - 6, h - 7);
+		ctx.fillStyle = '#4a4f5a';
+		for (let i = 0; i < 4; i++) ctx.fillRect(x + 6 + i * 5, y + 5, 3.4, 4);
+		ctx.fillStyle = '#e0b13c';
+		for (let fx = x + 5; fx < x + w - 5; fx += 3) ctx.fillRect(fx, y + h - 4, 1.6, 3);
+		ctx.fillStyle = '#111111';
+		ctx.fillRect(x + w / 2 - 1, y + h - 4, 2, 3);
+	} else if (card.kind === 'ssd') {
+		// A drive slab with a label, two chips and a toothed connector
+		rounded(ctx, x + 4, y + 3, w - 12, h - 6, 1.5);
+		ctx.fillStyle = card.shroud;
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#f2ead8';
+		ctx.fillRect(x + 7, y + 5.5, 8, h - 11);
+		ctx.fillStyle = '#4a4f5a';
+		ctx.fillRect(x + 17, y + 6, 3.5, 3);
+		ctx.fillRect(x + 17, y + h - 7, 3.5, 3);
+		ctx.fillStyle = '#e0b13c';
+		for (let i = 0; i < 4; i++) ctx.fillRect(x + w - 7, y + 4 + i * 2.6, 5, 1.4);
+	} else if (card.kind === 'psu') {
+		// A box with a fan grille on one side and cables out the other
+		rounded(ctx, x + 4, y + 2.5, w - 12, h - 5, 2);
+		ctx.fillStyle = '#4a4f5a';
+		ctx.fill();
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.arc(x + w / 2 - 2, midY, 4.2, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.beginPath();
+		ctx.moveTo(x + w / 2 - 6, midY);
+		ctx.lineTo(x + w / 2 + 2, midY);
+		ctx.moveTo(x + w / 2 - 2, midY - 4);
+		ctx.lineTo(x + w / 2 - 2, midY + 4);
+		ctx.stroke();
+		ctx.strokeStyle = '#e5484d';
+		ctx.beginPath();
+		ctx.moveTo(x + w - 8, midY - 3);
+		ctx.quadraticCurveTo(x + w - 3, midY - 1, x + w - 2, midY + 3);
+		ctx.stroke();
+		ctx.strokeStyle = '#ffce48';
+		ctx.beginPath();
+		ctx.moveTo(x + w - 8, midY + 1);
+		ctx.quadraticCurveTo(x + w - 4, midY + 3, x + w - 2, midY + 5);
+		ctx.stroke();
+	} else {
+		// A motherboard: slots, a chipset and a few traces
+		rounded(ctx, x + 3, y + 3, w - 6, h - 6, 1.5);
+		ctx.fillStyle = '#2f5d3a';
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#e0b13c';
+		ctx.fillRect(x + 6, y + 5, 9, 2);
+		ctx.fillStyle = '#d8d8d0';
+		ctx.fillRect(x + 6, y + 9, 11, 1.6);
+		for (let i = 0; i < 3; i++) ctx.fillRect(x + 19 + i * 2.6, y + 4.5, 1.4, 6);
+		ctx.fillStyle = '#111111';
+		ctx.fillRect(x + w - 9, y + h - 7, 5, 3);
+		ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+		ctx.beginPath();
+		ctx.moveTo(x + 6, y + h - 5);
+		ctx.lineTo(x + 13, y + h - 5);
+		ctx.lineTo(x + 16, y + 7);
+		ctx.stroke();
+	}
+}
+
+/** A growing card: a mini hardware card on a little stem */
 function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: number, alpha = 1) {
 	const card = cardById(spawn.card);
 	const spec = RARITY_SPECS[card.rarity];
@@ -1105,14 +1230,7 @@ function drawSpawn(ctx: CanvasRenderingContext2D, spawn: WorldSpawn, timeMs: num
 	ctx.strokeStyle = spec.color;
 	ctx.lineWidth = 2.5;
 	ctx.stroke();
-	// Fans
-	ctx.fillStyle = '#d8d8d0';
-	for (let i = 0; i < card.fans; i++) {
-		const fx = x + 6 + (i * (w - 12)) / Math.max(1, card.fans - 1 || 1);
-		ctx.beginPath();
-		ctx.arc(card.fans === 1 ? x + w / 2 : fx, y + h / 2, 3.4, 0, Math.PI * 2);
-		ctx.fill();
-	}
+	drawHardware(ctx, card, x, y, w, h);
 	// The VRAM it has grown while it sat here: a little memory bar over the card
 	const base = RARITY_SPECS[card.rarity].vram;
 	const steps = Math.min(3, Math.round(vramAt(spawn.card, age) / base) - 1);

@@ -1,8 +1,8 @@
 /*
- * Silicon Grove's catalogue: the graphics cards that grow in the world's chip regions, their
- * rarities, the mutations a card can carry and the regions themselves. Names are in-universe
- * product names (proper nouns, so they stay as they are in every language); everything the UI
- * says around them is a message key.
+ * Silicon Grove's catalogue: the hardware cards that grow in the world's chip regions, their
+ * kinds and rarities, the mutations a card can carry and the regions themselves. Names are
+ * in-universe product names (proper nouns, so they stay as they are in every language);
+ * everything the UI says around them is a message key.
  */
 import type { Random } from '../random.js';
 
@@ -29,7 +29,7 @@ export interface RaritySpec {
 	zone: number;
 	/** Base deposit value, in coins */
 	value: number;
-	/** Graphics memory a fresh card of this rarity has, in GB */
+	/** Memory a fresh card of this rarity has, in GB */
 	vram: number;
 	/** The badge and glow colour */
 	color: string;
@@ -39,9 +39,9 @@ export const RARITY_SPECS: Record<Rarity, RaritySpec> = {
 	common: { weight: 100, cuts: 1, speed: 0.55, zone: 0.3, value: 12, vram: 4, color: '#8d9a62' },
 	uncommon: { weight: 55, cuts: 1, speed: 0.65, zone: 0.26, value: 30, vram: 6, color: '#4fa8d8' },
 	rare: { weight: 24, cuts: 2, speed: 0.75, zone: 0.22, value: 75, vram: 8, color: '#7c5cd8' },
-	epic: { weight: 10, cuts: 2, speed: 0.85, zone: 0.19, value: 160, vram: 12, color: '#d84f9e' },
+	epic: { weight: 6, cuts: 2, speed: 0.85, zone: 0.19, value: 160, vram: 12, color: '#d84f9e' },
 	legendary: {
-		weight: 4,
+		weight: 2,
 		cuts: 3,
 		speed: 0.95,
 		zone: 0.16,
@@ -49,11 +49,11 @@ export const RARITY_SPECS: Record<Rarity, RaritySpec> = {
 		vram: 16,
 		color: '#e0a93c'
 	},
-	mythic: { weight: 1.2, cuts: 3, speed: 1.05, zone: 0.14, value: 700, vram: 24, color: '#e5484d' }
+	mythic: { weight: 0.5, cuts: 3, speed: 1.05, zone: 0.14, value: 700, vram: 24, color: '#e5484d' }
 };
 
 /** How long a growing card takes to gain one more GB of VRAM */
-export const VRAM_GROW_MS = 8000;
+export const VRAM_GROW_MS = 20_000;
 /** A card left growing tops out at this multiple of its starting VRAM */
 export const VRAM_MAX_MULTIPLIER = 4;
 
@@ -236,20 +236,30 @@ export function regionById(id: RegionId): Region {
 
 export type CardId = string;
 
+/** The hardware that grows in the grove: a graphics card is only one of the things on the vine */
+export type CardKind = 'gpu' | 'cpu' | 'ram' | 'ssd' | 'psu' | 'board';
+
+export const CARD_KINDS: readonly CardKind[] = ['gpu', 'cpu', 'ram', 'ssd', 'psu', 'board'];
+
 export interface CardType {
 	id: CardId;
 	/** In-universe product name, the same in every language */
 	name: string;
 	vendor: string;
+	kind: CardKind;
 	rarity: Rarity;
 	region: RegionId;
 	/** Shroud colour of the drawn card */
 	shroud: string;
+	/** Coolers on a graphics card; the other kinds are drawn by their own shape */
 	fans: 1 | 2 | 3;
 }
 
+/** A catalogue entry before the kinds: anything that does not name one is a graphics card */
+type CardSeed = Omit<CardType, 'kind'> & { kind?: CardKind };
+
 /** The card list, region by region and cheapest first inside a region */
-export const CARDS: readonly CardType[] = [
+const CARD_SEEDS: readonly CardSeed[] = [
 	// Silicon Valley: the starter grove
 	{
 		id: 'gtx-480',
@@ -295,6 +305,36 @@ export const CARDS: readonly CardType[] = [
 		region: 'valley',
 		shroud: '#2a3a2a',
 		fans: 3
+	},
+	{
+		id: 'pentagon-cpu',
+		name: 'Intl Pentagon of the People',
+		vendor: 'Intl',
+		kind: 'cpu',
+		rarity: 'common',
+		region: 'valley',
+		shroud: '#3a4a5a',
+		fans: 1
+	},
+	{
+		id: '640k-ram',
+		name: 'Highnyx 640K Is Enough',
+		vendor: 'Highnyx',
+		kind: 'ram',
+		rarity: 'common',
+		region: 'valley',
+		shroud: '#4a5a3a',
+		fans: 1
+	},
+	{
+		id: 'rust-drive',
+		name: 'West Dig Rust Drive',
+		vendor: 'West Dig',
+		kind: 'ssd',
+		rarity: 'uncommon',
+		region: 'valley',
+		shroud: '#5a4a3a',
+		fans: 1
 	},
 
 	// Taiwan Strait: the foundry coast
@@ -343,6 +383,36 @@ export const CARDS: readonly CardType[] = [
 		shroud: '#1a3a2a',
 		fans: 3
 	},
+	{
+		id: 'wafer-ssd',
+		name: 'West Dig Wafer Drive',
+		vendor: 'West Dig',
+		kind: 'ssd',
+		rarity: 'common',
+		region: 'strait',
+		shroud: '#2a4a4a',
+		fans: 1
+	},
+	{
+		id: 'hbm-stick',
+		name: 'Highnyx HBM Stick',
+		vendor: 'Highnyx',
+		kind: 'ram',
+		rarity: 'uncommon',
+		region: 'strait',
+		shroud: '#3a3a5a',
+		fans: 1
+	},
+	{
+		id: 'fab-sample-cpu',
+		name: 'Intl Foundry Sample CPU',
+		vendor: 'Intl',
+		kind: 'cpu',
+		rarity: 'rare',
+		region: 'strait',
+		shroud: '#2a3a4a',
+		fans: 1
+	},
 
 	// Shenzhen market: the stalls
 	{
@@ -389,6 +459,36 @@ export const CARDS: readonly CardType[] = [
 		region: 'market',
 		shroud: '#4a6a2a',
 		fans: 3
+	},
+	{
+		id: 'lucky-board',
+		name: 'Lucky Dragon Socket Board',
+		vendor: 'Lucky Dragon',
+		kind: 'board',
+		rarity: 'uncommon',
+		region: 'market',
+		shroud: '#3a5a4a',
+		fans: 1
+	},
+	{
+		id: 'explode-psu',
+		name: 'Explode 800W Mystery PSU',
+		vendor: 'Explode',
+		kind: 'psu',
+		rarity: 'rare',
+		region: 'market',
+		shroud: '#5a3a2a',
+		fans: 1
+	},
+	{
+		id: 'pulled-ram',
+		name: 'Highnyx Pulled From Server',
+		vendor: 'Highnyx',
+		kind: 'ram',
+		rarity: 'rare',
+		region: 'market',
+		shroud: '#3a4a6a',
+		fans: 1
 	},
 
 	// Dresden: the fab belt
@@ -437,6 +537,36 @@ export const CARDS: readonly CardType[] = [
 		shroud: '#1a3a1a',
 		fans: 3
 	},
+	{
+		id: 'ecc-stick',
+		name: 'Highnyx ECC Golden Sample',
+		vendor: 'Highnyx',
+		kind: 'ram',
+		rarity: 'rare',
+		region: 'dresden',
+		shroud: '#3a3a4a',
+		fans: 1
+	},
+	{
+		id: 'enterprise-brick',
+		name: 'West Dig Enterprise Brick',
+		vendor: 'West Dig',
+		kind: 'ssd',
+		rarity: 'epic',
+		region: 'dresden',
+		shroud: '#2a3a3a',
+		fans: 1
+	},
+	{
+		id: 'xeon-fab',
+		name: 'Intl Xeon Fab Special',
+		vendor: 'Intl',
+		kind: 'cpu',
+		rarity: 'epic',
+		region: 'dresden',
+		shroud: '#2a3a5a',
+		fans: 1
+	},
 
 	// Orinoco belt: the oil-cooled rigs
 	{
@@ -484,6 +614,36 @@ export const CARDS: readonly CardType[] = [
 		shroud: '#7a2a2a',
 		fans: 3
 	},
+	{
+		id: 'oilfield-psu',
+		name: 'Explode Oilfield 1600W',
+		vendor: 'Explode',
+		kind: 'psu',
+		rarity: 'epic',
+		region: 'orinoco',
+		shroud: '#5a4a2a',
+		fans: 1
+	},
+	{
+		id: 'mining-board',
+		name: 'Lucky Dragon Mining Board',
+		vendor: 'Lucky Dragon',
+		kind: 'board',
+		rarity: 'legendary',
+		region: 'orinoco',
+		shroud: '#4a3a2a',
+		fans: 1
+	},
+	{
+		id: 'sump-cpu',
+		name: 'AMeD Sump Threadripper',
+		vendor: 'AMeD',
+		kind: 'cpu',
+		rarity: 'legendary',
+		region: 'orinoco',
+		shroud: '#5a3a3a',
+		fans: 1
+	},
 
 	// Groom Lake: the hangar
 	{
@@ -530,8 +690,41 @@ export const CARDS: readonly CardType[] = [
 		region: 'groom',
 		shroud: '#3a3a3a',
 		fans: 2
+	},
+	{
+		id: 'hangar-backplane',
+		name: 'Novidia Hangar Backplane',
+		vendor: 'Novidia',
+		kind: 'board',
+		rarity: 'epic',
+		region: 'groom',
+		shroud: '#2a3a3a',
+		fans: 1
+	},
+	{
+		id: 'flight-line-psu',
+		name: 'Explode Flight-Line PSU',
+		vendor: 'Explode',
+		kind: 'psu',
+		rarity: 'legendary',
+		region: 'groom',
+		shroud: '#3a3a4a',
+		fans: 1
+	},
+	{
+		id: 'black-site-ssd',
+		name: 'West Dig Black Site Drive',
+		vendor: 'West Dig',
+		kind: 'ssd',
+		rarity: 'mythic',
+		region: 'groom',
+		shroud: '#2a2a2a',
+		fans: 1
 	}
 ];
+
+/** The catalogue as the game sees it: entries that name no kind are graphics cards */
+export const CARDS: readonly CardType[] = CARD_SEEDS.map((card) => ({ kind: 'gpu', ...card }));
 
 export const CARD_IDS: readonly CardId[] = CARDS.map((card) => card.id);
 

@@ -18,6 +18,8 @@ import {
 } from './cards.js';
 import { isHiddenId, type HiddenId } from './hidden.js';
 import { parseQuestBook, upgradeLock, type QuestBook } from './quests.js';
+import { parseBoosters, type ActiveBoosters } from './boosters.js';
+import { HOME_SERVER_SLOTS } from './homeServer.js';
 
 /** Highest level of any upgrade */
 export const UPGRADE_MAX = 5;
@@ -130,11 +132,13 @@ export function beginHarvest(
 	spawn: Find,
 	random: Random,
 	upgrades: Upgrades,
-	buffed = false
+	buffed = false,
+	steady = 1
 ): Harvest {
 	const spec = RARITY_SPECS[cardById(spawn.card).rarity];
-	// The jacket's touch steadies the hand: a wider zone and a slower marker
-	const ease = buffed ? 1.5 : 1;
+	// The jacket's touch steadies the hand: a wider zone and a slower marker; a steady-hands
+	// booster does the same, a little less
+	const ease = (buffed ? 1.5 : 1) * steady;
 	const width = Math.min(0.7, spec.zone * (1 + upgrades.screwdriver * SCREWDRIVER_WIDE) * ease);
 	return {
 		card: spawn.card,
@@ -143,7 +147,7 @@ export function beginHarvest(
 		cuts: spec.cuts,
 		needle: random() < 0.5 ? 0 : 1,
 		dir: 1,
-		speed: spec.speed * (1 - upgrades.lens * LENS_SLOW) * (buffed ? 0.8 : 1),
+		speed: (spec.speed * (1 - upgrades.lens * LENS_SLOW) * (buffed ? 0.8 : 1)) / steady,
 		zone: rollZone(width, random),
 		accuracy: [],
 		vramGb: Math.max(spec.vram, spawn.vramGb ?? spec.vram)
@@ -257,6 +261,12 @@ export interface GroveSave {
 	quests: QuestBook;
 	/** Lost things picked up while solving the techbros' riddles */
 	finds: HiddenId[];
+	/** Milliseconds of play, the clock the boosters run on */
+	playMs: number;
+	/** Boosters running, by how many milliseconds each has left */
+	boosters: ActiveBoosters;
+	/** The home server rack: installed hardware, one entry per slot */
+	homeServer: (HarvestRecord | null)[];
 }
 
 export function newSave(): GroveSave {
@@ -272,7 +282,10 @@ export function newSave(): GroveSave {
 		bestVram: 0,
 		visited: ['valley'],
 		quests: {},
-		finds: []
+		finds: [],
+		playMs: 0,
+		boosters: {},
+		homeServer: Array.from({ length: HOME_SERVER_SLOTS }, () => null)
 	};
 }
 
@@ -365,6 +378,29 @@ export function buyUpgrade(save: GroveSave, kind: UpgradeKind, playerLevel = 1):
 const isGrade = (value: unknown): value is Grade =>
 	typeof value === 'string' && GRADES.includes(value as Grade);
 
+/** Reads one stored find, keeping only a known card and well-formed numbers */
+function parseHarvestRecord(value: unknown): HarvestRecord | null {
+	if (!value || typeof value !== 'object') return null;
+	const item = value as Partial<HarvestRecord>;
+	if (typeof item.card !== 'string' || !CARDS.some((card) => card.id === item.card)) return null;
+	const card = cardById(item.card);
+	const mutation =
+		typeof item.mutation === 'string' && mutationById(item.mutation as MutationId)
+			? (item.mutation as MutationId)
+			: null;
+	const base = RARITY_SPECS[card.rarity].vram;
+	const vramGb = Number.isFinite(item.vramGb)
+		? Math.min(base * VRAM_MAX_MULTIPLIER, Math.max(base, Math.floor(item.vramGb as number)))
+		: base;
+	return {
+		card: item.card,
+		mutation,
+		grade: isGrade(item.grade) ? item.grade : 'rough',
+		coins: Number.isFinite(item.coins) ? Math.max(1, Math.floor(item.coins as number)) : 1,
+		vramGb
+	};
+}
+
 /** Reads a stored save, keeping only what is well-formed and the current version */
 export function parseSave(value: unknown): GroveSave | null {
 	if (!value || typeof value !== 'object') return null;
@@ -416,27 +452,16 @@ export function parseSave(value: unknown): GroveSave | null {
 		for (const id of raw.finds) if (isHiddenId(id) && !save.finds.includes(id)) save.finds.push(id);
 	}
 	if (Array.isArray(raw.carry)) {
-		const ids = new Set(CARDS.map((card) => card.id));
 		for (const entry of raw.carry.slice(0, carryCap(save.upgrades))) {
-			if (!entry || typeof entry !== 'object') continue;
-			const item = entry as Partial<HarvestRecord>;
-			if (typeof item.card !== 'string' || !ids.has(item.card)) continue;
-			const grade = isGrade(item.grade) ? item.grade : 'rough';
-			const mutation =
-				typeof item.mutation === 'string' && mutationById(item.mutation as MutationId)
-					? (item.mutation as MutationId)
-					: null;
-			const base = RARITY_SPECS[cardById(item.card).rarity].vram;
-			const vramGb = Number.isFinite(item.vramGb)
-				? Math.min(base * VRAM_MAX_MULTIPLIER, Math.max(base, Math.floor(item.vramGb as number)))
-				: base;
-			save.carry.push({
-				card: item.card,
-				mutation,
-				grade,
-				coins: Number.isFinite(item.coins) ? Math.max(1, Math.floor(item.coins as number)) : 1,
-				vramGb
-			});
+			const record = parseHarvestRecord(entry);
+			if (record) save.carry.push(record);
+		}
+	}
+	save.playMs = Number.isFinite(raw.playMs) ? Math.max(0, Math.floor(raw.playMs as number)) : 0;
+	save.boosters = parseBoosters(raw.boosters);
+	if (Array.isArray(raw.homeServer)) {
+		for (let slot = 0; slot < HOME_SERVER_SLOTS; slot++) {
+			save.homeServer[slot] = parseHarvestRecord(raw.homeServer[slot]);
 		}
 	}
 	return save;
