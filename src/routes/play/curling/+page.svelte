@@ -10,6 +10,7 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
+	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
 	import {
 		CLEAN_ICE_BONUS,
 		ENDS_TOTAL,
@@ -169,14 +170,7 @@
 			{/if}
 
 			{#if game.paused && game.phase !== 'over'}
-				<div
-					class="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-[14px_8px_16px_10px] bg-black/45"
-				>
-					<button type="button" class="btn-chunky px-4 py-2" onclick={() => game.resume()}>
-						<IconPlay class="size-5" aria-hidden="true" />
-						{m.game_resume()}
-					</button>
-				</div>
+				<PauseOverlay onResume={() => game.resume()} />
 			{/if}
 
 			{#if game.phase === 'summary' && game.summary}
@@ -316,6 +310,16 @@
 						}}
 						onpointerup={() => game.setSweeping(false)}
 						onpointercancel={() => game.setSweeping(false)}
+						onkeydown={(event) => {
+							if (event.key !== ' ' && event.key !== 'Enter') return;
+							event.preventDefault();
+							game.setSweeping(true);
+						}}
+						onkeyup={(event) => {
+							if (event.key !== ' ' && event.key !== 'Enter') return;
+							game.setSweeping(false);
+						}}
+						onblur={() => game.setSweeping(false)}
 					>
 						{m.curling_sweep()}
 					</button>
