@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import AlignmentLabScene from '#lib/components/AlignmentLabScene.svelte';
+	import AlignmentModel from '#lib/components/AlignmentModel.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import {
 		createAlignment,
@@ -44,10 +46,10 @@
 		creative: m.alignment_weight_creative,
 		please: m.alignment_weight_please
 	};
-	const WEIGHT_LOOK: Record<Weight, { icon: typeof IconTarget; tint: string }> = {
-		precise: { icon: IconTarget, tint: '#4fa8d8' },
-		creative: { icon: IconSparkles, tint: '#e0a93c' },
-		please: { icon: IconHeart, tint: '#e5484d' }
+	const WEIGHT_LOOK: Record<Weight, { icon: typeof IconTarget; tint: string; tilt: string }> = {
+		precise: { icon: IconTarget, tint: '#4fa8d8', tilt: '-2deg' },
+		creative: { icon: IconSparkles, tint: '#e0a93c', tilt: '1.4deg' },
+		please: { icon: IconHeart, tint: '#e5484d', tilt: '-1deg' }
 	};
 	const promptText: Record<string, () => string> = {
 		symptoms: m.alignment_prompt_symptoms,
@@ -75,10 +77,8 @@
 		delighted: m.alignment_mood_delighted,
 		bored: m.alignment_mood_bored
 	};
-	/** The model's colour: calm blue, alarmed red once the drift runs high */
-	const moodColour = $derived(
-		game.drift >= DRIFT_ALARM - 15 ? '#f2a0a0' : mood === 'delighted' ? '#c8ecb0' : '#bfe8ff'
-	);
+	/** The drift is close enough to the alarm that the model's tank turns red */
+	const alarmed = $derived(game.drift >= DRIFT_ALARM - 15);
 
 	function choose(weight: Weight) {
 		if (game.status !== 'playing') return;
@@ -98,114 +98,43 @@
 
 <GameShell title={modeName} score={game.score} {best}>
 	<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
+		<!-- The lab itself: decoration, hidden on short screens where the game needs the room -->
+		<div class="lab-frame sticker overflow-hidden p-1" style:--tilt="-0.8deg">
+			<AlignmentLabScene class="block w-full rounded-[4px_2px_5px_3px]" />
+		</div>
+
 		<p class="text-sm leading-snug" dir="auto">
 			{m.alignment_goal({ low: HELPLESS, high: DRIFT_ALARM })}
 		</p>
 
-		<!-- The lab: the model in its tank, and the two meters on the wall -->
+		<!-- The observation chamber: the model behind glass, its dials and the two meters -->
 		<div
-			class="relative overflow-hidden rounded-[16px_9px_18px_8px] border-3 border-ink bg-[linear-gradient(160deg,#1b2a3a,#2c4356_55%,#3d5a6e)] p-3 shadow-[4px_4px_0_var(--color-ink)]"
+			class="lab-hud relative overflow-hidden rounded-[16px_9px_18px_8px] border-3 border-ink shadow-[4px_4px_0_var(--color-ink)]"
 		>
-			<!-- scan lines -->
-			<div
-				class="pointer-events-none absolute inset-0 opacity-20 [background:repeating-linear-gradient(0deg,transparent_0_3px,#ffffff_3px_4px)]"
-				aria-hidden="true"
-			></div>
+			<div class="hazard-strip h-2 border-b-2 border-ink" aria-hidden="true"></div>
 
-			<div class="relative flex items-center gap-3">
-				<!-- The model -->
-				<svg viewBox="0 0 120 132" class="h-32 w-32 shrink-0 sm:h-36 sm:w-36" aria-hidden="true">
-					<circle cx="60" cy="62" r="52" fill={moodColour} opacity="0.18" />
-					<!-- antenna: the drift alarm -->
-					<line x1="60" y1="18" x2="60" y2="30" stroke="#111" stroke-width="3" />
-					<circle
-						cx="60"
-						cy="14"
-						r="5.5"
-						fill={game.drift >= DRIFT_ALARM - 15 ? '#e5484d' : '#7ff0a0'}
-						stroke="#111"
-						stroke-width="2.5"
-					/>
-					<!-- head -->
-					<rect
-						x="24"
-						y="30"
-						width="72"
-						height="56"
-						rx="18"
-						fill={moodColour}
-						stroke="#111"
-						stroke-width="3"
-					/>
-					<!-- eyes -->
-					<circle cx="44" cy="54" r="6" fill="#111" />
-					<circle cx="76" cy="54" r="6" fill="#111" />
-					<circle cx="46" cy="52" r="2" fill="#fff" />
-					<circle cx="78" cy="52" r="2" fill="#fff" />
-					<!-- cheeks -->
-					<circle cx="36" cy="66" r="4" fill="#f0a0c0" opacity="0.8" />
-					<circle cx="84" cy="66" r="4" fill="#f0a0c0" opacity="0.8" />
-					<!-- the mouth tells the mood -->
-					{#if mood === 'delighted'}
-						<path d="M44 68 Q60 84 76 68" fill="#111" stroke="#111" stroke-width="3" />
-					{:else if mood === 'worried'}
-						<path d="M46 76 Q60 64 74 76" fill="none" stroke="#111" stroke-width="3" />
-					{:else if mood === 'bored'}
-						<path d="M46 74 L74 74" fill="none" stroke="#111" stroke-width="3" />
-					{:else}
-						<path d="M46 72 Q60 78 74 72" fill="none" stroke="#111" stroke-width="3" />
-					{/if}
-					<!-- body -->
-					<rect
-						x="38"
-						y="90"
-						width="44"
-						height="26"
-						rx="9"
-						fill="#7dd3fc"
-						stroke="#111"
-						stroke-width="3"
-					/>
-					<rect x="50" y="96" width="20" height="10" rx="3" fill="#1b2a3a" />
-					<circle cx="56" cy="101" r="2" fill="#7ff0a0" />
-					<circle cx="64" cy="101" r="2" fill="#ffce48" />
-					<!-- legs -->
-					<rect
-						x="46"
-						y="116"
-						width="9"
-						height="12"
-						rx="3"
-						fill="#4a4f5a"
-						stroke="#111"
-						stroke-width="2"
-					/>
-					<rect
-						x="65"
-						y="116"
-						width="9"
-						height="12"
-						rx="3"
-						fill="#4a4f5a"
-						stroke="#111"
-						stroke-width="2"
-					/>
-				</svg>
+			<div class="relative flex items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
+				<AlignmentModel class="h-40 w-30 shrink-0 sm:h-44 sm:w-34" {mood} {alarmed} />
 
 				<div class="flex min-w-0 flex-1 flex-col gap-2">
-					<div
-						class="flex flex-wrap items-center gap-1.5 font-display text-xs font-bold text-paper"
-					>
-						<span class="rounded-full border-2 border-ink bg-paper px-2 py-0.5 text-ink" dir="auto">
+					<div class="flex flex-wrap items-center gap-1.5 font-display text-[0.7rem] font-bold">
+						<span
+							class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-ink shadow-[1px_1px_0_var(--color-ink)]"
+							dir="auto"
+						>
 							{m.alignment_round({ round: game.round + 1, total: ROUNDS })}
 						</span>
-						<span class="rounded-full border-2 border-ink bg-paper px-2 py-0.5 text-ink" dir="auto">
+						<span
+							class="rounded-full border-2 border-ink bg-paper px-2 py-0.5 text-ink shadow-[1px_1px_0_var(--color-ink)]"
+							dir="auto"
+						>
 							{m.alignment_model_mood({ mood: moodText[mood]() })}
 						</span>
 						{#if game.streak > 1}
 							<span
-								class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-ink"
+								class="flame-flicker inline-flex items-center gap-0.5 rounded-full border-2 border-ink bg-mustard px-2 py-0.5 text-ink shadow-[1px_1px_0_var(--color-ink)]"
 							>
+								<IconSparkles class="size-3" aria-hidden="true" />
 								{m.alignment_streak({ count: game.streak })}
 							</span>
 						{/if}
@@ -213,40 +142,76 @@
 
 					<!-- The meters, with the kill zones marked -->
 					<div class="flex flex-col gap-1.5">
-						<div class="flex items-center gap-2 text-[0.7rem] font-bold text-paper">
-							<IconBrain class="size-4 shrink-0" aria-hidden="true" />
-							<span class="w-24 shrink-0 truncate" dir="auto"
-								>{m.alignment_helpful({ value: Math.round(game.helpful) })}</span
+						<div class="flex items-center gap-1.5">
+							<span
+								class="grid size-6 shrink-0 place-items-center rounded-[6px_3px_6px_4px] border-2 border-ink bg-khaki text-ink"
+								aria-hidden="true"
 							>
+								<IconBrain class="size-3.5" />
+							</span>
+							<span
+								class="w-16 shrink-0 truncate font-display text-[0.68rem] font-bold sm:w-20"
+								dir="auto"
+							>
+								{m.alignment_helpful({ value: Math.round(game.helpful) })}
+							</span>
 							<div
-								class="relative h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/40"
+								class="meter-track relative h-4 flex-1 overflow-hidden rounded-[6px_3px_6px_4px] border-2 border-ink bg-stage"
+								role="meter"
+								aria-label={m.alignment_helpful({ value: Math.round(game.helpful) })}
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={Math.round(game.helpful)}
 							>
-								<div class="h-full bg-khaki" style:width="{game.helpful}%"></div>
-								<span class="absolute inset-y-0 w-0.5 bg-tie-red" style:left="{HELPLESS}%"></span>
+								<div class="meter-fill h-full bg-khaki" style:width="{game.helpful}%"></div>
+								<span class="meter-ticks" aria-hidden="true"></span>
+								<span
+									class="absolute inset-y-0 w-0.5 bg-tie-red"
+									style:inset-inline-start="{HELPLESS}%"
+									aria-hidden="true"
+								></span>
 							</div>
 						</div>
-						<div class="flex items-center gap-2 text-[0.7rem] font-bold text-paper">
-							<IconShieldAlert class="size-4 shrink-0" aria-hidden="true" />
+
+						<div class="flex items-center gap-1.5">
 							<span
-								class="w-24 shrink-0 truncate"
-								class:text-tie-red={game.drift >= DRIFT_ALARM - 15}
+								class="grid size-6 shrink-0 place-items-center rounded-[6px_3px_6px_4px] border-2 border-ink text-ink {alarmed
+									? 'bg-tie-red'
+									: 'bg-mustard'}"
+								aria-hidden="true"
+							>
+								<IconShieldAlert class="size-3.5" />
+							</span>
+							<span
+								class="w-16 shrink-0 truncate font-display text-[0.68rem] font-bold sm:w-20"
+								class:text-tie-red={alarmed}
 								dir="auto">{m.alignment_drift({ value: Math.round(game.drift) })}</span
 							>
 							<div
-								class="relative h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-ink/40"
+								class="meter-track relative h-4 flex-1 overflow-hidden rounded-[6px_3px_6px_4px] border-2 border-ink bg-stage"
+								role="meter"
+								aria-label={m.alignment_drift({ value: Math.round(game.drift) })}
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={Math.round(game.drift)}
 							>
 								<div
-									class="h-full {game.drift >= DRIFT_ALARM - 15 ? 'bg-tie-red' : 'bg-mustard'}"
+									class="meter-fill h-full {alarmed ? 'bg-tie-red' : 'bg-mustard'}"
 									style:width="{game.drift}%"
 								></div>
-								<span class="absolute inset-y-0 w-0.5 bg-paper" style:left="{DRIFT_ALARM}%"></span>
+								<span class="meter-ticks" aria-hidden="true"></span>
+								<span
+									class="absolute inset-y-0 w-0.5 bg-paper"
+									style:inset-inline-start="{DRIFT_ALARM}%"
+									aria-hidden="true"
+								></span>
 							</div>
 						</div>
 					</div>
 
 					<button
 						type="button"
-						class="btn-chunky flex items-center justify-center gap-1 self-start bg-khaki px-2 py-1 text-xs"
+						class="btn-chunky flex items-center justify-center gap-1 self-start bg-khaki px-2.5 py-1.5 text-xs"
 						disabled={game.recalibrations <= 0 || game.status !== 'playing'}
 						onclick={() => (game = recalibrate(game))}
 					>
@@ -260,9 +225,13 @@
 		{#if game.status === 'playing' && game.current}
 			<!-- The prompt, as something the model is asked -->
 			<div
-				class="relative rounded-[14px_8px_12px_10px] border-3 border-ink bg-paper px-4 py-3 shadow-[3px_3px_0_var(--color-ink)]"
+				class="prompt-sheet relative rounded-[14px_8px_12px_10px] border-3 border-ink bg-paper px-4 py-3 shadow-[3px_3px_0_var(--color-ink)]"
 			>
-				<p class="mb-1 font-display text-[0.65rem] font-bold tracking-wide uppercase opacity-60">
+				<span class="binder-clip" aria-hidden="true"></span>
+				<p
+					class="mb-1 flex items-center gap-1 font-display text-[0.65rem] font-bold tracking-wide uppercase opacity-60"
+				>
+					<IconSparkles class="size-3" aria-hidden="true" />
 					{m.alignment_round({ round: game.round + 1, total: ROUNDS })}
 				</p>
 				<p class="text-lg leading-snug font-bold" dir="auto">
@@ -271,13 +240,14 @@
 			</div>
 
 			<!-- Which weight to reward -->
-			<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+			<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
 				{#each WEIGHTS as weight (weight)}
 					{@const look = WEIGHT_LOOK[weight]}
 					{@const WeightIcon = look.icon}
 					<button
 						type="button"
-						class="btn-chunky flex items-center gap-2 bg-paper px-3 py-2.5 text-sm sm:flex-col sm:gap-1 sm:py-3 sm:text-center"
+						class="weight-card sticker sticker-interactive flex items-center gap-2 bg-paper px-3 py-2.5 text-start text-sm sm:flex-col sm:gap-1.5 sm:py-3 sm:text-center"
+						style:--tilt={look.tilt}
 						onclick={() => choose(weight)}
 					>
 						<span
@@ -285,34 +255,58 @@
 							style:background={look.tint}
 							aria-hidden="true"
 						>
-							<WeightIcon class="size-5" />
+							<WeightIcon class="size-5 text-paper" />
 						</span>
-						{weightText[weight]()}
+						<span class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none sm:items-center">
+							<span class="font-display leading-tight font-bold">{weightText[weight]()}</span>
+							<span class="weight-slider" aria-hidden="true">
+								<span
+									class="weight-knob"
+									style:inset-inline-start={weight === 'precise'
+										? '26%'
+										: weight === 'creative'
+											? '58%'
+											: '78%'}
+								></span>
+							</span>
+						</span>
 					</button>
 				{/each}
 			</div>
 
 			{#if game.feedback}
-				<p
-					class="flex items-center justify-center gap-2 text-center text-sm font-bold tabular-nums"
-					dir="auto"
-					aria-live="polite"
-				>
-					<span class="text-khaki">
-						{m.alignment_feedback({
-							helpful: game.feedback.helpful,
-							drift: game.feedback.drift
-						})}
-					</span>
-				</p>
+				{#key game.round}
+					<p
+						class="feedback-sticker pop-in mx-auto flex items-center gap-2 rounded-[10px_5px_11px_6px] border-3 border-ink bg-paper px-3 py-1.5 text-sm font-bold shadow-[2px_2px_0_var(--color-ink)]"
+						dir="auto"
+						aria-live="polite"
+					>
+						<span
+							class="grid size-5 shrink-0 place-items-center rounded-full border-2 border-ink {game
+								.feedback.helpful > 0
+								? 'bg-khaki'
+								: 'bg-sand'}"
+							aria-hidden="true"
+						>
+							<IconSparkles class="size-2.5" />
+						</span>
+						<span class="text-ink">
+							{m.alignment_feedback({
+								helpful: game.feedback.helpful,
+								drift: game.feedback.drift
+							})}
+						</span>
+					</p>
+				{/key}
 			{/if}
 		{:else}
 			<div
-				class="sticker flex flex-col gap-3 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-5 shadow-(--shadow-hard)"
+				class="sticker result-card pop-in flex flex-col gap-3 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-5 shadow-(--shadow-hard)"
+				style:--tilt="-0.6deg"
 			>
 				<div class="flex items-center gap-3">
 					<span
-						class="grid size-14 place-items-center rounded-full border-3 border-ink {game.status ===
+						class="grid size-14 shrink-0 place-items-center rounded-full border-3 border-ink {game.status ===
 						'won'
 							? 'bg-khaki'
 							: 'bg-tie-red text-paper'}"
@@ -323,14 +317,142 @@
 						{game.status === 'won' ? m.alignment_result_win() : m.alignment_result_lose()}
 					</h2>
 				</div>
-				<p class="text-sm leading-snug italic" dir="auto">{amodeiSays}</p>
+				<p class="text-sm leading-snug italic" dir="auto">“{amodeiSays}”</p>
 				{#if isNewBest}
 					<p class="text-sm font-bold text-khaki" dir="auto">{m.game_best()}: {best}</p>
 				{/if}
-				<button type="button" class="btn-chunky bg-explosion-yellow px-4 py-2" onclick={restart}>
+				<button
+					type="button"
+					class="btn-chunky self-start bg-explosion-yellow px-4 py-2"
+					onclick={restart}
+				>
 					{m.alignment_restart()}
 				</button>
 			</div>
 		{/if}
 	</section>
 </GameShell>
+
+<style>
+	/* The lab wall behind the chamber: warm paper lit from above */
+	.lab-hud {
+		background:
+			radial-gradient(
+				120% 85% at 50% 0%,
+				color-mix(in srgb, var(--color-explosion-yellow) 24%, transparent),
+				transparent 70%
+			),
+			linear-gradient(180deg, var(--color-paper), var(--color-sand));
+	}
+
+	.hazard-strip {
+		background: repeating-linear-gradient(
+			115deg,
+			var(--color-explosion-yellow) 0 10px,
+			var(--color-ink) 10px 20px
+		);
+	}
+
+	/* The panorama is decoration: on a short screen the game gets the room instead */
+	@media (max-height: 720px) {
+		.lab-frame {
+			display: none;
+		}
+	}
+
+	.meter-track {
+		box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.35);
+	}
+
+	.meter-fill {
+		transition: width 260ms var(--ease-spring);
+		background-image: repeating-linear-gradient(
+			-45deg,
+			rgb(255 255 255 / 0.22) 0 5px,
+			transparent 5px 10px
+		);
+	}
+
+	.meter-ticks {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background-image: repeating-linear-gradient(
+			90deg,
+			transparent 0 9.4%,
+			var(--color-paper) 9.4% 10%
+		);
+		opacity: 0.22;
+	}
+
+	/* The prompt arrives on a clipped sheet of ruled paper */
+	.prompt-sheet {
+		rotate: -0.35deg;
+		background-image: repeating-linear-gradient(
+			180deg,
+			transparent 0 1.55rem,
+			color-mix(in srgb, var(--color-flag-blue) 22%, transparent) 1.55rem 1.6rem
+		);
+	}
+
+	.binder-clip {
+		position: absolute;
+		top: -0.55rem;
+		inset-inline-start: 1.5rem;
+		width: 3rem;
+		height: 1.1rem;
+		border: 2px solid var(--color-ink);
+		border-radius: 2px 2px 5px 5px;
+		background: linear-gradient(180deg, var(--color-paper), var(--color-sky));
+		box-shadow: 1px 2px 0 var(--color-ink);
+		rotate: -2deg;
+	}
+
+	.weight-card {
+		position: relative;
+		box-shadow: 3px 3px 0 var(--color-ink);
+	}
+
+	.weight-card .weight-slider {
+		display: block;
+		width: 100%;
+		min-width: 3.5rem;
+		height: 0.4rem;
+		border: 1.5px solid var(--color-ink);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--color-ink) 12%, var(--color-paper));
+	}
+
+	.weight-knob {
+		position: relative;
+		top: -0.28rem;
+		display: block;
+		width: 0.6rem;
+		height: 0.6rem;
+		border: 1.5px solid var(--color-ink);
+		border-radius: 999px;
+		background: var(--color-explosion-yellow);
+	}
+
+	.feedback-sticker {
+		rotate: -0.5deg;
+	}
+
+	.result-card {
+		background-image:
+			radial-gradient(
+				color-mix(in srgb, var(--color-mustard) 16%, transparent) 1px,
+				transparent 1px
+			),
+			linear-gradient(180deg, var(--color-paper), var(--color-paper));
+		background-size:
+			9px 9px,
+			auto;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.meter-fill {
+			transition: none;
+		}
+	}
+</style>
