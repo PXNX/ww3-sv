@@ -121,13 +121,16 @@ describe('DomeGame', () => {
 		expect(game.score).toBe(100 - WASTE_PENALTY);
 	});
 
-	it('launches at the most urgent threat from the keyboard', () => {
+	it('launches at the rocket closest to the ground from the keyboard', () => {
 		const { game } = newGame();
 		emptyWave(game);
-		addRocket(game, null);
+		const low = addRocket(game, null);
+		low.elapsedMs = 4000;
+		// The hospital rocket has just launched and is still high up, so it is not the one the keyboard picks
 		const hospital = addRocket(game, 2);
+		hospital.elapsedMs = 500;
 		game.interceptUrgent();
-		expect(game.state.interceptors[0].rocketId).toBe(hospital.id);
+		expect(game.state.interceptors[0].rocketId).toBe(low.id);
 	});
 
 	it('flashes and loses hearts when a building is hit, and clears popups with time', () => {

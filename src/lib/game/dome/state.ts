@@ -24,7 +24,7 @@ import {
 } from './config.js';
 import { BASE_FIELD, type DomeField } from './field.js';
 import { launchInterceptor, stepInterceptor, type Interceptor } from './intercept.js';
-import { interceptScore, pickRocket, rankThreats } from './priority.js';
+import { interceptScore, pickRocket } from './priority.js';
 import { flightPoint, timeToImpact, type Flight, type Point } from './trajectory.js';
 import { planWave, type RocketKind, type Spawn } from './waves.js';
 import type { Random } from '#lib/game/random.js';
@@ -326,10 +326,14 @@ export function tap(state: DomeState, point: Point): DomeEvent[] {
 	return choice ? launchAt(state, choice.rocket) : [];
 }
 
-/** Keyboard fallback: launches at the most urgent rocket bound for a standing building */
+/**
+ * Keyboard fallback: launches at the rocket closest to the ground, whatever it is aimed at.
+ * The lowest rocket is the one that lands next, so the shot is never wasted on a higher arc.
+ */
 export function tapMostUrgent(state: DomeState): DomeEvent[] {
 	if (state.phase !== 'wave') return [];
-	const threats = freeRockets(state).filter((entry) => entry.value > 0);
-	const first = rankThreats(threats)[0];
-	return first ? launchAt(state, first.rocket) : [];
+	const closest = [...freeRockets(state)].sort(
+		(a, b) => b.y - a.y || a.timeToImpactMs - b.timeToImpactMs || a.id - b.id
+	)[0];
+	return closest ? launchAt(state, closest.rocket) : [];
 }
