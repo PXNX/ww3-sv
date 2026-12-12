@@ -122,9 +122,11 @@
 			<SabotageCanvas {game}>
 				{#if game.screen === 'card'}
 					{@const card = game.level.card}
-					<div class="absolute inset-0 z-20 flex items-center justify-center bg-ink/45 p-3">
+					<div
+						class="absolute inset-0 z-20 flex items-start justify-center overflow-y-auto bg-ink/45 p-3"
+					>
 						<div
-							class="sticker pop-in flex w-full max-w-xs flex-col gap-2 p-3"
+							class="sticker pop-in my-auto flex w-full max-w-xs flex-col gap-2 p-3"
 							style:--tilt="-1deg"
 						>
 							<div
@@ -188,9 +190,11 @@
 						</button>
 					</PauseOverlay>
 				{:else if game.screen === 'busted'}
-					<div class="absolute inset-0 z-20 flex items-center justify-center bg-ink/45 p-3">
+					<div
+						class="absolute inset-0 z-20 flex items-start justify-center overflow-y-auto bg-ink/45 p-3"
+					>
 						<div
-							class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
+							class="sticker pop-in my-auto flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
 							style:--tilt="1.5deg"
 						>
 							<h2 class="font-display text-3xl font-bold text-tie-red">
@@ -210,9 +214,11 @@
 						</div>
 					</div>
 				{:else if game.screen === 'cleared' && game.result}
-					<div class="absolute inset-0 z-20 flex items-center justify-center bg-ink/45 p-3">
+					<div
+						class="absolute inset-0 z-20 flex items-start justify-center overflow-y-auto bg-ink/45 p-3"
+					>
 						<div
-							class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
+							class="sticker pop-in my-auto flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
 							style:--tilt="-1.5deg"
 						>
 							<h2 class="font-display text-3xl font-bold">{SABOTAGE_TEXT.clearedTitle}</h2>
