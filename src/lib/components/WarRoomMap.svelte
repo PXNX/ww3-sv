@@ -9,6 +9,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { WarRoomGame } from '#lib/stores/warroomGame.svelte.js';
 	import NatoSymbol from './NatoSymbol.svelte';
+	import WarRoomMapDressing from './WarRoomMapDressing.svelte';
 	import { regionName } from './warroomText.js';
 	import IconCrosshair from '~icons/lucide/crosshair';
 	import IconPlay from '~icons/lucide/play';
@@ -112,6 +113,7 @@
 <div class="flex w-full flex-col gap-1">
 	<div
 		dir="ltr"
+		data-playfield
 		bind:this={frame}
 		class="relative aspect-[5/3] w-full overflow-hidden rounded-2xl border-3 border-ink bg-[#e2e8cf] shadow-[3px_3px_0_var(--color-ink)]"
 		role="group"
@@ -137,6 +139,8 @@
 				/>
 			{/each}
 		</svg>
+
+		<WarRoomMapDressing class="pointer-events-none absolute inset-0 z-0 size-full" />
 
 		<canvas
 			bind:this={canvas}
