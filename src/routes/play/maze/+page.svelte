@@ -95,6 +95,7 @@
 				type="button"
 				class="btn-chunky px-2 py-1 text-sm sm:px-3"
 				disabled={game.steps === 0 && !game.won}
+				aria-label={m.maze_restart()}
 				onclick={() => game.restart()}
 			>
 				<IconRotate class="size-4" aria-hidden="true" />
