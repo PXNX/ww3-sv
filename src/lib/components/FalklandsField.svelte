@@ -28,7 +28,7 @@
 	import IconSun from '~icons/lucide/sun';
 	import IconWrench from '~icons/lucide/wrench';
 
-	let { game }: { game: FalklandsGame } = $props();
+	let { game, tutorialOpen = false }: { game: FalklandsGame; tutorialOpen?: boolean } = $props();
 
 	const speeds: readonly Speed[] = ['slow', 'cruise', 'flank'];
 	const playing = $derived(game.status === 'playing');
@@ -77,7 +77,8 @@
 	}
 
 	function onKey(event: KeyboardEvent) {
-		if (game.status !== 'playing' || event.ctrlKey || event.metaKey || event.altKey) return;
+		if (game.status !== 'playing' || tutorialOpen) return;
+		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const target = event.target;
 		if (target instanceof HTMLElement && target.closest('input, select, textarea')) return;
 		if (event.code === 'Digit1') game.move('slow');
