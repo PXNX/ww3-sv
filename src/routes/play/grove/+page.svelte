@@ -48,6 +48,16 @@
 		regionAt,
 		type SiteKind
 	} from '#lib/game/grove/world.js';
+	import {
+		GROVE_WORLDS,
+		isRegionOpen,
+		isWorldOpen,
+		worldById,
+		worldOfRegion,
+		worldProgress,
+		type GroveWorldId,
+		type GroveWorldNameKey
+	} from '#lib/game/grove/worlds.js';
 	import type { HiddenId } from '#lib/game/grove/hidden.js';
 	import {
 		NPCS,
@@ -99,6 +109,8 @@
 	import IconX from '~icons/lucide/x';
 	import IconScroll from '~icons/lucide/scroll-text';
 	import IconLock from '~icons/lucide/lock';
+	import IconLockOpen from '~icons/lucide/lock-open';
+	import IconStar from '~icons/lucide/star';
 	import IconServer from '~icons/lucide/server';
 	import IconHand from '~icons/lucide/hand';
 	import IconCpu from '~icons/lucide/cpu';
@@ -108,11 +120,11 @@
 	import IconTimer from '~icons/lucide/timer';
 	import IconPackage from '~icons/lucide/package';
 
-	const game = new GroveGame();
 	const avatarState = avatar();
 	const account = telegram();
 	/** The player level from the career profile, the one the start screen shows */
 	const playerLevel = $derived(career().level);
+	const game = new GroveGame({ playerLevel: career().level });
 
 	let canvas = $state<HTMLCanvasElement>();
 	let context: CanvasRenderingContext2D | null = null;
@@ -142,6 +154,11 @@
 	let bannerTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const look = $derived(avatarState.shown);
+
+	// The career level is what opens worlds: the grove follows it and keeps no copy of its own
+	$effect(() => {
+		game.setPlayerLevel(playerLevel);
+	});
 
 	const WEATHER_ICON = { clear: IconSun, rain: IconCloudRain, fog: IconCloudFog };
 	const PHASE_ICON: Record<DayPhase, typeof IconSun> = {
@@ -185,6 +202,13 @@
 			orinoco: m.grove_region_orinoco_desc,
 			groom: m.grove_region_groom_desc
 		})[region]();
+	const WORLD_NAME: Record<GroveWorldNameKey, () => string> = {
+		grove_gate_world_home: m.grove_gate_world_home,
+		grove_gate_world_coast: m.grove_gate_world_coast,
+		grove_gate_world_belt: m.grove_gate_world_belt,
+		grove_gate_world_frontier: m.grove_gate_world_frontier
+	};
+	const worldName = (id: GroveWorldId) => WORLD_NAME[worldById(id).nameKey]();
 
 	// --- The techbros and their quests ------------------------------------------------------------
 
@@ -279,6 +303,31 @@
 
 	function travel(region: RegionId) {
 		if (game.travel(region)) panel = null;
+	}
+
+	/** What a town's portal offers right now, for its label */
+	function portalLabel(region: RegionId): string {
+		if (!isRegionOpen(region, playerLevel)) {
+			return m.grove_gate_required({ level: worldOfRegion(region).requiredLevel });
+		}
+		if (game.portal?.region === region) return m.grove_portal_here();
+		return save.visited.includes(region) ? m.grove_portal_travel() : m.grove_portal_locked();
+	}
+
+	/** The whole badge of a town's portal: its shape plus the here, open or locked colours */
+	function portalBadge(region: RegionId): string {
+		const base =
+			'grid size-8 place-items-center rounded-full border-2 border-ink shadow-[2px_2px_0_var(--color-ink)]';
+		if (game.portal?.region === region) return `${base} bg-[#3b2b6e] text-paper`;
+		return save.visited.includes(region) && isRegionOpen(region, playerLevel)
+			? `${base} bg-explosion-yellow`
+			: `${base} bg-sand text-ink/50`;
+	}
+
+	/** The gate line of a locked world: its name and the level it wants */
+	function gateLine(region: RegionId): string {
+		const world = worldOfRegion(region);
+		return `${worldName(world.id)} · ${m.grove_gate_required({ level: world.requiredLevel })}`;
 	}
 
 	// The banner of a town walked into, and the news when that opened its portal
@@ -831,6 +880,12 @@
 					<PhaseIcon class="size-3.5" aria-hidden="true" />
 					{phaseLabel(game.phase)}
 				</span>
+				<span
+					class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 tabular-nums"
+				>
+					<IconStar class="size-3.5" aria-hidden="true" />
+					{m.grove_gate_level_short({ level: playerLevel })}
+				</span>
 				{#if game.buffMs > 0}
 					<span
 						class="jacket-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#7dd3fc] px-2 py-0.5"
@@ -880,6 +935,15 @@
 					{#if regionBanner.opened}
 						<span class="block text-center text-xs text-flag-blue">{m.grove_portal_opened()}</span>
 					{/if}
+				</span>
+			{/if}
+			{#if game.blocked}
+				<span
+					class="pointer-events-none absolute inset-x-0 top-[calc(var(--hud-top)+8rem)] z-10 mx-auto flex w-fit items-center gap-1 rounded-lg border-3 border-ink bg-paper/90 px-3 py-1 font-display text-sm font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					role="status"
+				>
+					<IconLock class="size-4 shrink-0" aria-hidden="true" />
+					{gateLine(game.blocked)}
 				</span>
 			{/if}
 			{#if stick}
@@ -1285,6 +1349,69 @@
 					<GroveCabinScene class="w-full" />
 				{:else if panel === 'portal'}
 					<p class="text-sm leading-snug opacity-80">{m.grove_portal_body()}</p>
+					<div class="flex items-center justify-between gap-2">
+						<h3 class="font-display text-sm font-bold uppercase opacity-70">
+							{m.grove_gate_title()}
+						</h3>
+						<span
+							class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-xs font-bold tabular-nums"
+						>
+							{m.grove_gate_level({ level: playerLevel })}
+						</span>
+					</div>
+					<div class="flex flex-col gap-1.5">
+						{#each GROVE_WORLDS as world (world.id)}
+							{@const open = isWorldOpen(world, playerLevel)}
+							{@const level = worldProgress(world, playerLevel)}
+							<article
+								class="flex items-center gap-2 rounded-lg border-2 border-ink p-2"
+								class:bg-khaki={open}
+								class:bg-paper={!open}
+							>
+								<span
+									class="grid size-9 shrink-0 place-items-center rounded-full border-2 border-ink"
+									class:bg-explosion-yellow={open}
+									class:bg-sand={!open}
+									class:opacity-60={!open}
+									aria-hidden="true"
+								>
+									{#if open}
+										<IconLockOpen class="size-4" />
+									{:else}
+										<IconLock class="size-4" />
+									{/if}
+								</span>
+								<div class="min-w-0 flex-1">
+									<p class="font-display text-sm leading-tight font-bold">
+										{worldName(world.id)}
+									</p>
+									<p class="truncate text-[0.65rem] leading-snug font-bold opacity-60">
+										{world.regions.map((region) => regionName(region)).join(' · ')}
+									</p>
+									{#if !open}
+										<div class="mt-1 h-1.5 overflow-hidden rounded-full border border-ink bg-sand">
+											<div
+												class="h-full bg-khaki"
+												style:width="{(level / world.requiredLevel) * 100}%"
+											></div>
+										</div>
+									{/if}
+								</div>
+								<span class="shrink-0 text-end text-[0.7rem] leading-tight font-bold">
+									{#if open}
+										<span class="text-flag-blue">{m.grove_gate_open()}</span>
+									{:else}
+										<span class="block text-tie-red">
+											{m.grove_gate_required({ level: world.requiredLevel })}
+										</span>
+										<span class="block tabular-nums opacity-70">
+											{m.grove_gate_progress({ level, required: world.requiredLevel })}
+										</span>
+									{/if}
+								</span>
+							</article>
+						{/each}
+					</div>
 					<div
 						class="relative w-full overflow-hidden rounded-lg border-2 border-ink bg-[#c9d29a]"
 						style:aspect-ratio="{WORLD_WIDTH} / {WORLD_HEIGHT}"
@@ -1300,7 +1427,7 @@
 									cy={area.y}
 									r={area.radius}
 									fill={regionById(area.id).tint}
-									opacity="0.85"
+									opacity={isRegionOpen(area.id, playerLevel) ? 0.85 : 0.3}
 									stroke="rgba(17,17,17,0.35)"
 									stroke-width="26"
 									stroke-dasharray="60 44"
@@ -1323,29 +1450,23 @@
 						</svg>
 						{#each PORTALS as portal (portal.region)}
 							{@const open = save.visited.includes(portal.region)}
+							{@const unlocked = isRegionOpen(portal.region, playerLevel)}
 							{@const here = game.portal?.region === portal.region}
+							{@const required = worldOfRegion(portal.region).requiredLevel}
 							<button
 								type="button"
 								class="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
 								style:left="{(portal.x / WORLD_WIDTH) * 100}%"
 								style:top="{(portal.y / WORLD_HEIGHT) * 100}%"
-								disabled={!open || here}
-								aria-label="{regionName(portal.region)}: {here
-									? m.grove_portal_here()
-									: open
-										? m.grove_portal_travel()
-										: m.grove_portal_locked()}"
+								disabled={!open || here || !unlocked}
+								aria-label="{regionName(portal.region)}: {portalLabel(portal.region)}"
 								onclick={() => travel(portal.region)}
 							>
-								<span
-									class="grid size-8 place-items-center rounded-full border-2 border-ink shadow-[2px_2px_0_var(--color-ink)] {here
-										? 'bg-[#3b2b6e] text-paper'
-										: open
-											? 'bg-explosion-yellow'
-											: 'bg-sand text-ink/50'}"
-								>
+								<span class={portalBadge(portal.region)}>
 									{#if here}
 										<span class="size-2.5 rounded-full bg-paper"></span>
+									{:else if !unlocked}
+										<IconLock class="size-4" aria-hidden="true" />
 									{:else if open}
 										<IconMapPin class="size-4" aria-hidden="true" />
 									{:else}
@@ -1355,7 +1476,8 @@
 								<span
 									class="rounded bg-paper/90 px-1 text-[0.55rem] leading-tight font-bold whitespace-nowrap"
 								>
-									{regionName(portal.region)}
+									{regionName(portal.region)}{#if !unlocked}
+										· {m.grove_gate_level_short({ level: required })}{/if}
 								</span>
 							</button>
 						{/each}
