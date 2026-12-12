@@ -9,7 +9,9 @@
 		class: className = ''
 	}: { length?: number; step?: number; class?: string } = $props();
 
-	const ticks = Array.from({ length: Math.floor(length / step) + 1 }, (_, index) => index);
+	const ticks = $derived(
+		Array.from({ length: Math.floor(length / step) + 1 }, (_, index) => index)
+	);
 </script>
 
 <g class={className} aria-hidden="true">
