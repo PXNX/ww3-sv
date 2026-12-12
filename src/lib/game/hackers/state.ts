@@ -1,7 +1,7 @@
 /*
  * Hermit Hackers rules, pure and seeded. A run is a string of contracts against made-up banks,
  * each with three stages on a retro terminal:
- *   1. BREACH: crack the access code (Mastermind, marks slot by slot).
+ *   1. BREACH: crack the access code (Mastermind, one cipher variant per lock).
  *   2. KEYLOGGER: plant it and capture the admin's passphrase as the keystrokes stream past.
  *   3. RELAYS: with the passphrase in hand, switch off the alarm relays (Lights Out).
  * A trace meter creeps up all the time and jumps on mistakes; full means "Traced!", a heart lost
@@ -42,7 +42,7 @@ import {
 	type Keylog,
 	type KeylogResult
 } from './keylog';
-import { makeCode, scoreGuess, type Mark } from './mastermind';
+import { makeBreach, scoreGuess, type Breach, type Mark } from './mastermind';
 import type { Random } from '#lib/game/random.js';
 
 export type Stage = 'breach' | 'keylog' | 'breaker';
@@ -58,7 +58,8 @@ export interface Contract {
 	system: string;
 	spec: ContractSpec;
 	stage: Stage;
-	code: number[];
+	/** The access code lock: its cipher variant, code, and any leaked slot or dead key */
+	breach: Breach;
 	guesses: Guess[];
 	keylog: Keylog;
 	panel: boolean[];
@@ -146,7 +147,7 @@ export function newContract(
 		system: target.system,
 		spec,
 		stage: 'breach',
-		code: makeCode(random, spec.codeLength, spec.symbols),
+		breach: makeBreach(random, spec.codeLength, spec.symbols, n),
 		guesses: [],
 		keylog: createKeylog(random, spec.passphraseLength),
 		panel: [],
@@ -257,7 +258,7 @@ export function submitGuess(
 	if (symbols.some((symbol) => !Number.isInteger(symbol) || symbol < 0 || symbol >= GLYPHS.length))
 		return [];
 
-	const marks = scoreGuess(symbols, contract.code);
+	const marks = scoreGuess(symbols, contract.breach.code);
 	contract.guesses.push({ symbols: [...symbols], marks });
 	const events: HackersEvent[] = [{ type: 'guess', marks }];
 
@@ -272,8 +273,13 @@ export function submitGuess(
 	events.push(...addTrace(state, wrongGuessTrace(state.upgrades), random));
 	if (state.over || state.contract !== contract) return events;
 	if (attemptsLeft(contract) <= 0) {
-		// The firewall changes the locks: new code, fresh attempts, and the trace does not forget
-		contract.code = makeCode(random, contract.spec.codeLength, contract.spec.symbols);
+		// The firewall changes the locks: a new cipher, fresh attempts, and the trace does not forget
+		contract.breach = makeBreach(
+			random,
+			contract.spec.codeLength,
+			contract.spec.symbols,
+			contract.n
+		);
 		contract.guesses = [];
 		events.push({ type: 'rotated' });
 		events.push(...addTrace(state, TRACE_ROTATED, random));

@@ -7,6 +7,7 @@
  */
 import { haptic } from '#lib/haptic/haptic.svelte.js';
 import { GLYPHS, PROXY_HOPS, STARTING_LIVES, TRACE_MAX } from '#lib/game/hackers/config.js';
+import type { BreachVariant } from '#lib/game/hackers/mastermind.js';
 import type { Chip } from '#lib/game/hackers/keylog.js';
 import { emptyHardware, type Hardware, type HardwareId } from '#lib/game/hackers/hardware.js';
 import {
@@ -166,6 +167,12 @@ export class HackersGame {
 	codeLength = $state(4);
 	symbols = $state(5);
 	attemptsLeft = $state(0);
+	/** The breach lock's cipher variant, and what it adds: a leaked slot, a dead key */
+	breachVariant = $state<BreachVariant>('plain');
+	breachRevealed = $state<number | null>(null);
+	/** The glyph in the leaked slot, for the UI; null unless the variant reveals one */
+	breachRevealedGlyph = $state<number | null>(null);
+	breachDecoy = $state<number | null>(null);
 	chips = $state.raw<Chip[]>([]);
 	/** The part of the passphrase captured so far, and its full length */
 	captured = $state('');
@@ -1043,6 +1050,11 @@ export class HackersGame {
 		this.codeLength = contract.spec.codeLength;
 		this.symbols = contract.spec.symbols;
 		this.attemptsLeft = attemptsLeft(contract);
+		this.breachVariant = contract.breach.variant;
+		this.breachRevealed = contract.breach.revealed;
+		this.breachRevealedGlyph =
+			contract.breach.revealed === null ? null : contract.breach.code[contract.breach.revealed];
+		this.breachDecoy = contract.breach.decoy;
 		this.captured = contract.keylog.passphrase.slice(0, contract.keylog.captured);
 		this.passphraseLength = contract.keylog.passphrase.length;
 		this.chips =

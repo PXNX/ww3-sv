@@ -13,7 +13,13 @@ import {
 	contractSpec
 } from './config';
 import { captureLetter, createKeylog, neededLetter, stepKeylog } from './keylog';
-import { scoreGuess } from './mastermind';
+import {
+	BREACH_VARIANTS,
+	countMarks,
+	makeBreach,
+	pickBreachVariant,
+	scoreGuess
+} from './mastermind';
 import {
 	attemptsLeft,
 	buyUpgrade,
@@ -52,7 +58,7 @@ function atStage(stage: 'breach' | 'keylog' | 'breaker', n = 1): HackersState {
 		state.number = n;
 		state.contract = { ...state.contract, n, spec: contractSpec(n) };
 	}
-	state.contract.code = [0, 1, 2, 3].concat(contractSpec(n).codeLength === 5 ? [4] : []);
+	state.contract.breach.code = [0, 1, 2, 3].concat(contractSpec(n).codeLength === 5 ? [4] : []);
 	state.contract.stage = stage;
 	state.contract.keylog.passphrase = 'abcd'.padEnd(contractSpec(n).passphraseLength, 'e');
 	if (stage === 'breaker')
@@ -73,6 +79,48 @@ describe('scoreGuess', () => {
 		expect(scoreGuess([1, 0, 1, 4], [0, 1, 2, 3])).toEqual(['near', 'near', 'miss', 'miss']);
 		// A hit uses up the glyph before a near miss can
 		expect(scoreGuess([2, 2, 0, 0], [0, 2, 2, 3])).toEqual(['near', 'hit', 'near', 'miss']);
+	});
+});
+
+describe('breach ciphers', () => {
+	it('makes a code that fits its variant', () => {
+		for (let seed = 0; seed < 80; seed++) {
+			for (const level of [2, 6]) {
+				const breach = makeBreach(createRandom(seed), 5, 8, level);
+				expect(breach.code).toHaveLength(5);
+				expect(breach.code.every((symbol) => symbol >= 0 && symbol < 8)).toBe(true);
+				if (breach.variant === 'unique') expect(new Set(breach.code).size).toBe(5);
+				if (breach.variant === 'repeat') expect(new Set(breach.code).size).toBeLessThan(5);
+				if (breach.variant === 'revealed') {
+					expect(breach.revealed).toBeGreaterThanOrEqual(0);
+					expect(breach.revealed).toBeLessThan(5);
+				}
+				if (breach.variant === 'decoy') {
+					expect(breach.decoy).not.toBeNull();
+					expect(breach.code).not.toContain(breach.decoy);
+				}
+			}
+		}
+	});
+
+	it('opens with the plain cipher and draws every variant later', () => {
+		expect(pickBreachVariant(createRandom(1), 1)).toBe('plain');
+		const seen = new Set<string>();
+		for (let seed = 0; seed < 200; seed++) seen.add(pickBreachVariant(createRandom(seed), 6));
+		expect([...seen].sort()).toEqual([...BREACH_VARIANTS].sort());
+	});
+
+	it('counts the marks for the counted cipher', () => {
+		expect(countMarks(['hit', 'near', 'hit', 'miss'])).toEqual({ hits: 2, nears: 1 });
+		expect(countMarks([])).toEqual({ hits: 0, nears: 0 });
+	});
+
+	it('gives every contract a breach lock, plain on the first', () => {
+		const state = createGame(createRandom(3));
+		expect(state.contract.breach.variant).toBe('plain');
+		expect(state.contract.breach.revealed).toBeNull();
+		expect(state.contract.breach.decoy).toBeNull();
+		expect(state.contract.breach.code).toHaveLength(state.contract.spec.codeLength);
 	});
 });
 
@@ -155,11 +203,15 @@ describe('breach', () => {
 
 	it('rotates the code when the attempts run out', () => {
 		const state = atStage('breach');
+		const before = state.contract.breach;
 		const max = contractSpec(1).maxAttempts;
 		const events = [];
 		for (let i = 0; i < max; i++) events.push(...submitGuess(state, [3, 3, 3, 3], random));
 		expect(events.some((event) => event.type === 'rotated')).toBe(true);
 		expect(state.contract.guesses).toHaveLength(0);
+		expect(state.contract.breach).not.toBe(before);
+		expect(BREACH_VARIANTS).toContain(state.contract.breach.variant);
+		expect(state.contract.breach.code).toHaveLength(state.contract.spec.codeLength);
 		expect(state.trace).toBeGreaterThan(TRACE_WRONG_GUESS * max);
 	});
 
@@ -521,13 +573,13 @@ describe('trace', () => {
 	it('costs a heart and the contract when it fills, then starts the same number again', () => {
 		const state = atStage('breach');
 		state.trace = TRACE_MAX - 0.01;
-		const code = state.contract.code;
+		const code = state.contract.breach.code;
 		const events = step(state, 1000, random);
 		expect(events.map((event) => event.type)).toEqual(['traced', 'contract']);
 		expect(state.lives).toBe(STARTING_LIVES - 1);
 		expect(state.trace).toBe(TRACE_AFTER_TRACED);
 		expect(state.number).toBe(1);
-		expect(state.contract.code).not.toBe(code);
+		expect(state.contract.breach.code).not.toBe(code);
 		expect(state.contract.stage).toBe('breach');
 	});
 
