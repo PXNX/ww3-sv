@@ -25,6 +25,7 @@
 	import RaidCrystalIcon from './RaidCrystalIcon.svelte';
 	import RaidItemIcon from './RaidItemIcon.svelte';
 	import RaidQuestCard from './RaidQuestCard.svelte';
+	import RaidWarTable from './RaidWarTable.svelte';
 	import ShareButton from './ShareButton.svelte';
 	import {
 		crystalName,
@@ -354,6 +355,15 @@
 
 			<!-- The agent and the buttons -->
 			<div class="flex flex-col items-end justify-end gap-3 pe-2 pb-1">
+				<!-- The debrief table, purely decorative -->
+				<svg
+					viewBox="-106 -106 216 120"
+					class="hidden w-52 md:block"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<RaidWarTable />
+				</svg>
 				<div class="relative hidden md:block">
 					<Avatar size={150} />
 				</div>
