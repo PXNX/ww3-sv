@@ -219,17 +219,17 @@
 			<div class="mt-1 flex items-center justify-between gap-2">
 				<div class="flex items-center gap-1">
 					{#if index > 0}
-						<button type="button" class="btn-chunky px-2 py-1 text-xs" onclick={back}>
+						<button type="button" class="btn-chunky min-h-8 px-2 py-1 text-xs" onclick={back}>
 							{m.tutorial_back()}
 						</button>
 					{/if}
-					<button type="button" class="btn-chunky px-2 py-1 text-xs" onclick={finish}>
+					<button type="button" class="btn-chunky min-h-8 px-2 py-1 text-xs" onclick={finish}>
 						{m.tutorial_skip()}
 					</button>
 				</div>
 				<button
 					type="button"
-					class="btn-chunky bg-explosion-yellow px-3 py-1 text-sm"
+					class="btn-chunky min-h-8 bg-explosion-yellow px-3 py-1 text-sm"
 					onclick={advance}
 				>
 					{index === steps.length - 1 ? closeLabel : m.tutorial_next()}
