@@ -369,19 +369,27 @@ describe('waves', () => {
 });
 
 describe('keyboard fallback', () => {
-	it('launches at the most urgent rocket bound for a standing building', () => {
-		const state = emptyWave();
-		addRocket(state, null, 2000, 0);
-		addRocket(state, HOUSE, 6000, 0);
-		const hospital = addRocket(state, HOSPITAL, 6000, 0);
-		const events = tapMostUrgent(state);
-		expect(ofType(events, 'launch')).toHaveLength(1);
-		expect(state.interceptors[0].rocketId).toBe(hospital.id);
-	});
-
-	it('does nothing when only harmless rockets are in the sky', () => {
+	it('launches at the rocket closest to the ground, whatever it is aimed at', () => {
 		const state = emptyWave();
 		addRocket(state, null, 6000, 0);
+		const house = addRocket(state, HOUSE, 6000, 4000);
+		addRocket(state, HOSPITAL, 6000, 0);
+		const events = tapMostUrgent(state);
+		expect(ofType(events, 'launch')).toHaveLength(1);
+		expect(state.interceptors[0].rocketId).toBe(house.id);
+	});
+
+	it('still launches when the lowest rocket is harmless', () => {
+		const state = emptyWave();
+		const harmless = addRocket(state, null, 6000, 2000);
+		addRocket(state, HOSPITAL, 6000, 0);
+		const events = tapMostUrgent(state);
+		expect(ofType(events, 'launch')).toHaveLength(1);
+		expect(state.interceptors[0].rocketId).toBe(harmless.id);
+	});
+
+	it('does nothing when there is no rocket in the sky', () => {
+		const state = emptyWave();
 		expect(tapMostUrgent(state)).toEqual([]);
 		expect(state.ammo.loaded).toBe(MAX_AMMO);
 	});

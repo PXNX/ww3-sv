@@ -582,11 +582,8 @@ function drawTrajectory(
 	const high = value >= 30;
 	const timeLeft = Math.max(0, rocket.flight.flightMs - rocket.elapsedMs);
 	const urgency = 1 - Math.min(1, timeLeft / 2200);
-	const color = hot
-		? high
-			? 'rgba(245, 200, 58, 0.8)'
-			: 'rgba(229, 72, 77, 0.75)'
-		: 'rgba(150, 170, 200, 0.35)';
+	/** One neutral colour for every missile path: the line says where it goes, the ring says how close */
+	const color = 'rgba(214, 219, 228, 0.5)';
 	const trace = (width: number) => {
 		ctx.beginPath();
 		path.forEach((point, index) => {
@@ -600,7 +597,7 @@ function drawTrajectory(
 	};
 	ctx.save();
 	// A wide, faint underlay so the line reads against the night
-	ctx.strokeStyle = hot ? 'rgba(229, 72, 77, 0.1)' : 'rgba(150, 170, 200, 0.08)';
+	ctx.strokeStyle = 'rgba(150, 170, 200, 0.08)';
 	trace(6);
 	// The dotted line itself, creeping towards the landing
 	ctx.setLineDash([2, 8]);
@@ -649,7 +646,7 @@ function drawTrajectory(
 			const size = 4 + markerPulse * 1.5;
 			ctx.beginPath();
 			ctx.rect(-size / 2, -size / 2, size, size);
-			ctx.fillStyle = 'rgba(245, 200, 58, 0.85)';
+			ctx.fillStyle = 'rgba(214, 219, 228, 0.85)';
 			ctx.fill();
 			ctx.strokeStyle = 'rgba(11, 16, 32, 0.7)';
 			ctx.lineWidth = 1;
