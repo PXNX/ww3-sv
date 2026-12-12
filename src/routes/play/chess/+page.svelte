@@ -64,6 +64,8 @@
 
 	function onKeyDown(event: KeyboardEvent) {
 		if (event.key !== 'Escape' || showTutorial) return;
+		// Escape in the card dialog only closes the dialog (the native dialog handles it)
+		if (event.target instanceof Element && event.target.closest('dialog')) return;
 		game.disarmCard();
 		game.cancelPromotion();
 	}
@@ -87,6 +89,12 @@
 		}[result]()
 	});
 	const cardsLeft = $derived(game.cardSlots.filter((id) => id !== null).length);
+
+	// Vance's interruption is an alert dialog: focus its one button when it opens
+	let vanceButton: HTMLButtonElement | undefined = $state();
+	$effect(() => {
+		if (game.vance !== null) vanceButton?.focus();
+	});
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
@@ -196,6 +204,7 @@
 								{m.chess_vance_message({ card: cardName(game.vance) })}
 							</p>
 							<button
+								bind:this={vanceButton}
 								type="button"
 								class="btn-chunky bg-explosion-yellow"
 								onclick={() => game.dismissVance()}

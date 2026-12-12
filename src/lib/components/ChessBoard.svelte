@@ -42,6 +42,34 @@
 
 	const reducedMotion = prefersReducedMotion();
 
+	/** The promotion dialog is blocking: it takes focus and gives it back when it closes */
+	let promotionBox: HTMLDivElement | undefined = $state();
+	let promotionReturnFocus: HTMLElement | null = null;
+	$effect(() => {
+		if (!game.promotion) return;
+		promotionReturnFocus =
+			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		promotionBox?.querySelector<HTMLButtonElement>('button')?.focus();
+		return () => promotionReturnFocus?.focus();
+	});
+
+	/** Keeps Tab inside the promotion dialog while it is open */
+	function onKeydown(event: KeyboardEvent) {
+		if (!promotionBox || event.key !== 'Tab') return;
+		const buttons = [...promotionBox.querySelectorAll<HTMLButtonElement>('button')];
+		if (buttons.length === 0) return;
+		const first = buttons[0];
+		const last = buttons[buttons.length - 1];
+		const active = document.activeElement;
+		if (event.shiftKey && (active === first || !promotionBox.contains(active))) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && (active === last || !promotionBox.contains(active))) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
+
 	const board = $derived(game.match.position.board);
 	const lastMove = $derived(game.match.lastMove);
 	const moveTargets = $derived(new Set(game.moveTargets));
@@ -97,6 +125,8 @@
 			: m.chess_square_putins({ square: name, piece: type });
 	}
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 <div
 	data-playfield
@@ -229,12 +259,18 @@
 	</div>
 
 	{#if game.promotion}
-		<div class="absolute inset-0 z-40 flex items-center justify-center bg-stage/60 p-3">
+		<div
+			bind:this={promotionBox}
+			class="absolute inset-0 z-40 flex items-center justify-center bg-stage/60 p-3"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="promotion-title"
+		>
 			<div
 				class="sticker pop-in flex max-h-full max-w-full flex-col items-center gap-2 overflow-y-auto p-3"
 				style:--tilt="-1deg"
 			>
-				<p class="font-bold">{m.chess_promotion_title()}</p>
+				<p id="promotion-title" class="font-bold">{m.chess_promotion_title()}</p>
 				<div class="flex flex-wrap justify-center gap-2">
 					{#each PROMOTIONS as type (type)}
 						<button
