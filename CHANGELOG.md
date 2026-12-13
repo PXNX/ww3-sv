@@ -6,9 +6,14 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-13
 
+Boxfight plays in landscape, with a turn-your-phone card upright
+
 ### New
 #### raid
 - Overhaul the lobby and drop the bunker artwork
+
+#### boxfight
+- Play the ring in landscape with a rotate card
 
 ## 2026-12-12
 
