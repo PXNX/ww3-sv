@@ -19,6 +19,10 @@ Lint and format with bun, boxfight plays in landscape, and the raid screens lose
 ### Improved
 #### home
 - Rebalance the game groups and split off covert ops
+- One icon colour on every game card, and titles that stay readable in dark mode
+
+#### ui
+- Bigger tap targets in the daily panel, contest row and cloud-save hint
 
 #### changelog
 - Give every day a title instead of just the date
