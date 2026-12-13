@@ -11,6 +11,7 @@ Boxfight plays in landscape, with a turn-your-phone card upright
 ### New
 #### raid
 - Overhaul the lobby and drop the bunker artwork
+- Drop the decorative war table from the results screen
 
 #### boxfight
 - Play the ring in landscape with a rotate card
