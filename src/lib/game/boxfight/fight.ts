@@ -207,7 +207,6 @@ function tryStart(state: FightState, side: Side, move: MoveId, events: FightEven
 
 function applyInput(state: FightState, side: Side, input: FightInput, events: FightEvent[]): void {
 	const fighter = state.fighters[side];
-	const opponent = state.fighters[other(side)];
 
 	if (fighter.stunMs > 0 || fighter.downMs > 0) {
 		fighter.blocking = false;
