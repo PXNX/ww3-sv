@@ -16,6 +16,10 @@ Boxfight plays in landscape, with a turn-your-phone card upright
 #### boxfight
 - Play the ring in landscape with a rotate card
 
+### Fixed
+#### boxfight
+- Drop an unused variable
+
 ## 2026-12-12
 
 Boxfight: a new ring mode against the computer or a friend, with supermoves
