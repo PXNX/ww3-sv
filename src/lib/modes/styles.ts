@@ -1,7 +1,8 @@
 /*
- * How a game is played, for grouping the list on the start screen: quick reflexes, running and
- * flying, aiming, tactics, puzzles, riddles, running a business. Every game has exactly one style; the
- * record below is typed over all game ids, so adding a game without a style does not compile.
+ * How a game is played, for grouping the list on the start screen: quick reflexes, aiming and
+ * defending, running and flying, commanding, infiltrating, puzzles, riddles, running a business.
+ * Every game has exactly one style; the record below is typed over all game ids, so adding a game
+ * without a style does not compile.
  */
 import type { ModeId } from './registry.js';
 
@@ -11,6 +12,7 @@ export const PLAY_STYLES = [
 	'platformer',
 	'shooter',
 	'tactics',
+	'infiltration',
 	'puzzle',
 	'riddle',
 	'management'
@@ -24,13 +26,14 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	whack: 'reaction',
 	veto: 'reaction',
 	centrifuge: 'reaction',
-	dome: 'reaction',
 	leakpatrol: 'reaction',
+	redsquare: 'reaction',
+	slider: 'reaction',
 	dragonstack: 'reaction',
 	tug: 'reaction',
 	pfand: 'reaction',
-	blend: 'management',
 	maginot: 'reaction',
+	boxfight: 'reaction',
 
 	// Run, jump, steer and fly past what is in the way
 	runcomrade: 'platformer',
@@ -39,12 +42,14 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	balloon: 'platformer',
 	convoy: 'platformer',
 	gpsliar: 'platformer',
+	grain: 'platformer',
 
 	// Aim, shoot and hold a line
 	shootdown: 'shooter',
 	dronewall: 'shooter',
 	fury: 'shooter',
 	raid: 'shooter',
+	dome: 'shooter',
 
 	// Fit, merge, link and slide: find the move that works
 	blocks: 'puzzle',
@@ -53,8 +58,9 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	beltroad: 'puzzle',
 	suez: 'puzzle',
 	pipeline: 'puzzle',
-	maple: 'puzzle',
 	minefield: 'puzzle',
+	shuffle: 'puzzle',
+	curling: 'puzzle',
 
 	// Words, clues, memory and deduction: work it out
 	wordle: 'riddle',
@@ -62,16 +68,25 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	vault: 'riddle',
 	fleethunt: 'riddle',
 	maze: 'riddle',
+	alignment: 'riddle',
+	modelhearing: 'riddle',
 
 	// Command units and plan the operation against an opponent
 	chess: 'tactics',
 	warroom: 'tactics',
-	droneworks: 'tactics',
 	falklands: 'tactics',
 	sondage: 'tactics',
-	bordershift: 'tactics',
-	redsquare: 'tactics',
 	beachhead: 'tactics',
+	meatgrinder: 'tactics',
+
+	// Sneak, hack and identify: win the mission, not just the fight
+	hackers: 'infiltration',
+	recon: 'infiltration',
+	sabotage: 'infiltration',
+	killswitch: 'infiltration',
+	firewall: 'infiltration',
+	maple: 'infiltration',
+	bordershift: 'infiltration',
 
 	// Run a business and keep it supplied
 	tycoon: 'management',
@@ -79,21 +94,10 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	petrobras: 'management',
 	rareearth: 'management',
 	chipfab: 'management',
-	hackers: 'tactics',
-	recon: 'tactics',
-	killswitch: 'tactics',
-	shuffle: 'puzzle',
-	slider: 'reaction',
-	grain: 'platformer',
-	curling: 'platformer',
-	sabotage: 'tactics',
-	alignment: 'riddle',
 	gpugrid: 'management',
 	feedtuner: 'management',
-	modelhearing: 'riddle',
-	meatgrinder: 'tactics',
-	firewall: 'tactics',
 	agifoundry: 'management',
 	grove: 'management',
-	boxfight: 'reaction'
+	blend: 'management',
+	droneworks: 'management'
 };

@@ -47,6 +47,7 @@
 		platformer: { name: m.home_style_platformer, hint: m.home_style_platformer_hint },
 		shooter: { name: m.home_style_shooter, hint: m.home_style_shooter_hint },
 		tactics: { name: m.home_style_tactics, hint: m.home_style_tactics_hint },
+		infiltration: { name: m.home_style_infiltration, hint: m.home_style_infiltration_hint },
 		puzzle: { name: m.home_style_puzzle, hint: m.home_style_puzzle_hint },
 		riddle: { name: m.home_style_riddle, hint: m.home_style_riddle_hint },
 		management: { name: m.home_style_management, hint: m.home_style_management_hint }
@@ -177,8 +178,17 @@
 				aria-labelledby="style-{group.style}"
 			>
 				<div class="flex flex-col gap-0.5">
-					<h3 id="style-{group.style}" class="font-display text-xl leading-tight font-bold">
+					<h3
+						id="style-{group.style}"
+						class="flex items-baseline gap-2 font-display text-xl leading-tight font-bold"
+					>
 						{STYLE_TEXT[group.style].name()}
+						<!-- The count is language-neutral and shows how the roster is split -->
+						<span
+							class="rounded-full border-2 border-ink/10 bg-ink/5 px-2 py-0.5 text-xs font-bold tabular-nums opacity-70"
+						>
+							{group.cards.length}
+						</span>
 					</h3>
 					<p class="text-sm leading-snug opacity-75">{STYLE_TEXT[group.style].hint()}</p>
 				</div>
