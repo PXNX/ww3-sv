@@ -231,6 +231,15 @@ body {
 	color: #141414;
 }
 
+/*
+ * Icon tiles (mode cards, daily and contest rows) all use one foreground, in both themes, so the
+ * same game never flips between a white and a dark icon. The tiles are bright design-token
+ * colours, where the dark ink is the readable one.
+ */
+.tile-icon svg {
+	color: #141414;
+}
+
 /* Red counts on a yellow reward chip need a much deeper red than the accent tone */
 :is(.bg-explosion-yellow, .bg-mustard) :is(.text-tie-red, .dark\:text-tie-red),
 :is(.bg-explosion-yellow, .bg-mustard).text-tie-red {

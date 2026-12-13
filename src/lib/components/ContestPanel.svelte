@@ -110,7 +110,7 @@
 		class="flex items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand px-2 py-1.5"
 	>
 		<span
-			class="grid size-9 shrink-0 place-items-center rounded-[7px_4px_6px_5px] border-2 border-ink {game.tileClass}"
+			class="tile-icon grid size-9 shrink-0 place-items-center rounded-[7px_4px_6px_5px] border-2 border-ink {game.tileClass}"
 		>
 			<GameIcon class="size-5" stroke-width="2.5" aria-hidden="true" />
 		</span>
@@ -139,7 +139,7 @@
 		{/if}
 
 		{#if gameHref}
-			<a href={gameHref} class="btn-chunky shrink-0 bg-khaki px-2.5 py-1 text-xs whitespace-nowrap">
+			<a href={gameHref} class="btn-chunky min-h-8 shrink-0 bg-khaki px-2.5 py-1 text-xs whitespace-nowrap">
 				<IconPlay class="size-3.5" aria-hidden="true" />
 				{m.contest_play()}
 			</a>

@@ -146,13 +146,9 @@
 		class="flex items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink bg-paper px-2 py-1.5"
 	>
 		<span
-			class="grid size-8 shrink-0 place-items-center rounded-[7px_4px_6px_5px] border-2 border-ink {challenge.tileClass}"
+			class="tile-icon grid size-8 shrink-0 place-items-center rounded-[7px_4px_6px_5px] border-2 border-ink {challenge.tileClass}"
 		>
-			<ChallengeIcon
-				class="size-4 text-white dark:text-white"
-				stroke-width="2.5"
-				aria-hidden="true"
-			/>
+			<ChallengeIcon class="size-4" stroke-width="2.5" aria-hidden="true" />
 		</span>
 		<div class="min-w-0 flex-1">
 			<p class="truncate text-sm leading-tight font-bold">
@@ -178,7 +174,7 @@
 		{#if step === 'play' && challengeHref}
 			<a
 				href={challengeHref}
-				class="btn-chunky shrink-0 bg-khaki px-2.5 py-1 text-xs whitespace-nowrap"
+				class="btn-chunky min-h-8 shrink-0 bg-khaki px-2.5 py-1 text-xs whitespace-nowrap"
 			>
 				<IconPlay class="size-3.5" aria-hidden="true" />
 				{m.daily_challenge_play()}
@@ -186,7 +182,7 @@
 		{:else if step === 'ready'}
 			<button
 				type="button"
-				class="btn-chunky ready-nudge shrink-0 bg-explosion-yellow px-2.5 py-1 text-xs whitespace-nowrap"
+				class="btn-chunky ready-nudge min-h-8 shrink-0 bg-explosion-yellow px-2.5 py-1 text-xs whitespace-nowrap"
 				onclick={claim}
 			>
 				<IconGift class="size-3.5" aria-hidden="true" />

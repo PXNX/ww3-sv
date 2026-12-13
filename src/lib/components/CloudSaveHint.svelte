@@ -35,7 +35,7 @@
 		</div>
 		<button
 			type="button"
-			class="btn-chunky shrink-0 px-2 py-1"
+			class="btn-chunky min-h-8 min-w-8 shrink-0 px-2 py-1"
 			aria-label={m.cloud_hint_dismiss()}
 			title={m.cloud_hint_dismiss()}
 			onclick={() => cloud.dismissHint()}

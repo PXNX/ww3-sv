@@ -120,11 +120,24 @@ export type ModeId =
 	| 'grove'
 	| 'boxfight';
 
+/**
+ * The design-token colours an icon tile may use. Every one is bright enough to carry the same
+ * dark icon foreground (see the tile-icon rule in app.css), so no game flips to a white icon.
+ */
+export type TileClass =
+	| 'bg-khaki'
+	| 'bg-tie-red'
+	| 'bg-flag-blue'
+	| 'bg-skin'
+	| 'bg-sky'
+	| 'bg-mustard'
+	| 'bg-explosion-yellow';
+
 interface ModeBase {
 	id: ModeId;
 	icon: Component<SvelteHTMLElements['svg']>;
 	/** Tailwind background class for the icon tile, from the design tokens */
-	tileClass: string;
+	tileClass: TileClass;
 	/**
 	 * The leaders (one per country) this game features. Their flags go on the start-screen card,
 	 * tapping one in the lineup filters to the games that list it, and the first one is the
@@ -229,7 +242,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/chess',
 		icon: IconCastle,
-		tileClass: 'bg-banner-slate',
+		tileClass: 'bg-sky',
 		leaders: ['zelensky', 'putin'],
 		name: m.mode_chess_name,
 		description: m.mode_chess_description
@@ -299,7 +312,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/maze',
 		icon: IconLandmark,
-		tileClass: 'bg-banner-slate',
+		tileClass: 'bg-khaki',
 		leaders: ['merz'],
 		name: m.mode_maze_name,
 		description: m.mode_maze_description
@@ -429,7 +442,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/leakpatrol',
 		icon: IconDroplets,
-		tileClass: 'bg-banner-slate',
+		tileClass: 'bg-flag-blue',
 		leaders: ['trump'],
 		name: m.mode_leakpatrol_name,
 		description: m.mode_leakpatrol_description
@@ -519,7 +532,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/bordershift',
 		icon: IconBinoculars,
-		tileClass: 'bg-banner-slate',
+		tileClass: 'bg-mustard',
 		leaders: ['tusk', 'zelensky', 'putin'],
 		name: m.mode_bordershift_name,
 		description: m.mode_bordershift_description
@@ -549,7 +562,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/warroom',
 		icon: IconMap,
-		tileClass: 'bg-banner-slate',
+		tileClass: 'bg-khaki',
 		leaders: ['merz', 'macron'],
 		name: m.mode_warroom_name,
 		description: m.mode_warroom_description
@@ -569,7 +582,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/recon',
 		icon: IconRadar,
-		tileClass: 'bg-ink',
+		tileClass: 'bg-khaki',
 		leaders: ['musk'],
 		name: m.mode_recon_name,
 		description: m.mode_recon_description
@@ -589,7 +602,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/slider',
 		icon: IconVote,
-		tileClass: 'bg-amber-100',
+		tileClass: 'bg-mustard',
 		leaders: ['musk'],
 		name: m.mode_slider_name,
 		description: m.mode_slider_description
@@ -599,7 +612,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/grain',
 		icon: IconDroplets,
-		tileClass: 'bg-blue-950',
+		tileClass: 'bg-flag-blue',
 		leaders: ['musk'],
 		name: m.mode_grain_name,
 		description: m.mode_grain_description
@@ -609,7 +622,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/curling',
 		icon: IconFeather,
-		tileClass: 'bg-cyan-100',
+		tileClass: 'bg-sky',
 		leaders: ['musk'],
 		name: m.mode_curling_name,
 		description: m.mode_curling_description
@@ -629,7 +642,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/killswitch',
 		icon: IconRocket,
-		tileClass: 'bg-slate-900',
+		tileClass: 'bg-tie-red',
 		leaders: ['musk'],
 		name: m.mode_killswitch_name,
 		description: m.mode_killswitch_description
@@ -649,7 +662,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/alignment',
 		icon: IconCpu,
-		tileClass: 'bg-cyan-300',
+		tileClass: 'bg-sky',
 		leaders: ['altman', 'amodei'],
 		name: m.mode_alignment_name,
 		description: m.mode_alignment_description
@@ -699,7 +712,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/firewall',
 		icon: IconBrickWall,
-		tileClass: 'bg-banner-slate',
+		tileClass: 'bg-tie-red',
 		leaders: ['huang', 'xi', 'trump'],
 		name: m.mode_firewall_name,
 		description: m.mode_firewall_description
@@ -759,7 +772,7 @@ export const MODES: readonly GameMode[] = [
 		status: 'playable',
 		href: '/play/maginot',
 		icon: IconCastle,
-		tileClass: 'bg-banner-slate',
+		tileClass: 'bg-sky',
 		leaders: ['macron'],
 		name: m.mode_maginot_name,
 		description: m.mode_maginot_description
