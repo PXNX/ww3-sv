@@ -4,11 +4,15 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2026-12-13
+
+### New
+#### raid
+- Overhaul the lobby and drop the bunker artwork
+
 ## 2026-12-12
 
 Boxfight: a new ring mode against the computer or a friend, with supermoves
-
-Caves underground, a full-history changelog and a calmer pull-down
 
 ### New
 #### grove
