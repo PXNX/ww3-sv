@@ -5,7 +5,13 @@
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { changeSections, dayAnchor, type ChangelogDay, type ChangeType } from '#lib/changelog.js';
+	import {
+		changeSections,
+		dayAnchor,
+		dayTitle,
+		type ChangelogDay,
+		type ChangeType
+	} from '#lib/changelog.js';
 
 	let {
 		days,
@@ -44,9 +50,7 @@
 		>
 			<summary class="flex cursor-pointer list-none flex-wrap items-baseline gap-2">
 				<!-- Folded in, a day is just its title and the date -->
-				<span class="font-display text-lg leading-tight font-bold"
-					>{day.summary || dayLabel(day.date)}</span
-				>
+				<span class="font-display text-lg leading-tight font-bold">{dayTitle(day)}</span>
 				{#if unseen.has(day.date)}
 					<span
 						class="rounded-full bg-explosion-yellow px-2 py-0.5 text-[0.65rem] font-black tracking-wide uppercase"

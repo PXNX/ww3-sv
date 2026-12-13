@@ -6,6 +6,7 @@ import {
 	changeSections,
 	commitEntries,
 	dayAnchor,
+	dayTitle,
 	entriesMarkdown,
 	groupByScope,
 	isDay,
@@ -116,6 +117,20 @@ A day.
 		// One section per day, newest first
 		const dates = days.map((day) => day.date);
 		expect([...dates].sort().reverse()).toEqual(dates);
+		// Every day has a real title, not just its date
+		for (const day of days) expect(dayTitle(day), day.date).not.toBe(day.date);
+	});
+
+	it('titles a day by its summary, else its first entry, never the bare date', () => {
+		expect(dayTitle({ date: '2026-11-12', summary: 'A day.', entries: {} })).toBe('A day.');
+		expect(
+			dayTitle({
+				date: '2026-11-12',
+				summary: '',
+				entries: { fixed: [{ scope: 'parking', text: 'One hint per level' }] }
+			})
+		).toBe('One hint per level');
+		expect(dayTitle({ date: '2026-11-12', summary: '', entries: {} })).toBe('2026-11-12');
 	});
 });
 
@@ -145,7 +160,7 @@ describe('adding a day from commits', () => {
 		const days = parseChangelog(next);
 		expect(days[0]).toEqual({
 			date: '2026-11-20',
-			summary: '',
+			summary: 'A shared daily',
 			entries: { new: [{ scope: 'maze', text: 'A shared daily' }] }
 		});
 		expect(days.map((day) => day.date)).toEqual(['2026-11-20', '2026-11-12', '2026-11-05']);
