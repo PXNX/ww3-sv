@@ -1,15 +1,14 @@
 <!--
 	Raid lobby between raids, in the brawler look of the other raid screens and laid out for
-	landscape. Above the fold the battlefield open right now (one at a time, the next takes over
-	every twelve hours) with its countdown and the one coming next, the three ways to play it (the
-	endless hunt, the three-minute boss fight or the wave defense of a command post) as big
-	buttons, and beside them the raider's career level and season card (tap it for the season's
-	rewards),
-	gold and scrap and the live event. Below that the squad (online friends to invite, a join link
-	to share in any chat), today's quests with their claim buttons, the loadout (two weapons,
-	helmet, vest and boots; tap a weapon for all its stats and skills) with gold upgrades and socketed crystals, the loose crystals (socketed from here, or
-	combined five into one rarer) and the stash, where each piece can be equipped or salvaged for
-	gold and scrap.
+	landscape. Above the fold one deploy card: the battlefield open right now (one at a time, the
+	next takes over every twelve hours) with its countdown, the one coming next, and the four ways
+	to play it (the endless hunt, the three-minute boss fight, the wave defense of a command post,
+	the campaign) right on it; beside it the raider's career level and season card (tap it for the
+	season's rewards), gold and scrap and the live event. Below that the squad (online friends to
+	invite, a join link to share in any chat), today's quests with their claim buttons, the loadout
+	(two weapons, helmet, vest and boots; tap a weapon for all its stats and skills) with gold
+	upgrades and socketed crystals, the loose crystals (socketed from here, or combined five into
+	one rarer) and the stash, where each piece can be equipped or salvaged for gold and scrap.
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
@@ -57,7 +56,6 @@
 	import { seasonTier, seasonTierProgress } from '#lib/game/raid/season.js';
 	import { rememberDetailsItem, type RaidGame } from '#lib/stores/raidGame.svelte.js';
 	import Avatar from './Avatar.svelte';
-	import RaidBunkerScene from './RaidBunkerScene.svelte';
 	import RaidCrystalIcon from './RaidCrystalIcon.svelte';
 	import RaidItemIcon from './RaidItemIcon.svelte';
 	import RaidQuestCard from './RaidQuestCard.svelte';
@@ -139,7 +137,7 @@
 
 	// Small skewed buttons in the raid screens' colours
 	const BUTTON =
-		'inline-flex -skew-x-6 items-center gap-1 rounded-md px-2.5 py-1 font-display text-xs leading-tight font-black text-white uppercase italic shadow-[0_2px_0_rgb(0_0_0/0.25)] active:translate-y-0.5 disabled:opacity-45 disabled:active:translate-y-0';
+		'inline-flex min-h-8 -skew-x-6 items-center gap-1 rounded-md px-2.5 py-1 font-display text-xs leading-tight font-black text-white uppercase italic shadow-[0_2px_0_rgb(0_0_0/0.25)] active:translate-y-0.5 disabled:opacity-45 disabled:active:translate-y-0';
 	const ORANGE = 'border-b-3 border-[#b84300] bg-linear-to-b from-[#ff9a3c] to-[#ff6a10]';
 	const PURPLE = 'border-b-3 border-[#4b1d8f] bg-[#7a3fe0]';
 	const TEAL = 'border-b-3 border-[#0f7f73] bg-[#22c3b0]';
@@ -304,7 +302,7 @@
 				aria-labelledby="raid-lobby-map"
 			>
 				<div
-					class="flex min-h-40 flex-col gap-1.5 bg-linear-to-r from-[#12082e]/90 via-[#12082e]/60 to-[#12082e]/10 p-3 rtl:bg-linear-to-l"
+					class="flex flex-col gap-1.5 bg-linear-to-r from-[#12082e]/90 via-[#12082e]/60 to-[#12082e]/10 p-3 rtl:bg-linear-to-l"
 				>
 					<div class="flex flex-wrap items-center gap-2 font-display text-xs font-black uppercase">
 						<span
@@ -346,33 +344,37 @@
 							>{m.raid_lobby_rotation_hint()}</span
 						>
 					</div>
+
+					<!-- The ways to play the open battlefield, right on its card -->
+					<div
+						class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"
+						role="group"
+						aria-label={m.raid_lobby_missions()}
+					>
+						{#each modes as mode (mode.id)}
+							<button
+								type="button"
+								class="mode flex -skew-x-6 flex-col items-start gap-0.5 rounded-xl border-b-5 px-2.5 py-2 text-start shadow-[0_4px_0_rgb(0_0_0/0.25)] active:translate-y-0.5 {mode.color}"
+								onclick={() => onStart(mode.id === 'campaign' ? 'outpost' : map, mode.id)}
+							>
+								<span class="flex max-w-full items-center gap-1.5">
+									<mode.icon class="size-6 shrink-0 stroke-[2.5]" aria-hidden="true" />
+									<span
+										class="min-w-0 font-display text-lg leading-none font-black break-words uppercase italic drop-shadow-[0_2px_0_rgb(0_0_0/0.2)]"
+										>{mode.name}</span
+									>
+								</span>
+								<span dir="auto" class="text-[0.7rem] leading-tight font-bold">{mode.hint}</span>
+								{#if mode.best}
+									<span class="font-display text-[0.7rem] leading-tight font-black {mode.bestColor}"
+										>{mode.best}</span
+									>
+								{/if}
+							</button>
+						{/each}
+					</div>
 				</div>
 			</section>
-
-			<!-- The three ways to play it -->
-			<div class="grid grid-cols-2 gap-2.5 px-1 sm:grid-cols-4">
-				{#each modes as mode (mode.id)}
-					<button
-						type="button"
-						class="mode flex -skew-x-6 flex-col items-start gap-0.5 rounded-xl border-b-5 px-2.5 py-2 text-start shadow-[0_4px_0_rgb(0_0_0/0.25)] active:translate-y-0.5 {mode.color}"
-						onclick={() => onStart(mode.id === 'campaign' ? 'outpost' : map, mode.id)}
-					>
-						<span class="flex max-w-full items-center gap-1.5">
-							<mode.icon class="size-6 shrink-0 stroke-[2.5]" aria-hidden="true" />
-							<span
-								class="min-w-0 font-display text-lg leading-none font-black break-words uppercase italic drop-shadow-[0_2px_0_rgb(0_0_0/0.2)]"
-								>{mode.name}</span
-							>
-						</span>
-						<span dir="auto" class="text-[0.7rem] leading-tight font-bold">{mode.hint}</span>
-						{#if mode.best}
-							<span class="font-display text-[0.7rem] leading-tight font-black {mode.bestColor}"
-								>{mode.best}</span
-							>
-						{/if}
-					</button>
-				{/each}
-			</div>
 		</div>
 
 		<div class="flex min-w-0 flex-col gap-3">
@@ -469,15 +471,6 @@
 		</div>
 	</div>
 
-	<!-- The staging bunker: a decorative briefing scene between the map and the squad -->
-	<div
-		class="sticker relative mx-auto w-full max-w-3xl overflow-hidden p-1.5"
-		style:--tilt="-0.6deg"
-		aria-hidden="true"
-	>
-		<RaidBunkerScene class="block w-full" />
-	</div>
-
 	<!-- The squad going in with the raider: friends to invite, and a link to share in any chat -->
 	<section class="flex flex-col gap-1" aria-labelledby="raid-lobby-squad">
 		<h2 id="raid-lobby-squad" class="heading">{m.squad_title()}</h2>
@@ -485,7 +478,10 @@
 	</section>
 
 	<!-- Daily quests -->
-	<section class="flex flex-col gap-1" aria-labelledby="raid-lobby-quests">
+	<section
+		class="flex flex-col gap-1 rounded-2xl bg-[#1b0b3a]/50 p-2.5 shadow-[0_4px_0_rgb(0_0_0/0.2)]"
+		aria-labelledby="raid-lobby-quests"
+	>
 		<div class="flex items-baseline justify-between gap-2">
 			<h2 id="raid-lobby-quests" class="heading">{m.raid_quests_title()}</h2>
 			<span class="font-display text-xs font-bold text-white/75"

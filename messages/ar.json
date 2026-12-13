@@ -5529,5 +5529,6 @@
 	"boxfight_super_meter": "عدّاد الخارقة {value} من 100",
 	"boxfight_round": "الجولة {number}",
 	"boxfight_combo": "سلسلة {count} ضربات",
-	"boxfight_canvas_label": "الحلبة: {left} ضد {right}"
+	"boxfight_canvas_label": "الحلبة: {left} ضد {right}",
+	"raid_lobby_missions": "المهام"
 }

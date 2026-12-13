@@ -5529,5 +5529,6 @@
 	"boxfight_super_meter": "Шкала суперудару {value} з 100",
 	"boxfight_round": "Раунд {number}",
 	"boxfight_combo": "Серія з {count} ударів",
-	"boxfight_canvas_label": "Ринг: {left} проти {right}"
+	"boxfight_canvas_label": "Ринг: {left} проти {right}",
+	"raid_lobby_missions": "Місії"
 }

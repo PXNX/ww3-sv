@@ -5529,5 +5529,6 @@
 	"boxfight_super_meter": "Super-Leiste {value} von 100",
 	"boxfight_round": "Runde {number}",
 	"boxfight_combo": "{count}er-Kombination",
-	"boxfight_canvas_label": "Der Ring: {left} gegen {right}"
+	"boxfight_canvas_label": "Der Ring: {left} gegen {right}",
+	"raid_lobby_missions": "Missionen"
 }
