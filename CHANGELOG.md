@@ -22,6 +22,7 @@ Lint and format with bun, boxfight plays in landscape, and the raid screens lose
 - One icon colour on every game card, and titles that stay readable in dark mode
 
 #### ui
+- The loading bomb's fuse burns down instead of a progress bar
 - Bigger tap targets in the daily panel, contest row and cloud-save hint
 
 #### changelog
