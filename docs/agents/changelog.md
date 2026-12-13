@@ -30,7 +30,8 @@ One-line summary of the day.
 - `### New`, `### Improved`, `### Fixed`, `### Migration`, `### Known issues` are the headings.
 - `#### <scope>` groups entries by the part of the game (`blocks`, `merge`, `firewall`, …).
 - Keep it user-facing: no docs, chore, CI, refactor or backend-specific entries.
-- One summary line per day, at most.
+- Every day starts with a one-line summary: the page shows it as the day's title instead of the date.
+  When it is missing, the first entry is used as the title.
 
 ## Folding commits in
 

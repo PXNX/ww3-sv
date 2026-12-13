@@ -6,9 +6,7 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-13
 
-Lint and format with bun lint and bun fmt, dropping eslint and prettier
-
-Boxfight plays in landscape, with a turn-your-phone card upright
+Lint and format with bun, boxfight plays in landscape, and the raid screens lose their artwork
 
 ### New
 #### raid
@@ -17,6 +15,13 @@ Boxfight plays in landscape, with a turn-your-phone card upright
 
 #### boxfight
 - Play the ring in landscape with a rotate card
+
+### Improved
+#### home
+- Rebalance the game groups and split off covert ops
+
+#### changelog
+- Give every day a title instead of just the date
 
 ### Fixed
 #### boxfight
@@ -460,6 +465,8 @@ A cleanup pass: Minefield and Pipeline playable again, AGI Foundry and Meat Grin
 - Restore the game page lost to the lobby redirect loop
 
 ## 2026-12-08
+
+Red Square column traits, classified documents in the bank desktop, and a logoff that banks the run
 
 ### New
 #### redsquare
@@ -1273,6 +1280,8 @@ Haptic feedback and hurt shake polish · Firewall contraband crates, Purr Pentag
 
 ## 2026-12-01
 
+Chess: a bare Putin king can no longer escape with a draw
+
 ### Fixed
 #### chess
 - A bare Putin king can no longer escape with a draw
@@ -1469,6 +1478,8 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 
 ## 2026-11-27
 
+A shared spotlight tutorial wizard, and the legal pages linked from Telegram
+
 ### New
 #### tutorial
 - Add shared interactive spotlight tutorial wizard
@@ -1477,6 +1488,8 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 - Link the legal pages on the game website
 
 ## 2026-11-25
+
+Animated commanders in Beachhead, game search from Telegram inline mode, and Stars purchases without the operator-data gate
 
 ### New
 #### beachhead
@@ -1490,6 +1503,8 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 - Open Telegram Stars purchases without the operator-data gate
 
 ## 2026-11-24
+
+House adverts, Stars purchases for looks and revives, and a Telegram and Beachhead polish pass
 
 ### New
 - Litfass house adverts, MN5 gift code, one-time purchase consent and an admin statistics page
@@ -1537,6 +1552,8 @@ Interactive how-to-play walkthroughs in every game, with spotlights on the contr
 - Every obstacle hit costs a heart, and runs get harder
 
 ## 2026-11-23
+
+The changelog groups entries by change type and game scope
 
 ### New
 #### changelog
@@ -1600,6 +1617,8 @@ A mission-board home screen, small new toys in several modes and a fresh art pas
 - Keep game cards on a dark stage and bring the start screen to life
 
 ## 2026-11-16
+
+The start screen becomes a mission board, with a shared physics world and juice for every mode
 
 ### New
 #### slider
@@ -1694,6 +1713,8 @@ Crossovers between the games, group play with chat leaderboards and a full Beach
 
 ## 2026-11-10
 
+Beachhead's base builder gets a full interface pass: drag-and-drop building, upgrades, mines and a sea-map panel
+
 ### New
 #### beachhead
 - Proper hero screens for the Azov commander and Prigozhin, drawn as in battle with their attack and skill as bars, and the troop screens on the same layout; the Azov commander gets his own battle figure with a raised pennant
@@ -1714,6 +1735,8 @@ Crossovers between the games, group play with chat leaderboards and a full Beach
 
 ## 2026-11-06
 
+The Telegram bot is rewritten in Python, seventeen group games, and progress mirrored to Telegram
+
 ### New
 #### telegram
 - When a group run beats another player's best, show the player's own agent rushing past them to the new place on the result sheet's leaderboard
@@ -1733,6 +1756,8 @@ Crossovers between the games, group play with chat leaderboards and a full Beach
 - Mirror progress to the Telegram account, hint browser players to continue in Telegram and carry their progress over with a transfer link
 
 ## 2026-11-05
+
+Raids on rival bases from the chart in Telegram, and a hackers keypad that stays put
 
 ### New
 #### beachhead
@@ -1828,6 +1853,8 @@ The five-mode pass: the new arcades made playable, animated and translated.
 - Add the missing mode card strings for Grain Corridor and Iceberg Curling
 
 ## 2026-11-03
+
+A full terminal look for hackers, the grain corridor, and a wide Beachhead and sound pass
 
 ### New
 #### hackers
@@ -1927,6 +1954,8 @@ The five-mode pass: the new arcades made playable, animated and translated.
 - Drop the paved slabs under buildings and draw the selection ring under them
 
 ## 2026-11-02
+
+Beachhead becomes playable with a campaign, and hackers grows a terminal shop and a botnet
 
 ### New
 #### beachhead
@@ -2033,6 +2062,8 @@ The five-mode pass: the new arcades made playable, animated and translated.
 
 ## 2026-11-01
 
+Recon gets zoomable views, hackers a software shop, and every mode a forfeit
+
 ### New
 #### recon
 - Map drag and tap input through the active view's zoom
@@ -2105,6 +2136,8 @@ A wave of rebuilt classics and a first set of brand-new modes.
 - Missing Oil Tycoon translations in all six languages
 
 ## 2026-10-30
+
+Recon, hackers, shuffle and killswitch start their runs, and tycoon gets a deep upgrade pass
 
 ### New
 #### recon
@@ -2312,6 +2345,8 @@ Telegram sign-in, a custom agent, the raid and Oil Tycoon.
 
 ## 2026-10-28
 
+Raid's HUD and squad lobby, a dark theme, legal pages, group leaderboards and a settings page
+
 ### New
 #### raid
 - Elite Pion, reserved minimap colours, dust devils, boss stars, defense and boss fight HUD
@@ -2476,6 +2511,8 @@ The first public build: the game collection, the career and the Telegram bot.
 
 ## 2026-10-26
 
+The career profile is reworked around shared coins, levels and a daily streak
+
 ### New
 #### career
 - Rework the career profile and its rewards
@@ -2492,11 +2529,15 @@ The first public build: the game collection, the career and the Telegram bot.
 
 ## 2026-10-24
 
+Raid gets live events, daily quests and a landscape lobby with weapon pages
+
 ### New
 #### raid
 - Live events, sprint, daily quests, a landscape lobby with the season screen and full weapon pages
 
 ## 2026-10-23
+
+Raid seasons and weapons, full-screen landscape games, and darker game cards on the start screen
 
 ### New
 #### raid
@@ -2515,11 +2556,15 @@ The first public build: the game collection, the career and the Telegram bot.
 
 ## 2026-10-22
 
+Two skills for every raid weapon
+
 ### New
 #### raid
 - Two skills for every weapon and lint fixes without disables
 
 ## 2026-10-21
+
+Tycoon gets production cycles, a nationalization shop and more producers
 
 ### New
 #### tycoon
@@ -2529,6 +2574,8 @@ The first public build: the game collection, the career and the Telegram bot.
 - Restore the build and close the remaining offline gaps
 
 ## 2026-10-15
+
+Four new modes: Rare Earth Squeeze, Maple Reserve Heist, Sanctions Wordle and Oil Tycoon
 
 ### New
 #### rareearth
@@ -2544,6 +2591,8 @@ The first public build: the game collection, the career and the Telegram bot.
 - Add Oil Tycoon idle clicker mode
 
 ## 2026-10-14
+
+Eight new modes, per-game link previews, recorded sounds and fuller playfields
 
 ### New
 #### leakpatrol
@@ -2605,6 +2654,8 @@ The first public build: the game collection, the career and the Telegram bot.
 
 ## 2026-10-13
 
+Country leaders with flags on the start screen, plus Sondage Surge and El Presidente
+
 ### New
 #### centrifuge
 - Roulette-wheel dial, ゴゴゴ scares and suited chud, closer to the nothing ever happens meme
@@ -2625,6 +2676,8 @@ The first public build: the game collection, the career and the Telegram bot.
 - Petting by holding, clearer riddle progress and cats
 
 ## 2026-10-10
+
+Six new modes and a bigger, wilder Drone Wall
 
 ### New
 #### centrifuge
@@ -2655,6 +2708,8 @@ The first public build: the game collection, the career and the Telegram bot.
 
 ## 2026-10-08
 
+Run Comrade arrives, and chess cards open in a dialog
+
 ### New
 #### chess
 - Show a tapped card in full in a dialog with a button to use it
@@ -2667,6 +2722,8 @@ The first public build: the game collection, the career and the Telegram bot.
 - Add Run Comrade endless runner mode
 
 ## 2026-10-07
+
+Four new games, polished cameos, a mascot in the game-over sheet, and Ukrainian and Russian locales
 
 ### New
 #### fury
@@ -2740,6 +2797,8 @@ The first public build: the game collection, the career and the Telegram bot.
 
 ## 2026-10-06
 
+Arabic joins the game, with touch dragging, a shared pause and lives
+
 ### New
 #### i18n
 - Add Arabic locale with Baloo Bhaijaan 2 font
@@ -2755,6 +2814,8 @@ The first public build: the game collection, the career and the Telegram bot.
 
 ## 2026-09-30
 
+A tighter pipeline board and smoother lane-crossing convoys
+
 ### New
 #### pipeline
 - Trim the mobile UI to essentials and fit the board without scrolling
@@ -2763,6 +2824,8 @@ The first public build: the game collection, the career and the Telegram bot.
 - Let a single touch drag cross several lanes smoothly
 
 ## 2026-09-29
+
+The PWA becomes installable, Magyar's Birds is renamed and polished, and blocks get bigger
 
 ### New
 #### blocks
@@ -2800,6 +2863,8 @@ The first public build: the game collection, the career and the Telegram bot.
 - Redraw flamingo bird SVGs, drop scratch preview renders
 
 ## 2026-09-28
+
+The first eight game modes, the shared shell and synthesized sounds
 
 ### New
 #### assets

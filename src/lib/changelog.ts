@@ -53,6 +53,20 @@ export interface ChangelogDay {
 	entries: ChangeEntries;
 }
 
+/** The first entry text of a day, used as a title when no summary was written */
+export function firstEntryText(entries: ChangeEntries): string {
+	for (const type of CHANGE_TYPES) {
+		const first = entries[type]?.[0];
+		if (first) return first.text;
+	}
+	return '';
+}
+
+/** The day's title: its summary, or the first entry, so it is never just the date */
+export function dayTitle(day: ChangelogDay): string {
+	return day.summary || firstEntryText(day.entries) || day.date;
+}
+
 export class ChangelogError extends Error {}
 
 const DAY_HEADING = /^## (\d{4}-\d{2}-\d{2})\s*$/u;
@@ -232,10 +246,11 @@ export function addCommits(markdown: string, date: string, subjects: readonly st
 
 	const parsed = parseChangelog(markdown);
 	const existing = parsed.find((day) => day.date === date);
+	const entries = mergeEntries(existing?.entries ?? {}, fromCommits);
 	const merged: ChangelogDay = {
 		date,
-		summary: existing?.summary ?? '',
-		entries: mergeEntries(existing?.entries ?? {}, fromCommits)
+		summary: existing?.summary || firstEntryText(entries),
+		entries
 	};
 	const days = parsed
 		.filter((day) => day.date !== date)
