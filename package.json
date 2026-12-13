@@ -6,17 +6,17 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "bun --smol x vite dev --host",
-    "build": "vite build",
-    "build:static": "ADAPTER=static vite build",
-    "preview": "vite preview",
-    "prepare": "svelte-kit sync || echo ''",
+    "build": "bun --smol x vite build",
+    "build:static": "ADAPTER=static bun --smol x vite build",
+    "preview": "bun --smol x vite preview",
+    "prepare": "bun --smol x svelte-kit sync || echo ''",
     "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
-    "check": "svelte-kit sync && bun run i18n:compile && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-kit sync && bun run i18n:compile && svelte-check --tsconfig ./tsconfig.json --watch",
-    "format": "bun fmt",
-    "lint": "bun fmt --check",
-    "test": "bun run i18n:compile && vitest run",
-    "test:watch": "bun run i18n:compile && vitest"
+    "check": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --tsconfig ./tsconfig.json",
+    "check:watch": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --tsconfig ./tsconfig.json --watch",
+    "format": "bun --smol fmt",
+    "lint": "bun --smol fmt --check",
+    "test": "bun --smol run i18n:compile && bun --smol x vitest run",
+    "test:watch": "bun --smol run i18n:compile && bun --smol x vitest"
   },
   "dependencies": {
     "@fontsource/aref-ruqaa": "5.3.1",
