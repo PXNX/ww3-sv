@@ -6,6 +6,8 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-13
 
+Lint and format with bun lint and bun fmt, dropping eslint and prettier
+
 Boxfight plays in landscape, with a turn-your-phone card upright
 
 ### New
