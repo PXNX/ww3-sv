@@ -5529,5 +5529,6 @@
 	"boxfight_super_meter": "Super meter {value} of 100",
 	"boxfight_round": "Round {number}",
 	"boxfight_combo": "{count} hit combo",
-	"boxfight_canvas_label": "The ring: {left} against {right}"
+	"boxfight_canvas_label": "The ring: {left} against {right}",
+	"raid_lobby_missions": "Missions"
 }

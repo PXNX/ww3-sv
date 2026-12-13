@@ -5529,5 +5529,6 @@
 	"boxfight_super_meter": "نوار ویژه {value} از ۱۰۰",
 	"boxfight_round": "راند {number}",
 	"boxfight_combo": "کمبو {count} ضربه",
-	"boxfight_canvas_label": "رینگ: {left} در برابر {right}"
+	"boxfight_canvas_label": "رینگ: {left} در برابر {right}",
+	"raid_lobby_missions": "مأموریت‌ها"
 }
