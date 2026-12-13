@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { enterLandscape, leaveLandscape } from '#lib/game/landscape.js';
 	import { DIFFICULTIES, type Difficulty } from '#lib/game/boxfight/ai.js';
 	import { SUPER_COST } from '#lib/game/boxfight/moves.js';
 	import { boxfightStartParam } from '#lib/game/boxfight/online.js';
@@ -15,6 +16,7 @@
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
+	import RotateHint from '#lib/components/RotateHint.svelte';
 	import { squadResultText } from '#lib/components/squadText.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
@@ -47,6 +49,26 @@
 			game.closeFriend();
 		};
 	});
+
+	// The ring is played sideways: starting a fight asks for full screen and a landscape lock,
+	// and the rotate card covers the fight where that is refused. The tap that starts it is the
+	// gesture the browser needs.
+	function startAi(difficulty: Difficulty) {
+		void enterLandscape();
+		game.startAi(difficulty);
+	}
+
+	function startFriend() {
+		void enterLandscape();
+		game.startFriendFight();
+	}
+
+	function quitToSelect() {
+		leaveLandscape();
+		game.quitToSelect();
+	}
+
+	onDestroy(() => leaveLandscape());
 
 	/** The fighter the player controls: the left one against the computer, the right one as guest */
 	const mySide = $derived(game.role === 'guest' ? 1 : 0);
@@ -157,7 +179,7 @@
 					<button
 						type="button"
 						class="btn-chunky px-3 py-2 {difficulty === 'normal' ? 'bg-explosion-yellow' : ''}"
-						onclick={() => game.startAi(difficulty)}
+						onclick={() => startAi(difficulty)}
 					>
 						{difficultyLabel(difficulty)}
 					</button>
@@ -254,7 +276,7 @@
 						<button
 							type="button"
 							class="btn-chunky mt-3 bg-explosion-yellow px-4 py-2"
-							onclick={() => game.startFriendFight()}
+							onclick={startFriend}
 						>
 							{m.boxfight_friend_enter()}
 						</button>
@@ -298,6 +320,7 @@
 	<GameShell
 		title={m.mode_boxfight_name()}
 		wide
+		compact
 		confirmLeave={game.phase === 'fight' && !game.showResult}
 	>
 		{#snippet actions()}
@@ -328,12 +351,12 @@
 
 		<BoxfightHud {game} {names} />
 
-		<div class="min-h-[220px] flex-1" data-tutorial="ring">
+		<div class="min-h-[120px] flex-1" data-tutorial="ring">
 			<BoxfightCanvas {game} {names} />
 		</div>
 
 		<div
-			class="mx-auto grid w-full max-w-md grid-cols-4 gap-1.5"
+			class="mx-auto grid w-full max-w-md grid-cols-4 gap-1.5 min-[560px]:max-w-2xl min-[560px]:grid-cols-8"
 			data-tutorial="controls"
 			role="group"
 			aria-label={m.boxfight_controls_label()}
@@ -406,7 +429,12 @@
 			</button>
 		</div>
 
-		<p class="text-center text-xs opacity-70">{m.boxfight_keyboard_short()}</p>
+		<p class="text-center text-xs opacity-70 [@media(max-height:420px)]:hidden">
+			{m.boxfight_keyboard_short()}
+		</p>
+
+		<!-- The ring is played sideways: held upright, the fight waits behind the rotate card -->
+		<RotateHint onportrait={(upright) => upright && game.setPaused(true)} />
 
 		{#if game.paused}
 			<PauseOverlay onResume={() => game.setPaused(false)} hint="">
@@ -414,7 +442,7 @@
 					<button
 						type="button"
 						class="btn-chunky px-3 py-2"
-						onclick={() => game.startAi(game.difficulty)}
+						onclick={() => startAi(game.difficulty)}
 					>
 						{m.boxfight_restart()}
 					</button>
@@ -423,7 +451,7 @@
 						{m.boxfight_rematch()}
 					</button>
 				{/if}
-				<button type="button" class="btn-chunky px-3 py-2" onclick={() => game.quitToSelect()}>
+				<button type="button" class="btn-chunky px-3 py-2" onclick={quitToSelect}>
 					{m.boxfight_to_lobby()}
 				</button>
 			</PauseOverlay>
@@ -442,7 +470,7 @@
 			: game.matchWinner === null
 				? m.boxfight_draw()
 				: m.boxfight_lose()}
-		onRetry={() => game.startAi(game.difficulty)}
+		onRetry={() => startAi(game.difficulty)}
 	/>
 
 	{#if game.showResult && game.mode === 'friend'}
@@ -471,7 +499,7 @@
 							{m.boxfight_rematch()}
 						</button>
 					{/if}
-					<button type="button" class="btn-chunky px-3 py-2" onclick={() => game.quitToSelect()}>
+					<button type="button" class="btn-chunky px-3 py-2" onclick={quitToSelect}>
 						{m.boxfight_to_lobby()}
 					</button>
 				</div>
