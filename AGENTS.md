@@ -21,7 +21,7 @@
 - Use `bun --smol run test` / `bun --smol run check` on this host: memory is shared with several always-on services. Check `free -h` before a full run and bound it with `timeout`.
 - Never run several full test/check/build jobs at once, not even across threads.
 - Dev server: fixed port **3021** (`server.port` + `strictPort` in `vite.config.ts`). Do not pass another port; if 3021 is taken, find and stop the old server first.
-- Format touched files with `bun fmt` and check with `bun fmt --check` before committing. Prettier config lives in `.prettierrc`.
+- Format touched files with `bun fmt` and check with `bun fmt --check` before committing; lint with `bun lint`. The formatter's options live in `bunfig.toml` (`[fmt]`), and `.prettierignore` lists the paths it skips.
 
 ## Messages (i18n)
 
