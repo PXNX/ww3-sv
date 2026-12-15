@@ -8,7 +8,7 @@
  */
 import { REACH, STEP } from './config.js';
 import type { Level } from './levels.js';
-import { findPath, walkClear, type Vec } from './map.js';
+import { findPath, walkClear, type Grid, type Vec } from './map.js';
 import {
 	NO_INPUT,
 	createSabotage,
@@ -32,6 +32,23 @@ function clone(state: SabotageState): SabotageState {
 	return { ...structuredClone(rest), level };
 }
 
+/**
+ * BFS results for the current play() run. The same (from, to) pair is asked many times per slice -
+ * once per plan and again when ranking - so the search would otherwise repeat identical work.
+ * findPath is pure, so a cached answer is exactly the answer it would compute.
+ */
+let pathCache: Map<string, Vec[] | null> | undefined;
+
+function cachedPath(grid: Grid, from: Vec, to: Vec): Vec[] | null {
+	if (!pathCache) return findPath(grid, from, to);
+	const key = `${from.x},${from.y}>${to.x},${to.y}`;
+	const hit = pathCache.get(key);
+	if (hit !== undefined) return hit;
+	const path = findPath(grid, from, to);
+	pathCache.set(key, path);
+	return path;
+}
+
 /** The tile next to the nearest unfinished target (or the exit once all are done) to walk to */
 function goalOf(state: SabotageState): Vec {
 	const { level, player } = state;
@@ -46,7 +63,7 @@ function goalOf(state: SabotageState): Vec {
 		]) {
 			const point = { x: Math.floor(target.x) + dx + 0.5, y: Math.floor(target.y) + dy + 0.5 };
 			if (Math.hypot(point.x - target.x, point.y - target.y) > REACH) continue;
-			const path = findPath(level.grid, player, point);
+			const path = cachedPath(level.grid, player, point);
 			if (path && (!best || path.length < best.length)) best = { point, length: path.length };
 		}
 	}
@@ -57,7 +74,7 @@ export function inputFor(state: SabotageState, plan: Plan): Input {
 	if (plan === 'wait') return NO_INPUT;
 	if (plan === 'work') return { ...NO_INPUT, hold: targetInReach(state) >= 0 };
 	const point = plan === 'back' ? state.level.start : goalOf(state);
-	const path = findPath(state.level.grid, state.player, point) ?? [];
+	const path = cachedPath(state.level.grid, state.player, point) ?? [];
 	let next: Vec = path[0] ?? point;
 	if (path.length > 1 && walkClear(state.level.grid, state.player, path[1])) next = path[1];
 	const dx = next.x - state.player.x;
@@ -83,7 +100,7 @@ function advance(state: SabotageState, plan: Plan): SabotageState {
 }
 
 function rank(state: SabotageState): number {
-	const path = findPath(state.level.grid, state.player, goalOf(state));
+	const path = cachedPath(state.level.grid, state.player, goalOf(state));
 	const distance = path ? path.length : 99;
 	const work = state.targets.reduce(
 		(sum, target) => sum + (target.done ? 300 : target.progress * 100),
@@ -107,6 +124,15 @@ export interface BotResult {
 }
 
 export function play(level: Level, limitSeconds = 300): BotResult {
+	pathCache = new Map();
+	try {
+		return searchLevel(level, limitSeconds);
+	} finally {
+		pathCache = undefined;
+	}
+}
+
+function searchLevel(level: Level, limitSeconds: number): BotResult {
 	let alive: SabotageState[] = [createSabotage(level)];
 	let bestSeconds = 0;
 	for (let time = 0; time < limitSeconds; time += SLICE) {
