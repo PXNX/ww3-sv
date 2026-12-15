@@ -307,7 +307,7 @@ export function validateLevel(data: unknown): LevelValidation {
 	landmarks.forEach((landmark, index) => {
 		if (landmark) bounds.push({ label: `landmarks[${index}]`, ...pieceBounds(landmark) });
 	});
-	const sortedHills = [...validHills].sort((a, b) => a.x - b.x);
+	const sortedHills = validHills.toSorted((a, b) => a.x - b.x);
 	sortedHills.forEach((hill, index) => {
 		if (hill.x - hill.w / 2 < HILL_CLEARANCE_X - 1e-9) {
 			errors.push(`hills[${index}] reaches too close to the slingshot`);

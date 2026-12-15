@@ -173,7 +173,7 @@ export function createTelemetry(
 			write(log);
 		},
 		events() {
-			return [...read().events].reverse();
+			return read().events.toReversed();
 		},
 		counts() {
 			const totals = new Map<string, number>();

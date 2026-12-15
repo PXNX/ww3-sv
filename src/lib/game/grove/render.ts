@@ -1410,7 +1410,7 @@ function drawUnderground(
 	drawCavernFloor(ctx, cave, cam, view);
 	drawCavernPool(ctx, cave.pool, timeMs);
 	drawCaveExit(ctx, cave, timeMs, art);
-	const props = [...cave.props].sort((a, b) => a.y - b.y);
+	const props = cave.props.toSorted((a, b) => a.y - b.y);
 	for (const prop of props) {
 		if (!onScreen(prop.x, prop.y, 60, cam, view)) continue;
 		if (prop.kind === 'mushroom') drawGlowMushroom(ctx, prop, timeMs);

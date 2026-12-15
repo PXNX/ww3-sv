@@ -46,8 +46,8 @@
 					...history.map(
 						(p) => `${x(p.hour).toFixed(1)},${y(p.demand * (1 + TOLERANCE)).toFixed(1)}`
 					),
-					...[...history]
-						.reverse()
+					...history
+						.toReversed()
 						.map((p) => `${x(p.hour).toFixed(1)},${y(p.demand * (1 - TOLERANCE)).toFixed(1)}`)
 				].join(' ')
 			: ''

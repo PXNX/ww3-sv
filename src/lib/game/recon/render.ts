@@ -2029,7 +2029,7 @@ export function drawScene(
 	for (const t of run.tracks) {
 		if (t.contact.kind === 'aa' && t.status === 'open') drawAaRing(c, t.contact, rs);
 	}
-	const ordered = [...run.tracks].sort((a, b) => a.contact.y - b.contact.y);
+	const ordered = run.tracks.toSorted((a, b) => a.contact.y - b.contact.y);
 	const halfW = VIEW_W / (2 * s) + 70;
 	const halfH = VIEW_H / (2 * s) + 80;
 	for (const t of ordered) {

@@ -332,7 +332,7 @@ export function tap(state: DomeState, point: Point): DomeEvent[] {
  */
 export function tapMostUrgent(state: DomeState): DomeEvent[] {
 	if (state.phase !== 'wave') return [];
-	const closest = [...freeRockets(state)].sort(
+	const closest = freeRockets(state).toSorted(
 		(a, b) => b.y - a.y || a.timeToImpactMs - b.timeToImpactMs || a.id - b.id
 	)[0];
 	return closest ? launchAt(state, closest.rocket) : [];

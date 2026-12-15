@@ -130,7 +130,7 @@ class SquadStore {
 	get members(): SquadMember[] {
 		if (this.squad) {
 			const { leaderId, members } = this.squad;
-			return [...members].sort((a, b) => Number(b.id === leaderId) - Number(a.id === leaderId));
+			return members.toSorted((a, b) => Number(b.id === leaderId) - Number(a.id === leaderId));
 		}
 		return this.you ? [{ id: this.you, name: this.selfName }] : [];
 	}

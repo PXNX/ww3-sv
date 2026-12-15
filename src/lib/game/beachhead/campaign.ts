@@ -884,7 +884,7 @@ export function dismissTroop(save: BeachheadSave, kind: ArmyKind): BeachheadSave
 /** Retrains every lost unit it can pay for and fit, cheapest first so the most men come back */
 export function retrainAll(save: BeachheadSave): BeachheadSave {
 	let next = save;
-	const order = [...ARMY_KINDS].sort((a, b) => RETRAIN_GOLD[a] - RETRAIN_GOLD[b]);
+	const order = ARMY_KINDS.toSorted((a, b) => RETRAIN_GOLD[a] - RETRAIN_GOLD[b]);
 	for (const kind of order) {
 		while (lostOf(next)[kind] > 0) {
 			const trained = recruitTroop(next, kind);
@@ -1940,7 +1940,7 @@ function planDefenseUpgrades(
 	const total: Resources = { wood: 0, stone: 0, iron: 0, gold: 0 };
 	const ids: number[] = [];
 	let ms = 0;
-	const sorted = [...candidates].sort((a, b) => defenseLevel(a) - defenseLevel(b));
+	const sorted = candidates.toSorted((a, b) => defenseLevel(a) - defenseLevel(b));
 	for (const defense of sorted) {
 		if (defenseBusy(save, defense.id)) continue;
 		const cost = defenseUpgradeCostOf(save, defense.id);

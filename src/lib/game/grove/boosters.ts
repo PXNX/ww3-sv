@@ -174,7 +174,7 @@ export function craftBooster(save: GroveSave, id: BoosterId): boolean {
 	const eaten = allocate(save.carry, recipeById(id));
 	if (!eaten) return false;
 	// Highest index first, so the remaining indices stay valid while splicing
-	for (const index of [...eaten].sort((a, b) => b - a)) save.carry.splice(index, 1);
+	for (const index of eaten.toSorted((a, b) => b - a)) save.carry.splice(index, 1);
 	save.boosters[id] = Math.max(save.boosters[id] ?? 0, BOOSTER_MS);
 	return true;
 }
