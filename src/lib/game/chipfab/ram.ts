@@ -111,7 +111,7 @@ export function highestModuleTier(board: Board): number {
 /** Every line in a direction, each ordered from the wall the modules slide toward outward */
 function lines(size: number, direction: Direction): Position[][] {
 	const indices = Array.from({ length: size }, (_, index) => index);
-	const reversed = [...indices].reverse();
+	const reversed = indices.toReversed();
 	return indices.map((line) => {
 		switch (direction) {
 			case 'left':

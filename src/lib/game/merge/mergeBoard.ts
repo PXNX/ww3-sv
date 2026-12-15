@@ -145,7 +145,7 @@ export function hasMine(board: Board): boolean {
  */
 function lines(size: number, direction: Direction): Position[][] {
 	const indices = Array.from({ length: size }, (_, index) => index);
-	const reversed = [...indices].reverse();
+	const reversed = indices.toReversed();
 	return indices.map((line) => {
 		switch (direction) {
 			case 'left':

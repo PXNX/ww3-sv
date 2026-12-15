@@ -149,5 +149,5 @@ export function medalCounts(medals: readonly ContestMedal[]): Record<ContestTier
 
 /** The medals to show, newest first */
 export function recentMedals(medals: readonly ContestMedal[], limit = 12): ContestMedal[] {
-	return [...medals].reverse().slice(0, limit);
+	return medals.toReversed().slice(0, limit);
 }

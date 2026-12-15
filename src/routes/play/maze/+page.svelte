@@ -59,8 +59,8 @@
 	);
 	/** The documents this maze hides, in a fixed order, found or not */
 	const slots = $derived(
-		[...game.needed]
-			.sort((a, b) => ITEM_KINDS.indexOf(a) - ITEM_KINDS.indexOf(b))
+		game.needed
+			.toSorted((a, b) => ITEM_KINDS.indexOf(a) - ITEM_KINDS.indexOf(b))
 			.map((kind) => ({ kind, found: game.collected.includes(kind) }))
 	);
 	const notice = $derived.by(() => {

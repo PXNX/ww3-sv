@@ -1618,7 +1618,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: GrainState, o: S
 	ctx.save();
 	ctx.translate(camShift, 0);
 	// Wake foam sits under everything that floats
-	const entities = [...state.entities].sort((a, b) => a.y - b.y);
+	const entities = state.entities.toSorted((a, b) => a.y - b.y);
 	for (const e of entities) {
 		if (e.warnMs > 0) {
 			drawPatrolWarning(ctx, e, dist, t);

@@ -370,7 +370,7 @@ export function bankHaul(profile: Profile, haul: RaidHaul, now: Date = new Date(
 			[haul.map]: Math.max(byMap[haul.map] ?? 0, stars)
 		};
 	}
-	const incoming = [...haul.gear].sort((a, b) => gearScore(b) - gearScore(a));
+	const incoming = haul.gear.toSorted((a, b) => gearScore(b) - gearScore(a));
 	const stash = [...current.stash];
 	let salvaged = 0;
 	let salvageGold = 0;

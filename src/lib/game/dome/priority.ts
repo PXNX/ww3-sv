@@ -30,7 +30,7 @@ export function threatPriority(value: number, timeToImpactMs: number): number {
 
 /** Threats most urgent first (ties go to the one that lands sooner, then the older rocket) */
 export function rankThreats<T extends Threat>(threats: readonly T[]): T[] {
-	return [...threats].sort(
+	return threats.toSorted(
 		(a, b) =>
 			threatPriority(b.value, b.timeToImpactMs) - threatPriority(a.value, a.timeToImpactMs) ||
 			a.timeToImpactMs - b.timeToImpactMs ||
