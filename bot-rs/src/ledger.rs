@@ -36,10 +36,8 @@ pub fn is_pro(pro_until: Option<i64>, now: i64) -> bool {
 pub fn pro_until_after_payment(current: Option<i64>, expiration: Option<i64>, pro_days: Option<i64>, now: i64, subscription_period_secs: i64) -> Option<i64> {
     let candidate = if let Some(exp) = expiration {
         Some(exp)
-    } else if let Some(days) = pro_days {
-        Some(now + days * 24 * 3600)
     } else {
-        None
+        pro_days.map(|days| now + days * 24 * 3600)
     };
     match (current, candidate) {
         (Some(cur), Some(cand)) => Some(cur.max(cand)),

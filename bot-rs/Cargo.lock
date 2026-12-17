@@ -565,10 +565,12 @@ name = "ww3bot-rs"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "http-body-util",
  "rand",
  "serde",
  "serde_json",
  "tokio",
+ "tower",
 ]
 
 [[package]]
