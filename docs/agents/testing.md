@@ -19,8 +19,10 @@ once.
 
 ## CI
 
-`.github/workflows/test.yml` runs `bun install --frozen-lockfile` and `bun run test` on every push
-to `main`, on every pull request and on demand. A red suite blocks nothing automatically, but
+`.github/workflows/test.yml` runs on every push to `main`, on every pull request and on demand.
+It installs with `bun install --frozen-lockfile` (the bun package cache is restored from
+`actions/cache`, keyed on `bun.lock`), compiles the messages and runs the suite in three
+`--shard` jobs so the wall clock stays short. A red suite blocks nothing automatically, but
 pushing is only done when it is green.
 
 ## Writing tests that do not go stale

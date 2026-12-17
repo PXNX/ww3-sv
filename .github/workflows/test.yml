@@ -16,10 +16,24 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # One red shard should not hide the others
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      # Reused across runs: bun links from this cache instead of downloading packages again
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-      - run: bun run test
+      - run: bun run i18n:compile
+      # The suite is sharded by test file; job-total is the number of shards in the matrix
+      - run: bun x vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
