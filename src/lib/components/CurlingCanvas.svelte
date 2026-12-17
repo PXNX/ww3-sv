@@ -6,7 +6,7 @@
 	summary) go in as children. The playfield never mirrors in right-to-left languages.
 -->
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { MAX_ANGLE, WORLD_H, WORLD_W } from '#lib/game/curling/config.js';
 	import { drawScene } from '#lib/game/curling/render.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
@@ -69,12 +69,19 @@
 		const observer = new ResizeObserver(resize);
 		observer.observe(canvas);
 		const stopHidden = onAppHidden(() => game.pause());
-		loop.start();
 		return () => {
 			loop.pause();
 			observer.disconnect();
 			stopHidden();
 		};
+	});
+
+	// Nothing moves while paused or after the last end, so the loop rests and the last frame stays
+	$effect(() => {
+		if (game.paused || game.phase === 'over') {
+			loop.pause();
+			untrack(draw);
+		} else loop.start();
 	});
 
 	function worldPoint(event: PointerEvent) {
