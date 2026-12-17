@@ -26,14 +26,14 @@ fn test_config() -> Config {
 }
 
 fn test_state() -> AppState {
-    AppState {
-        cfg: test_config(),
+    AppState::new(
+        test_config(),
         // Lazy pool: nothing connects unless a query runs
-        db: PgPoolOptions::new()
+        PgPoolOptions::new()
             .connect_lazy("postgres://postgres:postgres@127.0.0.1:1/ww3_test")
             .unwrap(),
-        http: reqwest::Client::new(),
-    }
+        reqwest::Client::new(),
+    )
 }
 
 fn test_db_url() -> Option<String> {
@@ -56,11 +56,7 @@ async fn db_state() -> Option<AppState> {
             init_db(&pool).await.expect("create the schema");
         })
         .await;
-    Some(AppState {
-        cfg: test_config(),
-        db: pool,
-        http: reqwest::Client::new(),
-    })
+    Some(AppState::new(test_config(), pool, reqwest::Client::new()))
 }
 
 /// A user id nobody else uses, so parallel tests and repeated runs do not share rows
@@ -835,4 +831,318 @@ async fn http_errors_do_not_carry_the_bot_token() {
     let redacted = redact(err);
     assert!(!format!("{redacted}").contains("secret-token"));
     assert!(!format!("{redacted:?}").contains("secret-token"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Abuse resistance
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn pre_checkout_needs_a_known_invoice_at_its_price() {
+    assert!(pre_checkout_verdict(Some(("revive_1", 25)), "XTR", 25, false).is_ok());
+    // Consumables may be bought again and again
+    assert!(pre_checkout_verdict(Some(("revive_1", 25)), "XTR", 25, true).is_ok());
+    assert!(pre_checkout_verdict(None, "XTR", 25, false).is_err());
+    assert!(pre_checkout_verdict(Some(("nope", 25)), "XTR", 25, false).is_err());
+    assert!(pre_checkout_verdict(Some(("revive_1", 25)), "XTR", 1, false).is_err());
+    assert!(pre_checkout_verdict(Some(("revive_1", 25)), "USD", 25, false).is_err());
+    // One-time items and cosmetics are refused once owned
+    assert!(pre_checkout_verdict(Some(("starter_pack", 60)), "XTR", 60, true).is_err());
+    assert!(pre_checkout_verdict(Some(("look_laser", 50)), "XTR", 50, true).is_err());
+    assert!(pre_checkout_verdict(Some(("look_laser", 50)), "XTR", 50, false).is_ok());
+}
+
+#[test]
+fn hacker_addresses_are_dotted_ipv4() {
+    for ok in ["10.0.0.1", "255.255.255.255", "0.0.0.0", "192.168.1.20"] {
+        assert!(valid_ipv4(ok), "{ok}");
+    }
+    for bad in [
+        "",
+        "1.2.3",
+        "1.2.3.4.5",
+        "256.1.1.1",
+        "01.2.3.4",
+        "1.2.3.x",
+        "1..3.4",
+        " 1.2.3.4",
+        "1.2.3.4444",
+    ] {
+        assert!(!valid_ipv4(bad), "{bad}");
+    }
+}
+
+#[test]
+fn ad_events_are_known_kinds_for_plain_ids() {
+    assert!(valid_ad_event("ww3-channel", "view"));
+    assert!(valid_ad_event("a.b:c_d", "click"));
+    assert!(valid_ad_event("x", "reward"));
+    assert!(!valid_ad_event("", "view"));
+    assert!(!valid_ad_event("x", "purchase"));
+    assert!(!valid_ad_event("x/../admin", "view"));
+    assert!(!valid_ad_event(&"a".repeat(65), "view"));
+}
+
+#[tokio::test]
+async fn oversized_bodies_are_refused_before_parsing() {
+    let state = test_state();
+    let user = json!({"id": 7});
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    let big = json!({"pad": "x".repeat(MAX_BODY_BYTES + 1)});
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/presence",
+        Some(big),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+/// The same state on a pool with enough connections for parallel requests to really overlap
+async fn wide(state: AppState) -> AppState {
+    let pool = PgPoolOptions::new()
+        .max_connections(12)
+        .connect(&test_db_url().unwrap())
+        .await
+        .unwrap();
+    AppState::new(state.cfg.clone(), pool, state.http.clone())
+}
+
+#[tokio::test]
+async fn parallel_spends_never_overdraw_the_wallet() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let state = wide(state).await;
+    let user = unique_user();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/redeem",
+        Some(json!({"code": "MN5"})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let mut tasks = tokio::task::JoinSet::new();
+    for _ in 0..12 {
+        let state = state.clone();
+        let init = init.clone();
+        tasks.spawn(async move {
+            call(
+                &state,
+                "POST",
+                "/api/spend",
+                Some(json!({"mode": "merge"})),
+                Some(&init),
+                None,
+            )
+            .await
+            .0
+        });
+    }
+    let mut ok = 0;
+    while let Some(status) = tasks.join_next().await {
+        if status.unwrap() == StatusCode::OK {
+            ok += 1;
+        }
+    }
+    assert_eq!(ok, 5);
+    let uid = user["id"].as_i64().unwrap();
+    let spent: i64 =
+        sqlx::query("SELECT COALESCE(SUM(revives),0)::bigint AS s FROM spends WHERE user_id=$1")
+            .bind(uid)
+            .fetch_one(&state.db)
+            .await
+            .unwrap()
+            .try_get("s")
+            .unwrap();
+    assert_eq!(spent, 5);
+}
+
+#[tokio::test]
+async fn pre_checkout_checks_the_stored_invoice_and_ownership() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let uid = user["id"].as_i64().unwrap();
+    let payload = format!("ww3:starter_pack:{uid}:1:test");
+    sqlx::query("INSERT INTO invoices (id, user_id, sku, stars, created_at) VALUES ($1,$2,'starter_pack',60,$3)")
+        .bind(&payload)
+        .bind(uid)
+        .bind(now())
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let query = |payload: &str, total: i64| json!({"id": "q", "from": {"id": uid}, "currency": "XTR", "total_amount": total, "invoice_payload": payload});
+    assert!(
+        check_pre_checkout(&state.db, &query(&payload, 60))
+            .await
+            .is_ok()
+    );
+    assert!(
+        check_pre_checkout(&state.db, &query(&payload, 1))
+            .await
+            .is_err()
+    );
+    assert!(
+        check_pre_checkout(&state.db, &query("ww3:forged", 60))
+            .await
+            .is_err()
+    );
+
+    // Once the starter pack is booked, a second invoice for it is refused at checkout
+    sqlx::query("INSERT INTO purchases (charge_id, user_id, sku, stars, invoice_id, revives, created_at) VALUES ($1,$2,'starter_pack',60,$3,5,$4)")
+        .bind(format!("charge-{uid}"))
+        .bind(uid)
+        .bind(&payload)
+        .bind(now())
+        .execute(&state.db)
+        .await
+        .unwrap();
+    assert!(
+        check_pre_checkout(&state.db, &query(&payload, 60))
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn invoices_are_rate_limited_per_player() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let uid = user["id"].as_i64().unwrap();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    for i in 0..INVOICES_PER_MINUTE {
+        sqlx::query("INSERT INTO invoices (id, user_id, sku, stars, created_at) VALUES ($1,$2,'revive_1',25,$3)")
+            .bind(format!("ww3:revive_1:{uid}:{i}"))
+            .bind(uid)
+            .bind(now())
+            .execute(&state.db)
+            .await
+            .unwrap();
+    }
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/invoice",
+        Some(json!({"sku": "revive_1", "consent": true})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("RATE_LIMITED"));
+}
+
+/// A free dotted address for a test rig, derived from the user id
+fn test_ip(uid: i64) -> String {
+    let n = uid.unsigned_abs();
+    format!(
+        "{}.{}.{}.{}",
+        n % 256,
+        (n >> 8) % 256,
+        (n >> 16) % 256,
+        (n >> 24) % 256
+    )
+}
+
+#[tokio::test]
+async fn a_hack_settles_once_and_addresses_stay_unique() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let state = wide(state).await;
+    let target = unique_user();
+    let attacker = unique_user();
+    let target_init = signed_init_data(TEST_TOKEN, &target, now());
+    let attacker_init = signed_init_data(TEST_TOKEN, &attacker, now());
+    let target_ip = test_ip(target["id"].as_i64().unwrap());
+
+    let publish =
+        |ip: String, bank: i64| json!({"ip": ip, "bank": bank, "firewall": 1, "hacks": 0});
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/hackers_publish",
+        Some(publish(target_ip.clone(), 1000)),
+        Some(&target_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // The attacker cannot take the target's address, nor publish a malformed one
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/hackers_publish",
+        Some(publish(target_ip.clone(), 0)),
+        Some(&attacker_init),
+        None,
+    )
+    .await;
+    assert_eq!(body["parameters"]["code"], json!("IP_TAKEN"));
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/hackers_publish",
+        Some(publish("x".repeat(5000), 0)),
+        Some(&attacker_init),
+        None,
+    )
+    .await;
+    assert_eq!(body["parameters"]["code"], json!("INVALID_INPUT"));
+
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/hackers_hack",
+        Some(json!({"target_id": target["id"]})),
+        Some(&attacker_init),
+        None,
+    )
+    .await;
+    let hack_id = body["result"]["hack_id"].as_str().unwrap().to_string();
+
+    let mut tasks = tokio::task::JoinSet::new();
+    for _ in 0..6 {
+        let state = state.clone();
+        let init = attacker_init.clone();
+        let hack_id = hack_id.clone();
+        tasks.spawn(async move {
+            call(
+                &state,
+                "POST",
+                "/api/hackers_result",
+                Some(json!({"hack_id": hack_id, "won": true})),
+                Some(&init),
+                None,
+            )
+            .await
+            .2
+        });
+    }
+    let mut stolen = 0;
+    while let Some(body) = tasks.join_next().await {
+        stolen += body.unwrap()["result"]["stolen"].as_i64().unwrap();
+    }
+    assert_eq!(stolen, 100);
+    let bank: i64 = sqlx::query("SELECT bank FROM hacker_rigs WHERE user_id=$1")
+        .bind(target["id"].as_i64().unwrap())
+        .fetch_one(&state.db)
+        .await
+        .unwrap()
+        .try_get("bank")
+        .unwrap();
+    assert_eq!(bank, 900);
 }

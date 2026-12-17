@@ -19,6 +19,10 @@ use tokio::net::TcpListener;
 type HmacSha256 = Hmac<Sha256>;
 
 const MAX_AGE: i64 = 24 * 3600;
+/// Invoices one player may open per minute
+const INVOICES_PER_MINUTE: i64 = 5;
+/// The largest request body the Mini App API reads
+const MAX_BODY_BYTES: usize = 256 * 1024;
 
 fn now() -> i64 {
     SystemTime::now()
@@ -111,14 +115,32 @@ fn parse_local_config(raw: &str) -> (String, Vec<i64>, String) {
     (app_url, admin_ids, bot_username)
 }
 
+/// The advert feed as last fetched, and when
+type FeedCache = std::sync::Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>;
+
 #[derive(Clone)]
 struct AppState {
     cfg: Config,
     db: PgPool,
     http: reqwest::Client,
+    ads_feed: FeedCache,
 }
 
+/// How long a fetched advert feed is served before it is fetched again
+const ADS_FEED_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+/// Calls to the advert server must not hold an open endpoint for long
+const ADS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl AppState {
+    fn new(cfg: Config, db: PgPool, http: reqwest::Client) -> Self {
+        Self {
+            cfg,
+            db,
+            http,
+            ads_feed: FeedCache::default(),
+        }
+    }
+
     fn api(&self, method: &str) -> String {
         format!("https://api.telegram.org/bot{}/{}", self.cfg.token, method)
     }
@@ -769,33 +791,38 @@ async fn record_consent(db: &PgPool, user_id: i64, source: &str) -> Result<()> {
 }
 
 async fn wallet(db: &PgPool, user_id: i64) -> Result<(i64, bool, Option<i64>)> {
+    let mut conn = db.acquire().await?;
+    wallet_on(&mut conn, user_id).await
+}
+
+async fn wallet_on(db: &mut sqlx::PgConnection, user_id: i64) -> Result<(i64, bool, Option<i64>)> {
     let bought: i64 =
         sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM purchases WHERE user_id=$1")
             .bind(user_id)
-            .fetch_one(db)
+            .fetch_one(&mut *db)
             .await?
             .try_get("s")?;
     let referred: i64 =
         sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM referrals WHERE referrer_id=$1")
             .bind(user_id)
-            .fetch_one(db)
+            .fetch_one(&mut *db)
             .await?
             .try_get("s")?;
     let gifted: i64 =
         sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM gifts WHERE user_id=$1")
             .bind(user_id)
-            .fetch_one(db)
+            .fetch_one(&mut *db)
             .await?
             .try_get("s")?;
     let spent: i64 =
         sqlx::query("SELECT COALESCE(SUM(revives),0) AS s FROM spends WHERE user_id=$1")
             .bind(user_id)
-            .fetch_one(db)
+            .fetch_one(&mut *db)
             .await?
             .try_get("s")?;
     let pro_until: Option<i64> = sqlx::query("SELECT pro_until FROM accounts WHERE user_id=$1")
         .bind(user_id)
-        .fetch_optional(db)
+        .fetch_optional(&mut *db)
         .await?
         .and_then(|r| r.try_get("pro_until").ok());
     let pro = pro_until.map(|t| t > now()).unwrap_or(false);
@@ -833,7 +860,14 @@ async fn owned_looks(db: &PgPool, user_id: i64) -> Result<Vec<Value>> {
 }
 
 async fn spend_revive(db: &PgPool, user_id: i64, reason: &str) -> Result<Option<(i64, bool)>> {
-    let (revives, pro, _) = wallet(db, user_id).await?;
+    // The balance is read and the spend written under a per-player lock, so parallel requests
+    // cannot all pass the check and spend the same token twice
+    let mut tx = db.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    let (revives, pro, _) = wallet_on(&mut tx, user_id).await?;
     if revives <= 0 {
         return Ok(None);
     }
@@ -841,8 +875,9 @@ async fn spend_revive(db: &PgPool, user_id: i64, reason: &str) -> Result<Option<
         .bind(user_id)
         .bind(reason)
         .bind(now())
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     Ok(Some((revives - 1, pro)))
 }
 
@@ -1248,8 +1283,26 @@ async fn ep_invoice(state: &AppState, data: &Value, init_data: &Value) -> Result
     } else {
         p.description
     };
+    // Every invoice is a call to Telegram and a stored row: a handful a minute is plenty for a player
+    let recent: i64 = sqlx::query(
+        "SELECT COUNT(*)::bigint AS c FROM invoices WHERE user_id=$1 AND created_at > $2",
+    )
+    .bind(uid)
+    .bind(now() - 60)
+    .fetch_one(&state.db)
+    .await?
+    .try_get("c")?;
+    if recent >= INVOICES_PER_MINUTE {
+        return Err(api_err(
+            "RATE_LIMITED",
+            "Too many invoices, try again in a minute",
+        ));
+    }
     let stars = effective_price(p.sku, p.stars);
-    let payload = format!("ww3:{}:{}:{}", p.sku, uid, now());
+    // A random part keeps two invoices of the same second apart (the payload is the invoice id)
+    let mut nonce = [0u8; 6];
+    rand::rng().fill_bytes(&mut nonce);
+    let payload = format!("ww3:{}:{}:{}:{}", p.sku, uid, now(), hex::encode(nonce));
     let mut body = json!({
         "title": title,
         "description": description,
@@ -1454,15 +1507,44 @@ async fn ep_ads(state: &AppState) -> Result<Value> {
     if state.cfg.litfass_feed_url.is_empty() {
         return Ok(json!({"version":1,"ads":[]}));
     }
+    // The endpoint is open to anyone, so the feed is fetched at most once a minute, not per request
+    let mut cache = state.ads_feed.lock().await;
+    if let Some((at, feed)) = cache.as_ref()
+        && at.elapsed() < ADS_FEED_TTL
+    {
+        return Ok(feed.clone());
+    }
     let url = state.cfg.litfass_feed_url.trim_end_matches('/');
-    let resp = state.http.get(format!("{}/feed", url)).send().await;
-    match resp {
-        Ok(r) => {
-            let v: Value = r.json().await.unwrap_or(json!({"version":1,"ads":[]}));
+    let resp = state
+        .http
+        .get(format!("{}/feed", url))
+        .timeout(ADS_TIMEOUT)
+        .send()
+        .await;
+    let feed = match resp {
+        Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+        _ => None,
+    };
+    match feed {
+        Some(v) => {
+            *cache = Some((std::time::Instant::now(), v.clone()));
             Ok(v)
         }
-        Err(_) => Ok(json!({"version":1,"ads":[]})),
+        // Keep serving the last good feed while the advert server is down
+        None => Ok(cache
+            .as_ref()
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| json!({"version":1,"ads":[]}))),
     }
+}
+
+/// An advert event worth forwarding: a known kind for a plain, short advert id
+fn valid_ad_event(ad: &str, event: &str) -> bool {
+    matches!(event, "view" | "click" | "reward")
+        && (1..=64).contains(&ad.len())
+        && ad
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':'))
 }
 
 async fn ep_adevent(state: &AppState, data: &Value) -> Result<Value> {
@@ -1477,12 +1559,13 @@ async fn ep_adevent(state: &AppState, data: &Value) -> Result<Value> {
         for ev in events.iter().take(20) {
             let ad = ev.get("ad").and_then(Value::as_str).unwrap_or("");
             let event = ev.get("event").and_then(Value::as_str).unwrap_or("");
-            if ad.is_empty() || event.is_empty() {
+            if !valid_ad_event(ad, event) {
                 continue;
             }
             let _ = state
                 .http
                 .post(format!("{}/event", base))
+                .timeout(ADS_TIMEOUT)
                 .json(&json!({"ad":ad,"event":event}))
                 .send()
                 .await;
@@ -1623,6 +1706,28 @@ async fn ep_grove_world(state: &AppState, data: &Value, init_data: &Value) -> Re
         }));
     }
     Ok(json!({"players": players}))
+}
+
+/// A published base is a list of at most a few hundred buildings; anything far bigger is abuse
+const MAX_BASE_BYTES: usize = 64 * 1024;
+/// An avatar look is a handful of short fields
+const MAX_LOOK_BYTES: usize = 4 * 1024;
+
+fn json_size(v: &Value) -> usize {
+    serde_json::to_vec(v).map(|b| b.len()).unwrap_or(usize::MAX)
+}
+
+/// A dotted IPv4 address as the hacker game shows it (`10.0.0.1`), without leading zeros
+fn valid_ipv4(s: &str) -> bool {
+    let parts: Vec<&str> = s.split('.').collect();
+    parts.len() == 4
+        && parts.iter().all(|p| {
+            !p.is_empty()
+                && p.len() <= 3
+                && p.bytes().all(|b| b.is_ascii_digit())
+                && (p.len() == 1 || !p.starts_with('0'))
+                && p.parse::<u16>().is_ok_and(|n| n <= 255)
+        })
 }
 
 fn valid_mode_name(s: &str) -> bool {
@@ -1847,7 +1952,7 @@ async fn ep_admin_stats(state: &AppState, init_data: &Value) -> Result<Value> {
     } else {
         let base = state.cfg.litfass_feed_url.trim_end_matches('/');
         let stats_url = format!("{}/stats?token={}", base, state.cfg.litfass_stats_token);
-        match state.http.get(&stats_url).send().await {
+        match state.http.get(&stats_url).timeout(ADS_TIMEOUT).send().await {
             Ok(r) => r.json().await.unwrap_or(json!({"configured":true})),
             Err(_) => json!({"configured":true,"error":"unavailable"}),
         }
@@ -1861,6 +1966,9 @@ async fn ep_rival(state: &AppState, name: &str, data: &Value, init_data: &Value)
     match name {
         "beachhead_publish" => {
             let base = data.get("base").cloned().unwrap_or(json!([]));
+            if json_size(&base) > MAX_BASE_BYTES {
+                return Err(api_err("INVALID_INPUT", "Base too large"));
+            }
             let level = data
                 .get("level")
                 .and_then(Value::as_i64)
@@ -1949,12 +2057,18 @@ async fn ep_rival(state: &AppState, name: &str, data: &Value, init_data: &Value)
                 );
             }
             let outcome = if won { "won" } else { "lost" };
-            sqlx::query("UPDATE beachhead_attacks SET outcome=$2, settled_at=$3 WHERE id=$1")
-                .bind(attack_id)
-                .bind(outcome)
-                .bind(now())
-                .execute(&state.db)
-                .await?;
+            // Only the first result settles the attack, even when two arrive at once
+            let settled = sqlx::query(
+                "UPDATE beachhead_attacks SET outcome=$2, settled_at=$3 WHERE id=$1 AND outcome IS NULL",
+            )
+            .bind(attack_id)
+            .bind(outcome)
+            .bind(now())
+            .execute(&state.db)
+            .await?;
+            if settled.rows_affected() == 0 {
+                return Ok(json!({"loot": {"wood":0,"stone":0,"iron":0,"gold":0}}));
+            }
             if won {
                 let target_id: i64 = r.try_get("target_id")?;
                 // zero out exposed resources
@@ -1985,13 +2099,20 @@ async fn ep_rival(state: &AppState, name: &str, data: &Value, init_data: &Value)
                 .unwrap_or(0)
                 .max(0) as i32;
             let look = data.get("look").cloned();
-            if ip.is_empty() {
+            if !valid_ipv4(ip) || look.as_ref().is_some_and(|l| json_size(l) > MAX_LOOK_BYTES) {
                 return Err(api_err("INVALID_INPUT", "Invalid input"));
             }
-            sqlx::query("INSERT INTO hacker_rigs (user_id, ip, bank, firewall, hacks, look, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
+            let stored = sqlx::query("INSERT INTO hacker_rigs (user_id, ip, bank, firewall, hacks, look, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
                 ON CONFLICT (user_id) DO UPDATE SET ip=EXCLUDED.ip, bank=EXCLUDED.bank, firewall=EXCLUDED.firewall, hacks=EXCLUDED.hacks, look=EXCLUDED.look, updated_at=EXCLUDED.updated_at")
-                .bind(uid).bind(ip).bind(bank).bind(firewall).bind(hacks).bind(look).bind(now()).execute(&state.db).await?;
-            Ok(json!({}))
+                .bind(uid).bind(ip).bind(bank).bind(firewall).bind(hacks).bind(look).bind(now()).execute(&state.db).await;
+            match stored {
+                Ok(_) => Ok(json!({})),
+                // Another player's rig already has this address
+                Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
+                    Err(api_err("IP_TAKEN", "Address taken"))
+                }
+                Err(e) => Err(e.into()),
+            }
         }
         "hackers_targets" => {
             let rows = sqlx::query("SELECT r.user_id,r.ip,r.bank,r.firewall,r.hacks,r.look,a.first_name,a.username FROM hacker_rigs r LEFT JOIN accounts a ON a.user_id=r.user_id WHERE r.user_id<>$1 ORDER BY r.updated_at DESC LIMIT 8")
@@ -2052,25 +2173,36 @@ async fn ep_rival(state: &AppState, name: &str, data: &Value, init_data: &Value)
                 return Ok(json!({"stolen":0}));
             }
             let outcome = if won { "won" } else { "lost" };
+            // Claim the hack first: only the first result settles it, so a burst of parallel
+            // results cannot drain the target's bank several times
+            let settled = sqlx::query(
+                "UPDATE hacker_hacks SET outcome=$2, settled_at=$3 WHERE id=$1 AND outcome IS NULL",
+            )
+            .bind(hack_id)
+            .bind(outcome)
+            .bind(now())
+            .execute(&state.db)
+            .await?;
+            if settled.rows_affected() == 0 {
+                return Ok(json!({"stolen":0}));
+            }
             let mut stolen = 0i64;
             if won {
                 let target_id: i64 = r.try_get("target_id")?;
-                let bank: i64 = sqlx::query("SELECT bank FROM hacker_rigs WHERE user_id=$1")
+                stolen = sqlx::query("UPDATE hacker_rigs r SET bank = r.bank - old.bank / 10, updated_at=$2 FROM (SELECT bank FROM hacker_rigs WHERE user_id=$1 FOR UPDATE) old WHERE r.user_id=$1 RETURNING old.bank / 10 AS stolen")
                     .bind(target_id)
+                    .bind(now())
                     .fetch_optional(&state.db)
                     .await?
-                    .and_then(|x| x.try_get("bank").ok())
-                    .unwrap_or(0);
-                stolen = (bank / 10).max(0);
-                sqlx::query("UPDATE hacker_rigs SET bank = GREATEST(bank - $2, 0), updated_at=$3 WHERE user_id=$1").bind(target_id).bind(stolen).bind(now()).execute(&state.db).await?;
+                    .and_then(|x| x.try_get::<i64, _>("stolen").ok())
+                    .unwrap_or(0)
+                    .max(0);
+                sqlx::query("UPDATE hacker_hacks SET stolen=$2 WHERE id=$1")
+                    .bind(hack_id)
+                    .bind(stolen)
+                    .execute(&state.db)
+                    .await?;
             }
-            sqlx::query("UPDATE hacker_hacks SET outcome=$2, stolen=$3, settled_at=$4 WHERE id=$1")
-                .bind(hack_id)
-                .bind(outcome)
-                .bind(stolen)
-                .bind(now())
-                .execute(&state.db)
-                .await?;
             Ok(json!({"stolen": stolen}))
         }
         "hackers_firewall" => {
@@ -2105,12 +2237,14 @@ fn legal_message(name: &str, state: &AppState) -> String {
 async fn handle_update(state: &AppState, update: &Value) {
     if let Some(q) = update.get("pre_checkout_query") {
         let id = q.get("id").cloned().unwrap_or(Value::Null);
-        let _ = tg_call(
-            state,
-            "answerPreCheckoutQuery",
-            &json!({"pre_checkout_query_id": id, "ok": true}),
-        )
-        .await;
+        let answer = match check_pre_checkout(&state.db, q).await {
+            Ok(()) => json!({"pre_checkout_query_id": id, "ok": true}),
+            Err(reason) => {
+                tracing::warn!(reason, "pre-checkout refused");
+                json!({"pre_checkout_query_id": id, "ok": false, "error_message": reason})
+            }
+        };
+        let _ = tg_call(state, "answerPreCheckoutQuery", &answer).await;
         return;
     }
     if let Some(q) = update.get("inline_query") {
@@ -2282,6 +2416,77 @@ async fn handle_update(state: &AppState, update: &Value) {
         }
         _ => {}
     }
+}
+
+/// Why a checkout must not go through, from what the bot knows about the invoice. `invoice` is the
+/// stored (sku, stars) for the payload, `owned` whether the payer already has a one-time item.
+fn pre_checkout_verdict(
+    invoice: Option<(&str, i64)>,
+    currency: &str,
+    total: i64,
+    owned: bool,
+) -> std::result::Result<(), &'static str> {
+    let Some((sku, stars)) = invoice else {
+        return Err("This invoice is no longer valid. Please open the shop again.");
+    };
+    let Some(p) = product(sku) else {
+        return Err("This item is no longer sold.");
+    };
+    if currency != "XTR" || total != stars {
+        return Err("The price of this invoice does not match. Please open the shop again.");
+    }
+    if owned && (p.one_time || is_cosmetic(&p)) {
+        return Err("You already own this item.");
+    }
+    Ok(())
+}
+
+/// Checks a pre-checkout query before Telegram takes the Stars: the invoice must be one the bot
+/// issued, for the amount it asked, and a one-time item must not be bought twice (two invoice
+/// links opened before paying either would otherwise both go through)
+async fn check_pre_checkout(db: &PgPool, q: &Value) -> std::result::Result<(), &'static str> {
+    const TRY_AGAIN: &str = "The shop is busy. Please try again in a moment.";
+    let payload = q
+        .get("invoice_payload")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let currency = q.get("currency").and_then(Value::as_str).unwrap_or("");
+    let total = q.get("total_amount").and_then(Value::as_i64).unwrap_or(-1);
+    let payer = q
+        .get("from")
+        .and_then(|f| f.get("id"))
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let row = sqlx::query("SELECT sku, stars FROM invoices WHERE id=$1")
+        .bind(payload)
+        .fetch_optional(db)
+        .await
+        .map_err(|_| TRY_AGAIN)?;
+    let invoice = match &row {
+        Some(r) => Some((
+            r.try_get::<String, _>("sku").map_err(|_| TRY_AGAIN)?,
+            r.try_get::<i32, _>("stars").map_err(|_| TRY_AGAIN)? as i64,
+        )),
+        None => None,
+    };
+    let owned = match &invoice {
+        Some((sku, _)) => {
+            sqlx::query("SELECT 1 FROM purchases WHERE user_id=$1 AND sku=$2 LIMIT 1")
+                .bind(payer)
+                .bind(sku)
+                .fetch_optional(db)
+                .await
+                .map_err(|_| TRY_AGAIN)?
+                .is_some()
+        }
+        None => false,
+    };
+    pre_checkout_verdict(
+        invoice.as_ref().map(|(sku, stars)| (sku.as_str(), *stars)),
+        currency,
+        total,
+        owned,
+    )
 }
 
 async fn record_referral(state: &AppState, referrer: i64, invitee: i64) -> Result<()> {
@@ -2528,6 +2733,8 @@ async fn poll_loop(state: AppState) {
 fn app(state: AppState) -> Router {
     Router::new()
         .route("/api/{name}", options(preflight).post(endpoint_handler))
+        // No endpoint takes more than a published base; refuse bigger bodies before reading them
+        .layer(axum::extract::DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }
 
@@ -2550,11 +2757,7 @@ async fn main() -> Result<()> {
         .timeout(std::time::Duration::from_secs(40))
         .connect_timeout(std::time::Duration::from_secs(10))
         .build()?;
-    let state = AppState {
-        cfg: cfg.clone(),
-        db,
-        http,
-    };
+    let state = AppState::new(cfg.clone(), db, http);
     apply_profile(&state, None).await;
 
     let app = app(state.clone());
