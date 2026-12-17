@@ -69,16 +69,20 @@ export function hasProgress(data: Snapshot | null): boolean {
 	return data !== null && Object.keys(data).some((key) => !key.startsWith('settings:'));
 }
 
-/** A snapshot from the wire, or null when malformed: string values under sane keys only */
+/**
+ * A snapshot from the wire, or null when malformed: string values under sane keys only, and no
+ * bigger than the app ever uploads. A transfer link can carry anyone's snapshot, and one too big
+ * for local storage would fail halfway through replacing the player's progress.
+ */
 export function parseSnapshot(value: unknown): Snapshot | null {
 	if (!isRecord(value)) return null;
 	const data: Snapshot = {};
 	for (const [key, entry] of Object.entries(value)) {
 		if (typeof entry !== 'string' || key.length === 0 || key.length > 200) return null;
-		if (key.startsWith(CLOUD_META)) continue;
+		if (key.startsWith(CLOUD_META) || key === '__proto__') continue;
 		data[key] = entry;
 	}
-	return data;
+	return snapshotSize(data) <= MAX_SNAPSHOT_BYTES ? data : null;
 }
 
 export function parseCloudCopy(value: unknown): CloudCopy | null {
