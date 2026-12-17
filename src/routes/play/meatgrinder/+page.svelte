@@ -10,7 +10,7 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
-	import { prefersReducedMotion } from '#lib/game/loop.js';
+	import { createRestingLoop, prefersReducedMotion } from '#lib/game/loop.js';
 	import {
 		BASE_HP,
 		LANES,
@@ -58,7 +58,14 @@
 	let showTutorial = $state(false);
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let wrap: HTMLDivElement | undefined = $state();
-	let raf: number | null = null;
+	// The field moves on the start screen and during a battle; paused or over, the loop lets the
+	// last shake and smoke settle and then rests until the status changes
+	const animating = $derived(game.status === 'ready' || game.status === 'playing');
+	const loop = createRestingLoop(
+		() => draw(),
+		() => animating,
+		1500
+	);
 	let prevBaseHp = BASE_HP;
 	let prevWave = 1;
 	let hurtCount = $state(0);
@@ -70,9 +77,15 @@
 		showTutorial = firstPlay('meatgrinder');
 		if (import.meta.env.DEV)
 			(window as unknown as { __ww3_meatgrinder?: MeatGrinderGame }).__ww3_meatgrinder = game;
-		raf = requestAnimationFrame(drawLoop);
+		loop.wake();
+		// A resting loop still repaints when the field changes size (a resize clears the canvas)
+		const observer = new ResizeObserver(() => {
+			if (loop.resting) draw();
+		});
+		if (wrap) observer.observe(wrap);
 		return () => {
-			if (raf !== null) cancelAnimationFrame(raf);
+			observer.disconnect();
+			loop.stop();
 		};
 	});
 
@@ -151,10 +164,9 @@
 		}
 	}
 
-	function drawLoop() {
-		draw();
-		raf = requestAnimationFrame(drawLoop);
-	}
+	$effect(() => {
+		if (animating) loop.wake();
+	});
 
 	function draw() {
 		const c = canvas;
