@@ -25,6 +25,11 @@ It installs with `bun install --frozen-lockfile` (the bun package cache is resto
 `--shard` jobs so the wall clock stays short. A red suite blocks nothing automatically, but
 pushing is only done when it is green.
 
+The Rust crates have their own pipeline: `.github/workflows/rust.yml` runs `cargo test --locked`
+for `bot/`, `bot-rs/` and `services/botutil-rs/` (matrix job, `Swatinem/rust-cache` for the cargo
+and target caches) whenever Rust code changes, and `.github/workflows/bot-image.yml` builds the
+bot's container image.
+
 ## Writing tests that do not go stale
 
 - Derive numbers from exported constants: `producerDef('tanker').baseCps`, `CARD_MS`,

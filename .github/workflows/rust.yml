@@ -1,0 +1,43 @@
+name: Rust
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'bot/**'
+      - 'bot-rs/**'
+      - 'services/botutil-rs/**'
+      - '.github/workflows/rust.yml'
+  pull_request:
+    paths:
+      - 'bot/**'
+      - 'bot-rs/**'
+      - 'services/botutil-rs/**'
+      - '.github/workflows/rust.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # One red crate should not hide the others
+      fail-fast: false
+      matrix:
+        crate: [bot, bot-rs, services/botutil-rs]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      # Caches ~/.cargo and the crate's target dir, keyed on Cargo.lock and the toolchain
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ matrix.crate }}
+      - run: cargo test --locked
+        working-directory: ${{ matrix.crate }}
