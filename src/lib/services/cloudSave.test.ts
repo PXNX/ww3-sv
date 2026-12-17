@@ -3,7 +3,9 @@ import {
 	applySnapshot,
 	importCodeOf,
 	importStartParam,
+	MAX_SNAPSHOT_BYTES,
 	parseCloudCopy,
+	parseSnapshot,
 	planSync,
 	takeSnapshot
 } from './cloudSave';
@@ -69,5 +71,23 @@ describe('the cloud save', () => {
 		expect(importCodeOf(importStartParam('abc123XY'))).toBe('abc123XY');
 		expect(importCodeOf('import_x')).toBeNull();
 		expect(importCodeOf('squad_abcdef')).toBeNull();
+	});
+});
+
+describe('parseSnapshot', () => {
+	it('keeps string values under sane keys', () => {
+		expect(parseSnapshot({ 'best:merge': '12' })).toEqual({ 'best:merge': '12' });
+		expect(parseSnapshot({ a: 1 })).toBeNull();
+		expect(parseSnapshot({ ['x'.repeat(201)]: '1' })).toBeNull();
+	});
+
+	it('refuses a snapshot bigger than the app ever uploads', () => {
+		expect(parseSnapshot({ big: 'x'.repeat(MAX_SNAPSHOT_BYTES) })).toBeNull();
+	});
+
+	it('drops a __proto__ key instead of touching the prototype', () => {
+		const data = parseSnapshot(JSON.parse('{"__proto__": "x", "ok": "1"}'));
+		expect(data).toEqual({ ok: '1' });
+		expect(Object.getPrototypeOf(data)).toBe(Object.prototype);
 	});
 });
