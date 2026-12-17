@@ -124,15 +124,23 @@ impl AppState {
     }
 }
 
+/// Reqwest puts the request URL into its errors, and Telegram's URL carries the bot token: strip it
+/// before an error can reach a log line or a caller
+fn redact(error: reqwest::Error) -> reqwest::Error {
+    error.without_url()
+}
+
 async fn tg_call(state: &AppState, method: &str, body: &Value) -> Result<Value> {
     let resp = state
         .http
         .post(state.api(method))
         .json(body)
         .send()
-        .await?
-        .error_for_status()?;
-    let v: Value = resp.json().await?;
+        .await
+        .map_err(redact)?
+        .error_for_status()
+        .map_err(redact)?;
+    let v: Value = resp.json().await.map_err(redact)?;
     if !v.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         tracing::warn!(method, response=%v, "telegram call failed");
     }
@@ -2489,8 +2497,8 @@ async fn poll_loop(state: AppState) {
             "https://api.telegram.org/bot{}/getUpdates?offset={offset}&timeout=25&allowed_updates=%5B%22message%22%2C%22pre_checkout_query%22%2C%22callback_query%22%2C%22inline_query%22%5D",
             state.cfg.token
         );
-        match state.http.get(&url).send().await {
-            Ok(resp) => match resp.json::<Value>().await {
+        match state.http.get(&url).send().await.map_err(redact) {
+            Ok(resp) => match resp.json::<Value>().await.map_err(redact) {
                 Ok(body) => {
                     backoff = 1;
                     if let Some(items) = body.get("result").and_then(Value::as_array) {

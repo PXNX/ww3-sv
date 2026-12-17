@@ -822,3 +822,17 @@ async fn admin_stats_is_for_admins_only() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["parameters"]["code"], json!("FORBIDDEN"));
 }
+
+#[tokio::test]
+async fn http_errors_do_not_carry_the_bot_token() {
+    // Nothing listens on port 1, so the request fails with an error that would name the URL
+    let err = reqwest::Client::new()
+        .get("http://127.0.0.1:1/bot123456:secret-token/getMe")
+        .send()
+        .await
+        .unwrap_err();
+    assert!(format!("{err:?}").contains("secret-token"));
+    let redacted = redact(err);
+    assert!(!format!("{redacted}").contains("secret-token"));
+    assert!(!format!("{redacted:?}").contains("secret-token"));
+}
