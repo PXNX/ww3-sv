@@ -1,19 +1,17 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, Context, Result};
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, Method, StatusCode};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{options, post};
+use axum::routing::options;
 use axum::{Json, Router};
 use hmac::{Hmac, Mac};
 use rand::RngCore;
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgPool, Row};
 use tokio::net::TcpListener;
@@ -68,7 +66,11 @@ fn load_local_config() -> (String, Vec<i64>, String) {
     let raw = std::fs::read_to_string(&path)
         .or_else(|_| std::fs::read_to_string("config.example.json"))
         .unwrap_or_else(|_| "{}".to_string());
-    let v: Value = serde_json::from_str(&raw).unwrap_or(json!({}));
+    parse_local_config(&raw)
+}
+
+fn parse_local_config(raw: &str) -> (String, Vec<i64>, String) {
+    let v: Value = serde_json::from_str(raw).unwrap_or(json!({}));
     let app_url = v.get("appUrl").and_then(Value::as_str).unwrap_or("").trim_end_matches('/').to_string();
     let admin_ids = v.get("adminIds").and_then(Value::as_array).map(|a| {
         a.iter().filter_map(|x| x.as_i64().or_else(|| x.as_str().and_then(|s| s.parse().ok()))).collect()
@@ -82,7 +84,6 @@ struct AppState {
     cfg: Config,
     db: PgPool,
     http: reqwest::Client,
-    drafts: Arc<Mutex<HashMap<i64, String>>>, // reserved
 }
 
 impl AppState {
@@ -107,9 +108,6 @@ async fn tg_send_message(state: &AppState, chat_id: i64, text: &str, markup: Opt
 
 fn webapp_button(text: &str, url: &str) -> Value {
     json!({"inline_keyboard": [[{"text": text, "web_app": {"url": url}}]]})
-}
-fn link_button(text: &str, url: &str) -> Value {
-    json!({"inline_keyboard": [[{"text": text, "url": url}]]})
 }
 
 fn verify_init_data(raw: Option<&str>, token: &str) -> Option<Value> {
@@ -394,55 +392,28 @@ async fn init_db(pool: &PgPool) -> Result<()> {
 }
 
 fn iso_week() -> (i64, i64) {
-    // simple ISO week calculation
-    let days = now() / 86400;
-    // days since 1970-01-01 (Thursday). ISO week: 1970-01-01 is in week 1 of 1970.
-    // Compute using chrono-like algorithm without chrono dependency
-    let z = days + 719468; // days since 0000-03-01
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = (z - era * 146097) as u32;
-    let yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365;
-    let y = (yoe as i64) + era * 400;
-    let doy = doe - (365*yoe + yoe/4 - yoe/100);
-    let mp = (5*doy + 2)/153;
-    let d = (doy - (153*mp+2)/5 + 1) as i64;
-    let m = if mp < 10 { mp as i64 + 3 } else { mp as i64 - 9 };
-    let year = y + if m <= 2 { 1 } else { 0 };
-    // ISO week
-    let jan1_days = days_from_civil(year, 1, 1);
-    let jan1_wd = ((jan1_days + 3) % 7 + 7) % 7; // 0=Mon
-    let ordinal = (days_from_civil(year, m, d) - jan1_days) as i64 + 1;
-    let week = (ordinal + jan1_wd - 1) / 7 + 1;
-    // adjust week 0 / 53
-    let (mut wy, mut ww) = (year, week);
-    if ww == 0 {
-        // last week of previous year
-        let prev_jan1 = days_from_civil(year-1,1,1);
-        let prev_jan1_wd = ((prev_jan1 + 3) % 7 + 7) % 7;
-        let prev_days = if is_leap(year-1) { 366 } else { 365 };
-        wy = year-1; ww = (prev_days + prev_jan1_wd - 1) / 7 + 1;
-    } else {
-        let days_in_year: i64 = if is_leap(year) { 366 } else { 365 };
-        let jan1_wd2 = ((days_from_civil(year,1,1) + 3) % 7 + 7) % 7;
-        let weeks_in_year = (days_in_year + jan1_wd2 - 1) / 7 + 1;
-        if ww > weeks_in_year { wy = year+1; ww = 1; }
-    }
-    (wy, ww)
+    iso_week_at(now())
 }
-fn is_leap(y:i64)->bool{ (y%4==0 && y%100!=0) || y%400==0 }
-fn days_from_civil(y:i64,m:i64,d:i64)->i64{
-    let y = y - if m <= 2 {1} else {0};
-    let era = if y >= 0 { y } else { y-399 } / 400;
-    let yoe = (y - era*400) as u32;
-    let doy = (153*(if m > 2 { m-3 } else { m+9 }) as u32 + 2)/5 + d as u32 - 1;
-    let doe = yoe*365 + yoe/4 - yoe/100 + doy;
-    era*146097 + doe as i64 - 719468
+
+fn iso_week_at(ts: i64) -> (i64, i64) {
+    use chrono::Datelike;
+    match chrono::DateTime::from_timestamp(ts, 0) {
+        Some(dt) => {
+            let week = dt.iso_week();
+            (week.year() as i64, week.week() as i64)
+        }
+        None => (1970, 1),
+    }
 }
 
 const LOOK_SKUS: [&str; 7] = ["look_tinfoil","look_laser","look_gold","look_neon","look_cowboy","look_beard","look_clown"];
 fn weekly_sku() -> &'static str {
     let (year, week) = iso_week();
-    LOOK_SKUS[(((year * 53 + week) % (LOOK_SKUS.len() as i64)) + LOOK_SKUS.len() as i64) as usize % LOOK_SKUS.len()]
+    weekly_sku_for(year, week)
+}
+fn weekly_sku_for(year: i64, week: i64) -> &'static str {
+    let len = LOOK_SKUS.len() as i64;
+    LOOK_SKUS[(((year * 53 + week) % len) + len) as usize % LOOK_SKUS.len()]
 }
 
 #[derive(Clone)]
@@ -510,7 +481,7 @@ async fn owned_looks(db:&PgPool, user_id:i64) -> Result<Vec<Value>> {
     let mut out = Vec::new();
     for r in rows {
         let sku: String = r.try_get("sku")?;
-        if let Some(p) = product(&sku) { if let Some((part, value)) = p.look { out.push(json!({"part":part,"value":value})); } }
+        if let Some(p) = product(&sku) && let Some((part, value)) = p.look { out.push(json!({"part":part,"value":value})); }
     }
     // also claimed look gifts
     let rows = sqlx::query("SELECT part,value FROM look_gifts WHERE claimed_by=$1 AND claimed_at IS NOT NULL").bind(user_id).fetch_all(db).await?;
@@ -539,14 +510,14 @@ fn api_ok(result: Value) -> Response { (StatusCode::OK, Json(json!({"ok":true,"r
 
 fn cors_headers(headers:&HeaderMap, origins:&[String]) -> HeaderMap {
     let mut out = HeaderMap::new();
-    if let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) {
-        if origins.iter().any(|o| o==origin) {
-            out.insert("access-control-allow-origin", origin.parse().unwrap());
-            out.insert("access-control-allow-headers", "content-type, x-telegram-init-data".parse().unwrap());
-            out.insert("access-control-allow-methods", "POST".parse().unwrap());
-            out.insert("access-control-max-age", "86400".parse().unwrap());
-            out.insert("vary", "origin".parse().unwrap());
-        }
+    if let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok())
+        && origins.iter().any(|o| o==origin)
+    {
+        out.insert("access-control-allow-origin", origin.parse().unwrap());
+        out.insert("access-control-allow-headers", "content-type, x-telegram-init-data".parse().unwrap());
+        out.insert("access-control-allow-methods", "POST".parse().unwrap());
+        out.insert("access-control-max-age", "86400".parse().unwrap());
+        out.insert("vary", "origin".parse().unwrap());
     }
     out
 }
@@ -711,11 +682,9 @@ async fn ep_redeem(state:&AppState, data:&Value, init_data:&Value) -> Result<Val
     let inserted = sqlx::query("INSERT INTO gifts (user_id, code, revives, created_at) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING")
         .bind(uid).bind(code.to_uppercase()).bind(revives).bind(now()).execute(&state.db).await?;
     let status = if inserted.rows_affected() == 0 { "used" } else { status };
-    if status == "ok" {
-        if let Some(days_secs) = pro_until_grant {
-            let new_until = now() + days_secs;
-            sqlx::query("UPDATE accounts SET pro_until = GREATEST(COALESCE(pro_until,0), $2) WHERE user_id=$1").bind(uid).bind(new_until).execute(&state.db).await?;
-        }
+    if status == "ok" && let Some(days_secs) = pro_until_grant {
+        let new_until = now() + days_secs;
+        sqlx::query("UPDATE accounts SET pro_until = GREATEST(COALESCE(pro_until,0), $2) WHERE user_id=$1").bind(uid).bind(new_until).execute(&state.db).await?;
     }
     let (rev, pro, pro_until) = wallet(&state.db, uid).await?;
     Ok(json!({"status":status, "revives": if status=="ok"{revives}else{0}, "pro_until": pro_until, "wallet":{"revives":rev, "pro":pro, "pro_until":pro_until}}))
@@ -727,7 +696,7 @@ async fn ep_streak(state:&AppState, data:&Value, init_data:&Value) -> Result<Val
     upsert_account(&state.db, user).await?;
     let streak = data.get("streak").and_then(Value::as_i64).ok_or_else(|| api_err("INVALID_INPUT","Invalid input"))?;
     let expires_at = data.get("expires_at").and_then(Value::as_i64);
-    if streak < 0 || streak > 100000 { return Err(api_err("INVALID_INPUT","Invalid input")); }
+    if !(0..=100000).contains(&streak) { return Err(api_err("INVALID_INPUT","Invalid input")); }
     let lang = lang_of(user);
     let muted = false;
     sqlx::query("INSERT INTO streaks (user_id, streak, expires_at, language, muted, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
@@ -1315,7 +1284,7 @@ async fn ep_rival(state:&AppState, name:&str, data:&Value, init_data:&Value) -> 
     }
 }
 
-async fn ep_gift_look(state:&AppState, _data:&Value, _init_data:&Value) -> Result<Value> {
+async fn ep_gift_look(_state:&AppState, _data:&Value, _init_data:&Value) -> Result<Value> {
     // minimal: not fully ported
     Err(api_err("NOT_IMPLEMENTED","Not implemented in rust bot yet"))
 }
@@ -1412,11 +1381,9 @@ async fn handle_update(state:&AppState, update:&Value) {
         "/top" => {
             let _ = tg_send_message(state, chat_id, "Group leaderboards are available in group chats.", None).await;
         }
-        "/stats" => {
-            if state.cfg.admin_ids.contains(&uid) {
-                let (revives, pro, _) = wallet(&state.db, uid).await.unwrap_or((0,false,None));
-                let _ = tg_send_message(state, chat_id, &format!("Admin: wallet revives={} pro={}", revives, pro), None).await;
-            }
+        "/stats" if state.cfg.admin_ids.contains(&uid) => {
+            let (revives, pro, _) = wallet(&state.db, uid).await.unwrap_or((0,false,None));
+            let _ = tg_send_message(state, chat_id, &format!("Admin: wallet revives={} pro={}", revives, pro), None).await;
         }
         _ => {}
     }
@@ -1546,6 +1513,12 @@ async fn poll_loop(state: AppState) {
     }
 }
 
+fn app(state: AppState) -> Router {
+    Router::new()
+        .route("/api/{name}", options(preflight).post(endpoint_handler))
+        .with_state(state)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env().add_directive("ww3_bot=info".parse().unwrap())).init();
@@ -1553,12 +1526,10 @@ async fn main() -> Result<()> {
     let db = PgPoolOptions::new().max_connections(5).connect(&cfg.database_url).await.context("db connect")?;
     init_db(&db).await.context("init db")?;
     let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(40)).connect_timeout(std::time::Duration::from_secs(10)).build()?;
-    let state = AppState { cfg: cfg.clone(), db, http, drafts: Arc::new(Mutex::new(HashMap::new())) };
+    let state = AppState { cfg: cfg.clone(), db, http };
     apply_profile(&state, None).await;
 
-    let app = Router::new()
-        .route("/api/{name}", options(preflight).post(endpoint_handler))
-        .with_state(state.clone());
+    let app = app(state.clone());
 
     let addr: SocketAddr = format!("0.0.0.0:{}", cfg.api_port).parse()?;
     let listener = TcpListener::bind(addr).await?;
@@ -1572,3 +1543,6 @@ async fn main() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
