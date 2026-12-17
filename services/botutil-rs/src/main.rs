@@ -1,4 +1,4 @@
-use axum::{extract::Query, http::StatusCode, routing::get, Json, Router};
+use axum::{Json, Router, extract::Query, http::StatusCode, routing::get};
 use serde::{Deserialize, Serialize};
 
 const PREFIX: char = 'r';
@@ -59,7 +59,8 @@ fn parse_invite(param: &str) -> Option<i64> {
 }
 
 fn weekly_sku(iso_year: i32, iso_week: u32) -> &'static str {
-    let idx = ((iso_year as i64 * 53 + iso_week as i64).rem_euclid(LOOK_SKUS.len() as i64)) as usize;
+    let idx =
+        ((iso_year as i64 * 53 + iso_week as i64).rem_euclid(LOOK_SKUS.len() as i64)) as usize;
     LOOK_SKUS[idx]
 }
 
@@ -164,7 +165,9 @@ struct EffectivePriceResponse {
     price: i64,
 }
 
-async fn effective_price_handler(Query(q): Query<EffectivePriceQuery>) -> Json<EffectivePriceResponse> {
+async fn effective_price_handler(
+    Query(q): Query<EffectivePriceQuery>,
+) -> Json<EffectivePriceResponse> {
     Json(EffectivePriceResponse {
         price: effective_price(&q.sku, q.stars, q.iso_year, q.iso_week),
     })
@@ -237,7 +240,12 @@ mod tests {
     #[tokio::test]
     async fn health_endpoint_works() {
         let res = app()
-            .oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .uri("/health")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::OK);

@@ -32,7 +32,7 @@ router. Tests that need a database read `TEST_DATABASE_URL` and are skipped with
 TEST_DATABASE_URL=postgres://postgres@localhost:5432/ww3_test cargo test
 ```
 
-`cargo clippy --all-targets -- -D warnings` must stay clean.
+`cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` must stay clean.
 
 ## Docker / CI
 

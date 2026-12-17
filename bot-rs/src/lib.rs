@@ -63,13 +63,22 @@ async fn invoice_id_endpoint() -> Json<InvoiceIdResp> {
 pub fn app() -> Router {
     Router::new()
         .route("/health", get(health))
-        .route("/v1/referrals/invite-code", post(referrals::invite_code_endpoint))
-        .route("/v1/referrals/invite-link", post(referrals::invite_link_endpoint))
+        .route(
+            "/v1/referrals/invite-code",
+            post(referrals::invite_code_endpoint),
+        )
+        .route(
+            "/v1/referrals/invite-link",
+            post(referrals::invite_link_endpoint),
+        )
         .route(
             "/v1/referrals/parse-start-payload",
             post(referrals::parse_start_payload_endpoint),
         )
-        .route("/v1/catalogue/weekly-sku", post(catalogue::weekly_sku_endpoint))
+        .route(
+            "/v1/catalogue/weekly-sku",
+            post(catalogue::weekly_sku_endpoint),
+        )
         .route(
             "/v1/catalogue/effective-price",
             post(catalogue::effective_price_endpoint),
