@@ -119,7 +119,10 @@ class SoundManager {
 			window.AudioContext ??
 			(window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 		if (!AudioContextClass) return null;
-		if (!this.#ctx) this.#ctx = new AudioContextClass();
+		if (!this.#ctx) {
+			this.#ctx = new AudioContextClass();
+			this.#suspendWhileHidden(this.#ctx);
+		}
 		if (!this.#master) this.#master = this.#createMaster(this.#ctx);
 		if (this.#ctx.state === 'suspended') void this.#ctx.resume();
 		// Decoding only needs a context, not playback, so do the slow part now rather than when a
@@ -129,6 +132,22 @@ class SoundManager {
 			warmClips(this.#ctx);
 		}
 		return this.#ctx;
+	}
+
+	/**
+	 * A running context keeps the audio thread rendering silence, which costs battery and keeps a
+	 * phone's browser from freezing a hidden tab. Suspend it while the page is hidden; coming back
+	 * resumes it, and the next play() resumes it too should the browser refuse without a gesture.
+	 */
+	#suspendWhileHidden(context: AudioContext) {
+		if (typeof document === 'undefined') return;
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'hidden') {
+				if (context.state === 'running') void context.suspend().catch(() => {});
+			} else if (context.state === 'suspended') {
+				void context.resume().catch(() => {});
+			}
+		});
 	}
 }
 
