@@ -40,7 +40,7 @@
 	function draw() {
 		const context = canvas?.getContext('2d');
 		if (!canvas || !context || cssWidth === 0) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(ratio, 0, 0, ratio, 0, 0);
 		context.clearRect(0, 0, cssWidth, cssHeight);
 		const scrollAhead =
@@ -61,7 +61,7 @@
 		// The whole screen: the scene shows more strait or banks wherever it is not field-shaped
 		cssWidth = Math.max(1, wrapper.clientWidth);
 		cssHeight = Math.max(1, wrapper.clientHeight);
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		canvas.width = Math.round(cssWidth * ratio);
 		canvas.height = Math.round(cssHeight * ratio);
 		draw();

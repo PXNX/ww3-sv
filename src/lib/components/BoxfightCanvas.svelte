@@ -94,7 +94,7 @@
 
 	onMount(() => {
 		const observer = new ResizeObserver(([entry]) => {
-			const dpr = Math.min(3, window.devicePixelRatio || 1);
+			const dpr = Math.min(2, window.devicePixelRatio || 1);
 			width = Math.round(entry.contentRect.width);
 			height = Math.round(entry.contentRect.height);
 			if (!canvas) return;

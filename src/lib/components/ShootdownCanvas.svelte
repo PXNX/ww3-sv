@@ -23,14 +23,14 @@
 
 	function draw() {
 		if (!canvas || !context) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(scale * ratio, 0, 0, scale * ratio, 0, 0);
 		drawScene(context, game.state, { ...game.sceneExtras(), reducedMotion: game.reducedMotion });
 	}
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		const width = canvas.clientWidth;
 		scale = width / WORLD_WIDTH;
 		canvas.width = Math.round(width * ratio);
@@ -203,7 +203,8 @@
 				>
 					<div
 						class="pointer-events-none absolute inset-x-0 top-0 h-2 opacity-70"
-						style:background="repeating-linear-gradient(135deg, var(--color-mustard) 0 6px, var(--color-ink) 6px 12px)"
+						style:background="repeating-linear-gradient(135deg, var(--color-mustard) 0 6px,
+						var(--color-ink) 6px 12px)"
 						aria-hidden="true"
 					></div>
 					<div

@@ -90,7 +90,7 @@
 			shakeX = 0;
 			shakeY = 0;
 		}
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(ratio, 0, 0, ratio, shakeX * ratio, shakeY * ratio);
 		context.clearRect(-20, -20, cssWidth + 40, cssHeight + 40);
 		drawRaid(context, game.state, cssWidth, cssHeight, { ...game.sceneExtras(), look });
@@ -98,7 +98,7 @@
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		cssWidth = Math.max(1, canvas.clientWidth);
 		cssHeight = Math.max(1, canvas.clientHeight);
 		canvas.width = Math.round(cssWidth * ratio);

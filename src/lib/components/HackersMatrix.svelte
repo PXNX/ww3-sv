@@ -18,7 +18,7 @@
 			onDone();
 			return;
 		}
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		node.width = node.clientWidth * ratio;
 		node.height = node.clientHeight * ratio;
 		context.scale(ratio, ratio);

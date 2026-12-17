@@ -38,7 +38,7 @@
 
 	function draw() {
 		if (!canvas || !context) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(scale * ratio, 0, 0, scale * ratio, 0, 0);
 		const k = game.shakeMs > 0 && !game.reducedMotion ? game.shakeMs / 320 : 0;
 		drawScene(
@@ -57,7 +57,7 @@
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		const width = canvas.clientWidth;
 		scale = width / VIEW_W;
 		canvas.width = Math.round(width * ratio);
