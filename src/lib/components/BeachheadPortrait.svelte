@@ -47,10 +47,15 @@
 			const box = previewSize(kind as LayoutKey);
 			height = Math.round((size * box.height) / box.width);
 		}
-		canvas.width = Math.round(width * ratio);
-		canvas.height = Math.round(height * ratio);
-		canvas.style.width = `${width}px`;
-		canvas.style.height = `${height}px`;
+		// The animated portrait redraws every frame; resizing the canvas each time would reallocate it
+		const pixelWidth = Math.round(width * ratio);
+		const pixelHeight = Math.round(height * ratio);
+		if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+			canvas.width = pixelWidth;
+			canvas.height = pixelHeight;
+			canvas.style.width = `${width}px`;
+			canvas.style.height = `${height}px`;
+		}
 		const context = canvas.getContext('2d');
 		if (!context) return;
 		context.setTransform(ratio, 0, 0, ratio, 0, 0);
