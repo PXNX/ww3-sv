@@ -15,10 +15,14 @@ const toUrls = (entries: readonly { path: string }[]) =>
 	entries.map(({ path }) => resolve(path as never));
 // The app itself must be cached completely, or the install fails and the browser never offers it
 const SHELL = toUrls([...immutable, ...prerendered]);
+// Files the game never loads: link-preview images for crawlers, the unused sticker pack, license
+// and readme texts. Precaching them would cost every player several megabytes on install
+const NOT_PLAYED = /\/(?:og\/|assets\/packs\/)|\/(?:og-image\.png|robots\.txt)$|\.(?:md|txt)$/;
 // Static assets (sprites, sounds, fonts) are cached one by one: a single failed download must not
 // abort the install, because without an active service worker the app is not installable
-const OPTIONAL = toUrls(assets);
-const PRECACHE = [...SHELL, ...OPTIONAL];
+const OPTIONAL = toUrls(assets).filter((url) => !NOT_PLAYED.test(url));
+// A set, because every same-origin request is looked up here
+const PRECACHE = new Set([...SHELL, ...OPTIONAL]);
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(
@@ -56,7 +60,7 @@ async function respond(request: Request, url: URL): Promise<Response> {
 	const cache = await caches.open(CACHE);
 
 	// Built and static files never change under the same name: the cache always wins
-	if (PRECACHE.includes(url.pathname) && request.mode !== 'navigate') {
+	if (PRECACHE.has(url.pathname) && request.mode !== 'navigate') {
 		const cached = await cache.match(url.pathname);
 		if (cached) return cached;
 		// Missed during install (static assets may fail there): cache it now so it works offline later
