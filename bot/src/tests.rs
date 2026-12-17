@@ -6,7 +6,7 @@ use super::*;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 const TEST_TOKEN: &str = "123456:test-token";
@@ -63,11 +63,16 @@ async fn db_state() -> Option<AppState> {
     })
 }
 
-/// A user id nobody else uses, so parallel tests do not share rows
+/// A user id nobody else uses, so parallel tests and repeated runs do not share rows
 fn unique_user() -> Value {
     use std::sync::atomic::{AtomicI64, Ordering};
-    static NEXT: AtomicI64 = AtomicI64::new(9_000_000_000);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    static NEXT: AtomicI64 = AtomicI64::new(0);
+    // Nanoseconds since the epoch differ between runs, the counter between tests of one run
+    let start = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos() as i64;
+    let id = start.wrapping_add(NEXT.fetch_add(1, Ordering::Relaxed));
     json!({"id": id, "first_name": "Tester", "username": "tester"})
 }
 
@@ -156,10 +161,16 @@ fn urlencoded_pairs_decode_values() {
 
 #[test]
 fn urlencoded_pairs_ignore_empty_segments() {
-    assert_eq!(urlencoded_pairs("&&a=1&"), vec![("a".to_string(), "1".to_string())]);
+    assert_eq!(
+        urlencoded_pairs("&&a=1&"),
+        vec![("a".to_string(), "1".to_string())]
+    );
     assert!(urlencoded_pairs("").is_empty());
     // A truncated escape is kept as written instead of dropping the value
-    assert_eq!(urlencoded_pairs("a=%2"), vec![("a".to_string(), "%2".to_string())]);
+    assert_eq!(
+        urlencoded_pairs("a=%2"),
+        vec![("a".to_string(), "%2".to_string())]
+    );
 }
 
 #[test]
@@ -214,7 +225,10 @@ fn verify_init_data_rejects_old_and_malformed_payloads() {
 fn verify_init_data_needs_a_positive_user_id() {
     let missing = signed_fields(
         TEST_TOKEN,
-        &[("auth_date", now().to_string()), ("query_id", "x".to_string())],
+        &[
+            ("auth_date", now().to_string()),
+            ("query_id", "x".to_string()),
+        ],
     );
     assert!(verify_init_data(Some(&missing), TEST_TOKEN).is_none());
 
@@ -237,7 +251,14 @@ fn iso_week_matches_chrono() {
 
 #[test]
 fn utc_day_matches_chrono() {
-    for ts in [0i64, 86_399, 86_400, 1_000_000_000, 1_797_000_000, 2_000_000_000] {
+    for ts in [
+        0i64,
+        86_399,
+        86_400,
+        1_000_000_000,
+        1_797_000_000,
+        2_000_000_000,
+    ] {
         let dt = chrono::DateTime::from_timestamp(ts, 0).unwrap();
         assert_eq!(chrono_like_utc_day(ts), dt.format("%Y-%m-%d").to_string());
     }
@@ -259,7 +280,11 @@ fn effective_price_only_discounts_the_weekly_sku() {
     let weekly = weekly_sku();
     assert_eq!(effective_price(weekly, 100), 70);
     assert_eq!(effective_price(weekly, 1), 1);
-    let other = LOOK_SKUS.iter().copied().find(|sku| *sku != weekly).unwrap();
+    let other = LOOK_SKUS
+        .iter()
+        .copied()
+        .find(|sku| *sku != weekly)
+        .unwrap();
     assert_eq!(effective_price(other, 100), 100);
 }
 
@@ -275,10 +300,18 @@ fn the_catalogue_is_consistent() {
     for p in &products {
         assert!(p.stars > 0, "{} has no price", p.sku);
         assert!(!p.title.is_empty() && !p.de_title.is_empty(), "{}", p.sku);
-        assert!(!p.description.is_empty() && !p.de_description.is_empty(), "{}", p.sku);
+        assert!(
+            !p.description.is_empty() && !p.de_description.is_empty(),
+            "{}",
+            p.sku
+        );
     }
     // The look SKUs of the products and the weekly rotation are the same set
-    let mut look_skus: Vec<&str> = products.iter().filter(|p| p.look.is_some()).map(|p| p.sku).collect();
+    let mut look_skus: Vec<&str> = products
+        .iter()
+        .filter(|p| p.look.is_some())
+        .map(|p| p.sku)
+        .collect();
     look_skus.sort();
     let mut weekly: Vec<&str> = LOOK_SKUS.to_vec();
     weekly.sort();
@@ -305,18 +338,34 @@ fn languages_follow_telegram() {
 
 #[test]
 fn legal_pages_map_to_the_website() {
-    assert_eq!(page_url("https://x.example", "agb"), "https://x.example/legal/terms");
-    assert_eq!(page_url("https://x.example", "widerruf"), "https://x.example/legal/withdrawal");
-    assert_eq!(page_url("https://x.example", "datenschutz"), "https://x.example/legal/privacy");
-    assert_eq!(page_url("https://x.example", "impressum"), "https://x.example/legal/imprint");
-    assert_eq!(page_url("https://x.example", "other"), "https://x.example/legal/other");
+    assert_eq!(
+        page_url("https://x.example", "agb"),
+        "https://x.example/legal/terms"
+    );
+    assert_eq!(
+        page_url("https://x.example", "widerruf"),
+        "https://x.example/legal/withdrawal"
+    );
+    assert_eq!(
+        page_url("https://x.example", "datenschutz"),
+        "https://x.example/legal/privacy"
+    );
+    assert_eq!(
+        page_url("https://x.example", "impressum"),
+        "https://x.example/legal/imprint"
+    );
+    assert_eq!(
+        page_url("https://x.example", "other"),
+        "https://x.example/legal/other"
+    );
     assert_eq!(page_url("", "agb"), "");
 }
 
 #[test]
 fn local_config_parsing_is_defensive() {
-    let (url, admins, username) =
-        parse_local_config(r#"{"appUrl":"https://x.example/","adminIds":[1,"2"],"botUsername":"my_bot"}"#);
+    let (url, admins, username) = parse_local_config(
+        r#"{"appUrl":"https://x.example/","adminIds":[1,"2"],"botUsername":"my_bot"}"#,
+    );
     assert_eq!(url, "https://x.example");
     assert_eq!(admins, vec![1, 2]);
     assert_eq!(username, "my_bot");
@@ -350,7 +399,10 @@ fn grove_spots_are_clamped_and_trimmed() {
     }));
     assert_eq!(x, 0.0);
     assert_eq!(y, 100_000.0);
-    assert_eq!(look, json!({"shirt": "#abcdef12", "skin": "brown", "hair": "red"}));
+    assert_eq!(
+        look,
+        json!({"shirt": "#abcdef12", "skin": "brown", "hair": "red"})
+    );
 
     let (x, y, look) = grove_spot(&json!({}));
     assert_eq!((x, y), (0.0, 0.0));
@@ -373,7 +425,10 @@ fn cors_headers_only_allow_listed_origins() {
     let mut allowed = HeaderMap::new();
     allowed.insert("origin", "https://game.example".parse().unwrap());
     let out = cors_headers(&allowed, &origins);
-    assert_eq!(out.get("access-control-allow-origin").unwrap(), "https://game.example");
+    assert_eq!(
+        out.get("access-control-allow-origin").unwrap(),
+        "https://game.example"
+    );
     assert!(out.get("access-control-allow-methods").is_some());
 
     let mut blocked = HeaderMap::new();
@@ -416,13 +471,30 @@ async fn api_responses_carry_the_telegram_envelope() {
 #[tokio::test]
 async fn preflight_answers_with_cors_for_allowed_origins() {
     let state = test_state();
-    let (status, headers, _) =
-        call(&state, "OPTIONS", "/api/me", None, None, Some("https://game.example")).await;
+    let (status, headers, _) = call(
+        &state,
+        "OPTIONS",
+        "/api/me",
+        None,
+        None,
+        Some("https://game.example"),
+    )
+    .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert_eq!(headers.get("access-control-allow-origin").unwrap(), "https://game.example");
+    assert_eq!(
+        headers.get("access-control-allow-origin").unwrap(),
+        "https://game.example"
+    );
 
-    let (status, headers, _) =
-        call(&state, "OPTIONS", "/api/me", None, None, Some("https://evil.example")).await;
+    let (status, headers, _) = call(
+        &state,
+        "OPTIONS",
+        "/api/me",
+        None,
+        None,
+        Some("https://evil.example"),
+    )
+    .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert!(headers.get("access-control-allow-origin").is_none());
 }
@@ -434,7 +506,15 @@ async fn api_needs_valid_init_data() {
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["ok"], json!(false));
 
-    let (status, _, _) = call(&state, "POST", "/api/me", Some(json!({})), Some("bogus=1&hash=00"), None).await;
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some("bogus=1&hash=00"),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
 
@@ -442,8 +522,15 @@ async fn api_needs_valid_init_data() {
 async fn unknown_endpoints_are_not_found_once_signed_in() {
     let state = test_state();
     let init = signed_init_data(TEST_TOKEN, &json!({"id": 1}), now());
-    let (status, _, body) =
-        call(&state, "POST", "/api/nope", Some(json!({})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/nope",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["type"], json!("NOT_FOUND"));
 }
@@ -460,7 +547,10 @@ async fn ads_are_empty_without_a_feed() {
     let state = test_state();
     let (status, _, body) = call(&state, "POST", "/api/ads", Some(json!({})), None, None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, json!({"ok": true, "result": {"version": 1, "ads": []}}));
+    assert_eq!(
+        body,
+        json!({"ok": true, "result": {"version": 1, "ads": []}})
+    );
 }
 
 #[tokio::test]
@@ -476,18 +566,35 @@ async fn ad_events_count_nothing_without_a_feed() {
 async fn presence_is_a_no_op() {
     let state = test_state();
     let init = signed_init_data(TEST_TOKEN, &json!({"id": 1}), now());
-    let (status, _, body) =
-        call(&state, "POST", "/api/presence", Some(json!({})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/presence",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({"ok": true, "result": {}}));
 }
 
 #[tokio::test]
 async fn me_returns_the_catalogue_and_an_empty_wallet() {
-    let Some(state) = db_state().await else { return };
+    let Some(state) = db_state().await else {
+        return;
+    };
     let user = unique_user();
     let init = signed_init_data(TEST_TOKEN, &user, now());
-    let (status, _, body) = call(&state, "POST", "/api/me", Some(json!({})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     let result = &body["result"];
     assert_eq!(result["user"]["id"], user["id"]);
@@ -495,94 +602,181 @@ async fn me_returns_the_catalogue_and_an_empty_wallet() {
     assert_eq!(result["pro"], json!(false));
     assert_eq!(result["consented"], json!(false));
     assert!(result["catalogue"].as_array().unwrap().len() >= 10);
-    assert!(result["invite"]["link"].as_str().unwrap().contains("ww3_test_bot"));
+    assert!(
+        result["invite"]["link"]
+            .as_str()
+            .unwrap()
+            .contains("ww3_test_bot")
+    );
 }
 
 #[tokio::test]
 async fn redeem_spend_and_me_share_one_wallet() {
-    let Some(state) = db_state().await else { return };
+    let Some(state) = db_state().await else {
+        return;
+    };
     let user = unique_user();
     let init = signed_init_data(TEST_TOKEN, &user, now());
 
-    let (status, _, body) =
-        call(&state, "POST", "/api/redeem", Some(json!({"code": "MN5"})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/redeem",
+        Some(json!({"code": "MN5"})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["result"]["status"], json!("ok"));
     assert_eq!(body["result"]["wallet"]["revives"], json!(5));
 
     // The same code cannot be redeemed twice
-    let (_, _, body) =
-        call(&state, "POST", "/api/redeem", Some(json!({"code": "mn5"})), Some(&init), None).await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/redeem",
+        Some(json!({"code": "mn5"})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(body["result"]["status"], json!("used"));
 
-    let (status, _, body) =
-        call(&state, "POST", "/api/spend", Some(json!({"mode": "merge"})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/spend",
+        Some(json!({"mode": "merge"})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["result"]["wallet"]["revives"], json!(4));
 
-    let (_, _, body) = call(&state, "POST", "/api/me", Some(json!({})), Some(&init), None).await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(body["result"]["wallet"]["revives"], json!(4));
 }
 
 #[tokio::test]
 async fn spend_without_revives_is_a_coded_error() {
-    let Some(state) = db_state().await else { return };
+    let Some(state) = db_state().await else {
+        return;
+    };
     let user = unique_user();
     let init = signed_init_data(TEST_TOKEN, &user, now());
-    let (status, _, body) =
-        call(&state, "POST", "/api/spend", Some(json!({"mode": "merge"})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/spend",
+        Some(json!({"mode": "merge"})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["parameters"]["code"], json!("NO_REVIVES"));
 }
 
 #[tokio::test]
 async fn invoice_checks_the_sku_and_the_consent() {
-    let Some(state) = db_state().await else { return };
+    let Some(state) = db_state().await else {
+        return;
+    };
     let user = unique_user();
     let init = signed_init_data(TEST_TOKEN, &user, now());
 
-    let (status, _, body) =
-        call(&state, "POST", "/api/invoice", Some(json!({"sku": "nope"})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/invoice",
+        Some(json!({"sku": "nope"})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["parameters"]["code"], json!("UNKNOWN_SKU"));
 
     // A real SKU is refused until the player consents to immediate delivery
-    let (status, _, body) =
-        call(&state, "POST", "/api/invoice", Some(json!({"sku": "revive_1"})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/invoice",
+        Some(json!({"sku": "revive_1"})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["parameters"]["code"], json!("CONSENT_REQUIRED"));
 }
 
 #[tokio::test]
 async fn gamescore_rejects_unknown_sessions() {
-    let Some(state) = db_state().await else { return };
-    let (status, _, body) =
-        call(&state, "POST", "/api/gamescore", Some(json!({"session": "nope", "score": 1})), None, None)
-            .await;
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/gamescore",
+        Some(json!({"session": "nope", "score": 1})),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["parameters"]["code"], json!("SESSION_UNKNOWN"));
 
     // A missing score is invalid input
-    let (status, _, body) =
-        call(&state, "POST", "/api/gamescore", Some(json!({"session": "nope"})), None, None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/gamescore",
+        Some(json!({"session": "nope"})),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["parameters"]["code"], json!("INVALID_INPUT"));
 }
 
 #[tokio::test]
 async fn friends_start_empty() {
-    let Some(state) = db_state().await else { return };
+    let Some(state) = db_state().await else {
+        return;
+    };
     let user = unique_user();
     let init = signed_init_data(TEST_TOKEN, &user, now());
-    let (status, _, body) =
-        call(&state, "POST", "/api/friends", Some(json!({})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/friends",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["result"]["friends"], json!([]));
 }
 
 #[tokio::test]
 async fn streak_returns_a_reminder_before_it_expires() {
-    let Some(state) = db_state().await else { return };
+    let Some(state) = db_state().await else {
+        return;
+    };
     let user = unique_user();
     let init = signed_init_data(TEST_TOKEN, &user, now());
     let expires = now() + 86_400;
@@ -616,8 +810,15 @@ async fn admin_stats_is_for_admins_only() {
     let state = test_state();
     let user = json!({"id": 7});
     let init = signed_init_data(TEST_TOKEN, &user, now());
-    let (status, _, body) =
-        call(&state, "POST", "/api/admin_stats", Some(json!({})), Some(&init), None).await;
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/admin_stats",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["parameters"]["code"], json!("FORBIDDEN"));
 }
