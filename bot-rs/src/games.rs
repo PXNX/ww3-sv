@@ -43,7 +43,7 @@ pub fn game_name(game_id: &str, lang: &str) -> String {
 }
 
 pub fn search_games(query: Option<&str>, limit: usize) -> Vec<GameDef> {
-    let mut text = query.unwrap_or("").trim().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    let mut text = query.unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     if let Some((head, rest)) = text.split_once(' ') {
         if SEARCH_PREFIXES.contains(&head) { text = rest.trim().to_string(); }
     } else if SEARCH_PREFIXES.contains(&text.as_str()) {

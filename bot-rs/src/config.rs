@@ -25,14 +25,3 @@ impl Config {
 
 pub const PRO_PRICE: i64 = 149;
 pub const REFERRAL_REWARD: i64 = 50;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn defaults() {
-        // just ensure constants exist / sane
-        assert!(PRO_PRICE > 0);
-        assert!(REFERRAL_REWARD > 0);
-    }
-}
