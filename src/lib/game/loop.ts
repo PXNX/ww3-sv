@@ -83,6 +83,48 @@ export function createFixedLoop({
 	};
 }
 
+export interface RestingLoop {
+	/** Schedules a frame if the loop is resting; call it when active() may have turned true */
+	wake(): void;
+	/** Cancels the next frame for good (on destroy) */
+	stop(): void;
+	/** True while no frame is scheduled; a resize then has to draw once by itself */
+	readonly resting: boolean;
+}
+
+/**
+ * A requestAnimationFrame draw loop that rests while nothing moves. It draws every frame while
+ * active() holds and for tailMs after it turns false, so a last explosion or shake can settle,
+ * then stops asking for frames: a paused or finished game then costs no CPU at all.
+ */
+export function createRestingLoop(
+	draw: (now: number) => void,
+	active: () => boolean,
+	tailMs = 0
+): RestingLoop {
+	let frame: number | null = null;
+	let idleSince = -1;
+	const tick = (now: number) => {
+		frame = null;
+		draw(now);
+		if (active()) idleSince = -1;
+		else if (idleSince < 0) idleSince = now;
+		if (idleSince < 0 || now - idleSince < tailMs) frame = requestAnimationFrame(tick);
+	};
+	return {
+		wake() {
+			if (frame === null) frame = requestAnimationFrame(tick);
+		},
+		stop() {
+			if (frame !== null) cancelAnimationFrame(frame);
+			frame = null;
+		},
+		get resting() {
+			return frame === null;
+		}
+	};
+}
+
 /** Calls onHidden when the tab is hidden or the window loses focus; returns a cleanup function */
 export function onAppHidden(onHidden: () => void): () => void {
 	const onVisibility = () => {
