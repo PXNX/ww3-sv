@@ -26,9 +26,11 @@ It installs with `bun install --frozen-lockfile` (the bun package cache is resto
 pushing is only done when it is green.
 
 The Rust crates have their own pipeline: `.github/workflows/rust.yml` runs `cargo test --locked`
-for `bot/`, `bot-rs/` and `services/botutil-rs/` (matrix job, `Swatinem/rust-cache` for the cargo
-and target caches) whenever Rust code changes, and `.github/workflows/bot-image.yml` builds the
-bot's container image.
+and `cargo clippy --all-targets -- -D warnings` for `bot/`, `bot-rs/` and `services/botutil-rs/`
+(matrix job, `Swatinem/rust-cache` for the cargo and target caches) whenever Rust code changes;
+the bot job also starts a throwaway Postgres and passes it as `TEST_DATABASE_URL`, so its API
+tests run against a real database. `.github/workflows/bot-image.yml` builds the bot's container
+image.
 
 ## Writing tests that do not go stale
 
