@@ -44,7 +44,11 @@ pub fn balance(
     revives_gifted: i64,
     revives_spent: i64,
 ) -> i64 {
-    revives_purchased + revives_referred + revives_gifted - revives_spent
+    // The inputs come from a request body: saturate instead of overflowing (a panic in debug)
+    revives_purchased
+        .saturating_add(revives_referred)
+        .saturating_add(revives_gifted)
+        .saturating_sub(revives_spent)
 }
 
 pub fn is_pro(pro_until: Option<i64>, now: i64) -> bool {
@@ -97,6 +101,8 @@ mod tests {
     #[test]
     fn balance_math() {
         assert_eq!(balance(10, 5, 2, 4), 13);
+        assert_eq!(balance(i64::MAX, 1, 1, 0), i64::MAX);
+        assert_eq!(balance(0, 0, 0, i64::MIN), i64::MAX);
     }
     #[test]
     fn pro_status() {
