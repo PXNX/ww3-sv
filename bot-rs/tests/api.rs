@@ -17,7 +17,10 @@ async fn call(method: &str, path: &str, body: Option<Value>) -> (StatusCode, Val
     let response = app().oneshot(request).await.unwrap();
     let status = response.status();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 #[tokio::test]
@@ -55,8 +58,12 @@ async fn invoice_ids_are_unique() {
 
 #[tokio::test]
 async fn invite_codes_round_trip_through_the_api() {
-    let (status, body) =
-        call("POST", "/v1/referrals/invite-code", Some(json!({"user_id": 12345}))).await;
+    let (status, body) = call(
+        "POST",
+        "/v1/referrals/invite-code",
+        Some(json!({"user_id": 12345})),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     let code = body["code"].as_str().unwrap();
 
@@ -84,8 +91,7 @@ async fn invite_links_point_at_the_bot() {
 
 #[tokio::test]
 async fn games_can_be_searched() {
-    let (status, body) =
-        call("POST", "/v1/games/search", Some(json!({"query": "merge"}))).await;
+    let (status, body) = call("POST", "/v1/games/search", Some(json!({"query": "merge"}))).await;
     assert_eq!(status, StatusCode::OK);
     let games = body["games"].as_array().unwrap();
     assert_eq!(games[0]["id"], json!("merge"));

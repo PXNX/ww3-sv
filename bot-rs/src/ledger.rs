@@ -1,15 +1,20 @@
-use rand::{distributions::Alphanumeric, Rng};
+use rand::{Rng, distributions::Alphanumeric};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const INVOICES_PER_MINUTE: i64 = 5;
 
 pub fn now_ts() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64
 }
 
 pub fn base36(mut number: u64) -> String {
     const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    if number == 0 { return "0".into(); }
+    if number == 0 {
+        return "0".into();
+    }
     let mut out = Vec::new();
     while number > 0 {
         out.push(DIGITS[(number % 36) as usize] as char);
@@ -20,12 +25,25 @@ pub fn base36(mut number: u64) -> String {
 }
 
 pub fn invoice_id() -> String {
-    let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-    let suffix: String = rand::thread_rng().sample_iter(&Alphanumeric).take(8).map(char::from).map(|c| c.to_ascii_lowercase()).collect();
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    let suffix: String = rand::thread_rng()
+        .sample_iter(&Alphanumeric)
+        .take(8)
+        .map(char::from)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
     format!("{}{}", base36(ms), suffix)
 }
 
-pub fn balance(revives_purchased: i64, revives_referred: i64, revives_gifted: i64, revives_spent: i64) -> i64 {
+pub fn balance(
+    revives_purchased: i64,
+    revives_referred: i64,
+    revives_gifted: i64,
+    revives_spent: i64,
+) -> i64 {
     revives_purchased + revives_referred + revives_gifted - revives_spent
 }
 
@@ -33,7 +51,13 @@ pub fn is_pro(pro_until: Option<i64>, now: i64) -> bool {
     pro_until.map(|t| t > now).unwrap_or(false)
 }
 
-pub fn pro_until_after_payment(current: Option<i64>, expiration: Option<i64>, pro_days: Option<i64>, now: i64, subscription_period_secs: i64) -> Option<i64> {
+pub fn pro_until_after_payment(
+    current: Option<i64>,
+    expiration: Option<i64>,
+    pro_days: Option<i64>,
+    now: i64,
+    subscription_period_secs: i64,
+) -> Option<i64> {
     let candidate = if let Some(exp) = expiration {
         Some(exp)
     } else {
@@ -43,9 +67,12 @@ pub fn pro_until_after_payment(current: Option<i64>, expiration: Option<i64>, pr
         (Some(cur), Some(cand)) => Some(cur.max(cand)),
         (None, Some(cand)) => Some(cand),
         (cur, None) => cur,
-    }.or_else(|| {
+    }
+    .or_else(|| {
         // subscription with no explicit expiration: move forward by period
-        expiration.is_none().then_some(now + subscription_period_secs)
+        expiration
+            .is_none()
+            .then_some(now + subscription_period_secs)
     })
 }
 
