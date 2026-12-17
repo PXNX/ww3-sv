@@ -145,7 +145,7 @@
 	function resize() {
 		if (!canvas) return;
 		const rect = canvas.getBoundingClientRect();
-		const dpr = Math.min(3, window.devicePixelRatio || 1);
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
 		size = { width: rect.width, height: rect.height, dpr };
 		canvas.width = Math.max(1, Math.round(rect.width * dpr));
 		canvas.height = Math.max(1, Math.round(rect.height * dpr));

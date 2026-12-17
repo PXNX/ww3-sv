@@ -35,7 +35,7 @@
 	onMount(() => {
 		const context = canvas?.getContext('2d');
 		if (!canvas || !context) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		canvas.width = 48 * ratio;
 		canvas.height = 48 * ratio;
 		context.scale(ratio, ratio);

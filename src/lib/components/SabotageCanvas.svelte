@@ -38,7 +38,7 @@
 	function draw() {
 		const sim = game.sim ?? preview;
 		if (!canvas || !context || !sim || width === 0) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(ratio, 0, 0, ratio, 0, 0);
 		drawScene(
 			context,
@@ -52,7 +52,7 @@
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		width = canvas.clientWidth;
 		height = canvas.clientHeight;
 		canvas.width = Math.round(width * ratio);

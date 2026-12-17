@@ -26,7 +26,7 @@
 		let seenShake = game.shakeCount;
 
 		const draw = () => {
-			const ratio = window.devicePixelRatio || 1;
+			const ratio = Math.min(2, window.devicePixelRatio || 1);
 			const width = Math.max(1, Math.round(element.clientWidth * ratio));
 			const height = Math.max(1, Math.round(element.clientHeight * ratio));
 			if (element.width !== width || element.height !== height) {

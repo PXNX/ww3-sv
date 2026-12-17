@@ -72,7 +72,7 @@
 			shakeX = 0;
 			shakeY = 0;
 		}
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(
 			scale * ratio,
 			0,
@@ -94,7 +94,7 @@
 		if (width === 0 || height === 0) return;
 		const viewW = Math.min(VIEW_W_MAX, Math.max(VIEW_W, (width / height) * VIEW_H));
 		scale = Math.min(width / viewW, height / VIEW_H);
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		canvas.style.width = `${viewW * scale}px`;
 		canvas.style.height = `${VIEW_H * scale}px`;
 		canvas.width = Math.round(viewW * scale * ratio);

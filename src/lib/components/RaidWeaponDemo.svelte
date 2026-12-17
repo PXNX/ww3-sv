@@ -51,7 +51,7 @@
 		if (!canvas || !demo) return;
 		const context = canvas.getContext('2d');
 		if (!context) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		const width = canvas.clientWidth;
 		const height = canvas.clientHeight;
 		if (canvas.width !== Math.round(width * ratio)) canvas.width = Math.round(width * ratio);

@@ -37,7 +37,7 @@
 	function draw() {
 		const context = canvas?.getContext('2d');
 		if (!canvas || !context) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		canvas.width = Math.round(width * ratio);
 		canvas.height = Math.round(height * ratio);
 		context.setTransform(ratio, 0, 0, ratio, 0, 0);

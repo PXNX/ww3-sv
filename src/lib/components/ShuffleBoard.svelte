@@ -292,7 +292,7 @@
 		const loop = (now: number) => {
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
-			const ratio = window.devicePixelRatio || 1;
+			const ratio = Math.min(2, window.devicePixelRatio || 1);
 			const width = Math.max(1, Math.round(el.clientWidth * ratio));
 			const height = Math.round((width * BOARD_H) / BOARD_W);
 			if (el.width !== width || el.height !== height) {

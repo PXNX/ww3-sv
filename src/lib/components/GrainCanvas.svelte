@@ -33,7 +33,7 @@
 	function draw() {
 		const context = canvas?.getContext('2d');
 		if (!canvas || !context || cssWidth === 0) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(ratio, 0, 0, ratio, 0, 0);
 		context.clearRect(0, 0, cssWidth, cssHeight);
 		drawScene(context, game.sim, {
@@ -51,7 +51,7 @@
 		if (!wrapper || !canvas) return;
 		cssWidth = Math.max(1, wrapper.clientWidth);
 		cssHeight = Math.max(1, wrapper.clientHeight);
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		canvas.width = Math.round(cssWidth * ratio);
 		canvas.height = Math.round(cssHeight * ratio);
 		draw();

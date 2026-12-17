@@ -72,7 +72,7 @@
 			shakeX = 0;
 			shakeY = 0;
 		}
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(
 			scale * ratio,
 			0,
@@ -87,7 +87,7 @@
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		const width = canvas.clientWidth;
 		const height = canvas.clientHeight;
 		scale = sceneScale(width, height);

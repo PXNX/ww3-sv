@@ -207,7 +207,7 @@
 		if (!canvas) return;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
-		const dpr = window.devicePixelRatio || 1;
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
 		const w = canvas.clientWidth;
 		const h = canvas.clientHeight;
 		if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {

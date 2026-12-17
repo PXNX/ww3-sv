@@ -19,14 +19,14 @@
 
 	export function draw() {
 		if (!canvas || !context) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		context.setTransform(scale * ratio, 0, 0, scale * ratio, 0, 0);
 		drawStacker(context, game.state.stacker, game.sceneExtras());
 	}
 
 	function resize() {
 		if (!canvas) return;
-		const ratio = window.devicePixelRatio || 1;
+		const ratio = Math.min(2, window.devicePixelRatio || 1);
 		const width = canvas.clientWidth;
 		scale = width / WORLD_WIDTH;
 		canvas.width = Math.round(width * ratio);
