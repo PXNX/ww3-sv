@@ -24,6 +24,7 @@
 		type BuildKind
 	} from '#lib/game/agifoundry/foundry.js';
 	import { FoundryRenderer, buildIcon } from '#lib/game/agifoundry/render.js';
+	import { createRestingLoop } from '#lib/game/loop.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { AgiFoundryGame } from '#lib/stores/agiFoundryGame.svelte.js';
@@ -44,7 +45,14 @@
 	let showTutorial = $state(false);
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let wrap: HTMLDivElement | undefined = $state();
-	let raf: number | null = null;
+	// The yard moves on the start screen and during a shift; paused or over, the loop lets the last
+	// effects settle and then rests until the status changes, so an idle page costs no frames
+	const animating = $derived(game.status === 'ready' || game.status === 'playing');
+	const loop = createRestingLoop(
+		() => draw(),
+		() => animating,
+		1500
+	);
 	let lastFrame = 0;
 	let buildKind = $state<BuildKind | null>(null);
 	let reducedMotion = false;
@@ -81,7 +89,12 @@
 		};
 		// The lab sign is painted once; repaint it when the display font arrives
 		void document.fonts?.ready.then(() => renderer?.invalidate());
-		raf = requestAnimationFrame(drawLoop);
+		loop.wake();
+		// A resting loop still repaints when the field changes size (a resize clears the canvas)
+		const observer = new ResizeObserver(() => {
+			if (loop.resting) draw();
+		});
+		if (wrap) observer.observe(wrap);
 		// Leaving the page, hiding the tab or closing it keeps the shift for next time
 		const saveRun = () => game.save();
 		const onHidden = () => {
@@ -93,7 +106,8 @@
 			motion.removeEventListener('change', onMotion);
 			window.removeEventListener('pagehide', saveRun);
 			document.removeEventListener('visibilitychange', onHidden);
-			if (raf !== null) cancelAnimationFrame(raf);
+			observer.disconnect();
+			loop.stop();
 		};
 	});
 
@@ -200,10 +214,9 @@
 		game.pointAt(x, y);
 	}
 
-	function drawLoop() {
-		draw();
-		raf = requestAnimationFrame(drawLoop);
-	}
+	$effect(() => {
+		if (animating && renderer) loop.wake();
+	});
 
 	function draw() {
 		const c = canvas;
