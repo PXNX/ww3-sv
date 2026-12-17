@@ -25,4 +25,11 @@ The HTTP API listens on `API_PORT` (default 3790). The game points to it via `VI
 
 ## Docker / CI
 
-`bot/Dockerfile` builds the `ww3-bot` binary. `.github/workflows/bot-image.yml` builds and pushes `ghcr.io/<owner>/ww3-sv/ww3-bot:latest` on pushes to `main`.
+`bot/Dockerfile` builds the `ww3-bot` binary. It compiles the dependencies against a stub entry
+point first, so a change under `src/` only rebuilds the bot itself instead of every dependency.
+`.github/workflows/bot-image.yml` builds and pushes `ghcr.io/<owner>/ww3-sv/ww3-bot:latest` on
+pushes to `main`.
+
+`.github/workflows/rust.yml` runs `cargo test --locked` for `bot/`, `bot-rs/` and
+`services/botutil-rs/` on pushes and pull requests that touch Rust code, with the cargo and
+target caches restored through `Swatinem/rust-cache`.
