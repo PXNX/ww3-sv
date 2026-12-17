@@ -24,6 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The helper crates: no external services needed
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -31,13 +32,51 @@ jobs:
       # One red crate should not hide the others
       fail-fast: false
       matrix:
-        crate: [bot, bot-rs, services/botutil-rs]
+        crate: [bot-rs, services/botutil-rs]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       # Caches ~/.cargo and the crate's target dir, keyed on Cargo.lock and the toolchain
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ matrix.crate }}
       - run: cargo test --locked
         working-directory: ${{ matrix.crate }}
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: ${{ matrix.crate }}
+
+  # The Telegram bot: its API tests need a database
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ww3_test
+        ports:
+          - 5432:5432
+        # Wait until the database accepts connections before the tests run
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # A throwaway database: the tests create their schema and rows in it
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/ww3_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bot
+      - run: cargo test --locked
+        working-directory: bot
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: bot
