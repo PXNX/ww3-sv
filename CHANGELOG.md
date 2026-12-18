@@ -6,7 +6,12 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-18
 
-Rival raids and hacks work again, cloud saves reach the bot, and a round of layout fixes for small phones
+Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, and small-phone layouts are fixed
+
+### New
+#### steelarena
+- A new tank arena: grow a salvaged scout car into a rolling fortress, harvest the field and fight hostile armor and loitering drones
+- Spend level points on damage, reload, shell speed, armor, repair and engine, and salvage a new hull at levels 8 and 20
 
 ### Improved
 #### home
