@@ -87,12 +87,11 @@
 </script>
 
 <section class="sticker flex flex-col gap-2 bg-sand p-3" style:--tilt="-0.6deg">
-	<div class="flex items-center gap-2">
-		<h2
-			class="flex min-w-0 flex-1 items-center gap-1.5 font-display text-lg leading-none font-bold"
-		>
+	<!-- On a narrow phone the streak and timer move to a second row instead of cutting the title -->
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+		<h2 class="flex min-w-0 grow items-center gap-1.5 font-display text-lg leading-none font-bold">
 			<IconCalendarDays class="size-5 shrink-0" aria-hidden="true" />
-			<span class="truncate">{m.daily_title()}</span>
+			<span>{m.daily_title()}</span>
 		</h2>
 		<span
 			class="inline-flex shrink-0 items-center gap-1 rounded-[8px_4px_7px_5px] border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 text-xs leading-none font-bold"
