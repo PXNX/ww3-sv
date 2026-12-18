@@ -19,6 +19,9 @@
 	const spentShare = $derived(
 		spent <= 0 ? 0 : Math.max(0.04, Math.min(1, spent / (spent + Math.max(1, credits))))
 	);
+
+	const PAPER_LINES =
+		'repeating-linear-gradient(90deg, transparent 0 5px, var(--color-paper) 5px 6px)';
 </script>
 
 <div
@@ -64,10 +67,7 @@
 				class="h-full w-full origin-left bg-tie-red"
 				style:transform="scaleX({spentShare})"
 			></div>
-			<div
-				class="absolute inset-0 opacity-25"
-				style:background-image="repeating-linear-gradient(90deg, transparent 0 5px, var(--color-paper) 5px 6px)"
-			></div>
+			<div class="absolute inset-0 opacity-25" style:background-image={PAPER_LINES}></div>
 		</div>
 	</div>
 </div>
