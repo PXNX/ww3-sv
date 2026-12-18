@@ -132,6 +132,8 @@ export class FuryGame {
 
 	openLevel(index: number) {
 		if (!this.isUnlocked(index)) return;
+		// A three-star win cues a long voice line; decode it now so it lands on time
+		soundManager().warm('welcome-to-ukraine');
 		const level = levelAt(index);
 		this.levelIndex = index;
 		this.match = new FuryMatch(level, createRandom(randomSeed()));

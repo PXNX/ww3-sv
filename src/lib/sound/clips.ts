@@ -123,9 +123,16 @@ export async function preloadClips(
 	);
 }
 
-/** Decodes the voice lines into this context ahead of time; call it after the first user gesture */
-export function warmClips(ctx: AudioContext): void {
-	for (const id of VOICE_CLIPS) void loadClip(ctx, id).catch(() => {});
+/**
+ * The voice lines short enough to decode for everyone on the first gesture. A decoded clip is raw
+ * PCM (a 15 s stereo line is almost 6 MB), so the long ones are decoded only by the game that
+ * plays them, through soundManager().warm().
+ */
+export const EAGER_CLIPS: readonly ClipId[] = ['slava-ukraini', 'fake-news'];
+
+/** Decodes clips into this context ahead of time; call it after the first user gesture */
+export function warmClips(ctx: AudioContext, ids: Iterable<ClipId> = EAGER_CLIPS): void {
+	for (const id of ids) void loadClip(ctx, id).catch(() => {});
 }
 
 function loadClip(ctx: AudioContext, id: ClipId): Promise<AudioBuffer> {

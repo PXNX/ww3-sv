@@ -258,6 +258,8 @@ export class ChessGame {
 		this.putinDelay = options.putinDelay ?? PUTIN_DELAY_MS;
 		this.nextHand = options.hand;
 		this.best = this.scores.get(SCORE_BEST);
+		// Every capture by Putin cues his laugh; decode the long recording before the first one
+		soundManager().warm('putin-laugh');
 
 		const saved = this.store.read<SavedChess | null>(SAVE_KEY, null, isSavedChess);
 		const resumed = saved ? replayMatch(saved.hand, saved.actions) : null;
