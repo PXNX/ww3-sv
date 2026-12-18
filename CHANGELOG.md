@@ -23,7 +23,8 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 #### popthebubble
 - A new Agar.io-style arena: your AI bubble grows on RAM and GPU chips, swallows smaller models and is swallowed by bigger ones
 - Boost to dart away from a bigger bubble, and read your size, rank and models eaten in the console
-- Steer with a joystick (or WASD), and nearby chips drift into your bubble like a vacuum
+- Steer with a joystick that appears wherever you press (or WASD), and nearby chips drift into your bubble like a vacuum
+- The readout moves to the top edge and the boost becomes a thumb-sized button with a readiness ring
 - Glowing soap-bubble hulls, drifting dust, a growth ring in the console and a red edge when a bigger model closes in
 - A combat console along the bottom edge keeps hull, XP, kills and the team score in view, and the game plays sideways
 
