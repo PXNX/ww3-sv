@@ -16,6 +16,7 @@ import {
 	BOOST_FLOOR,
 	BOOST_MS,
 	BOOST_SPEED,
+	COMBO_MS,
 	EAT_GAIN,
 	EAT_OVERLAP,
 	EAT_RATIO,
@@ -76,6 +77,9 @@ export interface BubbleState {
 	spawnTimerMs: number;
 	score: number;
 	kills: number;
+	/** Score multiplier for swallows in quick succession */
+	combo: number;
+	comboMs: number;
 	status: 'playing' | 'over';
 }
 
@@ -91,7 +95,15 @@ export const NO_INPUT: BubbleInput = { dirX: 0, dirY: 0, boost: false };
 
 export type BubbleEvent =
 	| { type: 'eat'; kind: PelletKind; x: number; y: number; score: number }
-	| { type: 'swallow'; x: number; y: number; radius: number; byPlayer: boolean }
+	| {
+			type: 'swallow';
+			x: number;
+			y: number;
+			radius: number;
+			byPlayer: boolean;
+			combo: number;
+			score: number;
+	  }
 	| { type: 'boost'; x: number; y: number }
 	| { type: 'spawn'; x: number; y: number; radius: number }
 	| { type: 'player-died'; x: number; y: number };
@@ -197,6 +209,8 @@ export function createGame(random: Random): BubbleState {
 		spawnTimerMs: AI_SPAWN_MS,
 		score: 0,
 		kills: 0,
+		combo: 1,
+		comboMs: 0,
 		status: 'playing'
 	};
 	for (let i = 0; i < RAM_COUNT; i++) spawnPellet(state, 'ram', random);
@@ -232,11 +246,26 @@ function eatBubble(
 	events: BubbleEvent[]
 ): void {
 	eater.radius = grow(eater.radius, victim.radius * victim.radius * EAT_GAIN);
+	let combo = 1;
+	let score = 0;
 	if (byPlayer) {
-		state.score += Math.round(victim.radius);
+		// Swallowing again before the window closes multiplies the points
+		combo = state.comboMs > 0 ? state.combo + 1 : 1;
+		state.combo = combo;
+		state.comboMs = COMBO_MS;
+		score = Math.round(victim.radius) * combo;
+		state.score += score;
 		state.kills += 1;
 	}
-	events.push({ type: 'swallow', x: victim.x, y: victim.y, radius: victim.radius, byPlayer });
+	events.push({
+		type: 'swallow',
+		x: victim.x,
+		y: victim.y,
+		radius: victim.radius,
+		byPlayer,
+		combo,
+		score
+	});
 }
 
 /** Chips near the rim drift in, so collecting feels like a vacuum rather than a pixel-perfect fit */
@@ -424,6 +453,8 @@ export function stepGame(
 	const events: BubbleEvent[] = [];
 	if (state.status !== 'playing') return events;
 	state.timeMs += dtMs;
+	state.comboMs = Math.max(0, state.comboMs - dtMs);
+	if (state.comboMs === 0) state.combo = 1;
 
 	stepPlayer(state, input, dtMs, events);
 	if (state.status === 'playing') stepAi(state, random, dtMs, events);

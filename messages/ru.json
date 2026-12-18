@@ -5604,5 +5604,6 @@
 	"popthebubble_kills_label": "Съедено моделей",
 	"popthebubble_size_reached": "Достигнутый размер",
 	"popthebubble_joystick": "Джойстик управления",
-	"steelarena_stat_cap_hint": "Поднимай лимит характеристики кнопкой с монетой на её карточке."
+	"steelarena_stat_cap_hint": "Поднимай лимит характеристики кнопкой с монетой на её карточке.",
+	"popthebubble_combo": "Множитель очков ×{combo}"
 }

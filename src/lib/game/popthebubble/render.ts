@@ -13,6 +13,40 @@ const YELLOW = '#f5c83a';
 const RAM_GREEN = '#3f8f5a';
 const GPU_GOLD = '#d9a521';
 
+/**
+ * The AI companies of the cameo roster, as the same parody marks their flags carry. Each rival
+ * bubble wears one, picked by its id, so the arena reads as a crowd of competing models.
+ */
+export const BRAND_ASSETS = [
+	'/assets/flags/openai.svg',
+	'/assets/flags/anthropic.svg',
+	'/assets/flags/spacex.svg',
+	'/assets/flags/meta.svg',
+	'/assets/flags/novideo.svg'
+] as const;
+
+const brandImages: (HTMLImageElement | null)[] = BRAND_ASSETS.map(() => null);
+
+/** Loads the company marks; the canvas redraws once they are ready */
+export function loadBrandSprites(): Promise<void> {
+	if (typeof document === 'undefined') return Promise.resolve();
+	return Promise.all(
+		BRAND_ASSETS.map(
+			(source, index) =>
+				new Promise<void>((resolve) => {
+					if (brandImages[index]) return resolve();
+					const image = new Image();
+					image.onload = () => {
+						brandImages[index] = image;
+						resolve();
+					};
+					image.onerror = () => resolve();
+					image.src = source;
+				})
+		)
+	).then(() => undefined);
+}
+
 const BUBBLE_COLORS = [
 	'#e5484d',
 	'#ddb93c',
@@ -251,7 +285,8 @@ function drawBubble(
 	radius: number,
 	color: string,
 	timeMs: number,
-	isPlayer: boolean
+	isPlayer: boolean,
+	brand: number | null = null
 ): void {
 	const wobble = Math.sin(timeMs / 280 + x * 0.03) * 0.03;
 	ctx.save();
@@ -333,8 +368,24 @@ function drawBubble(
 		ctx.restore();
 	}
 
-	// A small machine face
-	if (radius > 22) {
+	// A company mark for the rivals, a machine face for the player
+	const logo = brand === null ? null : brandImages[brand];
+	if (logo && radius > 20) {
+		const badge = radius * 0.36;
+		ctx.save();
+		ctx.beginPath();
+		ctx.arc(0, 0, badge, 0, Math.PI * 2);
+		ctx.clip();
+		ctx.fillStyle = PAPER;
+		ctx.fillRect(-badge, -badge, badge * 2, badge * 2);
+		ctx.drawImage(logo, -badge, -badge, badge * 2, badge * 2);
+		ctx.restore();
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.arc(0, 0, badge, 0, Math.PI * 2);
+		ctx.stroke();
+	} else if (radius > 22) {
 		const eye = radius * 0.1;
 		const blink = Math.sin(timeMs / 900 + x * 0.02) > 0.96 ? 0.25 : 1;
 		ctx.fillStyle = INK;
@@ -507,7 +558,8 @@ export function drawArena(
 			ai.radius,
 			BUBBLE_COLORS[ai.id % BUBBLE_COLORS.length],
 			timeMs,
-			false
+			false,
+			ai.id % BRAND_ASSETS.length
 		);
 	}
 
