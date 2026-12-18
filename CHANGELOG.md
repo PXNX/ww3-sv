@@ -30,6 +30,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Glowing soap-bubble hulls, drifting dust, a growth ring in the console and a red edge when a bigger model closes in
 - Eating feels bigger: a swallow streak multiplies the score, with shockwave rings, score popups and a harder shake
 - Rival bubbles wear the AI companies' marks from the cameo roster
+- Split in two or throw RAM/GPU chips with the new buttons: both cost size, and a smaller bubble is always the faster one; the halves merge back after a while
 - A combat console along the bottom edge keeps hull, XP, kills and the team score in view, and the game plays sideways
 
 ### Improved
