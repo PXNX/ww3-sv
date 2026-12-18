@@ -146,7 +146,9 @@
 			<!-- Favourite mode -->
 			<div class="rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/60 p-2">
 				<IconStar class="size-5 opacity-70" aria-hidden="true" />
-				<div class="truncate font-display text-lg leading-tight font-bold">
+				<div
+					class="font-display text-lg leading-tight font-bold [overflow-wrap:anywhere] hyphens-auto"
+				>
 					{favourite ? favourite.name : '–'}
 				</div>
 				<div class="text-xs font-bold uppercase opacity-70">{m.stats_favourite()}</div>
