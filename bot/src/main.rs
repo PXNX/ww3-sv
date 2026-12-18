@@ -1129,17 +1129,19 @@ fn user_id(init_data: &Value) -> i64 {
         .unwrap_or(0)
 }
 
+/// A time in seconds as the ISO string the client reads (`2026-01-02T03:04:05.000Z`)
+fn iso_time(t: i64) -> String {
+    let dt = chrono::DateTime::<chrono::Utc>::from_timestamp(t, 0).unwrap_or_default();
+    dt.format("%Y-%m-%dT%H:%M:%S.000Z").to_string()
+}
+
 async fn ep_me(state: &AppState, _data: &Value, init_data: &Value) -> Result<Value> {
     let user = user_of(init_data);
     let uid = user_id(init_data);
     upsert_account(&state.db, user).await?;
     let (revives, pro, pro_until) = wallet(&state.db, uid).await?;
     let invite = invite_stats(&state.db, uid, &state.cfg.bot_username).await?;
-    let pro_until_str = pro_until.map(|t| {
-        // ISO-ish string like python does
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp(t, 0).unwrap_or_default();
-        dt.format("%Y-%m-%dT%H:%M:%S.000Z").to_string()
-    });
+    let pro_until_str = pro_until.map(iso_time);
     let owned = owned_looks(&state.db, uid).await?;
     let starter_bought =
         sqlx::query("SELECT 1 FROM purchases WHERE user_id=$1 AND sku='starter_pack' LIMIT 1")
@@ -1284,6 +1286,8 @@ async fn ep_redeem(state: &AppState, data: &Value, init_data: &Value) -> Result<
         .await?;
     }
     let (rev, pro, pro_until) = wallet(&state.db, uid).await?;
+    // The client reads `pro_until` as an ISO time, as `me` sends it
+    let pro_until = pro_until.map(iso_time);
     Ok(
         json!({"status":status, "revives": if status=="ok"{revives}else{0}, "pro_until": pro_until, "wallet":{"revives":rev, "pro":pro, "pro_until":pro_until}}),
     )
