@@ -1765,8 +1765,10 @@ async fn ep_grove_move(state: &AppState, data: &Value, init_data: &Value) -> Res
     let uid = user_id(init_data);
     let room = room_of(data)?;
     let (x, y, look) = grove_spot(data);
+    // An upsert, so a player whose join was lost (or swept after an hour) shows up again
     sqlx::query(
-        "UPDATE grove_presence SET x=$3, y=$4, look=$5, updated_at=$6 WHERE room=$1 AND user_id=$2",
+        "INSERT INTO grove_presence (room, user_id, x, y, look, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (room, user_id) DO UPDATE SET x=EXCLUDED.x, y=EXCLUDED.y, look=EXCLUDED.look, updated_at=EXCLUDED.updated_at",
     )
     .bind(&room)
     .bind(uid)
