@@ -10,6 +10,8 @@ import {
 	SHAPE_KINDS,
 	SHAPE_ORDER,
 	STAT_IDS,
+	ZONE_RADIUS,
+	ZONE_STRIKE_MS,
 	xpToNext,
 	type EnemyKindId
 } from './config';
@@ -341,6 +343,68 @@ describe('factions', () => {
 		const kills = ofType(events, 'enemy-destroyed');
 		expect(kills.length).toBeGreaterThan(0);
 		expect(kills.every((kill) => !kill.byPlayer)).toBe(true);
+	});
+});
+
+describe('spawn zones', () => {
+	it('lays out two guarded home zones in team deathmatch only', () => {
+		const state = createGame(createRandom(3), 'tdm');
+		expect(state.zones.map((zone) => zone.team)).toEqual([0, 1]);
+		expect(state.zones[0].x).toBeLessThan(state.zones[1].x);
+		expect(
+			Math.hypot(state.player.x - state.zones[0].x, state.player.y - state.zones[0].y)
+		).toBeLessThanOrEqual(ZONE_RADIUS);
+		expect(createGame(createRandom(3)).zones).toEqual([]);
+	});
+
+	it('strikes red armor that enters the blue zone, and leaves blue armor alone', () => {
+		const state = createGame(createRandom(5), 'tdm');
+		state.spawnTimerMs = Number.POSITIVE_INFINITY;
+		const zone = state.zones[0];
+		const red = armor(state, 1, zone.x + 40, zone.y);
+		const blue = armor(state, 0, zone.x - 40, zone.y);
+		state.enemies = [red, blue];
+		const events = run(state, ZONE_STRIKE_MS + 300, NO_INPUT);
+		expect(red.hp).toBeLessThan(red.maxHp);
+		expect(blue.hp).toBe(blue.maxHp);
+		const strikes = ofType(events, 'zone-strike');
+		expect(strikes.length).toBeGreaterThan(0);
+		expect(strikes.every((strike) => strike.zone === 0 && !strike.onPlayer)).toBe(true);
+	});
+
+	it('hits the player inside the enemy zone but not inside their own', () => {
+		const state = createGame(createRandom(5), 'tdm');
+		state.spawnTimerMs = Number.POSITIVE_INFINITY;
+		state.enemies = [];
+		const red = state.zones[1];
+		state.player.x = red.x;
+		state.player.y = red.y;
+		state.player.hp = 100;
+		state.player.lastHitMs = state.timeMs;
+		const events = run(state, ZONE_STRIKE_MS + 300, NO_INPUT);
+		expect(state.player.hp).toBeLessThan(100);
+		expect(ofType(events, 'zone-strike').some((strike) => strike.onPlayer)).toBe(true);
+
+		const home = createGame(createRandom(5), 'tdm');
+		home.spawnTimerMs = Number.POSITIVE_INFINITY;
+		home.enemies = [];
+		run(home, ZONE_STRIKE_MS * 2, NO_INPUT);
+		expect(home.player.hp).toBe(home.player.maxHp);
+	});
+
+	it('lets the harvest grow inside the spawn zones', () => {
+		let inside = 0;
+		for (let seed = 1; seed <= 20; seed++) {
+			const state = createGame(createRandom(seed), 'tdm');
+			for (const shape of state.shapes) {
+				if (
+					state.zones.some((zone) => Math.hypot(shape.x - zone.x, shape.y - zone.y) <= zone.radius)
+				) {
+					inside += 1;
+				}
+			}
+		}
+		expect(inside).toBeGreaterThan(0);
 	});
 });
 

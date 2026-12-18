@@ -5575,5 +5575,6 @@
 	"steelarena_mode_tdm": "Сині проти червоних",
 	"steelarena_mode_tdm_blurb": "Приєднуйся до синьої команди. Тримай лінію з союзниками проти червоної броні.",
 	"steelarena_team_blue": "Сині",
-	"steelarena_team_red": "Червоні"
+	"steelarena_team_red": "Червоні",
+	"steelarena_zone_warning": "Ворожа зона висадки - ракети летять!"
 }
