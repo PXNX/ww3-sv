@@ -5,7 +5,7 @@
  * player's mute preference the same way shootdown/pipeline remember their settings.
  */
 import { localStore } from '#lib/services/storage.js';
-import { warmClips } from './clips';
+import { EAGER_CLIPS, warmClips, type ClipId } from './clips';
 import { SOUNDS, type SoundId } from './sounds';
 
 const SETTINGS_KEY = 'sound:settings';
@@ -38,6 +38,7 @@ class SoundManager {
 	#master: GainNode | null = null;
 	// The recorded clips are decoded once the first gesture gives us a context, in the background
 	#warmed = false;
+	#toWarm = new Set<ClipId>(EAGER_CLIPS);
 
 	constructor() {
 		const saved = localStore().read<SoundSettings>(SETTINGS_KEY, { muted: false }, isSettings);
@@ -59,6 +60,16 @@ class SoundManager {
 		} catch {
 			// Best-effort: a sound glitch should never break gameplay
 		}
+	}
+
+	/**
+	 * Asks for recorded clips to be decoded ahead of time, so a voice line lands on cue; a game
+	 * calls it for the long lines it plays. Without a context yet, they are decoded on the first
+	 * gesture together with the short lines.
+	 */
+	warm(...ids: ClipId[]) {
+		for (const id of ids) this.#toWarm.add(id);
+		if (this.#ctx && this.#warmed) warmClips(this.#ctx, ids);
 	}
 
 	/** The master gain, or a stereo panner in front of it when the sound is placed to one side */
@@ -129,7 +140,7 @@ class SoundManager {
 		// voice line is supposed to land; a failure is retried by the next playClip.
 		if (!this.#warmed) {
 			this.#warmed = true;
-			warmClips(this.#ctx);
+			warmClips(this.#ctx, this.#toWarm);
 		}
 		return this.#ctx;
 	}
