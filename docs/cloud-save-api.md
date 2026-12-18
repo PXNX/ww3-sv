@@ -12,6 +12,7 @@ A **snapshot** is an object of the raw local storage values by key (without the 
 | `progress_import`   | initData | `{ code: string }`   | `{ data: Snapshot }`                             | `INVITE_EXPIRED` |
 
 - `progress_transfer` is called from a normal browser through `POST ${VITE_TELEGRAM_API_URL}/api/progress_transfer` without the init-data header. The code matches `[A-Za-z0-9_-]{6,40}`, is valid for **30 minutes** and can be claimed **once**; rate-limit it per IP. The browser then opens `https://t.me/<bot>?startapp=import_<code>`.
+- The bot's server (`bot/src/progress.rs`) allows 5 transfers per address in 10 minutes and 200 open transfers in all; beyond that `progress_transfer` is refused with `RATE_LIMITED`. A malformed snapshot (not an object of strings, or a key longer than 200 characters) is refused with `INVALID_INPUT`.
 - `progress_import` hands the snapshot to the account that claims it and deletes it. It does not store it as the account's save; the client asks the player first and then calls `progress_save`.
 - Conflict rule on launch (client side): an empty account gets the device's progress; a device that never synced gets the account's; otherwise the newer side (last local change vs. `updated_at`) wins.
 - Privacy: the snapshot is the player's game progress, tied to their Telegram id. The privacy notice needs a line about it, and the server deletes it on request.

@@ -1955,3 +1955,198 @@ async fn a_hack_follows_the_rivals_contract() {
 
     forget_rivals(&state, &ids).await;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Cloud save (docs/cloud-save-api.md, client src/lib/services/cloudSave.ts)
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn snapshots_are_string_maps_of_bounded_size() {
+    let ok = json!({"campaign": "{\"level\":3}", "settings:sound": "on"});
+    assert_eq!(
+        progress::parse_snapshot(Some(&ok)).unwrap(),
+        *ok.as_object().unwrap()
+    );
+    let code = |v: Value| {
+        progress::parse_snapshot(Some(&v))
+            .unwrap_err()
+            .downcast::<ApiErr>()
+            .unwrap()
+            .code
+    };
+    assert_eq!(code(json!({"a": 1})), "INVALID_INPUT");
+    assert_eq!(code(json!({"": "x"})), "INVALID_INPUT");
+    assert_eq!(code(json!({"k".repeat(201): "x"})), "INVALID_INPUT");
+    assert_eq!(code(json!(["x"])), "INVALID_INPUT");
+    assert_eq!(
+        code(json!({"big": "x".repeat(progress::MAX_SNAPSHOT_BYTES)})),
+        "TOO_LARGE"
+    );
+    assert!(progress::parse_snapshot(None).is_err());
+}
+
+#[test]
+fn transfer_codes_match_the_client_pattern() {
+    let code = progress::new_code();
+    assert!(progress::valid_code(&code), "{code}");
+    assert!(progress::valid_code("ab_-12"));
+    for bad in ["", "abc12", "ab cd12", "äbcdef", &"a".repeat(41)] {
+        assert!(!progress::valid_code(bad), "{bad}");
+    }
+    assert_eq!(
+        progress::address_key("1.2.3.4"),
+        progress::address_key("1.2.3.4")
+    );
+    assert_ne!(
+        progress::address_key("1.2.3.4"),
+        progress::address_key("1.2.3.5")
+    );
+}
+
+#[test]
+fn the_body_limit_fits_the_biggest_snapshot() {
+    let biggest = json!({"data": {"k": "x".repeat(progress::MAX_SNAPSHOT_BYTES - 16)}});
+    assert!(json_size(&biggest) < MAX_BODY_BYTES);
+}
+
+#[tokio::test]
+async fn progress_saves_load_and_transfer_once() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_load",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"], json!({"data": null, "updated_at": 0}));
+
+    let snapshot = json!({"campaign": "{\"level\":3}", "nul": "a\u{0}b"});
+    let before = progress::now_ms();
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_save",
+        Some(json!({"data": snapshot})),
+        Some(&init),
+        None,
+    )
+    .await;
+    let updated_at = body["result"]["updated_at"].as_i64().unwrap();
+    assert!(updated_at >= before, "{body}");
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_load",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["result"],
+        json!({"data": snapshot, "updated_at": updated_at})
+    );
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_save",
+        Some(json!({"data": {"a": 1}})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["parameters"]["code"], json!("INVALID_INPUT"));
+
+    // A transfer needs no init data; the code is claimed once and leaves the account's save alone
+    let address = format!("198.51.100.{}", user["id"].as_i64().unwrap() % 250);
+    let request = |body: Value| {
+        Request::builder()
+            .method("POST")
+            .uri("/api/progress_transfer")
+            .header("content-type", "application/json")
+            .header("x-forwarded-for", format!("{address}, 10.0.0.1"))
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let parked = json!({"campaign": "{\"level\":9}"});
+    let response = app(state.clone())
+        .oneshot(request(json!({"data": parked})))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    assert!(progress::valid_code(&code));
+    let expires_at = body["result"]["expires_at"].as_i64().unwrap();
+    assert!((expires_at - (now() + progress::TRANSFER_TTL) * 1000).abs() <= 5000);
+
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_import",
+        Some(json!({"code": code})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"], json!({"data": parked}));
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_import",
+        Some(json!({"code": code})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["parameters"]["code"], json!("INVITE_EXPIRED"));
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_import",
+        Some(json!({"code": "nope!"})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["parameters"]["code"], json!("INVITE_EXPIRED"));
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/progress_load",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["data"], snapshot);
+
+    // One address may start only a few transfers in a while
+    let mut codes = vec![];
+    for _ in 1..=progress::TRANSFERS_PER_WINDOW {
+        let response = app(state.clone())
+            .oneshot(request(json!({"data": {}})))
+            .await
+            .unwrap();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        codes.push(body);
+    }
+    let last = codes.pop().unwrap();
+    assert!(codes.iter().all(|b| b["ok"] == json!(true)));
+    assert_eq!(last["parameters"]["code"], json!("RATE_LIMITED"));
+    sqlx::query("DELETE FROM progress_transfers WHERE address_key = $1")
+        .bind(progress::address_key(&address))
+        .execute(&state.db)
+        .await
+        .unwrap();
+}
