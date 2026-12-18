@@ -29,12 +29,15 @@
 	<title>{page.title()} | {APP_NAME}</title>
 </svelte:head>
 
+<!-- The documents are English-only, so they read left to right even in a Persian or Arabic UI -->
 <main
+	lang="en"
+	dir="ltr"
 	class="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-[calc(1rem+var(--top-inset))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
 >
 	<div class="flex items-center justify-between gap-2 pr-(--top-right-inset) pl-(--top-left-inset)">
 		<a href={resolve('/settings')} class="btn-chunky px-3 py-1 text-sm whitespace-nowrap">
-			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
+			<IconArrowLeft class="size-4" aria-hidden="true" />
 			{m.settings_title()}
 		</a>
 	</div>
