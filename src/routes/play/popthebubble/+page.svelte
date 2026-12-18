@@ -7,6 +7,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enterLandscape, leaveLandscape } from '#lib/game/landscape.js';
+	import { MAX_RADIUS } from '#lib/game/popthebubble/config.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { PopthebubbleGame } from '#lib/stores/popthebubbleGame.svelte.js';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
@@ -23,6 +24,10 @@
 	const game = new PopthebubbleGame();
 	const modeName = m.mode_popthebubble_name();
 	let showTutorial = $state(false);
+
+	/** Circumference of the growth ring (r = 18 in a 44 viewBox) */
+	const RING = 2 * Math.PI * 18;
+	const sizeShare = $derived(Math.min(1, game.radius / MAX_RADIUS));
 
 	onMount(() => {
 		showTutorial = firstPlay('popthebubble');
@@ -94,24 +99,55 @@
 				<div
 					class="rounded-[14px_6px_16px_8px] border-3 border-ink bg-paper/95 px-2.5 pt-3 pb-2 shadow-[4px_4px_0_var(--color-ink)]"
 				>
-					<div class="flex flex-wrap items-center gap-1.5">
-						<span
-							class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-mustard px-1.5 py-0.5 font-display text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
-						>
-							{m.popthebubble_size({ size: Math.round(game.radius) })}
-						</span>
-						<span
-							class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-sand px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
-						>
-							{m.popthebubble_rank({ rank: game.rank, total: game.total })}
-						</span>
-						<span
-							class="ms-auto flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-banner-slate px-1.5 py-0.5 text-sm leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
-						>
-							<IconCrosshair class="size-3.5" aria-hidden="true" />
-							<span class="sr-only">{m.popthebubble_kills_label()}</span>
-							{game.kills}
-						</span>
+					<div class="flex items-center gap-2">
+						<div class="relative grid size-11 shrink-0 place-items-center">
+							<svg
+								viewBox="0 0 44 44"
+								class="absolute inset-0 size-full -rotate-90"
+								aria-hidden="true"
+							>
+								<circle
+									cx="22"
+									cy="22"
+									r="18"
+									fill="none"
+									stroke="var(--color-ink)"
+									stroke-opacity="0.15"
+									stroke-width="5"
+								/>
+								<circle
+									cx="22"
+									cy="22"
+									r="18"
+									fill="none"
+									stroke="var(--color-mustard)"
+									stroke-width="5"
+									stroke-linecap="round"
+									stroke-dasharray={RING}
+									stroke-dashoffset={RING * (1 - sizeShare)}
+								/>
+							</svg>
+							<span
+								class="relative font-display text-sm leading-none font-bold"
+								aria-label={m.popthebubble_size({ size: Math.round(game.radius) })}
+							>
+								{Math.round(game.radius)}
+							</span>
+						</div>
+						<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+							<span
+								class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-sand px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+							>
+								{m.popthebubble_rank({ rank: game.rank, total: game.total })}
+							</span>
+							<span
+								class="flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-banner-slate px-1.5 py-0.5 text-sm leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+							>
+								<IconCrosshair class="size-3.5" aria-hidden="true" />
+								<span class="sr-only">{m.popthebubble_kills_label()}</span>
+								{game.kills}
+							</span>
+						</div>
 					</div>
 
 					<button

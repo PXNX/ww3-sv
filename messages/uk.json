@@ -5602,5 +5602,6 @@
 	"popthebubble_size": "Розмір {size}",
 	"popthebubble_rank": "#{rank} з {total}",
 	"popthebubble_kills_label": "З'їдено моделей",
-	"popthebubble_size_reached": "Досягнутий розмір"
+	"popthebubble_size_reached": "Досягнутий розмір",
+	"popthebubble_joystick": "Джойстик керування"
 }

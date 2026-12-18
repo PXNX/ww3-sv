@@ -5602,5 +5602,6 @@
 	"popthebubble_size": "الحجم {size}",
 	"popthebubble_rank": "#{rank} من {total}",
 	"popthebubble_kills_label": "النماذج المبتلعة",
-	"popthebubble_size_reached": "الحجم المحقق"
+	"popthebubble_size_reached": "الحجم المحقق",
+	"popthebubble_joystick": "عصا التوجيه"
 }

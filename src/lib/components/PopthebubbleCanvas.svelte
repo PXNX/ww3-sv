@@ -1,7 +1,8 @@
 <!--
-	Pop the Bubble's playfield: a high-DPI canvas driven by the fixed-step loop. Steering follows
-	the mouse, a dragging finger or WASD; Space (or the page's boost button) darts forward at the
-	cost of some area. The world is a circuit board and never mirrors in right-to-left languages.
+	Pop the Bubble's playfield: a high-DPI canvas driven by the fixed-step loop, with a joystick to
+	steer (drag it with a thumb or the mouse) and WASD or arrows as the keyboard way. Space or the
+	page's boost bar darts forward at the cost of some area. The world is a circuit board and never
+	mirrors in right-to-left languages.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -17,19 +18,52 @@
 	let height = $state(0);
 	let dpr = 1;
 
+	/** How far the knob can travel from the center */
+	const STICK_RADIUS = 34;
+
+	let stickBase: HTMLDivElement | undefined = $state();
+	let stick = $state({ active: false, dx: 0, dy: 0 });
 	const keys = new Set<string>();
-	let mouse = { x: 0, y: 0, active: false };
-	let touch: { x: number; y: number } | null = null;
-	let pointerKind: 'mouse' | 'touch' | null = null;
 
-	/** Steering for this frame: keyboard first, then the pointer. */
+	function stickCenter(): { x: number; y: number } {
+		if (!stickBase) return { x: 0, y: 0 };
+		const rect = stickBase.getBoundingClientRect();
+		return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+	}
+
+	function setStick(clientX: number, clientY: number): void {
+		const center = stickCenter();
+		let dx = clientX - center.x;
+		let dy = clientY - center.y;
+		const length = Math.hypot(dx, dy);
+		if (length > STICK_RADIUS) {
+			dx = (dx / length) * STICK_RADIUS;
+			dy = (dy / length) * STICK_RADIUS;
+		}
+		stick = { active: true, dx, dy };
+	}
+
+	function onStickDown(event: PointerEvent): void {
+		event.preventDefault();
+		try {
+			stickBase!.setPointerCapture(event.pointerId);
+		} catch {
+			// Synthetic pointers have no capture target
+		}
+		setStick(event.clientX, event.clientY);
+	}
+
+	function onStickMove(event: PointerEvent): void {
+		if (!stick.active) return;
+		setStick(event.clientX, event.clientY);
+	}
+
+	function onStickUp(): void {
+		stick = { active: false, dx: 0, dy: 0 };
+	}
+
+	/** Steering for this frame: keyboard first, then the joystick. */
 	function beforeStep(): void {
-		const player = game.state.player;
-		const zoom = zoomFor(player.radius);
-		const camera = cameraFor(player.x, player.y, width, height, zoom);
-		const screenX = (player.x - camera.x) * zoom + width / 2;
-		const screenY = (player.y - camera.y) * zoom + height / 2;
-
 		let dx = 0;
 		let dy = 0;
 		if (keys.has('left')) dx -= 1;
@@ -40,20 +74,9 @@
 			const length = Math.hypot(dx, dy);
 			dx /= length;
 			dy /= length;
-		} else {
-			const point = touch ?? (mouse.active ? mouse : null);
-			if (point) {
-				dx = point.x - screenX;
-				dy = point.y - screenY;
-				const length = Math.hypot(dx, dy);
-				if (length > 8) {
-					dx /= length;
-					dy /= length;
-				} else {
-					dx = 0;
-					dy = 0;
-				}
-			}
+		} else if (stick.active) {
+			dx = stick.dx / STICK_RADIUS;
+			dy = stick.dy / STICK_RADIUS;
 		}
 		game.setDirection(dx, dy);
 	}
@@ -159,52 +182,37 @@
 	function onBlur(): void {
 		keys.clear();
 		game.setBoost(false);
-	}
-
-	// -- Pointer --------------------------------------------------------------------------------
-
-	function localPoint(event: PointerEvent): { x: number; y: number } {
-		const rect = canvas!.getBoundingClientRect();
-		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-	}
-
-	function onPointerDown(event: PointerEvent): void {
-		pointerKind = event.pointerType === 'touch' ? 'touch' : 'mouse';
-		const point = localPoint(event);
-		try {
-			canvas!.setPointerCapture(event.pointerId);
-		} catch {
-			// Synthetic pointers have no capture target
-		}
-		if (pointerKind === 'touch') touch = point;
-		else mouse = { ...point, active: true };
-	}
-
-	function onPointerMove(event: PointerEvent): void {
-		const point = localPoint(event);
-		if (event.pointerType === 'touch') {
-			pointerKind = 'touch';
-			if (touch) touch = point;
-		} else {
-			pointerKind = 'mouse';
-			mouse = { ...point, active: true };
-		}
-	}
-
-	function onPointerUp(event: PointerEvent): void {
-		if (event.pointerType === 'touch') touch = null;
+		onStickUp();
 	}
 </script>
 
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={onBlur} />
 
-<canvas
-	bind:this={canvas}
-	class="block h-full w-full touch-none"
-	aria-label={m.popthebubble_playfield_label()}
-	onpointerdown={onPointerDown}
-	onpointermove={onPointerMove}
-	onpointerup={onPointerUp}
-	onpointercancel={onPointerUp}
-	oncontextmenu={(event) => event.preventDefault()}
-></canvas>
+<div class="relative h-full w-full overflow-hidden">
+	<canvas
+		bind:this={canvas}
+		class="block h-full w-full touch-none"
+		aria-label={m.popthebubble_playfield_label()}
+		oncontextmenu={(event) => event.preventDefault()}
+	></canvas>
+
+	{#if game.status === 'playing'}
+		<div
+			bind:this={stickBase}
+			class="absolute bottom-28 left-4 z-20 grid size-28 touch-none place-items-center rounded-full border-3 border-ink/35 bg-paper/25 shadow-[inset_0_0_18px_rgba(17,17,17,0.08)] backdrop-blur-[1px] select-none"
+			role="group"
+			aria-label={m.popthebubble_joystick()}
+			onpointerdown={onStickDown}
+			onpointermove={onStickMove}
+			onpointerup={onStickUp}
+			onpointercancel={onStickUp}
+		>
+			<span class="absolute h-0.5 w-14 rounded bg-ink/10" aria-hidden="true"></span>
+			<span class="absolute h-14 w-0.5 rounded bg-ink/10" aria-hidden="true"></span>
+			<div
+				class="pointer-events-none size-12 rounded-full border-3 border-ink bg-flag-blue/85 shadow-[2px_2px_0_var(--color-ink)]"
+				style:transform="translate({stick.dx}px, {stick.dy}px)"
+			></div>
+		</div>
+	{/if}
+</div>
