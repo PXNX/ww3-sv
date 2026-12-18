@@ -50,6 +50,7 @@
 <details class="dropdown w-full" bind:open>
 	<summary
 		bind:this={trigger}
+		aria-label="{m.language_label()}: {LOCALE_NAMES[current]}"
 		class="btn-chunky w-full list-none justify-between px-3 py-2 text-base [&::-webkit-details-marker]:hidden"
 	>
 		<span class="flex min-w-0 items-center gap-2">
