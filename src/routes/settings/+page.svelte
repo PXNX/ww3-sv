@@ -115,7 +115,6 @@
 					value={percent}
 					oninput={onVolume}
 					onchange={onVolumeDone}
-					dir="ltr"
 				/>
 			</div>
 		</div>
