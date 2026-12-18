@@ -217,7 +217,8 @@
 						href={LEGAL_HREFS[page.id]}
 						class="flex items-center gap-3 py-2.5 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
 					>
-						<span class="flex min-w-0 flex-1 flex-col">
+						<!-- English-only titles read left to right, also in a right-to-left UI -->
+						<span class="flex min-w-0 flex-1 flex-col" lang="en" dir="ltr">
 							<span class="font-bold">{page.title()}</span>
 							<span class="text-sm leading-snug opacity-70">{page.summary()}</span>
 						</span>
