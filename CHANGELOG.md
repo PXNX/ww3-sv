@@ -16,7 +16,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Each team's spawn zone is guarded: flamingos strike red hulls near the blue zone, Gerans strike blue ones near the red zone, and extra XP grows inside both
 - Two more stats to grow: shell health lets a shell punch through several targets, and ram damage turns your hull into a weapon
 - Every three minutes on the field pays a small bonus of XP and Fake News
-- Raise the per-stat point limit permanently with Fake News, up to 10 points a stat
+- Raise each stat's point limit separately with Fake News, up to 10 points a stat
 - Three new hulls on the brawler branch: an assault breacher, an ambush hunter that camouflages while standing still, and a mine layer with no gun
 - Every salvaged hull brings 5 upgrade points, and the upgrade panel is redrawn as stat cards with icons, pips and the stat-cap workshop in one place
 
