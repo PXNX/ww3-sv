@@ -5603,5 +5603,6 @@
 	"popthebubble_rank": "#{rank} از {total}",
 	"popthebubble_kills_label": "مدل‌های بلعیده",
 	"popthebubble_size_reached": "اندازه رسیده",
-	"popthebubble_joystick": "اهرم فرمان"
+	"popthebubble_joystick": "اهرم فرمان",
+	"steelarena_stat_cap_hint": "سقف هر ویژگی را با دکمه سکه روی کارتش بالا ببر."
 }

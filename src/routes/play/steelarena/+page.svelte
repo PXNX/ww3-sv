@@ -445,7 +445,7 @@
 								{m.steelarena_stats()}
 							</h2>
 							<p class="mt-0.5 truncate text-[11px] leading-none font-bold opacity-70" dir="auto">
-								{CLASS_LABELS[game.classId]()} · {m.steelarena_stat_cap({ cap: game.statCap })}
+								{CLASS_LABELS[game.classId]()}
 							</p>
 						</div>
 						<span
@@ -475,11 +475,11 @@
 										<span
 											class="shrink-0 text-[10px] leading-none font-bold tabular-nums opacity-60"
 										>
-											{game.stats[stat]}/{game.statCap}
+											{game.stats[stat]}/{game.statCaps[stat]}
 										</span>
 									</div>
 									<div class="mt-1 flex gap-0.5" aria-hidden="true">
-										{#each Array.from({ length: game.statCap }, (_, index) => index) as index (index)}
+										{#each Array.from({ length: game.statCaps[stat] }, (_, index) => index) as index (index)}
 											<span
 												class="h-1.5 flex-1 rounded-sm border border-ink/25 {index <
 												game.stats[stat]
@@ -489,10 +489,27 @@
 										{/each}
 									</div>
 								</div>
+								{#if game.capOffers[stat]}
+									{@const offer = game.capOffers[stat]}
+									<button
+										type="button"
+										class="btn-chunky flex h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 px-1 text-[10px] leading-none"
+										disabled={game.coins < offer.price}
+										aria-label={m.steelarena_stat_cap_buy({
+											cap: offer.cap,
+											price: offer.price
+										})}
+										title={m.steelarena_stat_cap_buy({ cap: offer.cap, price: offer.price })}
+										onclick={() => game.buyStatCap(stat)}
+									>
+										<IconCoins class="size-3.5" aria-hidden="true" />
+										{offer.price}
+									</button>
+								{/if}
 								<button
 									type="button"
 									class="btn-chunky grid size-8 shrink-0 place-items-center p-0"
-									disabled={game.statPoints <= 0 || game.stats[stat] >= game.statCap}
+									disabled={game.statPoints <= 0 || game.stats[stat] >= game.statCaps[stat]}
 									aria-label={m.steelarena_add_point_to({ stat: STAT_LABELS[stat]() })}
 									onclick={() => game.spend(stat)}
 								>
@@ -506,25 +523,12 @@
 						class="mt-2 flex flex-wrap items-center gap-1.5 rounded-[8px_4px_9px_5px] border-2 border-dashed border-ink/50 bg-paper/60 p-1.5"
 					>
 						<IconCoins class="size-4 shrink-0" aria-hidden="true" />
-						<span class="text-xs font-bold">{m.steelarena_stat_cap({ cap: game.statCap })}</span>
-						<span class="ms-auto text-xs font-bold tabular-nums">
+						<span class="text-xs font-bold tabular-nums">
 							{m.career_coins({ count: game.coins })}
 						</span>
-						{#if game.nextStatCap}
-							<button
-								type="button"
-								class="btn-chunky min-h-8 bg-mustard px-2 py-0.5 text-xs"
-								disabled={game.coins < game.nextStatCap.price}
-								onclick={() => game.buyStatCap()}
-							>
-								{m.steelarena_stat_cap_buy({
-									cap: game.nextStatCap.cap,
-									price: game.nextStatCap.price
-								})}
-							</button>
-						{:else}
-							<span class="text-xs font-bold">{m.steelarena_stat_cap_max()}</span>
-						{/if}
+						<span class="text-[10px] leading-tight font-semibold opacity-70" dir="auto">
+							{m.steelarena_stat_cap_hint()}
+						</span>
 					</div>
 
 					<button

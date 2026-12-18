@@ -530,7 +530,7 @@ describe('shells, ramming and the stat cap', () => {
 		state.player.statPoints = MAX_STAT + 1;
 		for (let point = 0; point < MAX_STAT; point++) expect(spendStat(state, 'damage')).toBe(true);
 		expect(spendStat(state, 'damage')).toBe(false);
-		state.statCap = MAX_STAT + 1;
+		state.statCaps.damage = MAX_STAT + 1;
 		expect(spendStat(state, 'damage')).toBe(true);
 		expect(state.player.stats.damage).toBe(MAX_STAT + 1);
 	});

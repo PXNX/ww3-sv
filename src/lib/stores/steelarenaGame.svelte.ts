@@ -9,14 +9,17 @@ import { career } from '#lib/game/career/store.svelte.js';
 import {
 	CLASSES,
 	FIELD_REWARD_COINS,
-	HULL_UPGRADE_POINTS,
 	FIELD_REWARD_MS,
+	HULL_UPGRADE_POINTS,
 	MAX_STAT,
 	STAT_CAP_STEPS,
 	STAT_IDS,
+	defaultStatCaps,
 	fieldRewardXp,
+	statCapId,
 	type ArenaMode,
 	type ClassId,
+	type StatCaps,
 	type StatId,
 	type Stats
 } from '#lib/game/steelarena/config.js';
@@ -72,10 +75,10 @@ export class SteelarenaGame {
 	inEnemyZone = $state(false);
 	/** A camo hull is hidden right now */
 	camouflaged = $state(false);
-	/** How many points one stat may hold in this run */
-	statCap = $state(MAX_STAT);
-	/** The next cap raise for sale, or null at the top */
-	nextStatCap = $state<{ id: string; cap: number; price: number } | null>(null);
+	/** How many points each stat may hold in this run */
+	statCaps = $state<StatCaps>(defaultStatCaps());
+	/** The next cap raise for sale, per stat */
+	capOffers = $state<Partial<Record<StatId, { id: string; cap: number; price: number }>>>({});
 	/** The small reward paid for time on the field */
 	bonus = $state<{ xp: number; coins: number } | null>(null);
 	bonusMs = $state(0);
@@ -97,9 +100,9 @@ export class SteelarenaGame {
 	constructor() {
 		this.bestScore = highscores().get(STEELARENA_BEST);
 		this.#random = createRandom(randomSeed());
-		this.state = createGame(this.#random, 'ffa', this.#statCapNow());
+		this.state = createGame(this.#random, 'ffa', this.#statCapsNow());
 		this.#sync();
-		this.#refreshStatCap();
+		this.#refreshStatCaps();
 	}
 
 	// -- Running --------------------------------------------------------------------------------
@@ -107,7 +110,7 @@ export class SteelarenaGame {
 	start(mode: ArenaMode = this.mode): void {
 		this.mode = mode;
 		this.#random = createRandom(randomSeed());
-		this.state = createGame(this.#random, mode, this.#statCapNow());
+		this.state = createGame(this.#random, mode, this.#statCapsNow());
 		this.effects = [];
 		this.timeMs = 0;
 		this.shakeMs = 0;
@@ -119,7 +122,7 @@ export class SteelarenaGame {
 		this.bonusMs = 0;
 		this.releaseInputs();
 		this.#sync();
-		this.#refreshStatCap();
+		this.#refreshStatCaps();
 		this.status = 'playing';
 	}
 
@@ -220,26 +223,34 @@ export class SteelarenaGame {
 		return career().profile.coins;
 	}
 
-	#statCapNow(): number {
-		let cap = MAX_STAT;
+	#statCapsNow(): StatCaps {
 		const owned = career().profile.unlocked;
-		for (const step of STAT_CAP_STEPS) if (owned.includes(step.id)) cap = step.cap;
-		return cap;
+		const caps = defaultStatCaps();
+		for (const stat of STAT_IDS) {
+			for (const step of STAT_CAP_STEPS) {
+				if (owned.includes(statCapId(stat, step.cap))) caps[stat] = step.cap;
+			}
+		}
+		return caps;
 	}
 
-	#refreshStatCap(): void {
-		this.statCap = this.state.statCap;
-		const next = STAT_CAP_STEPS.find((step) => step.cap > this.state.statCap);
-		this.nextStatCap = next ? { id: next.id, cap: next.cap, price: next.price } : null;
+	#refreshStatCaps(): void {
+		this.statCaps = { ...this.state.statCaps };
+		const offers: Partial<Record<StatId, { id: string; cap: number; price: number }>> = {};
+		for (const stat of STAT_IDS) {
+			const next = STAT_CAP_STEPS.find((step) => step.cap > this.state.statCaps[stat]);
+			if (next) offers[stat] = { id: statCapId(stat, next.cap), cap: next.cap, price: next.price };
+		}
+		this.capOffers = offers;
 	}
 
-	/** Buys the next stat cap raise with Fake News; false when it is too expensive */
-	buyStatCap(): boolean {
-		const next = this.nextStatCap;
-		if (!next) return false;
-		if (!career().buyUnlock(next.id, next.price)) return false;
-		this.state.statCap = next.cap;
-		this.#refreshStatCap();
+	/** Buys the next raise of one stat's cap with Fake News; false when it is too expensive */
+	buyStatCap(stat: StatId): boolean {
+		const offer = this.capOffers[stat];
+		if (!offer) return false;
+		if (!career().buyUnlock(offer.id, offer.price)) return false;
+		this.state.statCaps[stat] = offer.cap;
+		this.#refreshStatCaps();
 		soundManager().play('chime-big');
 		return true;
 	}
@@ -430,7 +441,6 @@ export class SteelarenaGame {
 		this.kills = this.state.kills;
 		this.classId = player.classId;
 		this.stats = { ...player.stats };
-		this.statCap = this.state.statCap;
 		this.choice = this.state.choice ? [...this.state.choice] : null;
 		this.teamScores = [...this.state.teamScores];
 		this.camouflaged = isPlayerCamo(this.state);

@@ -74,6 +74,17 @@ export const STAT_IDS = [
 ] as const;
 export type StatId = (typeof STAT_IDS)[number];
 export type Stats = Record<StatId, number>;
+/** How many points each stat may hold, raised one stat at a time */
+export type StatCaps = Record<StatId, number>;
+
+export function defaultStatCaps(): StatCaps {
+	return Object.fromEntries(STAT_IDS.map((id) => [id, MAX_STAT])) as StatCaps;
+}
+
+/** Profile id of one bought cap raise, stored in the career's unlocks */
+export function statCapId(stat: StatId, cap: number): string {
+	return `steelarena-${stat}-cap-${cap}`;
+}
 
 export const DAMAGE_PER_STAT = 0.2;
 export const RELOAD_PER_STAT = 0.09;
@@ -94,13 +105,13 @@ export const BASE_RAM_DPS = 5;
 export const RAM_PER_STAT = 3;
 
 /**
- * Permanent raises of the per-stat point cap, bought with Fake News in the upgrade panel.
- * Each id is stored in the career profile's bought unlocks, so the cap survives a reload.
+ * Permanent raises of a stat's point cap, bought with Fake News on the stat's own card. Each
+ * purchase is stored in the career profile's bought unlocks, so the cap survives a reload.
  */
 export const STAT_CAP_STEPS = [
-	{ cap: 8, id: 'steelarena-statcap-8', price: 250 },
-	{ cap: 9, id: 'steelarena-statcap-9', price: 500 },
-	{ cap: 10, id: 'steelarena-statcap-10', price: 1000 }
+	{ cap: 8, price: 250 },
+	{ cap: 9, price: 500 },
+	{ cap: 10, price: 1000 }
 ] as const;
 
 /** Every three minutes of play pays a small field bonus */

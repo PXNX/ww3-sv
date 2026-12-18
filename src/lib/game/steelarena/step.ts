@@ -57,6 +57,7 @@ import {
 	SHAPE_ORDER,
 	SOLO_TEAM,
 	STAT_IDS,
+	defaultStatCaps,
 	ZONE_MARGIN,
 	ZONE_RADIUS,
 	ZONE_SHAPE_SHARE,
@@ -73,6 +74,7 @@ import {
 	type EnemyKindId,
 	type HullKind,
 	type ShapeKindId,
+	type StatCaps,
 	type StatId,
 	type Stats
 } from './config';
@@ -190,8 +192,8 @@ export interface ArenaState {
 	nextTeam: number;
 	/** Kills of the blue and red team, kept in team deathmatch only */
 	teamScores: [number, number];
-	/** How many points one stat may hold; raised with Fake News */
-	statCap: number;
+	/** How many points each stat may hold; raised with Fake News */
+	statCaps: StatCaps;
 	/** Home zones of both teams; empty outside team deathmatch */
 	zones: SpawnZone[];
 	/** Countdown to the next strike of each zone's guard */
@@ -507,7 +509,7 @@ function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
 export function createGame(
 	random: Random,
 	mode: ArenaMode = 'ffa',
-	statCap: number = MAX_STAT
+	statCaps: StatCaps = defaultStatCaps()
 ): ArenaState {
 	const center = ARENA_SIZE / 2;
 	const zones: SpawnZone[] =
@@ -534,7 +536,7 @@ export function createGame(
 		playerTeam: mode === 'tdm' ? PLAYER_TEAM : SOLO_TEAM,
 		nextTeam: 0,
 		teamScores: [0, 0],
-		statCap,
+		statCaps,
 		zones,
 		zoneStrikeMs: [ZONE_STRIKE_MS, ZONE_STRIKE_MS],
 		player: {
@@ -620,7 +622,7 @@ export function grantXp(state: ArenaState, amount: number): ArenaEvent[] {
 export function spendStat(state: ArenaState, stat: StatId): boolean {
 	const player = state.player;
 	if (!STAT_IDS.includes(stat)) return false;
-	if (player.statPoints <= 0 || player.stats[stat] >= state.statCap) return false;
+	if (player.statPoints <= 0 || player.stats[stat] >= state.statCaps[stat]) return false;
 	const before = player.maxHp;
 	player.stats[stat] += 1;
 	player.statPoints -= 1;
