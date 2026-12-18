@@ -4,6 +4,59 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2026-12-18
+
+Rival raids and hacks work again, cloud saves reach the bot, and a round of layout fixes for small phones
+
+### Improved
+#### home
+- The daily panel, daily goal and contest buttons wrap neatly on small phones instead of cutting text
+- Long game titles hyphenate instead of running past their cards
+
+#### play
+- Bigger header buttons in every game, and bigger Dome interceptor and Tycoon multiplier buttons
+- Meat Grinder and Killswitch keep their start and lane controls on screen on a sideways phone
+
+#### sound
+- The long voice lines load only in the games that play them, which saves memory on the first tap
+
+#### i18n
+- Newer leader names appear in Persian, Arabic and Cyrillic script, and Persian spelling is corrected
+
+### Fixed
+#### rivals
+- Beachhead raids and hacker attacks find rivals again, and their logs show who attacked you
+- Friends lists show names and who is online
+- Cloud saves and transfer links work with the Telegram bot
+- Redeeming a gift code updates the Pro end date right away
+
+#### shop
+- The crate button and the single-token label no longer get squeezed on small phones
+
+#### site
+- Back buttons stay clear of Telegram's full-screen controls
+- The volume slider fills from the right side in Persian and Arabic, and the English legal texts read left to right
+- The language picker is announced properly by screen readers, and changelog days are easier to tap
+
+## 2026-12-17
+
+Lighter on battery and data, and safer purchases
+
+### Improved
+#### performance
+- Installing the app downloads about 4 MB less
+- Sound stops using the processor while the app is in the background
+- Game fields draw fewer pixels on very sharp screens
+- Curling, AGI Foundry and Meat Grinder stop drawing while paused or over
+
+### Fixed
+#### shop
+- A purchase is checked against its price before you pay, and a one-time item can no longer be bought twice
+- Revive tokens can no longer be spent twice at the same moment
+
+#### cloud
+- An oversized save from a transfer link is refused instead of half-replacing your progress
+
 ## 2026-12-13
 
 Lint and format with bun, boxfight plays in landscape, and the raid screens lose their artwork
