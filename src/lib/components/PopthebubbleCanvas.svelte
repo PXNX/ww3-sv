@@ -1,8 +1,8 @@
 <!--
-	Pop the Bubble's playfield: a high-DPI canvas driven by the fixed-step loop, with a joystick to
-	steer (drag it with a thumb or the mouse) and WASD or arrows as the keyboard way. Space or the
-	page's boost bar darts forward at the cost of some area. The world is a circuit board and never
-	mirrors in right-to-left languages.
+	Pop the Bubble's playfield: a high-DPI canvas driven by the fixed-step loop. Steering is a
+	floating joystick that appears wherever you press (thumb or mouse), with WASD or arrows as the
+	keyboard way; Space or the page's boost button darts forward at the cost of some area. The
+	world is a circuit board and never mirrors in right-to-left languages.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -18,48 +18,57 @@
 	let height = $state(0);
 	let dpr = 1;
 
-	/** How far the knob can travel from the center */
-	const STICK_RADIUS = 34;
-
-	let stickBase: HTMLDivElement | undefined = $state();
-	let stick = $state({ active: false, dx: 0, dy: 0 });
+	/** How far the knob can travel from where the stick was placed */
+	const STICK_RADIUS = 42;
 	const keys = new Set<string>();
 
-	function stickCenter(): { x: number; y: number } {
-		if (!stickBase) return { x: 0, y: 0 };
-		const rect = stickBase.getBoundingClientRect();
-		return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+	interface Stick {
+		active: boolean;
+		originX: number;
+		originY: number;
+		dx: number;
+		dy: number;
 	}
 
-	function setStick(clientX: number, clientY: number): void {
-		const center = stickCenter();
-		let dx = clientX - center.x;
-		let dy = clientY - center.y;
+	/** The floating stick: it appears where the pointer goes down, like the arena sticks */
+	let stick = $state<Stick>({ active: false, originX: 0, originY: 0, dx: 0, dy: 0 });
+	let stickPointerId: number | null = null;
+
+	function localPoint(event: PointerEvent): { x: number; y: number } {
+		const rect = canvas!.getBoundingClientRect();
+		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+	}
+
+	function onPointerDown(event: PointerEvent): void {
+		if (game.status !== 'playing' || stickPointerId !== null) return;
+		event.preventDefault();
+		stickPointerId = event.pointerId;
+		try {
+			canvas!.setPointerCapture(event.pointerId);
+		} catch {
+			// Synthetic pointers have no capture target
+		}
+		const point = localPoint(event);
+		stick = { active: true, originX: point.x, originY: point.y, dx: 0, dy: 0 };
+	}
+
+	function onPointerMove(event: PointerEvent): void {
+		if (event.pointerId !== stickPointerId) return;
+		const point = localPoint(event);
+		let dx = point.x - stick.originX;
+		let dy = point.y - stick.originY;
 		const length = Math.hypot(dx, dy);
 		if (length > STICK_RADIUS) {
 			dx = (dx / length) * STICK_RADIUS;
 			dy = (dy / length) * STICK_RADIUS;
 		}
-		stick = { active: true, dx, dy };
+		stick = { ...stick, dx, dy };
 	}
 
-	function onStickDown(event: PointerEvent): void {
-		event.preventDefault();
-		try {
-			stickBase!.setPointerCapture(event.pointerId);
-		} catch {
-			// Synthetic pointers have no capture target
-		}
-		setStick(event.clientX, event.clientY);
-	}
-
-	function onStickMove(event: PointerEvent): void {
-		if (!stick.active) return;
-		setStick(event.clientX, event.clientY);
-	}
-
-	function onStickUp(): void {
-		stick = { active: false, dx: 0, dy: 0 };
+	function onPointerUp(event: PointerEvent): void {
+		if (event.pointerId !== stickPointerId) return;
+		stickPointerId = null;
+		stick = { active: false, originX: 0, originY: 0, dx: 0, dy: 0 };
 	}
 
 	/** Steering for this frame: keyboard first, then the joystick. */
@@ -182,7 +191,8 @@
 	function onBlur(): void {
 		keys.clear();
 		game.setBoost(false);
-		onStickUp();
+		stickPointerId = null;
+		stick = { active: false, originX: 0, originY: 0, dx: 0, dy: 0 };
 	}
 </script>
 
@@ -193,26 +203,35 @@
 		bind:this={canvas}
 		class="block h-full w-full touch-none"
 		aria-label={m.popthebubble_playfield_label()}
+		onpointerdown={onPointerDown}
+		onpointermove={onPointerMove}
+		onpointerup={onPointerUp}
+		onpointercancel={onPointerUp}
 		oncontextmenu={(event) => event.preventDefault()}
 	></canvas>
 
 	{#if game.status === 'playing'}
-		<div
-			bind:this={stickBase}
-			class="absolute bottom-28 left-4 z-20 grid size-28 touch-none place-items-center rounded-full border-3 border-ink/35 bg-paper/25 shadow-[inset_0_0_18px_rgba(17,17,17,0.08)] backdrop-blur-[1px] select-none"
-			role="group"
-			aria-label={m.popthebubble_joystick()}
-			onpointerdown={onStickDown}
-			onpointermove={onStickMove}
-			onpointerup={onStickUp}
-			onpointercancel={onStickUp}
-		>
-			<span class="absolute h-0.5 w-14 rounded bg-ink/10" aria-hidden="true"></span>
-			<span class="absolute h-14 w-0.5 rounded bg-ink/10" aria-hidden="true"></span>
+		<!-- A quiet hint where the thumb would rest, until the stick is placed -->
+		{#if !stick.active}
 			<div
-				class="pointer-events-none size-12 rounded-full border-3 border-ink bg-flag-blue/85 shadow-[2px_2px_0_var(--color-ink)]"
-				style:transform="translate({stick.dx}px, {stick.dy}px)"
+				class="pointer-events-none absolute bottom-28 left-8 size-24 rounded-full border-3 border-dashed border-ink/20"
+				aria-hidden="true"
 			></div>
-		</div>
+		{:else}
+			<div
+				class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-paper/60 bg-paper/15 backdrop-blur-[1px]"
+				style:left="{stick.originX}px"
+				style:top="{stick.originY}px"
+				style:width="{STICK_RADIUS * 2}px"
+				style:height="{STICK_RADIUS * 2}px"
+				aria-hidden="true"
+			></div>
+			<div
+				class="pointer-events-none absolute size-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-3 border-ink bg-flag-blue/85 shadow-[2px_2px_0_var(--color-ink)]"
+				style:left="{stick.originX + stick.dx}px"
+				style:top="{stick.originY + stick.dy}px"
+				aria-hidden="true"
+			></div>
+		{/if}
 	{/if}
 </div>
