@@ -623,6 +623,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		value: 'buzz',
 		// Playing steelarena opens one more piece for the agent
 		requirement: { kind: 'game', modes: ['steelarena'] }
+	},
+	{
+		id: 'play-popthebubble',
+		part: 'eyes',
+		value: 'wide',
+		// Playing popthebubble opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['popthebubble'] }
 	}
 ];
 

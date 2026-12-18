@@ -5590,5 +5590,17 @@
 	"steelarena_class_camo": "شکارچی کمین",
 	"steelarena_class_camo_blurb": "وقتی ساکن است برای هوش مصنوعی دشمن نامرئی می‌شود.",
 	"steelarena_class_miner": "مین‌گذار",
-	"steelarena_class_miner_blurb": "بی‌توپ: مین می‌گذارد که هر دشمنی رویش برود منفجر می‌کند."
+	"steelarena_class_miner_blurb": "بی‌توپ: مین می‌گذارد که هر دشمنی رویش برود منفجر می‌کند.",
+	"mode_popthebubble_name": "حباب را بترکان",
+	"mode_popthebubble_description": "حباب هوش مصنوعی‌ات را با تراشه‌های RAM و GPU بزرگ کن و مدل‌های کوچک‌تر را ببلع.",
+	"popthebubble_playfield_label": "میدان «حباب را بترکان»",
+	"popthebubble_start": "شنا کن",
+	"popthebubble_how_to": "با ماوس یا انگشت هدایت کن و روی تراشه‌های RAM و GPU بلغز تا بزرگ شوی. هر حبابی که کوچک‌تر از توست را می‌بلعی - و هر حباب بزرگ‌تر تو را می‌بلعد.",
+	"popthebubble_keyboard_hint": "صفحه‌کلید: WASD یا کلیدهای جهت برای هدایت، فاصله برای شتاب، P برای توقف.",
+	"popthebubble_touch_hint": "لمس: هر جا را بکش تا هدایت کنی و نوار شتاب را بزن تا جفت بزنی.",
+	"popthebubble_boost": "شتاب",
+	"popthebubble_size": "اندازه {size}",
+	"popthebubble_rank": "#{rank} از {total}",
+	"popthebubble_kills_label": "مدل‌های بلعیده",
+	"popthebubble_size_reached": "اندازه رسیده"
 }

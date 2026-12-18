@@ -54,6 +54,7 @@ import IconBrickWall from '~icons/lucide/brick-wall';
 import IconBrainCircuit from '~icons/lucide/brain-circuit';
 import IconCircuitBoard from '~icons/lucide/circuit-board';
 import IconTarget from '~icons/lucide/target';
+import IconOrbit from '~icons/lucide/orbit';
 
 export type ModeId =
 	| 'blocks'
@@ -120,7 +121,8 @@ export type ModeId =
 	| 'maginot'
 	| 'grove'
 	| 'boxfight'
-	| 'steelarena';
+	| 'steelarena'
+	| 'popthebubble';
 
 /**
  * The design-token colours an icon tile may use. Every one is bright enough to carry the same
@@ -808,6 +810,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: ['zelensky', 'putin'],
 		name: m.mode_steelarena_name,
 		description: m.mode_steelarena_description
+	},
+	{
+		id: 'popthebubble',
+		status: 'playable',
+		href: '/play/popthebubble',
+		icon: IconOrbit,
+		tileClass: 'bg-sky',
+		leaders: ['altman', 'amodei', 'huang'],
+		name: m.mode_popthebubble_name,
+		description: m.mode_popthebubble_description
 	}
 ];
 

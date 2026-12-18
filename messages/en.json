@@ -5590,5 +5590,17 @@
 	"steelarena_class_camo": "Ambush Hunter",
 	"steelarena_class_camo_blurb": "Turns invisible to the enemy AI while standing still.",
 	"steelarena_class_miner": "Mine Layer",
-	"steelarena_class_miner_blurb": "No gun: it drops mines that blast anything hostile that rolls over them."
+	"steelarena_class_miner_blurb": "No gun: it drops mines that blast anything hostile that rolls over them.",
+	"mode_popthebubble_name": "Pop the Bubble",
+	"mode_popthebubble_description": "Grow your AI bubble on RAM and GPU chips, and swallow the models smaller than you.",
+	"popthebubble_playfield_label": "Pop the Bubble playfield",
+	"popthebubble_start": "Float",
+	"popthebubble_how_to": "Steer with the mouse or a dragging thumb and glide over RAM and GPU chips to grow. You swallow any bubble smaller than you - and any bigger one swallows you.",
+	"popthebubble_keyboard_hint": "Keyboard: WASD or arrows to steer, Space to boost, P to pause.",
+	"popthebubble_touch_hint": "Touch: drag anywhere to steer, and tap the boost bar to dart.",
+	"popthebubble_boost": "Boost",
+	"popthebubble_size": "Size {size}",
+	"popthebubble_rank": "#{rank} of {total}",
+	"popthebubble_kills_label": "Models eaten",
+	"popthebubble_size_reached": "Size reached"
 }
