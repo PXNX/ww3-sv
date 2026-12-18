@@ -1102,7 +1102,20 @@ async fn a_hack_settles_once_and_addresses_stay_unique() {
     )
     .await;
     assert_eq!(body["parameters"]["code"], json!("INVALID_INPUT"));
+    // A hack needs the attacker's own rig, whose address goes into the trace
+    let attacker_ip = test_ip(attacker["id"].as_i64().unwrap());
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/hackers_publish",
+        Some(publish(attacker_ip, 0)),
+        Some(&attacker_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
 
+    // A numeric id is accepted as well as the string the server hands out
     let (_, _, body) = call(
         &state,
         "POST",
@@ -1132,11 +1145,19 @@ async fn a_hack_settles_once_and_addresses_stay_unique() {
             .2
         });
     }
+    // Exactly one result settles the hack; the others find it over
     let mut stolen = 0;
+    let mut expired = 0;
     while let Some(body) = tasks.join_next().await {
-        stolen += body.unwrap()["result"]["stolen"].as_i64().unwrap();
+        let body = body.unwrap();
+        if body["ok"] == json!(true) {
+            stolen += body["result"]["stolen"].as_i64().unwrap();
+        } else {
+            assert_eq!(body["parameters"]["code"], json!("EXPIRED"));
+            expired += 1;
+        }
     }
-    assert_eq!(stolen, 100);
+    assert_eq!((stolen, expired), (100, 5));
     let bank: i64 = sqlx::query("SELECT bank FROM hacker_rigs WHERE user_id=$1")
         .bind(target["id"].as_i64().unwrap())
         .fetch_one(&state.db)
@@ -1145,4 +1166,746 @@ async fn a_hack_settles_once_and_addresses_stay_unique() {
         .try_get("bank")
         .unwrap();
     assert_eq!(bank, 900);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rivals: the wire shapes the client (src/lib/services/rivals.ts) accepts
+// ---------------------------------------------------------------------------------------------
+
+use crate::rivals;
+
+/// The client's `isId`: a non-empty string of at most 64 characters
+fn client_id(value: &Value) -> bool {
+    value
+        .as_str()
+        .is_some_and(|s| !s.is_empty() && s.len() <= 64)
+}
+
+/// The client's `isTime`: a positive number (milliseconds)
+fn client_time(value: &Value) -> bool {
+    value.as_f64().is_some_and(|t| t > 0.0)
+}
+
+/// The client's `toAmount`: a non-negative number
+fn client_amount(value: &Value) -> bool {
+    value.as_f64().is_some_and(|n| n >= 0.0)
+}
+
+/// The client's `parsePlayer`: string id, non-empty name, an https photo if any
+fn client_player(value: &Value) -> bool {
+    client_id(&value["id"])
+        && value["name"].as_str().is_some_and(|n| !n.trim().is_empty())
+        && (value.get("photo_url").is_none()
+            || value["photo_url"]
+                .as_str()
+                .is_some_and(|p| p.starts_with("https://")))
+}
+
+/// The client's `parseResources`: an object whose four amounts are missing or non-negative
+fn client_resources(value: &Value) -> bool {
+    value.is_object()
+        && rivals::RESOURCES
+            .iter()
+            .all(|k| value.get(k).is_none_or(client_amount))
+}
+
+/// The client's `parseBase`, as far as the server can know it (kinds are checked by form here)
+fn client_base(value: &Value) -> bool {
+    let Some(buildings) = value["buildings"].as_array() else {
+        return false;
+    };
+    buildings.len() <= rivals::MAX_BUILDINGS
+        && buildings.iter().any(|b| b["kind"] == "hq")
+        && buildings.iter().all(|b| {
+            b["kind"].is_string()
+                && b["x"].as_i64().is_some_and(|x| (0..12).contains(&x))
+                && b["y"].as_i64().is_some_and(|y| (0..8).contains(&y))
+        })
+}
+
+fn client_rival(value: &Value) -> bool {
+    client_player(value)
+        && client_base(&value["base"])
+        && client_resources(&value["loot"])
+        && value.get("level").is_none_or(client_amount)
+}
+
+fn client_raid(value: &Value) -> bool {
+    client_id(&value["id"])
+        && ["raided", "defended", "plundered"].contains(&value["kind"].as_str().unwrap_or(""))
+        && client_player(&value["player"])
+        && client_resources(value.get("loot").unwrap_or(&json!({})))
+        && client_time(&value["at"])
+}
+
+fn client_hacker(value: &Value) -> bool {
+    client_player(value)
+        && value["ip"].as_str().is_some_and(valid_ipv4)
+        && client_amount(&value["bank"])
+        && value.get("firewall").is_none_or(client_amount)
+        && value.get("hacks").is_none_or(client_amount)
+}
+
+fn client_firewall_entry(value: &Value) -> bool {
+    client_id(&value["id"])
+        && client_player(&value["player"])
+        && value.get("stolen").is_none_or(client_amount)
+        && client_time(&value["at"])
+        && value["ip"].as_str().is_some_and(valid_ipv4)
+}
+
+fn hq_base() -> Value {
+    json!({"buildings": [{"kind": "hq", "x": 9, "y": 3}, {"kind": "mg", "x": 5, "y": 2, "damage_scale": 1.2}]})
+}
+
+#[test]
+fn rival_ids_are_read_from_strings_or_numbers() {
+    assert_eq!(rivals::parse_user_id(&json!("123")), Some(123));
+    assert_eq!(rivals::parse_user_id(&json!(123)), Some(123));
+    assert_eq!(
+        rivals::parse_user_id(&json!("9223372036854775807")),
+        Some(i64::MAX)
+    );
+    for bad in [
+        json!("0123"),
+        json!("12a"),
+        json!(""),
+        json!("-5"),
+        json!(-5),
+        json!(0),
+        json!(1.5),
+        json!("99999999999999999999"),
+        json!(null),
+        json!(true),
+    ] {
+        assert_eq!(rivals::parse_user_id(&bad), None, "{bad}");
+    }
+    assert_eq!(rivals::parse_id(&json!("abc")), Some("abc".into()));
+    assert_eq!(rivals::parse_id(&json!(42)), Some("42".into()));
+    assert_eq!(rivals::parse_id(&json!("")), None);
+    assert_eq!(rivals::parse_id(&json!("x".repeat(65))), None);
+    assert_eq!(rivals::parse_id(&json!({})), None);
+}
+
+#[test]
+fn bases_keep_only_the_contract_keys() {
+    let mut raw = hq_base();
+    raw["buildings"][0]["secret"] = json!("dropped");
+    raw["buildings"][0]["look"] = json!({"key": "hq", "level": 3});
+    raw["buildings"][1]["look"] = json!({"key": "castle", "level": 3});
+    raw["buildings"][1]["crystal"] = json!({"type": "bulwark", "level": 2});
+    let base = rivals::parse_base(&raw).unwrap();
+    assert_eq!(
+        base,
+        json!({"buildings": [
+            {"kind": "hq", "x": 9, "y": 3, "look": {"key": "hq", "level": 3}},
+            {"kind": "mg", "x": 5, "y": 2, "damage_scale": 1.2, "crystal": {"type": "bulwark", "level": 2}}
+        ], "defense_scale": 1.0})
+    );
+    assert!(client_base(&base));
+
+    let two_hqs =
+        json!({"buildings": [{"kind": "hq", "x": 1, "y": 1}, {"kind": "hq", "x": 2, "y": 1}]});
+    let no_hq = json!({"buildings": [{"kind": "mg", "x": 1, "y": 1}]});
+    let off_grid = json!({"buildings": [{"kind": "hq", "x": 12, "y": 1}]});
+    let bad_kind = json!({"buildings": [{"kind": "HQ!", "x": 1, "y": 1}]});
+    let bad_scale = json!({"buildings": [{"kind": "hq", "x": 1, "y": 1, "hp_scale": 0}]});
+    let bad_defense = json!({"buildings": [{"kind": "hq", "x": 1, "y": 1}], "defense_scale": 900});
+    let fractional = json!({"buildings": [{"kind": "hq", "x": 1.5, "y": 1}]});
+    let too_many = json!({"buildings": vec![json!({"kind": "hq", "x": 1, "y": 1}); 121]});
+    for bad in [
+        two_hqs,
+        no_hq,
+        off_grid,
+        bad_kind,
+        bad_scale,
+        bad_defense,
+        fractional,
+        too_many,
+        json!({"buildings": []}),
+        json!([]),
+    ] {
+        assert_eq!(rivals::parse_base(&bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn building_look_keys_follow_the_client_pattern() {
+    for good in [
+        "hq",
+        "training",
+        "dojo",
+        "radar",
+        "bunker",
+        "house-3",
+        "warehouse-gold-1",
+    ] {
+        assert!(rivals::valid_look_key(good), "{good}");
+    }
+    for bad in [
+        "",
+        "house-",
+        "house-12",
+        "warehouse-gold",
+        "warehouse-silver-1",
+        "warehouse-gold-1x",
+        "HQ",
+    ] {
+        assert!(!rivals::valid_look_key(bad), "{bad}");
+    }
+}
+
+#[test]
+fn publish_input_is_capped_and_checked() {
+    let published = rivals::parse_publish(&json!({
+        "base": hq_base(),
+        "exposed": {"wood": 10.9, "gold": 1e12},
+        "level": 500
+    }))
+    .unwrap();
+    assert_eq!(published.exposed, [10, 0, 0, rivals::MAX_RESOURCE]);
+    assert_eq!(published.level, 99);
+    assert!(rivals::parse_publish(&json!({"base": hq_base(), "exposed": {"wood": -1}})).is_err());
+    assert!(rivals::parse_publish(&json!({"base": hq_base()})).is_err());
+
+    let rig =
+        rivals::parse_rig(&json!({"ip": "10.0.0.1", "bank": 5e12, "firewall": 3, "hacks": 2}))
+            .unwrap();
+    assert_eq!(rig.bank, rivals::MAX_BANK);
+    assert_eq!((rig.firewall, rig.hacks, rig.look), (3, 2, None));
+    for bad in [
+        json!({"ip": "10.0.0.01", "bank": 1}),
+        json!({"ip": "10.0.0.1"}),
+        json!({"ip": "10.0.0.1", "bank": -1}),
+        json!({"ip": "10.0.0.1", "bank": 1, "firewall": 11}),
+        json!({"ip": "10.0.0.1", "bank": 1, "look": "x"}),
+        json!({"ip": "10.0.0.1", "bank": 1, "look": {"pad": "x".repeat(5000)}}),
+    ] {
+        assert!(rivals::parse_rig(&bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn shares_and_caps_follow_the_contract() {
+    assert_eq!(
+        rivals::raid_loot(&[1000, 999, 0, 5], false),
+        [200, 199, 0, 1]
+    );
+    assert_eq!(rivals::raid_loot(&[1000, 0, 0, 0], true), [300, 0, 0, 0]);
+    assert_eq!(
+        rivals::capped_loot(&[200, 50, 10, 0], &[100, 60, -5, 9]),
+        [100, 50, 0, 0]
+    );
+    assert_eq!(rivals::steal_amount(1000, false), 100);
+    assert_eq!(rivals::steal_amount(1000, true), 150);
+    assert_eq!(rivals::steal_amount(999, false), 99);
+    assert_eq!(rivals::steal_amount(10_000_000, false), rivals::HACK_CAP);
+    assert_eq!(rivals::steal_amount(-5, false), 0);
+}
+
+#[test]
+fn rival_wire_shapes_match_the_client() {
+    let player = rivals::player_entry(7, Some("  "), Some("nadja"));
+    assert_eq!(player, json!({"id": "7", "name": "nadja"}));
+    assert!(client_player(&player));
+    assert_eq!(rivals::player_entry(7, None, None)["name"], json!("Player"));
+    let long = "é".repeat(80);
+    assert_eq!(
+        rivals::player_entry(7, Some(&long), None)["name"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .count(),
+        64
+    );
+
+    let base = rivals::parse_base(&hq_base()).unwrap();
+    let rival = rivals::rival_entry(7, Some("Nadja"), None, 3, base, &[100, 0, 0, 0], true);
+    assert!(client_rival(&rival), "{rival}");
+    assert_eq!(rival["loot"]["wood"], json!(30));
+    assert_eq!(rival["revenge"], json!(true));
+
+    let hacker = rivals::hacker_entry(
+        8,
+        Some("Zero"),
+        None,
+        "10.4.4.1",
+        120,
+        2,
+        5,
+        Some(json!({"hair": "x"})),
+        false,
+    );
+    assert!(client_hacker(&hacker), "{hacker}");
+    assert_eq!(hacker["look"], json!({"hair": "x"}));
+    let bare = rivals::hacker_entry(8, None, None, "10.4.4.1", 0, 1, 0, None, false);
+    assert!(client_hacker(&bare) && bare.get("look").is_none());
+
+    let loot = json!({"wood": 5, "stone": 1, "iron": 0, "gold": 0});
+    let raided = rivals::raid_line(
+        1,
+        "a1",
+        2,
+        1,
+        "won",
+        &loot,
+        1_700_000_000,
+        (Some("V"), None),
+    );
+    assert!(client_raid(&raided), "{raided}");
+    assert_eq!(raided["kind"], json!("raided"));
+    assert_eq!(raided["player"]["id"], json!("2"));
+    assert_eq!(raided["at"], json!(1_700_000_000_000i64));
+    let defended = rivals::raid_line(1, "a2", 2, 1, "lost", &loot, 1, (None, None));
+    assert_eq!(
+        (defended["kind"].clone(), defended["loot"]["wood"].clone()),
+        (json!("defended"), json!(0))
+    );
+    let plundered = rivals::raid_line(2, "a1", 2, 1, "won", &loot, 1, (None, None));
+    assert_eq!(plundered["kind"], json!("plundered"));
+    assert_eq!(plundered["player"]["id"], json!("1"));
+
+    let entry = rivals::firewall_line("h1", 3, "172.16.0.9", 0, 1_700_000_000, (Some("Mo"), None));
+    assert!(client_firewall_entry(&entry), "{entry}");
+    assert_eq!(entry["blocked"], json!(true));
+}
+
+/// Calls a rival endpoint as a player; answers the whole JSON body
+async fn rival_call(state: &AppState, init: &str, name: &str, input: Value) -> Value {
+    call(
+        state,
+        "POST",
+        &format!("/api/{name}"),
+        Some(input),
+        Some(init),
+        None,
+    )
+    .await
+    .2
+}
+
+fn refusal(body: &Value) -> &str {
+    body["parameters"]["code"].as_str().unwrap_or("")
+}
+
+async fn forget_rivals(state: &AppState, users: &[i64]) {
+    for table in ["beachhead_bases", "hacker_rigs"] {
+        sqlx::query(&format!("DELETE FROM {table} WHERE user_id = ANY($1)"))
+            .bind(users)
+            .execute(&state.db)
+            .await
+            .unwrap();
+    }
+    for table in ["beachhead_attacks", "hacker_hacks"] {
+        sqlx::query(&format!(
+            "DELETE FROM {table} WHERE attacker_id = ANY($1) OR target_id = ANY($1)"
+        ))
+        .bind(users)
+        .execute(&state.db)
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_raid_follows_the_rivals_contract() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (target, attacker, third) = (unique_user(), unique_user(), unique_user());
+    let ids: Vec<i64> = [&target, &attacker, &third]
+        .iter()
+        .map(|u| u["id"].as_i64().unwrap())
+        .collect();
+    let [target_init, attacker_init, third_init] =
+        [&target, &attacker, &third].map(|u| signed_init_data(TEST_TOKEN, u, now()));
+    let target_id = ids[0].to_string();
+    let attacker_id = ids[1].to_string();
+
+    for init in [&target_init, &attacker_init, &third_init] {
+        let body = rival_call(
+            &state,
+            init,
+            "beachhead_publish",
+            json!({"base": hq_base(), "exposed": {"wood": 1000, "stone": 10, "iron": 0, "gold": 5}, "level": 7}),
+        )
+        .await;
+        assert_eq!(body["result"], json!({}), "{body}");
+    }
+    let body = rival_call(
+        &state,
+        &target_init,
+        "beachhead_publish",
+        json!({"base": {"buildings": []}}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "INVALID_INPUT");
+
+    // Every listed rival is one the client can read, and never the caller
+    let body = rival_call(&state, &attacker_init, "beachhead_rivals", json!({})).await;
+    let rivals_list = body["result"]["rivals"].as_array().unwrap();
+    assert!(rivals_list.len() <= 6);
+    assert!(rivals_list.iter().all(client_rival), "{body}");
+    assert!(rivals_list.iter().all(|r| r["id"] != json!(attacker_id)));
+
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_attack",
+        json!({"rival_id": attacker_id}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "SELF");
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_attack",
+        json!({"rival_id": "1"}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "NOT_FOUND");
+
+    // The id comes as the string the server handed out; the attack quotes 20 % of what is exposed
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_attack",
+        json!({"rival_id": target_id}),
+    )
+    .await;
+    let first = body["result"]["attack_id"].clone();
+    assert!(client_id(&first), "{body}");
+    let rival = &body["result"]["rival"];
+    assert!(client_rival(rival), "{rival}");
+    assert_eq!(rival["id"], json!(target_id));
+    assert_eq!(rival["name"], json!("Tester"));
+    assert_eq!(
+        rival["loot"],
+        json!({"wood": 200, "stone": 2, "iron": 0, "gold": 1})
+    );
+    assert_eq!(rival["revenge"], json!(false));
+
+    // Opening another attack gives the first one up
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_attack",
+        json!({"rival_id": ids[0]}),
+    )
+    .await;
+    let second = body["result"]["attack_id"].clone();
+    assert!(client_id(&second), "{body}");
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_result",
+        json!({"attack_id": first, "won": true}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "EXPIRED");
+    // Nobody else can settle it
+    let body = rival_call(
+        &state,
+        &third_init,
+        "beachhead_result",
+        json!({"attack_id": second, "won": true}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "EXPIRED");
+
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_result",
+        json!({"attack_id": second, "won": true}),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["loot"],
+        json!({"wood": 200, "stone": 2, "iron": 0, "gold": 1}),
+        "{body}"
+    );
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_result",
+        json!({"attack_id": second, "won": true}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "EXPIRED");
+    let wood: i64 = sqlx::query("SELECT wood FROM beachhead_bases WHERE user_id=$1")
+        .bind(ids[0])
+        .fetch_one(&state.db)
+        .await
+        .unwrap()
+        .try_get("wood")
+        .unwrap();
+    assert_eq!(wood, 800);
+
+    // The same attacker waits for the cooldown, everybody else for the shield
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "beachhead_attack",
+        json!({"rival_id": target_id}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "COOLDOWN");
+    let body = rival_call(
+        &state,
+        &third_init,
+        "beachhead_attack",
+        json!({"rival_id": target_id}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "SHIELDED");
+    let body = rival_call(&state, &third_init, "beachhead_rivals", json!({})).await;
+    assert!(
+        body["result"]["rivals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["id"] != json!(target_id)),
+        "a shielded base is not listed"
+    );
+
+    // Both sides see the raid in their log, in the client's shape
+    let body = rival_call(&state, &target_init, "beachhead_log", json!({})).await;
+    let events = body["result"]["events"].as_array().unwrap();
+    assert!(events.iter().all(client_raid), "{body}");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["kind"], json!("raided"));
+    assert_eq!(events[0]["id"], second);
+    assert_eq!(
+        events[0]["player"],
+        json!({"id": attacker_id, "name": "Tester"})
+    );
+    assert_eq!(events[0]["loot"]["wood"], json!(200));
+    assert!(events[0]["at"].as_i64().unwrap() >= now() * 1000 - 60_000);
+    let body = rival_call(&state, &attacker_init, "beachhead_log", json!({})).await;
+    let events = body["result"]["events"].as_array().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["kind"], json!("plundered"));
+    assert_eq!(events[0]["player"]["id"], json!(target_id));
+
+    // The victim gets revenge: the raider is listed first and a win would take 30 %
+    let body = rival_call(&state, &target_init, "beachhead_rivals", json!({})).await;
+    let first_rival = &body["result"]["rivals"][0];
+    assert_eq!(first_rival["id"], json!(attacker_id), "{body}");
+    assert_eq!(first_rival["revenge"], json!(true));
+    assert_eq!(first_rival["loot"]["wood"], json!(300));
+
+    // A failed raid is a defended line for the target only
+    let body = rival_call(
+        &state,
+        &target_init,
+        "beachhead_attack",
+        json!({"rival_id": attacker_id}),
+    )
+    .await;
+    let attack = body["result"]["attack_id"].clone();
+    assert_eq!(body["result"]["rival"]["revenge"], json!(true));
+    let body = rival_call(
+        &state,
+        &target_init,
+        "beachhead_result",
+        json!({"attack_id": attack, "won": false}),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["loot"],
+        json!({"wood": 0, "stone": 0, "iron": 0, "gold": 0})
+    );
+    let body = rival_call(&state, &attacker_init, "beachhead_log", json!({})).await;
+    let events = body["result"]["events"].as_array().unwrap();
+    assert!(events.iter().all(client_raid));
+    // Both lines may share a second, so the defended one is found by its id
+    let defended = events.iter().find(|e| e["id"] == attack).unwrap();
+    assert_eq!(defended["kind"], json!("defended"));
+    assert_eq!(defended["loot"]["wood"], json!(0));
+    let body = rival_call(&state, &target_init, "beachhead_log", json!({})).await;
+    assert_eq!(body["result"]["events"].as_array().unwrap().len(), 1);
+
+    forget_rivals(&state, &ids).await;
+}
+
+#[tokio::test]
+async fn a_hack_follows_the_rivals_contract() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (target, attacker) = (unique_user(), unique_user());
+    let ids = [
+        target["id"].as_i64().unwrap(),
+        attacker["id"].as_i64().unwrap(),
+    ];
+    let [target_init, attacker_init] =
+        [&target, &attacker].map(|u| signed_init_data(TEST_TOKEN, u, now()));
+    let (target_ip, attacker_ip) = (test_ip(ids[0]), test_ip(ids[1]));
+    let (target_id, attacker_id) = (ids[0].to_string(), ids[1].to_string());
+
+    let body = rival_call(
+        &state,
+        &target_init,
+        "hackers_publish",
+        json!({"ip": target_ip, "bank": 1000, "firewall": 4, "hacks": 2, "look": {"hair": "x"}}),
+    )
+    .await;
+    assert_eq!(body["result"], json!({}), "{body}");
+
+    // Without a rig of one's own there is no address for the trace
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_hack",
+        json!({"target_id": target_id}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "NOT_FOUND");
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_publish",
+        json!({"ip": attacker_ip, "bank": 50, "firewall": 1, "hacks": 0}),
+    )
+    .await;
+    assert_eq!(body["result"], json!({}), "{body}");
+
+    let body = rival_call(&state, &attacker_init, "hackers_targets", json!({})).await;
+    let targets = body["result"]["targets"].as_array().unwrap();
+    assert!(targets.len() <= 8);
+    assert!(targets.iter().all(client_hacker), "{body}");
+    assert!(targets.iter().all(|t| t["id"] != json!(attacker_id)));
+
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_lookup",
+        json!({"ip": target_ip}),
+    )
+    .await;
+    let card = &body["result"]["target"];
+    assert!(client_hacker(card), "{body}");
+    assert_eq!(card["id"], json!(target_id));
+    assert_eq!(card["look"], json!({"hair": "x"}));
+    assert_eq!(
+        (card["firewall"].clone(), card["hacks"].clone()),
+        (json!(4), json!(2))
+    );
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_lookup",
+        json!({"ip": attacker_ip}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "SELF");
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_lookup",
+        json!({"ip": "999.1.1.1"}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "NOT_FOUND");
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_hack",
+        json!({"target_id": attacker_id}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "SELF");
+
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_hack",
+        json!({"target_id": target_id}),
+    )
+    .await;
+    let hack_id = body["result"]["hack_id"].clone();
+    assert!(client_id(&hack_id), "{body}");
+    assert!(client_hacker(&body["result"]["target"]));
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_result",
+        json!({"hack_id": hack_id, "won": true}),
+    )
+    .await;
+    assert_eq!(body["result"]["stolen"], json!(100), "{body}");
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_result",
+        json!({"hack_id": hack_id, "won": true}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "EXPIRED");
+    let body = rival_call(
+        &state,
+        &attacker_init,
+        "hackers_hack",
+        json!({"target_id": target_id}),
+    )
+    .await;
+    assert_eq!(refusal(&body), "COOLDOWN");
+
+    // The victim's firewall shows the attacker's address, and hacking back is revenge
+    let body = rival_call(&state, &target_init, "hackers_firewall", json!({})).await;
+    let entries = body["result"]["entries"].as_array().unwrap();
+    assert!(entries.iter().all(client_firewall_entry), "{body}");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["id"], hack_id);
+    assert_eq!(entries[0]["ip"], json!(attacker_ip));
+    assert_eq!(
+        entries[0]["player"],
+        json!({"id": attacker_id, "name": "Tester"})
+    );
+    assert_eq!(
+        (entries[0]["stolen"].clone(), entries[0]["blocked"].clone()),
+        (json!(100), json!(false))
+    );
+
+    let body = rival_call(
+        &state,
+        &target_init,
+        "hackers_lookup",
+        json!({"ip": attacker_ip}),
+    )
+    .await;
+    assert_eq!(body["result"]["target"]["revenge"], json!(true), "{body}");
+    let body = rival_call(&state, &target_init, "hackers_targets", json!({})).await;
+    assert_eq!(
+        body["result"]["targets"][0]["id"],
+        json!(attacker_id),
+        "{body}"
+    );
+    assert_eq!(body["result"]["targets"][0]["revenge"], json!(true));
+
+    // A failed hack still leaves a trace, blocked and with nothing stolen
+    let body = rival_call(
+        &state,
+        &target_init,
+        "hackers_hack",
+        json!({"target_id": attacker_id}),
+    )
+    .await;
+    let back = body["result"]["hack_id"].clone();
+    let body = rival_call(
+        &state,
+        &target_init,
+        "hackers_result",
+        json!({"hack_id": back, "won": false}),
+    )
+    .await;
+    assert_eq!(body["result"]["stolen"], json!(0));
+    let body = rival_call(&state, &attacker_init, "hackers_firewall", json!({})).await;
+    let entries = body["result"]["entries"].as_array().unwrap();
+    assert!(entries.iter().all(client_firewall_entry));
+    assert_eq!(entries[0]["blocked"], json!(true));
+    assert_eq!(entries[0]["ip"], json!(target_ip));
+
+    forget_rivals(&state, &ids).await;
 }
