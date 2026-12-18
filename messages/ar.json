@@ -5576,5 +5576,19 @@
 	"steelarena_mode_tdm_blurb": "انضم إلى الفريق الأزرق. اثبت مع حلفائك في وجه المدرعات الحمراء.",
 	"steelarena_team_blue": "الأزرق",
 	"steelarena_team_red": "الأحمر",
-	"steelarena_zone_warning": "منطقة إنزال العدو - الصواريخ قادمة!"
+	"steelarena_zone_warning": "منطقة إنزال العدو - الصواريخ قادمة!",
+	"steelarena_stat_bullet_health": "متانة القذيفة",
+	"steelarena_stat_ram": "ضرر الصدم",
+	"steelarena_stat_cap": "الحد {cap}",
+	"steelarena_stat_cap_buy": "ارفع إلى {cap} مقابل {price} أخبار كاذبة",
+	"steelarena_stat_cap_max": "الحد الأقصى",
+	"steelarena_field_bonus": "مكافأة الميدان: +{xp} خبرة، +{coins} أخبار كاذبة",
+	"steelarena_field_bonus_xp": "مكافأة الميدان: +{xp} خبرة",
+	"steelarena_camo": "تمويه",
+	"steelarena_class_ram": "مهندس اقتحام",
+	"steelarena_class_ram_blurb": "درع سميك ومحراث ألغام: اصدم الهياكل حتى تسحقها.",
+	"steelarena_class_camo": "صياد الكمين",
+	"steelarena_class_camo_blurb": "يصبح غير مرئي لذكاء العدو عندما يقف ساكناً.",
+	"steelarena_class_miner": "زرّاع الألغام",
+	"steelarena_class_miner_blurb": "بلا مدفع: يزرع ألغاماً تفجّر كل عدو يمر فوقها."
 }

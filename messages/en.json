@@ -5576,5 +5576,19 @@
 	"steelarena_mode_tdm_blurb": "Join the blue team. Hold the line with your allies against the red armor.",
 	"steelarena_team_blue": "Blue",
 	"steelarena_team_red": "Red",
-	"steelarena_zone_warning": "Enemy spawn zone - missiles inbound!"
+	"steelarena_zone_warning": "Enemy spawn zone - missiles inbound!",
+	"steelarena_stat_bullet_health": "Shell health",
+	"steelarena_stat_ram": "Ram damage",
+	"steelarena_stat_cap": "Stat limit {cap}",
+	"steelarena_stat_cap_buy": "Raise to {cap} for {price} Fake News",
+	"steelarena_stat_cap_max": "Stat limit maxed",
+	"steelarena_field_bonus": "Field bonus: +{xp} XP, +{coins} Fake News",
+	"steelarena_field_bonus_xp": "Field bonus: +{xp} XP",
+	"steelarena_camo": "Camo",
+	"steelarena_class_ram": "Assault Breacher",
+	"steelarena_class_ram_blurb": "Thick armor and a mine plow: ram hulls to grind them down.",
+	"steelarena_class_camo": "Ambush Hunter",
+	"steelarena_class_camo_blurb": "Turns invisible to the enemy AI while standing still.",
+	"steelarena_class_miner": "Mine Layer",
+	"steelarena_class_miner_blurb": "No gun: it drops mines that blast anything hostile that rolls over them."
 }

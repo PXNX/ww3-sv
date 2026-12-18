@@ -12,27 +12,42 @@ import {
 	ARENA_SIZE,
 	ARENA_WALL,
 	BASE_BULLET_DAMAGE,
+	BASE_BULLET_HP,
 	BASE_BULLET_LIFE_MS,
 	BASE_BULLET_RADIUS,
 	BASE_BULLET_SPEED,
 	BASE_BARREL_LENGTH,
 	BASE_MAX_HP,
 	BASE_MOVE_SPEED,
+	BASE_RAM_DPS,
 	BASE_REGEN_PER_SEC,
 	BASE_RELOAD_MS,
+	BULLET_HEALTH_PER_STAT,
+	BULLET_HIT_COST,
 	BULLET_SPEED_PER_STAT,
+	CAMO_SPOT_RADIUS,
+	CAMO_STILL_MS,
 	CLASSES,
 	CLASS_LEVELS,
 	CLASS_ORDER,
 	DAMAGE_PER_STAT,
+	ENEMY_BULLET_HP,
 	ENEMY_KINDS,
 	ENEMY_ORDER,
 	ENEMY_SPAWN_FAR,
 	ENEMY_SPAWN_NEAR,
 	HEALTH_PER_STAT,
+	MAX_MINES,
 	MAX_STAT,
+	MINE_ARM_MS,
+	MINE_BLAST_RADIUS,
+	MINE_DAMAGE,
+	MINE_LIFE_MS,
+	MINE_RELOAD_MS,
+	MINE_TRIGGER_RADIUS,
 	MOVE_PER_STAT,
 	PLAYER_TEAM,
+	RAM_PER_STAT,
 	REGEN_DELAY_MS,
 	REGEN_PER_STAT,
 	RELOAD_PER_STAT,
@@ -74,6 +89,8 @@ export interface Bullet {
 	vy: number;
 	radius: number;
 	damage: number;
+	/** Hit points left; each impact costs some, and at zero the shell is gone */
+	hp: number;
 	lifeMs: number;
 	/** Radius of the hit's explosion; 0 for a plain bullet */
 	splash: number;
@@ -139,6 +156,20 @@ export interface PlayerState {
 	/** Time of the last hit, for the regeneration delay */
 	lastHitMs: number;
 	flashMs: number;
+	/** How long the hull has stood still, for camouflage */
+	stillMs: number;
+}
+
+/** A mine the player laid; it explodes when a hostile hull drives over it */
+export interface Mine {
+	id: number;
+	team: number;
+	x: number;
+	y: number;
+	/** Time left before it can explode */
+	armMs: number;
+	lifeMs: number;
+	damage: number;
 }
 
 /** A team's home ground in team deathmatch, guarded by its own missiles */
@@ -158,6 +189,8 @@ export interface ArenaState {
 	nextTeam: number;
 	/** Kills of the blue and red team, kept in team deathmatch only */
 	teamScores: [number, number];
+	/** How many points one stat may hold; raised with Fake News */
+	statCap: number;
 	/** Home zones of both teams; empty outside team deathmatch */
 	zones: SpawnZone[];
 	/** Countdown to the next strike of each zone's guard */
@@ -165,6 +198,7 @@ export interface ArenaState {
 	player: PlayerState;
 	enemies: Enemy[];
 	bullets: Bullet[];
+	mines: Mine[];
 	shapes: Shape[];
 	nextId: number;
 	spawnTimerMs: number;
@@ -205,7 +239,9 @@ export type ArenaEvent =
 	| { type: 'class-choice'; options: ClassId[] }
 	| { type: 'spawn'; kind: EnemyKindId; x: number; y: number }
 	| { type: 'kamikaze'; x: number; y: number; damage: number }
-	| { type: 'zone-strike'; zone: number; x: number; y: number; angle: number; onPlayer: boolean };
+	| { type: 'zone-strike'; zone: number; x: number; y: number; angle: number; onPlayer: boolean }
+	| { type: 'mine-laid'; x: number; y: number }
+	| { type: 'mine-exploded'; x: number; y: number };
 
 // -- Small helpers -----------------------------------------------------------------------------
 
@@ -248,7 +284,16 @@ function randomPoint(
 }
 
 export function emptyStats(): Stats {
-	return { damage: 0, reload: 0, bulletSpeed: 0, health: 0, regen: 0, speed: 0 };
+	return {
+		damage: 0,
+		reload: 0,
+		bulletSpeed: 0,
+		bulletHealth: 0,
+		health: 0,
+		regen: 0,
+		speed: 0,
+		ram: 0
+	};
 }
 
 // -- Derived player numbers --------------------------------------------------------------------
@@ -292,6 +337,28 @@ export function playerBulletRadius(state: ArenaState): number {
 
 export function playerRegenPerSec(state: ArenaState): number {
 	return BASE_REGEN_PER_SEC + state.player.stats.regen * REGEN_PER_STAT;
+}
+
+/** Hit points of the player's shells: how much punishment one can take before it breaks */
+export function playerBulletHp(state: ArenaState): number {
+	return BASE_BULLET_HP * (1 + BULLET_HEALTH_PER_STAT * state.player.stats.bulletHealth);
+}
+
+/** Damage per second the player's hull grinds into a tank it rams */
+export function playerRamDps(state: ArenaState): number {
+	return (
+		(BASE_RAM_DPS + state.player.stats.ram * RAM_PER_STAT) *
+		(CLASSES[state.player.classId].ramMul ?? 1)
+	);
+}
+
+/** True when a camo hull has stood still long enough to disappear from the AI's eyes */
+export function isPlayerCamo(state: ArenaState): boolean {
+	return (
+		(CLASSES[state.player.classId].camo ?? false) &&
+		state.player.stillMs >= CAMO_STILL_MS &&
+		state.player.hp > 0
+	);
 }
 
 export function playerHullKind(state: ArenaState): HullKind {
@@ -436,7 +503,11 @@ function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
 	return { type: 'spawn', kind, x, y };
 }
 
-export function createGame(random: Random, mode: ArenaMode = 'ffa'): ArenaState {
+export function createGame(
+	random: Random,
+	mode: ArenaMode = 'ffa',
+	statCap: number = MAX_STAT
+): ArenaState {
 	const center = ARENA_SIZE / 2;
 	const zones: SpawnZone[] =
 		mode === 'tdm'
@@ -462,6 +533,7 @@ export function createGame(random: Random, mode: ArenaMode = 'ffa'): ArenaState 
 		playerTeam: mode === 'tdm' ? PLAYER_TEAM : SOLO_TEAM,
 		nextTeam: 0,
 		teamScores: [0, 0],
+		statCap,
 		zones,
 		zoneStrikeMs: [ZONE_STRIKE_MS, ZONE_STRIKE_MS],
 		player: {
@@ -481,10 +553,12 @@ export function createGame(random: Random, mode: ArenaMode = 'ffa'): ArenaState 
 			classTier: 0,
 			cooldownMs: 0,
 			lastHitMs: -REGEN_DELAY_MS,
-			flashMs: 0
+			flashMs: 0,
+			stillMs: 0
 		},
 		enemies: [],
 		bullets: [],
+		mines: [],
 		shapes: [],
 		nextId: 1,
 		spawnTimerMs: 900,
@@ -534,11 +608,18 @@ function awardXp(state: ArenaState, amount: number, events: ArenaEvent[]): void 
 	}
 }
 
+/** Adds XP from outside the arena (a field bonus) and returns what it caused */
+export function grantXp(state: ArenaState, amount: number): ArenaEvent[] {
+	const events: ArenaEvent[] = [];
+	awardXp(state, amount, events);
+	return events;
+}
+
 /** Spends one stat point; false when there is none left or the stat is full */
 export function spendStat(state: ArenaState, stat: StatId): boolean {
 	const player = state.player;
 	if (!STAT_IDS.includes(stat)) return false;
-	if (player.statPoints <= 0 || player.stats[stat] >= MAX_STAT) return false;
+	if (player.statPoints <= 0 || player.stats[stat] >= state.statCap) return false;
 	const before = player.maxHp;
 	player.stats[stat] += 1;
 	player.statPoints -= 1;
@@ -642,6 +723,7 @@ function hurtPlayer(state: ArenaState, damage: number, events: ArenaEvent[]): vo
 	player.hp -= damage;
 	player.lastHitMs = state.timeMs;
 	player.flashMs = 110;
+	player.stillMs = 0;
 	events.push({ type: 'player-hit', damage, x: player.x, y: player.y });
 	if (player.hp <= 0) {
 		player.hp = 0;
@@ -666,6 +748,7 @@ function stepPlayer(
 	const margin = ARENA_WALL + player.radius;
 	player.x = clamp(player.x + input.moveX * scale * speed * dt, margin, ARENA_SIZE - margin);
 	player.y = clamp(player.y + input.moveY * scale * speed * dt, margin, ARENA_SIZE - margin);
+	player.stillMs = length > 0.05 ? 0 : player.stillMs + dtMs;
 	if (length > 0.01) player.angle = Math.atan2(input.moveY, input.moveX);
 	if (input.aimX !== 0 || input.aimY !== 0) player.turret = Math.atan2(input.aimY, input.aimX);
 
@@ -679,6 +762,11 @@ function stepPlayer(
 	if (player.cooldownMs > 0) return;
 
 	const hull = klass(state);
+	if (hull.laysMines) {
+		dropMine(state, events);
+		player.cooldownMs = MINE_RELOAD_MS * Math.max(0.35, 1 - RELOAD_PER_STAT * player.stats.reload);
+		return;
+	}
 	const damage = playerBulletDamage(state);
 	const speedOfBullet = playerBulletSpeed(state);
 	const radius = playerBulletRadius(state);
@@ -697,6 +785,7 @@ function stepPlayer(
 			vy: Math.sin(angle) * speedOfBullet,
 			radius,
 			damage,
+			hp: playerBulletHp(state),
 			lifeMs: BASE_BULLET_LIFE_MS * hull.lifeMul,
 			splash: hull.splash,
 			rocket: hull.id === 'grad' || hull.id === 'msta' || hull.id === 't90'
@@ -752,6 +841,8 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 				} else {
 					damageEnemy(state, enemy, bullet.damage, events, true, bullet.team);
 				}
+				bullet.hp -= BULLET_HIT_COST;
+				if (bullet.hp <= 0 || bullet.splash > 0) bullet.lifeMs = 0;
 				break;
 			}
 			if (!hit) {
@@ -773,13 +864,12 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 					} else {
 						damageShape(state, shape, bullet.damage, true, events);
 					}
+					bullet.hp -= BULLET_HIT_COST;
+					if (bullet.hp <= 0 || bullet.splash > 0) bullet.lifeMs = 0;
 					break;
 				}
 			}
-			if (hit) {
-				bullet.lifeMs = 0;
-				events.push({ type: 'hit', x: bullet.x, y: bullet.y });
-			}
+			if (hit) events.push({ type: 'hit', x: bullet.x, y: bullet.y });
 		} else {
 			const player = state.player;
 			if (
@@ -800,7 +890,63 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 			}
 		}
 	}
+
+	// Shells knock each other out: the tougher one survives with what is left
+	for (let i = 0; i < state.bullets.length; i++) {
+		const a = state.bullets[i];
+		if (a.lifeMs <= 0) continue;
+		for (let j = i + 1; j < state.bullets.length; j++) {
+			const b = state.bullets[j];
+			if (b.lifeMs <= 0 || a.team === b.team) continue;
+			if (!overlaps(a.x, a.y, a.radius, b.x, b.y, b.radius)) continue;
+			const lost = Math.min(a.hp, b.hp);
+			a.hp -= lost;
+			b.hp -= lost;
+			if (a.hp <= 0) a.lifeMs = 0;
+			if (b.hp <= 0) b.lifeMs = 0;
+			events.push({ type: 'hit', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+			if (a.lifeMs <= 0) break;
+		}
+	}
 	state.bullets = state.bullets.filter((bullet) => bullet.lifeMs > 0);
+}
+
+/** Drops a mine behind the hull, keeping at most MAX_MINES on the field */
+function dropMine(state: ArenaState, events: ArenaEvent[]): void {
+	const player = state.player;
+	const back = player.angle + Math.PI;
+	const margin = ARENA_WALL + 8;
+	const mine: Mine = {
+		id: state.nextId++,
+		team: state.playerTeam,
+		x: clamp(player.x + Math.cos(back) * (player.radius + 12), margin, ARENA_SIZE - margin),
+		y: clamp(player.y + Math.sin(back) * (player.radius + 12), margin, ARENA_SIZE - margin),
+		armMs: MINE_ARM_MS,
+		lifeMs: MINE_LIFE_MS,
+		damage: MINE_DAMAGE * klass(state).damageMul * (1 + DAMAGE_PER_STAT * player.stats.damage)
+	};
+	if (state.mines.length >= MAX_MINES) state.mines.shift();
+	state.mines.push(mine);
+	events.push({ type: 'mine-laid', x: mine.x, y: mine.y });
+}
+
+function stepMines(state: ArenaState, dtMs: number, events: ArenaEvent[]): void {
+	if (state.mines.length === 0) return;
+	for (const mine of state.mines) {
+		mine.armMs = Math.max(0, mine.armMs - dtMs);
+		mine.lifeMs -= dtMs;
+		if (mine.armMs > 0 || mine.lifeMs <= 0) continue;
+		const victim = state.enemies.find(
+			(enemy) =>
+				enemy.team !== mine.team &&
+				distance(enemy.x, enemy.y, mine.x, mine.y) <= MINE_TRIGGER_RADIUS + enemy.radius
+		);
+		if (!victim) continue;
+		mine.lifeMs = 0;
+		events.push({ type: 'mine-exploded', x: mine.x, y: mine.y });
+		explode(state, mine.x, mine.y, MINE_BLAST_RADIUS, mine.damage, events, true, mine.team);
+	}
+	state.mines = state.mines.filter((mine) => mine.lifeMs > 0);
 }
 
 function stepShapes(state: ArenaState, dtMs: number): void {
@@ -842,7 +988,17 @@ function nearestTarget(state: ArenaState, from: Enemy): Target | null {
 		}
 	};
 	if (state.playerTeam !== from.team) {
-		consider({ kind: 'player', x: state.player.x, y: state.player.y, radius: state.player.radius });
+		const hidden =
+			isPlayerCamo(state) &&
+			distance(state.player.x, state.player.y, from.x, from.y) > CAMO_SPOT_RADIUS;
+		if (!hidden) {
+			consider({
+				kind: 'player',
+				x: state.player.x,
+				y: state.player.y,
+				radius: state.player.radius
+			});
+		}
 	}
 	for (const other of state.enemies) {
 		if (other.id === from.id || other.team === from.team) continue;
@@ -915,6 +1071,7 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 				}
 			} else if (target.kind === 'player') {
 				hurtPlayer(state, def.ramDamage * dt, events);
+				damageEnemy(state, enemy, playerRamDps(state) * dt, events, true, state.playerTeam);
 				// Keep the armor from sitting inside the player
 				const push = enemy.radius + target.radius - dist + 0.5;
 				enemy.x -= towardX * push;
@@ -945,6 +1102,7 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 				vy: Math.sin(angle) * def.bulletSpeed,
 				radius: 4,
 				damage: def.bulletDamage * power,
+				hp: ENEMY_BULLET_HP,
 				lifeMs: 1600,
 				splash: 0,
 				rocket: def.volley > 1
@@ -1050,6 +1208,7 @@ export function stepGame(
 	stepBullets(state, dtMs, events);
 	stepShapes(state, dtMs);
 	stepEnemies(state, random, dtMs, events);
+	stepMines(state, dtMs, events);
 	stepZones(state, random, dtMs, events);
 	refill(state, random);
 

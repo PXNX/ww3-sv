@@ -9,7 +9,6 @@
 	import { enterLandscape, leaveLandscape } from '#lib/game/landscape.js';
 	import {
 		CLASSES,
-		MAX_STAT,
 		STAT_IDS,
 		type ArenaMode,
 		type ClassId,
@@ -23,6 +22,7 @@
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import SteelarenaCanvas from '#lib/components/SteelarenaCanvas.svelte';
 	import IconCrosshair from '~icons/lucide/crosshair';
+	import IconEyeOff from '~icons/lucide/eye-off';
 	import IconHeart from '~icons/lucide/heart';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
@@ -64,29 +64,37 @@
 		scout: m.steelarena_class_scout,
 		bmp: m.steelarena_class_bmp,
 		t72: m.steelarena_class_t72,
+		ram: m.steelarena_class_ram,
 		pantsir: m.steelarena_class_pantsir,
 		grad: m.steelarena_class_grad,
 		t90: m.steelarena_class_t90,
-		msta: m.steelarena_class_msta
+		msta: m.steelarena_class_msta,
+		camo: m.steelarena_class_camo,
+		miner: m.steelarena_class_miner
 	};
 
 	const CLASS_BLURBS: Record<ClassId, () => string> = {
 		scout: m.steelarena_class_scout_blurb,
 		bmp: m.steelarena_class_bmp_blurb,
 		t72: m.steelarena_class_t72_blurb,
+		ram: m.steelarena_class_ram_blurb,
 		pantsir: m.steelarena_class_pantsir_blurb,
 		grad: m.steelarena_class_grad_blurb,
 		t90: m.steelarena_class_t90_blurb,
-		msta: m.steelarena_class_msta_blurb
+		msta: m.steelarena_class_msta_blurb,
+		camo: m.steelarena_class_camo_blurb,
+		miner: m.steelarena_class_miner_blurb
 	};
 
 	const STAT_LABELS: Record<StatId, () => string> = {
 		damage: m.steelarena_stat_damage,
 		reload: m.steelarena_stat_reload,
 		bulletSpeed: m.steelarena_stat_bullet_speed,
+		bulletHealth: m.steelarena_stat_bullet_health,
 		health: m.steelarena_stat_health,
 		regen: m.steelarena_stat_regen,
-		speed: m.steelarena_stat_speed
+		speed: m.steelarena_stat_speed,
+		ram: m.steelarena_stat_ram
 	};
 
 	const healthShare = $derived(game.maxHp > 0 ? Math.max(0, Math.min(1, game.hp / game.maxHp)) : 0);
@@ -150,6 +158,17 @@
 		<div
 			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
 		>
+			{#if game.bonus && game.bonusMs > 0}
+				<p
+					class="pop-in rounded-[6px_3px_7px_4px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-[10px] leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
+					dir="auto"
+					role="status"
+				>
+					{game.bonus.coins > 0
+						? m.steelarena_field_bonus({ xp: game.bonus.xp, coins: game.bonus.coins })
+						: m.steelarena_field_bonus_xp({ xp: game.bonus.xp })}
+				</p>
+			{/if}
 			{#if game.inEnemyZone && game.mode === 'tdm'}
 				<p
 					role="status"
@@ -182,6 +201,14 @@
 						>
 							{CLASS_LABELS[game.classId]()}
 						</span>
+						{#if game.camouflaged}
+							<span
+								class="flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-khaki px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+							>
+								<IconEyeOff class="size-3.5" aria-hidden="true" />
+								{m.steelarena_camo()}
+							</span>
+						{/if}
 						{#if game.mode === 'tdm'}
 							<span
 								class="flex items-center gap-1 rounded-full border-2 border-ink bg-flag-blue px-1.5 py-0.5 text-[11px] leading-none font-bold text-ink"
@@ -368,7 +395,10 @@
 				class="absolute inset-0 z-30 grid place-items-center overflow-y-auto bg-ink/55 p-4"
 				style:padding-top="calc(var(--hud-top) + 0.5rem)"
 			>
-				<div class="sticker relative w-full max-w-md px-4 pt-5 pb-4" style:--tilt="-0.6deg">
+				<div
+					class="sticker relative w-full max-w-md px-4 pt-5 pb-4 sm:max-w-2xl"
+					style:--tilt="-0.6deg"
+				>
 					<div class="mb-3 flex items-center justify-between gap-2">
 						<h2 class="font-display text-xl font-bold" dir="auto">{m.steelarena_stats()}</h2>
 						<span
@@ -377,13 +407,13 @@
 							{m.steelarena_stat_points({ count: game.statPoints })}
 						</span>
 					</div>
-					<div class="flex flex-col gap-2">
+					<div class="grid gap-2 sm:grid-cols-2">
 						{#each STAT_IDS as stat (stat)}
 							<div class="flex items-center gap-2">
 								<span class="w-24 shrink-0 text-sm font-bold" dir="auto">{STAT_LABELS[stat]()}</span
 								>
 								<div class="flex flex-1 gap-0.5" aria-hidden="true">
-									{#each Array.from({ length: MAX_STAT }, (_, index) => index) as index (index)}
+									{#each Array.from({ length: game.statCap }, (_, index) => index) as index (index)}
 										<span
 											class="h-2.5 flex-1 rounded-sm border border-ink/50 {index < game.stats[stat]
 												? 'bg-khaki'
@@ -394,7 +424,7 @@
 								<button
 									type="button"
 									class="btn-chunky grid size-8 place-items-center p-0"
-									disabled={game.statPoints <= 0 || game.stats[stat] >= MAX_STAT}
+									disabled={game.statPoints <= 0 || game.stats[stat] >= game.statCap}
 									aria-label={m.steelarena_add_point_to({ stat: STAT_LABELS[stat]() })}
 									onclick={() => game.spend(stat)}
 								>
@@ -402,6 +432,29 @@
 								</button>
 							</div>
 						{/each}
+					</div>
+					<div class="mt-3 rounded-[10px_5px_11px_6px] border-2 border-dashed border-ink/60 p-2">
+						<div class="flex items-center justify-between gap-2 text-xs font-bold">
+							<span>{m.steelarena_stat_cap({ cap: game.statCap })}</span>
+							<span>{m.career_coins({ count: game.coins })}</span>
+						</div>
+						{#if game.nextStatCap}
+							<button
+								type="button"
+								class="btn-chunky mt-1.5 w-full justify-center bg-mustard text-sm"
+								disabled={game.coins < game.nextStatCap.price}
+								onclick={() => game.buyStatCap()}
+							>
+								{m.steelarena_stat_cap_buy({
+									cap: game.nextStatCap.cap,
+									price: game.nextStatCap.price
+								})}
+							</button>
+						{:else}
+							<p class="mt-1.5 text-center text-xs font-bold">
+								{m.steelarena_stat_cap_max()}
+							</p>
+						{/if}
 					</div>
 					<button
 						type="button"

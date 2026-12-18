@@ -5576,5 +5576,19 @@
 	"steelarena_mode_tdm_blurb": "Приєднуйся до синьої команди. Тримай лінію з союзниками проти червоної броні.",
 	"steelarena_team_blue": "Сині",
 	"steelarena_team_red": "Червоні",
-	"steelarena_zone_warning": "Ворожа зона висадки - ракети летять!"
+	"steelarena_zone_warning": "Ворожа зона висадки - ракети летять!",
+	"steelarena_stat_bullet_health": "Міцність снаряда",
+	"steelarena_stat_ram": "Шкода тарану",
+	"steelarena_stat_cap": "Ліміт {cap}",
+	"steelarena_stat_cap_buy": "Підняти до {cap} за {price} фейк-ньюс",
+	"steelarena_stat_cap_max": "Ліміт вичерпано",
+	"steelarena_field_bonus": "Бонус поля: +{xp} досвіду, +{coins} фейк-ньюс",
+	"steelarena_field_bonus_xp": "Бонус поля: +{xp} досвіду",
+	"steelarena_camo": "Маскування",
+	"steelarena_class_ram": "Штурмовий інженер",
+	"steelarena_class_ram_blurb": "Товста броня й мінний плуг: тарань корпуси, доки не перемелеш.",
+	"steelarena_class_camo": "Мисливець із засідки",
+	"steelarena_class_camo_blurb": "Стає невидимим для ШІ ворога, коли стоїть на місці.",
+	"steelarena_class_miner": "Мінер",
+	"steelarena_class_miner_blurb": "Без гармати: ставить міни, що знищують усе вороже, що на них наїде."
 }
