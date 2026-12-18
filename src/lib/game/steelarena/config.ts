@@ -128,6 +128,8 @@ export function fieldRewardXp(level: number): number {
 
 /** The levels at which a hull upgrade is offered */
 export const CLASS_LEVELS = [8, 20] as const;
+/** Upgrade points a freshly salvaged hull brings with it */
+export const HULL_UPGRADE_POINTS = 5;
 
 // -- Hulls -------------------------------------------------------------------------------------
 

@@ -4,7 +4,7 @@
 	pause and start cards and the shared result sheet. Played sideways like the other wide games.
 -->
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, type Component } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enterLandscape, leaveLandscape } from '#lib/game/landscape.js';
 	import {
@@ -26,7 +26,16 @@
 	import IconHeart from '~icons/lucide/heart';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
+	import IconCoins from '~icons/lucide/coins';
+	import IconFlame from '~icons/lucide/flame';
+	import IconGauge from '~icons/lucide/gauge';
+	import IconHeartPulse from '~icons/lucide/heart-pulse';
 	import IconPlus from '~icons/lucide/plus';
+	import IconRefreshCw from '~icons/lucide/refresh-cw';
+	import IconRocket from '~icons/lucide/rocket';
+	import IconShield from '~icons/lucide/shield';
+	import IconSwords from '~icons/lucide/swords';
+	import IconWrench from '~icons/lucide/wrench';
 	import IconSliders from '~icons/lucide/sliders-horizontal';
 	import IconSiren from '~icons/lucide/siren';
 	import IconUsers from '~icons/lucide/users';
@@ -95,6 +104,28 @@
 		regen: m.steelarena_stat_regen,
 		speed: m.steelarena_stat_speed,
 		ram: m.steelarena_stat_ram
+	};
+
+	const STAT_ICONS: Record<StatId, Component> = {
+		damage: IconSwords,
+		reload: IconRefreshCw,
+		bulletSpeed: IconRocket,
+		bulletHealth: IconShield,
+		health: IconHeartPulse,
+		regen: IconWrench,
+		speed: IconGauge,
+		ram: IconFlame
+	};
+
+	const STAT_TONE: Record<StatId, { tile: string; pip: string }> = {
+		damage: { tile: 'bg-tie-red', pip: 'bg-tie-red' },
+		reload: { tile: 'bg-mustard', pip: 'bg-mustard' },
+		bulletSpeed: { tile: 'bg-sky', pip: 'bg-sky' },
+		bulletHealth: { tile: 'bg-khaki', pip: 'bg-khaki' },
+		health: { tile: 'bg-heart', pip: 'bg-heart' },
+		regen: { tile: 'bg-flag-blue', pip: 'bg-flag-blue' },
+		speed: { tile: 'bg-explosion-yellow', pip: 'bg-explosion-yellow' },
+		ram: { tile: 'bg-banner-slate', pip: 'bg-banner-slate' }
 	};
 
 	const healthShare = $derived(game.maxHp > 0 ? Math.max(0, Math.min(1, game.hp / game.maxHp)) : 0);
@@ -389,41 +420,78 @@
 			</div>
 		{/if}
 
-		<!-- Stat card: the arena waits while a point is placed -->
+		<!-- Upgrade workshop: the arena waits while a point is fitted -->
 		{#if game.panelOpen && game.status === 'playing'}
 			<div
-				class="absolute inset-0 z-30 grid place-items-center overflow-y-auto bg-ink/55 p-4"
+				class="absolute inset-0 z-30 grid place-items-center overflow-y-auto bg-ink/55 p-3"
 				style:padding-top="calc(var(--hud-top) + 0.5rem)"
 			>
 				<div
-					class="sticker relative w-full max-w-md px-4 pt-5 pb-4 sm:max-w-2xl"
+					class="sticker relative w-full max-w-md px-3 pt-4 pb-3 sm:max-w-2xl"
 					style:--tilt="-0.6deg"
 				>
-					<div class="mb-3 flex items-center justify-between gap-2">
-						<h2 class="font-display text-xl font-bold" dir="auto">{m.steelarena_stats()}</h2>
+					<div
+						class="hazard-strip pointer-events-none absolute inset-x-0 top-0 h-1.5 opacity-60"
+						aria-hidden="true"
+					></div>
+					<div class="mb-2 flex items-center gap-2">
 						<span
-							class="rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-sm font-bold"
+							class="grid size-8 shrink-0 place-items-center rounded-[9px_4px_10px_5px] border-3 border-ink bg-explosion-yellow shadow-[2px_2px_0_var(--color-ink)]"
+						>
+							<IconSliders class="size-4" aria-hidden="true" />
+						</span>
+						<div class="min-w-0 flex-1">
+							<h2 class="font-display text-lg leading-none font-bold" dir="auto">
+								{m.steelarena_stats()}
+							</h2>
+							<p class="mt-0.5 truncate text-[11px] leading-none font-bold opacity-70" dir="auto">
+								{CLASS_LABELS[game.classId]()} · {m.steelarena_stat_cap({ cap: game.statCap })}
+							</p>
+						</div>
+						<span
+							class="shrink-0 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-sm font-bold"
 						>
 							{m.steelarena_stat_points({ count: game.statPoints })}
 						</span>
 					</div>
-					<div class="grid gap-2 sm:grid-cols-2">
+
+					<div class="grid gap-1.5 sm:grid-cols-2">
 						{#each STAT_IDS as stat (stat)}
-							<div class="flex items-center gap-2">
-								<span class="w-24 shrink-0 text-sm font-bold" dir="auto">{STAT_LABELS[stat]()}</span
+							{@const Icon = STAT_ICONS[stat]}
+							{@const tone = STAT_TONE[stat]}
+							<div
+								class="flex items-center gap-2 rounded-[10px_5px_11px_6px] border-2 border-ink bg-sand/80 p-1.5 shadow-[2px_2px_0_rgba(17,17,17,0.25)]"
+							>
+								<span
+									class="grid size-7 shrink-0 place-items-center rounded-[7px_3px_8px_4px] border-2 border-ink {tone.tile}"
 								>
-								<div class="flex flex-1 gap-0.5" aria-hidden="true">
-									{#each Array.from({ length: game.statCap }, (_, index) => index) as index (index)}
+									<Icon class="size-4" aria-hidden="true" />
+								</span>
+								<div class="min-w-0 flex-1">
+									<div class="flex items-baseline justify-between gap-1">
+										<span class="truncate text-xs leading-tight font-bold" dir="auto">
+											{STAT_LABELS[stat]()}
+										</span>
 										<span
-											class="h-2.5 flex-1 rounded-sm border border-ink/50 {index < game.stats[stat]
-												? 'bg-khaki'
-												: 'bg-ink/10'}"
-										></span>
-									{/each}
+											class="shrink-0 text-[10px] leading-none font-bold tabular-nums opacity-60"
+										>
+											{game.stats[stat]}/{game.statCap}
+										</span>
+									</div>
+									<div class="mt-1 flex gap-0.5" aria-hidden="true">
+										{#each Array.from({ length: game.statCap }, (_, index) => index) as index (index)}
+											<span
+												class="h-1.5 flex-1 rounded-sm border border-ink/25 {index <
+												game.stats[stat]
+													? tone.pip
+													: 'bg-ink/10'}"
+											></span>
+										{/each}
+									</div>
 								</div>
 								<button
 									type="button"
-									class="btn-chunky grid size-8 place-items-center p-0"
+									class="btn-chunky grid size-8 shrink-0 place-items-center p-0"
 									disabled={game.statPoints <= 0 || game.stats[stat] >= game.statCap}
 									aria-label={m.steelarena_add_point_to({ stat: STAT_LABELS[stat]() })}
 									onclick={() => game.spend(stat)}
@@ -433,15 +501,19 @@
 							</div>
 						{/each}
 					</div>
-					<div class="mt-3 rounded-[10px_5px_11px_6px] border-2 border-dashed border-ink/60 p-2">
-						<div class="flex items-center justify-between gap-2 text-xs font-bold">
-							<span>{m.steelarena_stat_cap({ cap: game.statCap })}</span>
-							<span>{m.career_coins({ count: game.coins })}</span>
-						</div>
+
+					<div
+						class="mt-2 flex flex-wrap items-center gap-1.5 rounded-[8px_4px_9px_5px] border-2 border-dashed border-ink/50 bg-paper/60 p-1.5"
+					>
+						<IconCoins class="size-4 shrink-0" aria-hidden="true" />
+						<span class="text-xs font-bold">{m.steelarena_stat_cap({ cap: game.statCap })}</span>
+						<span class="ms-auto text-xs font-bold tabular-nums">
+							{m.career_coins({ count: game.coins })}
+						</span>
 						{#if game.nextStatCap}
 							<button
 								type="button"
-								class="btn-chunky mt-1.5 w-full justify-center bg-mustard text-sm"
+								class="btn-chunky min-h-8 bg-mustard px-2 py-0.5 text-xs"
 								disabled={game.coins < game.nextStatCap.price}
 								onclick={() => game.buyStatCap()}
 							>
@@ -451,14 +523,13 @@
 								})}
 							</button>
 						{:else}
-							<p class="mt-1.5 text-center text-xs font-bold">
-								{m.steelarena_stat_cap_max()}
-							</p>
+							<span class="text-xs font-bold">{m.steelarena_stat_cap_max()}</span>
 						{/if}
 					</div>
+
 					<button
 						type="button"
-						class="btn-chunky mt-4 w-full justify-center"
+						class="btn-chunky mt-2 min-h-9 w-full justify-center"
 						onclick={() => game.togglePanel(false)}
 					>
 						<IconX class="size-4" aria-hidden="true" />

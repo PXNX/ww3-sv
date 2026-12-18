@@ -8,6 +8,7 @@ import {
 	MAX_MINES,
 	MINE_ARM_MS,
 	ENEMY_KINDS,
+	HULL_UPGRADE_POINTS,
 	MAX_STAT,
 	PLAYER_TEAM,
 	SHAPE_KINDS,
@@ -247,6 +248,7 @@ describe('hull upgrades', () => {
 		expect(applyClassChoice(state, 't72')).toBe(true);
 		expect(state.player.classId).toBe('t72');
 		expect(state.player.classTier).toBe(1);
+		expect(state.player.statPoints).toBe(HULL_UPGRADE_POINTS);
 		expect(state.choice).toBeNull();
 		expect(stepGame(state, RIGHT, createRandom(1), STEP).length).toBeGreaterThan(0);
 	});

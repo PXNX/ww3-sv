@@ -9,6 +9,7 @@ import { career } from '#lib/game/career/store.svelte.js';
 import {
 	CLASSES,
 	FIELD_REWARD_COINS,
+	HULL_UPGRADE_POINTS,
 	FIELD_REWARD_MS,
 	MAX_STAT,
 	STAT_CAP_STEPS,
@@ -195,6 +196,7 @@ export class SteelarenaGame {
 		if (!this.state.choice?.includes(id)) return;
 		applyClassChoice(this.state, id);
 		soundManager().play('chime-big');
+		this.#popup(this.state.player.x, this.state.player.y - 28, `+${HULL_UPGRADE_POINTS}`);
 		this.effects.push({
 			kind: 'explosion',
 			x: this.state.player.x,
