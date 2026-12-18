@@ -27,7 +27,7 @@
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
 	import IconCoins from '~icons/lucide/coins';
-	import IconFlame from '~icons/lucide/flame';
+	import IconCarFront from '~icons/lucide/car-front';
 	import IconGauge from '~icons/lucide/gauge';
 	import IconHeartPulse from '~icons/lucide/heart-pulse';
 	import IconPlus from '~icons/lucide/plus';
@@ -114,7 +114,7 @@
 		health: IconHeartPulse,
 		regen: IconWrench,
 		speed: IconGauge,
-		ram: IconFlame
+		ram: IconCarFront
 	};
 
 	const STAT_TONE: Record<StatId, { tile: string; pip: string }> = {
@@ -445,13 +445,16 @@
 								{m.steelarena_stats()}
 							</h2>
 							<p class="mt-0.5 truncate text-[11px] leading-none font-bold opacity-70" dir="auto">
-								{CLASS_LABELS[game.classId]()}
+								{CLASS_LABELS[game.classId]()} · {m.steelarena_stat_points({
+									count: game.statPoints
+								})}
 							</p>
 						</div>
 						<span
-							class="shrink-0 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-sm font-bold"
+							class="flex shrink-0 items-center gap-1 rounded-full border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-sm font-bold tabular-nums"
 						>
-							{m.steelarena_stat_points({ count: game.statPoints })}
+							<IconCoins class="size-4" aria-hidden="true" />
+							{m.career_coins({ count: game.coins })}
 						</span>
 					</div>
 
@@ -520,12 +523,9 @@
 					</div>
 
 					<div
-						class="mt-2 flex flex-wrap items-center gap-1.5 rounded-[8px_4px_9px_5px] border-2 border-dashed border-ink/50 bg-paper/60 p-1.5"
+						class="mt-2 flex items-center gap-1.5 rounded-[8px_4px_9px_5px] border-2 border-dashed border-ink/50 bg-paper/60 p-1.5"
 					>
 						<IconCoins class="size-4 shrink-0" aria-hidden="true" />
-						<span class="text-xs font-bold tabular-nums">
-							{m.career_coins({ count: game.coins })}
-						</span>
 						<span class="text-[10px] leading-tight font-semibold opacity-70" dir="auto">
 							{m.steelarena_stat_cap_hint()}
 						</span>
