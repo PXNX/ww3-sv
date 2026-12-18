@@ -21,6 +21,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Every salvaged hull brings 5 upgrade points, and the upgrade panel is redrawn as stat cards with icons, pips and the stat-cap workshop in one place
 - Ramming is a real attack: a rammed hull is pinned in place and its damage pops up as a number
 - The Fake News wallet sits at the top of the upgrade panel
+- The combat console is redrawn as a dark armored panel with a segmented hull bar and a separate experience bar
 
 #### popthebubble
 - A new Agar.io-style arena: your AI bubble grows on RAM and GPU chips, swallows smaller models and is swallowed by bigger ones
