@@ -1,0 +1,1120 @@
+/*
+ * Steel Arena's canvas: the steppe battlefield seen from above, the player's hull and the hostile
+ * armor, the harvest and every tracer between them. Purely visual - it reads the rules state and
+ * never changes it. World units are CSS pixels at the default zoom.
+ */
+import { ARENA_SIZE, ARENA_WALL, CLASSES, ENEMY_KINDS, SHAPE_KINDS, type HullKind } from './config';
+import type { ArenaState, Bullet, Enemy, Shape } from './step';
+import { playerReloadMs } from './step';
+
+const INK = '#111111';
+const PAPER = '#ffffff';
+const SAND = '#e8e1bc';
+const BLUE = '#4fa8d8';
+const RED = '#e5484d';
+const MUSTARD = '#ddb93c';
+const YELLOW = '#f5c83a';
+const STEEL = '#9aa3a8';
+
+// -- Effects the store keeps -------------------------------------------------------------------
+
+export type EffectKind = 'explosion' | 'smoke' | 'spark' | 'popup';
+
+export interface Effect {
+	kind: EffectKind;
+	x: number;
+	y: number;
+	size: number;
+	ageMs: number;
+	durationMs: number;
+	/** For popups */
+	text?: string;
+	/** For sparks */
+	angle?: number;
+}
+
+export interface RenderExtras {
+	width: number;
+	height: number;
+	cameraX: number;
+	cameraY: number;
+	zoom?: number;
+	/** Milliseconds since the page opened, for idle motion */
+	timeMs: number;
+	reducedMotion: boolean;
+	effects?: readonly Effect[];
+	shakeX?: number;
+	shakeY?: number;
+	/** World point the mouse is over, drawn as a reticle */
+	aim?: { x: number; y: number } | null;
+}
+
+/** Where the camera sits so the player is centered, clamped to the arena edges */
+export function cameraFor(
+	playerX: number,
+	playerY: number,
+	width: number,
+	height: number,
+	zoom = 1
+): { x: number; y: number } {
+	const halfW = width / (2 * zoom);
+	const halfH = height / (2 * zoom);
+	const x =
+		halfW * 2 >= ARENA_SIZE
+			? ARENA_SIZE / 2
+			: Math.min(Math.max(playerX, halfW), ARENA_SIZE - halfW);
+	const y =
+		halfH * 2 >= ARENA_SIZE
+			? ARENA_SIZE / 2
+			: Math.min(Math.max(playerY, halfH), ARENA_SIZE - halfH);
+	return { x, y };
+}
+
+// -- Ground ------------------------------------------------------------------------------------
+
+/** A tiny deterministic generator for decorative scatter (never the game's Random) */
+function scatter(seed: number): () => number {
+	let value = seed >>> 0;
+	return () => {
+		value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+		return value / 4294967296;
+	};
+}
+
+interface Crater {
+	x: number;
+	y: number;
+	radius: number;
+	burnt: boolean;
+}
+
+const CRATERS: readonly Crater[] = (() => {
+	const random = scatter(0x5f3759df);
+	const craters: Crater[] = [];
+	for (let i = 0; i < 54; i++) {
+		craters.push({
+			x: ARENA_WALL + random() * (ARENA_SIZE - ARENA_WALL * 2),
+			y: ARENA_WALL + random() * (ARENA_SIZE - ARENA_WALL * 2),
+			radius: 14 + random() * 48,
+			burnt: random() < 0.35
+		});
+	}
+	return craters;
+})();
+
+interface Scorch {
+	x: number;
+	y: number;
+	radius: number;
+}
+
+const SCORCH: readonly Scorch[] = (() => {
+	const random = scatter(0xc0ffee);
+	const marks: Scorch[] = [];
+	for (let i = 0; i < 26; i++) {
+		marks.push({
+			x: ARENA_WALL + random() * (ARENA_SIZE - ARENA_WALL * 2),
+			y: ARENA_WALL + random() * (ARENA_SIZE - ARENA_WALL * 2),
+			radius: 20 + random() * 55
+		});
+	}
+	return marks;
+})();
+
+let groundTile: HTMLCanvasElement | null = null;
+
+/** The steppe floor, baked once into a repeating tile */
+function groundPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+	if (!groundTile) {
+		groundTile = document.createElement('canvas');
+		groundTile.width = 320;
+		groundTile.height = 320;
+		const tile = groundTile.getContext('2d');
+		if (!tile) return null;
+		tile.fillStyle = '#c8bb8b';
+		tile.fillRect(0, 0, 320, 320);
+		const random = scatter(0xbeef);
+		for (let i = 0; i < 900; i++) {
+			const x = random() * 320;
+			const y = random() * 320;
+			const r = 0.6 + random() * 2.6;
+			const tone = random();
+			tile.fillStyle =
+				tone < 0.4 ? '#bfb17f' : tone < 0.7 ? '#a99e70' : tone < 0.9 ? '#d3c795' : '#978f63';
+			tile.beginPath();
+			tile.arc(x, y, r, 0, Math.PI * 2);
+			tile.fill();
+		}
+		// Dry grass tufts
+		tile.strokeStyle = '#8f8a58';
+		tile.lineWidth = 1;
+		for (let i = 0; i < 120; i++) {
+			const x = random() * 320;
+			const y = random() * 320;
+			tile.beginPath();
+			tile.moveTo(x, y);
+			tile.lineTo(x - 1.5, y - 3.5);
+			tile.moveTo(x, y);
+			tile.lineTo(x + 2, y - 3);
+			tile.stroke();
+		}
+	}
+	return ctx.createPattern(groundTile, 'repeat');
+}
+
+// -- The arena walls ---------------------------------------------------------------------------
+
+function drawWalls(ctx: CanvasRenderingContext2D): void {
+	const size = ARENA_SIZE;
+	ctx.fillStyle = '#5b5138';
+	ctx.fillRect(0, 0, size, ARENA_WALL);
+	ctx.fillRect(0, size - ARENA_WALL, size, ARENA_WALL);
+	ctx.fillRect(0, 0, ARENA_WALL, size);
+	ctx.fillRect(size - ARENA_WALL, 0, ARENA_WALL, size);
+
+	// Inner lip and hazard dashes
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	ctx.strokeRect(ARENA_WALL, ARENA_WALL, size - ARENA_WALL * 2, size - ARENA_WALL * 2);
+	ctx.strokeStyle = MUSTARD;
+	ctx.lineWidth = 5;
+	ctx.setLineDash([18, 16]);
+	ctx.strokeRect(
+		ARENA_WALL - 7,
+		ARENA_WALL - 7,
+		size - ARENA_WALL * 2 + 14,
+		size - ARENA_WALL * 2 + 14
+	);
+	ctx.setLineDash([]);
+
+	// Sandbag blocks along the inside of the wall
+	const bag = 22;
+	for (let x = ARENA_WALL; x < size - ARENA_WALL; x += bag) {
+		for (let row = 0; row < 2; row++) {
+			const y = ARENA_WALL - 10 - row * 9;
+			if (x > ARENA_WALL && x < size - ARENA_WALL - bag) {
+				ctx.fillStyle = row % 2 === 0 ? '#b3a67a' : '#9c8f64';
+				ctx.strokeStyle = 'rgba(17,17,17,0.5)';
+				ctx.lineWidth = 1;
+				ctx.beginPath();
+				ctx.roundRect(x + (row % 2) * 4, y, bag - 4, 8, 4);
+				ctx.fill();
+				ctx.stroke();
+			}
+		}
+	}
+}
+
+// -- Shapes ------------------------------------------------------------------------------------
+
+function drawCrate(ctx: CanvasRenderingContext2D, shape: Shape): void {
+	const s = shape.radius;
+	ctx.save();
+	ctx.translate(shape.x, shape.y);
+	ctx.rotate(shape.rotation);
+	ctx.fillStyle = '#a97a45';
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.rect(-s * 0.8, -s * 0.8, s * 1.6, s * 1.6);
+	ctx.fill();
+	ctx.stroke();
+	ctx.strokeStyle = '#7d562f';
+	ctx.lineWidth = 1.5;
+	for (let i = -1; i <= 1; i++) {
+		ctx.beginPath();
+		ctx.moveTo(-s * 0.8, i * s * 0.45);
+		ctx.lineTo(s * 0.8, i * s * 0.45);
+		ctx.stroke();
+	}
+	// Stencilled star
+	ctx.fillStyle = MUSTARD;
+	ctx.beginPath();
+	for (let i = 0; i < 5; i++) {
+		const angle = -Math.PI / 2 + (i * 2 * Math.PI * 2) / 5;
+		const px = Math.cos(angle) * s * 0.34;
+		const py = Math.sin(angle) * s * 0.34;
+		if (i === 0) ctx.moveTo(px, py);
+		else ctx.lineTo(px, py);
+	}
+	ctx.closePath();
+	ctx.fill();
+	ctx.restore();
+}
+
+function drawSandbag(ctx: CanvasRenderingContext2D, shape: Shape): void {
+	const s = shape.radius;
+	ctx.save();
+	ctx.translate(shape.x, shape.y);
+	ctx.rotate(shape.rotation * 0.3);
+	for (let ring = 0; ring < 2; ring++) {
+		const radius = s * (0.72 - ring * 0.18);
+		const count = 8 - ring * 2;
+		for (let i = 0; i < count; i++) {
+			const angle = (i / count) * Math.PI * 2 + ring * 0.3;
+			const x = Math.cos(angle) * radius;
+			const y = Math.sin(angle) * radius;
+			ctx.fillStyle = ring === 0 ? '#c9b98a' : '#b6a678';
+			ctx.strokeStyle = INK;
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.roundRect(x - s * 0.28, y - s * 0.17, s * 0.56, s * 0.34, s * 0.16);
+			ctx.fill();
+			ctx.stroke();
+		}
+	}
+	ctx.fillStyle = '#8c7f55';
+	ctx.beginPath();
+	ctx.arc(0, 0, s * 0.22, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+
+function drawFuel(ctx: CanvasRenderingContext2D, shape: Shape): void {
+	const s = shape.radius;
+	ctx.save();
+	ctx.translate(shape.x, shape.y);
+	ctx.rotate(shape.rotation * 0.2);
+	ctx.fillStyle = '#7d8253';
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.arc(0, 0, s * 0.78, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.strokeStyle = '#5d613d';
+	ctx.lineWidth = 1.5;
+	ctx.beginPath();
+	ctx.arc(0, 0, s * 0.52, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.fillStyle = MUSTARD;
+	ctx.beginPath();
+	ctx.arc(0, 0, s * 0.2, 0, Math.PI * 2);
+	ctx.fill();
+	// Flame stencil
+	ctx.fillStyle = INK;
+	ctx.beginPath();
+	ctx.moveTo(0, -s * 0.08);
+	ctx.quadraticCurveTo(s * 0.12, s * 0.06, 0, s * 0.16);
+	ctx.quadraticCurveTo(-s * 0.12, s * 0.06, 0, -s * 0.08);
+	ctx.fill();
+	ctx.restore();
+}
+
+function drawRadar(ctx: CanvasRenderingContext2D, shape: Shape, timeMs: number): void {
+	const s = shape.radius;
+	ctx.save();
+	ctx.translate(shape.x, shape.y);
+	ctx.fillStyle = '#6b7750';
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.roundRect(-s * 0.7, -s * 0.35, s * 1.4, s * 0.8, 4);
+	ctx.fill();
+	ctx.stroke();
+	// Mast
+	ctx.fillStyle = STEEL;
+	ctx.beginPath();
+	ctx.rect(-s * 0.08, -s * 0.75, s * 0.16, s * 0.45);
+	ctx.fill();
+	ctx.stroke();
+	// Dish
+	ctx.fillStyle = '#cfc7a8';
+	ctx.beginPath();
+	ctx.ellipse(0, -s * 0.8, s * 0.62, s * 0.3, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	// Sweep
+	const sweep = (timeMs / 900) % (Math.PI * 2);
+	ctx.strokeStyle = 'rgba(245,200,58,0.8)';
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.moveTo(0, -s * 0.8);
+	ctx.lineTo(Math.cos(sweep) * s * 0.55, -s * 0.8 + Math.sin(sweep) * s * 0.26);
+	ctx.stroke();
+	ctx.restore();
+}
+
+function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, timeMs: number): void {
+	switch (shape.kind) {
+		case 'crate':
+			drawCrate(ctx, shape);
+			break;
+		case 'sandbag':
+			drawSandbag(ctx, shape);
+			break;
+		case 'fuel':
+			drawFuel(ctx, shape);
+			break;
+		case 'radar':
+			drawRadar(ctx, shape, timeMs);
+			break;
+	}
+	if (shape.flashMs > 0) {
+		ctx.save();
+		ctx.globalAlpha = Math.min(0.7, shape.flashMs / 120);
+		ctx.fillStyle = PAPER;
+		ctx.beginPath();
+		ctx.arc(shape.x, shape.y, shape.radius, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+	}
+	// A thin damage ring, so a chipped heavy shape reads as chipped
+	if (shape.hp < shape.maxHp) {
+		ctx.save();
+		ctx.strokeStyle = 'rgba(17,17,17,0.25)';
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		ctx.arc(shape.x, shape.y, shape.radius + 4, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.strokeStyle = SHAPE_KINDS[shape.kind].xp >= 20 ? MUSTARD : '#d8cfa7';
+		ctx.beginPath();
+		ctx.arc(
+			shape.x,
+			shape.y,
+			shape.radius + 4,
+			-Math.PI / 2,
+			-Math.PI / 2 + (shape.hp / shape.maxHp) * Math.PI * 2
+		);
+		ctx.stroke();
+		ctx.restore();
+	}
+}
+
+// -- Tanks -------------------------------------------------------------------------------------
+
+interface VehicleStyle {
+	hull: HullKind;
+	radius: number;
+	body: string;
+	bodyDark: string;
+	turret: string;
+	barrels: number;
+	spread: number;
+	barrelLength: number;
+	flashMs: number;
+	friendly: boolean;
+	/** 0 to 1, how bright the muzzle flash is this frame */
+	muzzle: number;
+}
+
+function drawTracks(ctx: CanvasRenderingContext2D, radius: number, dark: string): void {
+	const length = radius * 2.1;
+	const width = radius * 0.58;
+	for (const side of [-1, 1]) {
+		const centerY = side * radius * 0.72;
+		ctx.fillStyle = dark;
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.roundRect(-length / 2, centerY - width / 2, length, width, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+		ctx.lineWidth = 1.5;
+		for (let x = -length / 2 + 6; x < length / 2 - 3; x += 8) {
+			ctx.beginPath();
+			ctx.moveTo(x, centerY - width / 2 + 2);
+			ctx.lineTo(x, centerY + width / 2 - 2);
+			ctx.stroke();
+		}
+	}
+}
+
+function drawWheels(ctx: CanvasRenderingContext2D, radius: number, dark: string): void {
+	for (const side of [-1, 1]) {
+		for (let i = -1; i <= 1; i++) {
+			const x = i * radius * 0.72;
+			const y = side * radius * 0.78;
+			ctx.fillStyle = '#2b2b25';
+			ctx.strokeStyle = INK;
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.arc(x, y, radius * 0.26, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.stroke();
+			ctx.fillStyle = dark;
+			ctx.beginPath();
+			ctx.arc(x, y, radius * 0.1, 0, Math.PI * 2);
+			ctx.fill();
+		}
+	}
+}
+
+/** The hull plate, pointed at the front */
+function hullPath(ctx: CanvasRenderingContext2D, radius: number): void {
+	ctx.beginPath();
+	ctx.moveTo(-radius * 0.95, -radius * 0.6);
+	ctx.lineTo(radius * 0.45, -radius * 0.62);
+	ctx.lineTo(radius * 1.02, 0);
+	ctx.lineTo(radius * 0.45, radius * 0.62);
+	ctx.lineTo(-radius * 0.95, radius * 0.6);
+	ctx.closePath();
+}
+
+function drawHull(ctx: CanvasRenderingContext2D, style: VehicleStyle, timeMs: number): void {
+	const { radius, hull } = style;
+	switch (hull) {
+		case 'tracks':
+			drawTracks(ctx, radius, style.bodyDark);
+			break;
+		case 'wheels':
+			drawWheels(ctx, radius, style.bodyDark);
+			break;
+		case 'truck': {
+			// Three pairs of wheels under a long chassis
+			for (const side of [-1, 1]) {
+				for (let i = -1; i <= 1; i++) {
+					ctx.fillStyle = '#2b2b25';
+					ctx.strokeStyle = INK;
+					ctx.lineWidth = 1.5;
+					ctx.beginPath();
+					ctx.arc(i * radius * 0.62, side * radius * 0.72, radius * 0.22, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.stroke();
+				}
+			}
+			break;
+		}
+		case 'drone':
+		case 'quad':
+			break;
+	}
+
+	if (hull === 'drone') {
+		// A loitering wing: triangle body, tail fin, spinning prop
+		ctx.fillStyle = style.body;
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.moveTo(radius * 1.15, 0);
+		ctx.lineTo(-radius * 0.75, -radius * 0.95);
+		ctx.lineTo(-radius * 0.45, 0);
+		ctx.lineTo(-radius * 0.75, radius * 0.95);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = style.bodyDark;
+		ctx.beginPath();
+		ctx.roundRect(-radius * 0.9, -radius * 0.12, radius * 0.6, radius * 0.24, 2);
+		ctx.fill();
+		ctx.stroke();
+		ctx.strokeStyle = 'rgba(17,17,17,0.55)';
+		ctx.lineWidth = 2;
+		const prop = Math.sin(timeMs / 18) * radius * 0.8;
+		ctx.beginPath();
+		ctx.moveTo(-radius * 0.9, -prop);
+		ctx.lineTo(-radius * 0.9, prop);
+		ctx.stroke();
+		ctx.fillStyle = RED;
+		ctx.beginPath();
+		ctx.arc(radius * 0.9, 0, radius * 0.16, 0, Math.PI * 2);
+		ctx.fill();
+		return;
+	}
+
+	if (hull === 'quad') {
+		// FPV quad: X frame, four rotors, a camera eye
+		ctx.fillStyle = style.bodyDark;
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		for (const [sx, sy] of [
+			[-1, -1],
+			[1, -1],
+			[-1, 1],
+			[1, 1]
+		]) {
+			const armAngle = Math.atan2(sy, sx);
+			ctx.save();
+			ctx.rotate(armAngle);
+			ctx.fillStyle = style.bodyDark;
+			ctx.strokeStyle = INK;
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.roundRect(0, -radius * 0.11, radius * 0.82, radius * 0.22, 2);
+			ctx.fill();
+			ctx.stroke();
+			ctx.translate(radius * 0.82, 0);
+			ctx.fillStyle = 'rgba(255,255,255,0.35)';
+			ctx.beginPath();
+			ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.strokeStyle = 'rgba(17,17,17,0.45)';
+			ctx.lineWidth = 1.5;
+			ctx.stroke();
+			ctx.restore();
+		}
+		ctx.fillStyle = style.body;
+		ctx.beginPath();
+		ctx.roundRect(-radius * 0.42, -radius * 0.32, radius * 0.84, radius * 0.64, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#2b2b25';
+		ctx.beginPath();
+		ctx.arc(radius * 0.3, 0, radius * 0.17, 0, Math.PI * 2);
+		ctx.fill();
+		return;
+	}
+
+	// Ground vehicles share the hull plate
+	hullPath(ctx, radius);
+	ctx.fillStyle = style.body;
+	ctx.fill();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.stroke();
+	// Panel seams
+	ctx.strokeStyle = 'rgba(17,17,17,0.22)';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(-radius * 0.25, -radius * 0.55);
+	ctx.lineTo(-radius * 0.25, radius * 0.55);
+	ctx.moveTo(radius * 0.3, -radius * 0.5);
+	ctx.lineTo(radius * 0.3, radius * 0.5);
+	ctx.stroke();
+	if (hull === 'truck') {
+		// A cab at the front of the chassis
+		ctx.fillStyle = style.bodyDark;
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.roundRect(radius * 0.35, -radius * 0.5, radius * 0.55, radius, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#cfe4ea';
+		ctx.beginPath();
+		ctx.roundRect(radius * 0.62, -radius * 0.3, radius * 0.16, radius * 0.6, 2);
+		ctx.fill();
+	}
+}
+
+function drawTurret(ctx: CanvasRenderingContext2D, style: VehicleStyle, muzzle: number): void {
+	const { radius, barrels, spread, barrelLength } = style;
+	// Barrel tips first so the turret dome sits over their roots
+	for (let i = 0; i < barrels; i++) {
+		const angle = (i - (barrels - 1) / 2) * spread;
+		ctx.save();
+		ctx.rotate(angle);
+		ctx.fillStyle = '#4a4a42';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		const width = Math.max(3.5, radius * 0.16);
+		ctx.beginPath();
+		ctx.roundRect(radius * 0.2, -width / 2, barrelLength, width, width / 2);
+		ctx.fill();
+		ctx.stroke();
+		// Muzzle brake
+		ctx.fillStyle = '#2b2b25';
+		ctx.beginPath();
+		ctx.roundRect(
+			radius * 0.2 + barrelLength - width * 0.9,
+			-width * 0.8,
+			width * 1.3,
+			width * 1.6,
+			1.5
+		);
+		ctx.fill();
+		if (muzzle > 0.25) {
+			ctx.fillStyle = `rgba(245,200,58,${muzzle})`;
+			ctx.beginPath();
+			ctx.arc(radius * 0.2 + barrelLength + 2, 0, width * (1 + muzzle), 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+	}
+	// Turret dome
+	ctx.fillStyle = style.turret;
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2.5;
+	ctx.beginPath();
+	ctx.arc(0, 0, radius * 0.52, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = style.bodyDark;
+	ctx.beginPath();
+	ctx.arc(0, 0, radius * 0.2, 0, Math.PI * 2);
+	ctx.fill();
+	// Commander's cupola
+	ctx.strokeStyle = 'rgba(17,17,17,0.35)';
+	ctx.lineWidth = 1.5;
+	ctx.beginPath();
+	ctx.arc(-radius * 0.2, -radius * 0.2, radius * 0.1, 0, Math.PI * 2);
+	ctx.stroke();
+}
+
+function drawVehicle(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	angle: number,
+	turret: number,
+	style: VehicleStyle,
+	timeMs: number
+): void {
+	const flying = style.hull === 'drone' || style.hull === 'quad';
+	const hover = flying ? Math.sin(timeMs / 220) * 2 : 0;
+	ctx.save();
+	ctx.translate(x, y);
+	// Ground shadow
+	ctx.fillStyle = 'rgba(17,17,17,0.18)';
+	ctx.beginPath();
+	ctx.ellipse(4, 5 + hover, style.radius * 1.05, style.radius * 0.78, angle, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.translate(0, -hover);
+	ctx.save();
+	ctx.rotate(angle);
+	drawHull(ctx, style, timeMs);
+	ctx.restore();
+	ctx.save();
+	ctx.rotate(turret);
+	drawTurret(ctx, style, style.muzzle);
+	ctx.restore();
+	if (style.flashMs > 0) {
+		ctx.globalAlpha = Math.min(0.75, style.flashMs / 120);
+		ctx.fillStyle = PAPER;
+		ctx.beginPath();
+		ctx.arc(0, 0, style.radius * 1.05, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.globalAlpha = 1;
+	}
+	ctx.restore();
+}
+
+/** The flash of a gun that fired a moment ago */
+function muzzleStyle(cooldownMs: number, reloadMs: number): number {
+	if (reloadMs <= 0) return 0;
+	const since = reloadMs - cooldownMs;
+	if (since < 0 || since > 90) return 0;
+	return 0.55 * (1 - since / 90);
+}
+
+function playerStyle(state: ArenaState): VehicleStyle {
+	const cls = CLASSES[state.player.classId];
+	return {
+		hull: cls.hull,
+		radius: state.player.radius,
+		body: BLUE,
+		bodyDark: '#2f6f92',
+		turret: MUSTARD,
+		barrels: cls.barrels,
+		spread: cls.spread,
+		barrelLength: cls.barrelLength,
+		flashMs: state.player.flashMs,
+		friendly: true,
+		muzzle: muzzleStyle(state.player.cooldownMs, playerReloadMs(state))
+	};
+}
+
+function enemyStyle(enemy: Enemy): VehicleStyle {
+	const def = ENEMY_KINDS[enemy.kind];
+	const drone = enemy.kind === 'shahed';
+	const quad = enemy.kind === 'fpv';
+	return {
+		hull: def.hull,
+		radius: enemy.radius,
+		body: drone ? '#5c5f52' : quad ? '#6b6b63' : '#c2413f',
+		bodyDark: drone ? '#3f4238' : quad ? '#4a4a42' : '#7e2a2a',
+		turret: SAND,
+		barrels: def.volley > 0 ? def.volley : 0,
+		spread: def.volley > 1 ? 0.16 : 0,
+		barrelLength: def.barrelLength,
+		flashMs: enemy.flashMs,
+		friendly: false,
+		muzzle: muzzleStyle(enemy.cooldownMs, def.reloadMs)
+	};
+}
+
+function drawHealthBar(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	radius: number,
+	hp: number,
+	maxHp: number,
+	friendly: boolean
+): void {
+	if (hp >= maxHp) return;
+	const width = radius * 2;
+	const height = 4;
+	const left = x - width / 2;
+	const top = y - radius - 10;
+	ctx.fillStyle = 'rgba(17,17,17,0.55)';
+	ctx.beginPath();
+	ctx.roundRect(left - 1, top - 1, width + 2, height + 2, 2);
+	ctx.fill();
+	ctx.fillStyle = friendly ? YELLOW : RED;
+	ctx.beginPath();
+	ctx.roundRect(left, top, width * Math.max(0, hp / maxHp), height, 2);
+	ctx.fill();
+}
+
+// -- Bullets -----------------------------------------------------------------------------------
+
+function drawBullet(ctx: CanvasRenderingContext2D, bullet: Bullet): void {
+	const angle = Math.atan2(bullet.vy, bullet.vx);
+	ctx.save();
+	ctx.translate(bullet.x, bullet.y);
+	ctx.rotate(angle);
+	if (bullet.rocket) {
+		// Smoke trail
+		for (let i = 1; i <= 3; i++) {
+			ctx.fillStyle = `rgba(90,90,80,${0.22 - i * 0.05})`;
+			ctx.beginPath();
+			ctx.arc(-i * 9, (i % 2 === 0 ? 1 : -1) * 1.5, 3.5 + i, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.fillStyle = bullet.owner === 'player' ? '#6b6b63' : '#4a4a42';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 1.5;
+		ctx.beginPath();
+		ctx.roundRect(-7, -2.6, 14, 5.2, 2);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = bullet.owner === 'player' ? MUSTARD : RED;
+		ctx.beginPath();
+		ctx.moveTo(7, 0);
+		ctx.lineTo(2, -2.4);
+		ctx.lineTo(2, 2.4);
+		ctx.closePath();
+		ctx.fill();
+	} else {
+		const color = bullet.owner === 'player' ? YELLOW : '#ff8a7a';
+		const glow = bullet.owner === 'player' ? 'rgba(245,200,58,0.35)' : 'rgba(229,72,77,0.35)';
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(0, 0, bullet.radius * 2.4, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = color;
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 1.5;
+		ctx.beginPath();
+		ctx.roundRect(
+			-bullet.radius * 1.8,
+			-bullet.radius * 0.8,
+			bullet.radius * 3.6,
+			bullet.radius * 1.6,
+			bullet.radius
+		);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = PAPER;
+		ctx.beginPath();
+		ctx.arc(bullet.radius * 0.5, 0, bullet.radius * 0.45, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+
+// -- Effects -----------------------------------------------------------------------------------
+
+function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
+	const progress = Math.min(1, effect.ageMs / effect.durationMs);
+	const fade = 1 - progress;
+	switch (effect.kind) {
+		case 'explosion': {
+			const radius = effect.size * (0.35 + progress * 0.9);
+			ctx.fillStyle = `rgba(245,200,58,${fade * 0.55})`;
+			ctx.beginPath();
+			ctx.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.fillStyle = `rgba(255,255,255,${fade * 0.7})`;
+			ctx.beginPath();
+			ctx.arc(effect.x, effect.y, radius * 0.45, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.strokeStyle = `rgba(17,17,17,${fade * 0.8})`;
+			ctx.lineWidth = 2.5;
+			ctx.beginPath();
+			ctx.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
+			ctx.stroke();
+			for (let i = 0; i < 7; i++) {
+				const angle = (i / 7) * Math.PI * 2 + effect.x * 0.01;
+				ctx.strokeStyle = `rgba(17,17,17,${fade * 0.6})`;
+				ctx.lineWidth = 2;
+				ctx.beginPath();
+				ctx.moveTo(
+					effect.x + Math.cos(angle) * radius * 0.7,
+					effect.y + Math.sin(angle) * radius * 0.7
+				);
+				ctx.lineTo(
+					effect.x + Math.cos(angle) * radius * 1.25,
+					effect.y + Math.sin(angle) * radius * 1.25
+				);
+				ctx.stroke();
+			}
+			break;
+		}
+		case 'smoke': {
+			ctx.fillStyle = `rgba(80,78,66,${fade * 0.32})`;
+			ctx.beginPath();
+			ctx.arc(
+				effect.x + progress * 8,
+				effect.y - progress * 16,
+				effect.size * (0.6 + progress),
+				0,
+				Math.PI * 2
+			);
+			ctx.fill();
+			break;
+		}
+		case 'spark': {
+			const angle = effect.angle ?? 0;
+			const length = effect.size * (0.4 + progress);
+			ctx.strokeStyle = `rgba(245,200,58,${fade})`;
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.moveTo(effect.x, effect.y);
+			ctx.lineTo(effect.x + Math.cos(angle) * length, effect.y + Math.sin(angle) * length);
+			ctx.stroke();
+			break;
+		}
+		case 'popup': {
+			ctx.save();
+			ctx.globalAlpha = fade;
+			ctx.font = '800 15px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = INK;
+			ctx.fillStyle = MUSTARD;
+			const text = effect.text ?? '';
+			ctx.strokeText(text, effect.x, effect.y - progress * 26);
+			ctx.fillText(text, effect.x, effect.y - progress * 26);
+			ctx.restore();
+			break;
+		}
+	}
+}
+
+// -- The whole scene ---------------------------------------------------------------------------
+
+/** Draws the arena into the canvas, in CSS pixels, with the camera already applied */
+export function drawArena(
+	ctx: CanvasRenderingContext2D,
+	state: ArenaState,
+	extras: RenderExtras
+): void {
+	const { width, height, timeMs, reducedMotion } = extras;
+	const zoom = extras.zoom ?? 1;
+	const cameraX = extras.cameraX + (extras.shakeX ?? 0);
+	const cameraY = extras.cameraY + (extras.shakeY ?? 0);
+
+	ctx.save();
+	ctx.translate(width / 2, height / 2);
+	ctx.scale(zoom, zoom);
+	ctx.translate(-cameraX, -cameraY);
+
+	const viewLeft = cameraX - width / (2 * zoom);
+	const viewTop = cameraY - height / (2 * zoom);
+	const viewWidth = width / zoom;
+	const viewHeight = height / zoom;
+
+	// Ground
+	const pattern = groundPattern(ctx);
+	ctx.fillStyle = pattern ?? '#c8bb8b';
+	ctx.fillRect(viewLeft, viewTop, viewWidth, viewHeight);
+
+	// A faint hex lattice, like the genre's graph paper
+	hexPath(ctx, viewLeft, viewTop, viewWidth, viewHeight);
+	ctx.strokeStyle = 'rgba(17,17,17,0.055)';
+	ctx.lineWidth = 1;
+	ctx.stroke();
+
+	// Scorch marks and craters
+	for (const mark of SCORCH) {
+		if (!visible(mark.x, mark.y, mark.radius + 20, viewLeft, viewTop, viewWidth, viewHeight))
+			continue;
+		ctx.fillStyle = 'rgba(60,52,36,0.12)';
+		ctx.beginPath();
+		ctx.arc(mark.x, mark.y, mark.radius, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	for (const crater of CRATERS) {
+		if (!visible(crater.x, crater.y, crater.radius + 10, viewLeft, viewTop, viewWidth, viewHeight))
+			continue;
+		ctx.fillStyle = crater.burnt ? '#6d6140' : '#a89a6a';
+		ctx.beginPath();
+		ctx.ellipse(crater.x, crater.y, crater.radius, crater.radius * 0.78, 0.4, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = crater.burnt ? '#4c422c' : '#8c8054';
+		ctx.beginPath();
+		ctx.ellipse(
+			crater.x + 3,
+			crater.y + 3,
+			crater.radius * 0.68,
+			crater.radius * 0.5,
+			0.4,
+			0,
+			Math.PI * 2
+		);
+		ctx.fill();
+	}
+
+	drawWalls(ctx);
+
+	for (const shape of state.shapes) {
+		if (visible(shape.x, shape.y, shape.radius + 16, viewLeft, viewTop, viewWidth, viewHeight))
+			drawShape(ctx, shape, timeMs);
+	}
+	for (const bullet of state.bullets) {
+		if (visible(bullet.x, bullet.y, 20, viewLeft, viewTop, viewWidth, viewHeight))
+			drawBullet(ctx, bullet);
+	}
+	for (const enemy of state.enemies) {
+		if (!visible(enemy.x, enemy.y, enemy.radius + 30, viewLeft, viewTop, viewWidth, viewHeight))
+			continue;
+		drawVehicle(ctx, enemy.x, enemy.y, enemy.angle, enemy.turret, enemyStyle(enemy), timeMs);
+		drawHealthBar(ctx, enemy.x, enemy.y, enemy.radius, enemy.hp, enemy.maxHp, false);
+	}
+
+	const player = state.player;
+	drawVehicle(ctx, player.x, player.y, player.angle, player.turret, playerStyle(state), timeMs);
+	// The player's ring, so the blue hull reads as "you" at a glance
+	ctx.strokeStyle = `rgba(245,200,58,${0.55 + (reducedMotion ? 0 : Math.sin(timeMs / 300) * 0.2)})`;
+	ctx.lineWidth = 2;
+	ctx.setLineDash([6, 5]);
+	ctx.beginPath();
+	ctx.arc(player.x, player.y, player.radius + 8, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.setLineDash([]);
+	drawHealthBar(ctx, player.x, player.y, player.radius, player.hp, player.maxHp, true);
+
+	for (const effect of extras.effects ?? []) drawEffect(ctx, effect);
+
+	if (extras.aim) {
+		ctx.strokeStyle = 'rgba(245,200,58,0.9)';
+		ctx.lineWidth = 2;
+		const { x, y } = extras.aim;
+		ctx.beginPath();
+		ctx.arc(x, y, 8, 0, Math.PI * 2);
+		ctx.moveTo(x - 13, y);
+		ctx.lineTo(x - 4, y);
+		ctx.moveTo(x + 4, y);
+		ctx.lineTo(x + 13, y);
+		ctx.moveTo(x, y - 13);
+		ctx.lineTo(x, y - 4);
+		ctx.moveTo(x, y + 4);
+		ctx.lineTo(x, y + 13);
+		ctx.stroke();
+	}
+
+	ctx.restore();
+
+	// Screen-space finish: vignette and a red edge at low health
+	drawVignette(ctx, width, height, state.player.hp / state.player.maxHp);
+}
+
+function visible(
+	x: number,
+	y: number,
+	radius: number,
+	left: number,
+	top: number,
+	width: number,
+	height: number
+): boolean {
+	return (
+		x + radius >= left &&
+		x - radius <= left + width &&
+		y + radius >= top &&
+		y - radius <= top + height
+	);
+}
+
+/** One batched path for every hexagon edge in view */
+function hexPath(
+	ctx: CanvasRenderingContext2D,
+	left: number,
+	top: number,
+	width: number,
+	height: number
+): void {
+	const size = 46;
+	const hexHeight = Math.sqrt(3) * size;
+	const colStart = Math.floor(left / (size * 1.5)) - 1;
+	const colEnd = Math.ceil((left + width) / (size * 1.5)) + 1;
+	const rowStart = Math.floor(top / hexHeight) - 1;
+	const rowEnd = Math.ceil((top + height) / hexHeight) + 1;
+	ctx.beginPath();
+	for (let col = colStart; col <= colEnd; col++) {
+		for (let row = rowStart; row <= rowEnd; row++) {
+			const cx = col * size * 1.5;
+			const cy = row * hexHeight + (col % 2 === 0 ? 0 : hexHeight / 2);
+			for (let edge = 0; edge < 6; edge++) {
+				const angle = (Math.PI / 3) * edge;
+				const x = cx + Math.cos(angle) * size;
+				const y = cy + Math.sin(angle) * size;
+				if (edge === 0) ctx.moveTo(x, y);
+				else ctx.lineTo(x, y);
+			}
+			ctx.closePath();
+		}
+	}
+}
+
+function drawVignette(
+	ctx: CanvasRenderingContext2D,
+	width: number,
+	height: number,
+	healthShare: number
+): void {
+	const gradient = ctx.createRadialGradient(
+		width / 2,
+		height / 2,
+		Math.min(width, height) * 0.35,
+		width / 2,
+		height / 2,
+		Math.max(width, height) * 0.75
+	);
+	gradient.addColorStop(0, 'rgba(17,17,17,0)');
+	gradient.addColorStop(1, 'rgba(17,17,17,0.35)');
+	ctx.fillStyle = gradient;
+	ctx.fillRect(0, 0, width, height);
+	if (healthShare < 0.34) {
+		const danger = 1 - healthShare / 0.34;
+		const red = ctx.createRadialGradient(
+			width / 2,
+			height / 2,
+			Math.min(width, height) * 0.3,
+			width / 2,
+			height / 2,
+			Math.max(width, height) * 0.7
+		);
+		red.addColorStop(0, 'rgba(229,72,77,0)');
+		red.addColorStop(1, `rgba(229,72,77,${0.28 + danger * 0.25})`);
+		ctx.fillStyle = red;
+		ctx.fillRect(0, 0, width, height);
+	}
+}
+
+/** A little tank badge for the score card: the player's hull over a patch of steppe */
+export function drawArenaPreview(
+	ctx: CanvasRenderingContext2D,
+	state: ArenaState,
+	x: number,
+	y: number,
+	size: number
+): void {
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+	ctx.clip();
+	ctx.fillStyle = '#c8bb8b';
+	ctx.fillRect(x - size / 2, y - size / 2, size, size);
+	ctx.strokeStyle = 'rgba(17,17,17,0.08)';
+	ctx.lineWidth = 1;
+	for (let i = 0; i < 5; i++) {
+		ctx.beginPath();
+		ctx.arc(x, y, (size / 2) * (i / 5), 0, Math.PI * 2);
+		ctx.stroke();
+	}
+	const scale = size / 70;
+	ctx.translate(x, y);
+	ctx.scale(scale, scale);
+	const style = playerStyle(state);
+	drawVehicle(ctx, 0, 0, -Math.PI / 2, -Math.PI / 2, style, 0);
+	ctx.restore();
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+	ctx.stroke();
+}

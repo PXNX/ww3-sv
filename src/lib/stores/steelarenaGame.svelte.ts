@@ -1,0 +1,323 @@
+/*
+ * Steel Arena's store: wraps the pure arena rules with the player's input, hull and stat
+ * choices, sound, effects and the personal best. The simulation itself is a plain object the
+ * canvas reads every frame; only the numbers the page chrome shows are reactive.
+ */
+import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
+import { prefersReducedMotion } from '#lib/game/loop.js';
+import {
+	CLASSES,
+	STAT_IDS,
+	type ClassId,
+	type StatId,
+	type Stats
+} from '#lib/game/steelarena/config.js';
+import {
+	applyClassChoice,
+	createGame,
+	distance,
+	emptyStats,
+	nearestEnemyAngle,
+	spendStat,
+	stepGame,
+	type ArenaEvent,
+	type ArenaState
+} from '#lib/game/steelarena/step.js';
+import { drawArenaPreview, type Effect } from '#lib/game/steelarena/render.js';
+import { highscores } from '#lib/services/highscore.js';
+import { soundManager } from '#lib/sound/soundManager.svelte.js';
+
+export type SteelarenaStatus = 'ready' | 'playing' | 'paused' | 'over';
+
+export const STEELARENA_BEST = ['steelarena', 'score'] as const;
+
+/** The most effects kept at once; older ones are dropped rather than growing without bound */
+const MAX_EFFECTS = 90;
+const SHAKE_MS = 260;
+
+export class SteelarenaGame {
+	status = $state<SteelarenaStatus>('ready');
+	score = $state(0);
+	bestScore = $state<number | null>(null);
+	isNewBest = $state(false);
+
+	// The HUD, copied from the rules state after every tick
+	hp = $state(0);
+	maxHp = $state(0);
+	level = $state(1);
+	xp = $state(0);
+	xpNext = $state(1);
+	statPoints = $state(0);
+	kills = $state(0);
+	classId = $state<ClassId>('scout');
+	stats = $state<Stats>(emptyStats());
+	/** Hulls waiting for a pick, or null */
+	choice = $state<ClassId[] | null>(null);
+	/** The stat card is up; the arena waits while it is open */
+	panelOpen = $state(false);
+
+	/** Simulation state, deliberately not reactive */
+	state: ArenaState;
+	effects: Effect[] = [];
+	timeMs = 0;
+	shakeMs = 0;
+	readonly reducedMotion = prefersReducedMotion();
+
+	#random: Random = createRandom(randomSeed());
+	#move = { x: 0, y: 0 };
+	#aim = { x: 1, y: 0 };
+
+	constructor() {
+		this.bestScore = highscores().get(STEELARENA_BEST);
+		this.#random = createRandom(randomSeed());
+		this.state = createGame(this.#random);
+		this.#sync();
+	}
+
+	// -- Running --------------------------------------------------------------------------------
+
+	start(): void {
+		this.#random = createRandom(randomSeed());
+		this.state = createGame(this.#random);
+		this.effects = [];
+		this.timeMs = 0;
+		this.shakeMs = 0;
+		this.isNewBest = false;
+		this.choice = null;
+		this.panelOpen = false;
+		this.releaseInputs();
+		this.#sync();
+		this.status = 'playing';
+	}
+
+	pause(): void {
+		if (this.status === 'playing') this.status = 'paused';
+		this.releaseInputs();
+	}
+
+	resume(): void {
+		if (this.status === 'paused') this.status = 'playing';
+	}
+
+	togglePause(): void {
+		if (this.status === 'playing') this.pause();
+		else if (this.status === 'paused') this.resume();
+	}
+
+	/** The back link during a run: ends it as a loss */
+	forfeit(): void {
+		if (this.status !== 'playing' && this.status !== 'paused') return;
+		this.#finish();
+	}
+
+	/** Continues a finished run after the result sheet spent a revival token */
+	revive(): void {
+		if (this.status !== 'over') return;
+		const player = this.state.player;
+		this.state.status = 'playing';
+		this.state.choice = null;
+		player.hp = player.maxHp;
+		player.lastHitMs = this.state.timeMs;
+		// Clear the immediate area, so the revival is not instantly lost again
+		this.state.bullets = this.state.bullets.filter(
+			(bullet) => distance(bullet.x, bullet.y, player.x, player.y) > 280
+		);
+		this.state.enemies = this.state.enemies.filter(
+			(enemy) => distance(enemy.x, enemy.y, player.x, player.y) > 340
+		);
+		this.isNewBest = false;
+		this.status = 'playing';
+		this.#sync();
+	}
+
+	// -- Input ----------------------------------------------------------------------------------
+
+	setMove(x: number, y: number): void {
+		this.#move = { x, y };
+	}
+
+	setAim(x: number, y: number): void {
+		if (x === 0 && y === 0) return;
+		this.#aim = { x, y };
+	}
+
+	/** Direction to the closest enemy, for touch play without an aim stick */
+	autoAim(): number {
+		return nearestEnemyAngle(this.state);
+	}
+
+	releaseInputs(): void {
+		this.#move = { x: 0, y: 0 };
+	}
+
+	// -- Choices --------------------------------------------------------------------------------
+
+	spend(stat: StatId): void {
+		if (!STAT_IDS.includes(stat)) return;
+		if (!spendStat(this.state, stat)) return;
+		soundManager().play('ui-tap');
+		this.#sync();
+	}
+
+	choose(id: ClassId): void {
+		if (!this.state.choice?.includes(id)) return;
+		applyClassChoice(this.state, id);
+		soundManager().play('chime-big');
+		this.effects.push({
+			kind: 'explosion',
+			x: this.state.player.x,
+			y: this.state.player.y,
+			size: 40,
+			ageMs: 0,
+			durationMs: 500
+		});
+		this.#sync();
+	}
+
+	togglePanel(open = !this.panelOpen): void {
+		this.panelOpen = open;
+		if (open) this.releaseInputs();
+	}
+
+	// -- The loop -------------------------------------------------------------------------------
+
+	update(dtMs: number): void {
+		if (this.status === 'over') {
+			this.#ageEffects(dtMs);
+			return;
+		}
+		if (this.status !== 'playing' || this.choice || this.panelOpen) return;
+		this.timeMs += dtMs;
+		const events = stepGame(
+			this.state,
+			{ moveX: this.#move.x, moveY: this.#move.y, aimX: this.#aim.x, aimY: this.#aim.y },
+			this.#random,
+			dtMs
+		);
+		for (const event of events) this.#handle(event);
+		this.#ageEffects(dtMs);
+		this.shakeMs = Math.max(0, this.shakeMs - dtMs);
+		this.#sync();
+		if (this.state.status === 'over') this.#finish();
+	}
+
+	/** Draws the player's hull onto the shared score card */
+	drawBoard = (context: CanvasRenderingContext2D, x: number, y: number, size: number): void => {
+		drawArenaPreview(context, this.state, x, y, size);
+	};
+
+	// -- Internals ------------------------------------------------------------------------------
+
+	#handle(event: ArenaEvent): void {
+		switch (event.type) {
+			case 'shot':
+				this.#spark(event.x, event.y, event.angle, CLASSES[event.classId].splash > 0);
+				soundManager().play('fire', event.heavy ? 1 : 0.6);
+				break;
+			case 'hit':
+				this.#spark(event.x, event.y, (event.x * 0.37 + event.y * 0.11) % (Math.PI * 2), false);
+				soundManager().play('hit', 0.4);
+				break;
+			case 'shape-destroyed':
+				this.#explode(event.x, event.y, event.kind === 'crate' ? 20 : 32, 380);
+				this.#popup(event.x, event.y - 10, `+${event.xp}`);
+				soundManager().play('explosion-small', 0.7);
+				break;
+			case 'enemy-destroyed':
+				this.#explode(event.x, event.y, 44, 520);
+				this.#popup(event.x, event.y - 14, `+${event.xp}`);
+				this.shakeMs = SHAKE_MS;
+				soundManager().play('explosion-big', 0.8);
+				break;
+			case 'kamikaze':
+				this.#explode(event.x, event.y, 38, 460);
+				this.shakeMs = SHAKE_MS;
+				soundManager().play('shahed-impact', 0.8);
+				break;
+			case 'player-hit':
+				this.shakeMs = Math.max(this.shakeMs, 120);
+				soundManager().play('thud', 0.6);
+				break;
+			case 'player-died':
+				this.#explode(event.x, event.y, 70, 800);
+				this.shakeMs = SHAKE_MS;
+				soundManager().play('explosion-big', 1);
+				break;
+			case 'level-up':
+				soundManager().play('chime', 0.8);
+				break;
+			case 'class-choice':
+				soundManager().play('chime-big', 0.7);
+				break;
+			case 'spawn':
+				break;
+		}
+	}
+
+	#explode(x: number, y: number, size: number, durationMs: number): void {
+		this.effects.push({ kind: 'explosion', x, y, size, ageMs: 0, durationMs });
+		this.#trim();
+	}
+
+	#spark(x: number, y: number, angle: number, heavy: boolean): void {
+		this.effects.push({
+			kind: 'spark',
+			x,
+			y,
+			size: heavy ? 26 : 14,
+			angle,
+			ageMs: 0,
+			durationMs: 180
+		});
+		this.#trim();
+	}
+
+	#popup(x: number, y: number, text: string): void {
+		this.effects.push({
+			kind: 'popup',
+			x,
+			y,
+			size: 1,
+			text,
+			ageMs: 0,
+			durationMs: 700
+		});
+		this.#trim();
+	}
+
+	#trim(): void {
+		if (this.effects.length > MAX_EFFECTS)
+			this.effects.splice(0, this.effects.length - MAX_EFFECTS);
+	}
+
+	#ageEffects(dtMs: number): void {
+		for (const effect of this.effects) effect.ageMs += dtMs;
+		this.effects = this.effects.filter((effect) => effect.ageMs < effect.durationMs);
+	}
+
+	#sync(): void {
+		const player = this.state.player;
+		this.score = this.state.score;
+		this.hp = player.hp;
+		this.maxHp = player.maxHp;
+		this.level = player.level;
+		this.xp = player.xp;
+		this.xpNext = player.xpNext;
+		this.statPoints = player.statPoints;
+		this.kills = this.state.kills;
+		this.classId = player.classId;
+		this.stats = { ...player.stats };
+		this.choice = this.state.choice ? [...this.state.choice] : null;
+	}
+
+	#finish(): void {
+		this.#sync();
+		const result = highscores().submit(STEELARENA_BEST, this.state.score);
+		this.isNewBest = result.isNewBest;
+		this.bestScore = result.best;
+		this.choice = null;
+		this.panelOpen = false;
+		this.releaseInputs();
+		this.status = 'over';
+	}
+}

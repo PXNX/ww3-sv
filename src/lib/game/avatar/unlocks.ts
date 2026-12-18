@@ -616,6 +616,13 @@ export const LOOK_UNLOCKS: readonly LookUnlock[] = [
 		value: '#111111',
 		// Playing boxfight opens one more piece for the agent
 		requirement: { kind: 'game', modes: ['boxfight'] }
+	},
+	{
+		id: 'play-steelarena',
+		part: 'hair',
+		value: 'buzz',
+		// Playing steelarena opens one more piece for the agent
+		requirement: { kind: 'game', modes: ['steelarena'] }
 	}
 ];
 

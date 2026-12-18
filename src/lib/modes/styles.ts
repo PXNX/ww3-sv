@@ -50,6 +50,7 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	fury: 'shooter',
 	raid: 'shooter',
 	dome: 'shooter',
+	steelarena: 'shooter',
 
 	// Fit, merge, link and slide: find the move that works
 	blocks: 'puzzle',

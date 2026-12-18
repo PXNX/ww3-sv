@@ -1,0 +1,819 @@
+/*
+ * Steel Arena rules: the player's tank, the hostile armor and drones, the neutral harvest and
+ * the bullets between them. Everything is plain data and pure functions over a seeded Random, so
+ * a whole run replays identically in a test.
+ *
+ * Like the other fixed-step modes, stepGame mutates the state object it is given (one clone per
+ * tick would allocate the whole arena every frame) and returns what happened as events, which the
+ * store turns into sound and effects.
+ */
+import type { Random } from '#lib/game/random.js';
+import {
+	ARENA_SIZE,
+	ARENA_WALL,
+	BASE_BULLET_DAMAGE,
+	BASE_BULLET_LIFE_MS,
+	BASE_BULLET_RADIUS,
+	BASE_BULLET_SPEED,
+	BASE_BARREL_LENGTH,
+	BASE_MAX_HP,
+	BASE_MOVE_SPEED,
+	BASE_REGEN_PER_SEC,
+	BASE_RELOAD_MS,
+	BULLET_SPEED_PER_STAT,
+	CLASSES,
+	CLASS_LEVELS,
+	CLASS_ORDER,
+	DAMAGE_PER_STAT,
+	ENEMY_KINDS,
+	ENEMY_ORDER,
+	ENEMY_SPAWN_FAR,
+	ENEMY_SPAWN_NEAR,
+	HEALTH_PER_STAT,
+	MAX_STAT,
+	MOVE_PER_STAT,
+	REGEN_DELAY_MS,
+	REGEN_PER_STAT,
+	RELOAD_PER_STAT,
+	SHAPE_KINDS,
+	SHAPE_MIN_PLAYER_DISTANCE,
+	SHAPE_ORDER,
+	STAT_IDS,
+	enemyPower,
+	enemyTierCap,
+	maxEnemies,
+	spawnIntervalMs,
+	xpToNext,
+	type ClassId,
+	type EnemyKindId,
+	type HullKind,
+	type ShapeKindId,
+	type StatId,
+	type Stats
+} from './config';
+
+// -- State -------------------------------------------------------------------------------------
+
+export interface Bullet {
+	id: number;
+	owner: 'player' | 'enemy';
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	radius: number;
+	damage: number;
+	lifeMs: number;
+	/** Radius of the hit's explosion; 0 for a plain bullet */
+	splash: number;
+	/** Drawn as a rocket with a smoke trail */
+	rocket: boolean;
+}
+
+export interface Shape {
+	id: number;
+	kind: ShapeKindId;
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	hp: number;
+	maxHp: number;
+	radius: number;
+	rotation: number;
+	spin: number;
+	flashMs: number;
+}
+
+export interface Enemy {
+	id: number;
+	kind: EnemyKindId;
+	x: number;
+	y: number;
+	/** Hull facing, kept in step with the movement */
+	angle: number;
+	/** Gun facing, toward the player */
+	turret: number;
+	hp: number;
+	maxHp: number;
+	radius: number;
+	cooldownMs: number;
+	/** Strafing direction around the player, flipped now and then */
+	strafe: 1 | -1;
+	strafeMs: number;
+	flashMs: number;
+	/** Fades in for a moment after spawning; it cannot hurt or be hurt meanwhile */
+	spawnMs: number;
+}
+
+export interface PlayerState {
+	x: number;
+	y: number;
+	angle: number;
+	turret: number;
+	hp: number;
+	maxHp: number;
+	radius: number;
+	level: number;
+	xp: number;
+	xpNext: number;
+	statPoints: number;
+	stats: Stats;
+	classId: ClassId;
+	/** Upgrades already taken: 0 means the start hull */
+	classTier: number;
+	cooldownMs: number;
+	/** Time of the last hit, for the regeneration delay */
+	lastHitMs: number;
+	flashMs: number;
+}
+
+export interface ArenaState {
+	timeMs: number;
+	player: PlayerState;
+	enemies: Enemy[];
+	bullets: Bullet[];
+	shapes: Shape[];
+	nextId: number;
+	spawnTimerMs: number;
+	kills: number;
+	/** XP earned in the run, which is the score */
+	score: number;
+	/** Hulls waiting for the player's pick; the arena is frozen while it is not null */
+	choice: ClassId[] | null;
+	status: 'playing' | 'over';
+}
+
+export interface ArenaInput {
+	/** Movement direction, length 0 to 1 */
+	moveX: number;
+	moveY: number;
+	/** Aim direction; a zero vector keeps the turret where it was */
+	aimX: number;
+	aimY: number;
+}
+
+export const NO_INPUT: ArenaInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0 };
+
+export type ArenaEvent =
+	| { type: 'shot'; x: number; y: number; angle: number; classId: ClassId; heavy: boolean }
+	| { type: 'hit'; x: number; y: number }
+	| { type: 'shape-destroyed'; kind: ShapeKindId; x: number; y: number; xp: number }
+	| { type: 'enemy-destroyed'; kind: EnemyKindId; x: number; y: number; xp: number }
+	| { type: 'player-hit'; damage: number; x: number; y: number }
+	| { type: 'player-died'; x: number; y: number }
+	| { type: 'level-up'; level: number }
+	| { type: 'class-choice'; options: ClassId[] }
+	| { type: 'spawn'; kind: EnemyKindId; x: number; y: number }
+	| { type: 'kamikaze'; x: number; y: number; damage: number };
+
+// -- Small helpers -----------------------------------------------------------------------------
+
+const TAU = Math.PI * 2;
+
+export function clamp(value: number, min: number, max: number): number {
+	return value < min ? min : value > max ? max : value;
+}
+
+export function distance(ax: number, ay: number, bx: number, by: number): number {
+	return Math.hypot(ax - bx, ay - by);
+}
+
+function overlaps(ax: number, ay: number, ar: number, bx: number, by: number, br: number): boolean {
+	const dx = ax - bx;
+	const dy = ay - by;
+	const reach = ar + br;
+	return dx * dx + dy * dy <= reach * reach;
+}
+
+/** A point inside the walls, at least `minDistance` from the player */
+function randomPoint(
+	random: Random,
+	playerX: number,
+	playerY: number,
+	minDistance: number,
+	radius: number
+): { x: number; y: number } {
+	const low = ARENA_WALL + radius;
+	const high = ARENA_SIZE - ARENA_WALL - radius;
+	for (let attempt = 0; attempt < 12; attempt++) {
+		const x = low + random() * (high - low);
+		const y = low + random() * (high - low);
+		if (distance(x, y, playerX, playerY) >= minDistance) return { x, y };
+	}
+	return {
+		x: clamp(playerX + (random() < 0.5 ? -1 : 1) * minDistance, low, high),
+		y: clamp(playerY, low, high)
+	};
+}
+
+export function emptyStats(): Stats {
+	return { damage: 0, reload: 0, bulletSpeed: 0, health: 0, regen: 0, speed: 0 };
+}
+
+// -- Derived player numbers --------------------------------------------------------------------
+
+const klass = (state: ArenaState) => CLASSES[state.player.classId];
+
+export function playerMaxHp(state: ArenaState): number {
+	const c = klass(state);
+	return Math.round(BASE_MAX_HP * c.hpMul * (1 + HEALTH_PER_STAT * state.player.stats.health));
+}
+
+export function playerMoveSpeed(state: ArenaState): number {
+	const c = klass(state);
+	return BASE_MOVE_SPEED * c.speedMul * (1 + MOVE_PER_STAT * state.player.stats.speed);
+}
+
+export function playerReloadMs(state: ArenaState): number {
+	const c = klass(state);
+	return (
+		BASE_RELOAD_MS * c.reloadMul * Math.max(0.35, 1 - RELOAD_PER_STAT * state.player.stats.reload)
+	);
+}
+
+export function playerBulletDamage(state: ArenaState): number {
+	const c = klass(state);
+	return BASE_BULLET_DAMAGE * c.damageMul * (1 + DAMAGE_PER_STAT * state.player.stats.damage);
+}
+
+export function playerBulletSpeed(state: ArenaState): number {
+	const c = klass(state);
+	return (
+		BASE_BULLET_SPEED *
+		c.bulletSpeedMul *
+		(1 + BULLET_SPEED_PER_STAT * state.player.stats.bulletSpeed)
+	);
+}
+
+export function playerBulletRadius(state: ArenaState): number {
+	return BASE_BULLET_RADIUS * klass(state).bulletRadiusMul;
+}
+
+export function playerRegenPerSec(state: ArenaState): number {
+	return BASE_REGEN_PER_SEC + state.player.stats.regen * REGEN_PER_STAT;
+}
+
+export function playerHullKind(state: ArenaState): HullKind {
+	return klass(state).hull;
+}
+
+/** Direction to the closest enemy, for a touch player without an aim stick */
+export function nearestEnemyAngle(state: ArenaState): number {
+	let best = Number.POSITIVE_INFINITY;
+	let angle = state.player.turret;
+	for (const enemy of state.enemies) {
+		const d = distance(enemy.x, enemy.y, state.player.x, state.player.y);
+		if (d < best) {
+			best = d;
+			angle = Math.atan2(enemy.y - state.player.y, enemy.x - state.player.x);
+		}
+	}
+	return angle;
+}
+
+// -- Creation ----------------------------------------------------------------------------------
+
+function makeShape(
+	state: ArenaState,
+	kind: ShapeKindId,
+	x: number,
+	y: number,
+	random: Random
+): Shape {
+	const def = SHAPE_KINDS[kind];
+	const angle = random() * TAU;
+	const speed = def.drift * (0.5 + random() * 0.5);
+	return {
+		id: state.nextId++,
+		kind,
+		x,
+		y,
+		vx: Math.cos(angle) * speed,
+		vy: Math.sin(angle) * speed,
+		hp: def.hp,
+		maxHp: def.hp,
+		radius: def.radius,
+		rotation: random() * TAU,
+		spin: (random() < 0.5 ? -1 : 1) * def.spin,
+		flashMs: 0
+	};
+}
+
+function spawnShape(state: ArenaState, kind: ShapeKindId, random: Random): void {
+	const def = SHAPE_KINDS[kind];
+	const { x, y } = randomPoint(
+		random,
+		state.player.x,
+		state.player.y,
+		SHAPE_MIN_PLAYER_DISTANCE,
+		def.radius
+	);
+	state.shapes.push(makeShape(state, kind, x, y, random));
+}
+
+function makeEnemy(
+	state: ArenaState,
+	kind: EnemyKindId,
+	x: number,
+	y: number,
+	random: Random
+): Enemy {
+	const def = ENEMY_KINDS[kind];
+	const power = enemyPower(state.player.level);
+	const hp = Math.round(def.hp * power);
+	return {
+		id: state.nextId++,
+		kind,
+		x,
+		y,
+		angle: Math.atan2(state.player.y - y, state.player.x - x),
+		turret: Math.atan2(state.player.y - y, state.player.x - x),
+		hp,
+		maxHp: hp,
+		radius: def.radius,
+		cooldownMs: def.reloadMs * (0.3 + random() * 0.7),
+		strafe: random() < 0.5 ? -1 : 1,
+		strafeMs: 800 + random() * 900,
+		flashMs: 0,
+		spawnMs: 700
+	};
+}
+
+/** Adds one enemy of an unlocked kind somewhere off the player's shoulder */
+function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
+	const cap = enemyTierCap(state.player.level);
+	const kinds = ENEMY_ORDER.filter((id) => ENEMY_KINDS[id].tier <= cap);
+	if (kinds.length === 0) return null;
+	const kind = kinds[Math.floor(random() * kinds.length)];
+	const angle = random() * TAU;
+	const dist = ENEMY_SPAWN_NEAR + random() * (ENEMY_SPAWN_FAR - ENEMY_SPAWN_NEAR);
+	const margin = ARENA_WALL + ENEMY_KINDS[kind].radius + 8;
+	const x = clamp(state.player.x + Math.cos(angle) * dist, margin, ARENA_SIZE - margin);
+	const y = clamp(state.player.y + Math.sin(angle) * dist, margin, ARENA_SIZE - margin);
+	const enemy = makeEnemy(state, kind, x, y, random);
+	state.enemies.push(enemy);
+	return { type: 'spawn', kind, x, y };
+}
+
+export function createGame(random: Random): ArenaState {
+	const center = ARENA_SIZE / 2;
+	const state: ArenaState = {
+		timeMs: 0,
+		player: {
+			x: center,
+			y: center,
+			angle: -Math.PI / 2,
+			turret: -Math.PI / 2,
+			hp: BASE_MAX_HP,
+			maxHp: BASE_MAX_HP,
+			radius: CLASSES.scout.radius,
+			level: 1,
+			xp: 0,
+			xpNext: xpToNext(1),
+			statPoints: 0,
+			stats: emptyStats(),
+			classId: 'scout',
+			classTier: 0,
+			cooldownMs: 0,
+			lastHitMs: -REGEN_DELAY_MS,
+			flashMs: 0
+		},
+		enemies: [],
+		bullets: [],
+		shapes: [],
+		nextId: 1,
+		spawnTimerMs: 900,
+		kills: 0,
+		score: 0,
+		choice: null,
+		status: 'playing'
+	};
+	for (const kind of SHAPE_ORDER) {
+		for (let i = 0; i < SHAPE_KINDS[kind].count; i++) spawnShape(state, kind, random);
+	}
+	spawnEnemy(state, random);
+	return state;
+}
+
+// -- Progression -------------------------------------------------------------------------------
+
+function maybeOfferChoice(state: ArenaState, events: ArenaEvent[]): void {
+	const player = state.player;
+	if (state.choice || player.classTier >= 2) return;
+	const needed = CLASS_LEVELS[player.classTier];
+	if (player.level < needed) return;
+	const options = CLASS_ORDER.filter((id) => CLASSES[id].parent === player.classId);
+	if (options.length === 0) {
+		player.classTier += 1;
+		return;
+	}
+	state.choice = options;
+	events.push({ type: 'class-choice', options });
+}
+
+function awardXp(state: ArenaState, amount: number, events: ArenaEvent[]): void {
+	if (amount <= 0) return;
+	const player = state.player;
+	player.xp += amount;
+	state.score += amount;
+	while (player.xp >= player.xpNext) {
+		player.xp -= player.xpNext;
+		player.level += 1;
+		player.statPoints += 1;
+		player.xpNext = xpToNext(player.level);
+		player.maxHp = playerMaxHp(state);
+		player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.15);
+		events.push({ type: 'level-up', level: player.level });
+		maybeOfferChoice(state, events);
+	}
+}
+
+/** Spends one stat point; false when there is none left or the stat is full */
+export function spendStat(state: ArenaState, stat: StatId): boolean {
+	const player = state.player;
+	if (!STAT_IDS.includes(stat)) return false;
+	if (player.statPoints <= 0 || player.stats[stat] >= MAX_STAT) return false;
+	const before = player.maxHp;
+	player.stats[stat] += 1;
+	player.statPoints -= 1;
+	if (stat === 'health') {
+		player.maxHp = playerMaxHp(state);
+		player.hp += player.maxHp - before;
+	}
+	return true;
+}
+
+/** Picks one of the offered hulls; false when it was not on offer */
+export function applyClassChoice(state: ArenaState, id: ClassId): boolean {
+	if (!state.choice || !state.choice.includes(id)) return false;
+	const player = state.player;
+	player.classId = id;
+	player.classTier += 1;
+	player.radius = CLASSES[id].radius;
+	player.maxHp = playerMaxHp(state);
+	player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.4);
+	state.choice = null;
+	maybeOfferChoice(state, []);
+	return true;
+}
+
+// -- Damage ------------------------------------------------------------------------------------
+
+function damageEnemy(
+	state: ArenaState,
+	enemy: Enemy,
+	damage: number,
+	events: ArenaEvent[]
+): boolean {
+	enemy.hp -= damage;
+	enemy.flashMs = 90;
+	if (enemy.hp > 0) return false;
+	const def = ENEMY_KINDS[enemy.kind];
+	state.enemies = state.enemies.filter((other) => other.id !== enemy.id);
+	state.kills += 1;
+	awardXp(state, def.xp, events);
+	events.push({ type: 'enemy-destroyed', kind: enemy.kind, x: enemy.x, y: enemy.y, xp: def.xp });
+	return true;
+}
+
+function damageShape(
+	state: ArenaState,
+	shape: Shape,
+	damage: number,
+	byPlayer: boolean,
+	events: ArenaEvent[]
+): boolean {
+	shape.hp -= damage;
+	shape.flashMs = 90;
+	if (shape.hp > 0) return false;
+	state.shapes = state.shapes.filter((other) => other.id !== shape.id);
+	const def = SHAPE_KINDS[shape.kind];
+	if (byPlayer) {
+		awardXp(state, def.xp, events);
+		events.push({ type: 'shape-destroyed', kind: shape.kind, x: shape.x, y: shape.y, xp: def.xp });
+	}
+	return true;
+}
+
+/** Splash of a heavy shell: nearby enemies take it fully, shapes at half */
+function explode(
+	state: ArenaState,
+	x: number,
+	y: number,
+	radius: number,
+	damage: number,
+	events: ArenaEvent[]
+): void {
+	for (const enemy of [...state.enemies]) {
+		if (distance(enemy.x, enemy.y, x, y) <= radius + enemy.radius) {
+			damageEnemy(state, enemy, damage, events);
+		}
+	}
+	for (const shape of [...state.shapes]) {
+		if (distance(shape.x, shape.y, x, y) <= radius + shape.radius) {
+			damageShape(state, shape, damage * 0.5, true, events);
+		}
+	}
+}
+
+function hurtPlayer(state: ArenaState, damage: number, events: ArenaEvent[]): void {
+	const player = state.player;
+	if (player.hp <= 0) return;
+	player.hp -= damage;
+	player.lastHitMs = state.timeMs;
+	player.flashMs = 110;
+	events.push({ type: 'player-hit', damage, x: player.x, y: player.y });
+	if (player.hp <= 0) {
+		player.hp = 0;
+		state.status = 'over';
+		events.push({ type: 'player-died', x: player.x, y: player.y });
+	}
+}
+
+// -- One fixed step ----------------------------------------------------------------------------
+
+function stepPlayer(
+	state: ArenaState,
+	input: ArenaInput,
+	dtMs: number,
+	events: ArenaEvent[]
+): void {
+	const player = state.player;
+	const dt = dtMs / 1000;
+	const length = Math.hypot(input.moveX, input.moveY);
+	const scale = length > 1 ? 1 / length : 1;
+	const speed = playerMoveSpeed(state);
+	const margin = ARENA_WALL + player.radius;
+	player.x = clamp(player.x + input.moveX * scale * speed * dt, margin, ARENA_SIZE - margin);
+	player.y = clamp(player.y + input.moveY * scale * speed * dt, margin, ARENA_SIZE - margin);
+	if (length > 0.01) player.angle = Math.atan2(input.moveY, input.moveX);
+	if (input.aimX !== 0 || input.aimY !== 0) player.turret = Math.atan2(input.aimY, input.aimX);
+
+	// Regeneration after a quiet spell
+	if (state.timeMs - player.lastHitMs >= REGEN_DELAY_MS && player.hp < player.maxHp) {
+		player.hp = Math.min(player.maxHp, player.hp + playerRegenPerSec(state) * dt);
+	}
+
+	player.cooldownMs -= dtMs;
+	player.flashMs = Math.max(0, player.flashMs - dtMs);
+	if (player.cooldownMs > 0) return;
+
+	const hull = klass(state);
+	const damage = playerBulletDamage(state);
+	const speedOfBullet = playerBulletSpeed(state);
+	const radius = playerBulletRadius(state);
+	const muzzle = player.radius + hull.barrelLength;
+	for (let barrel = 0; barrel < hull.barrels; barrel++) {
+		const angle = player.turret + (barrel - (hull.barrels - 1) / 2) * hull.spread;
+		const x = player.x + Math.cos(angle) * muzzle;
+		const y = player.y + Math.sin(angle) * muzzle;
+		state.bullets.push({
+			id: state.nextId++,
+			owner: 'player',
+			x,
+			y,
+			vx: Math.cos(angle) * speedOfBullet,
+			vy: Math.sin(angle) * speedOfBullet,
+			radius,
+			damage,
+			lifeMs: BASE_BULLET_LIFE_MS * hull.lifeMul,
+			splash: hull.splash,
+			rocket: hull.id === 'grad' || hull.id === 'msta' || hull.id === 't90'
+		});
+	}
+	events.push({
+		type: 'shot',
+		x: player.x,
+		y: player.y,
+		angle: player.turret,
+		classId: player.classId,
+		heavy: hull.splash > 0
+	});
+	player.cooldownMs = playerReloadMs(state);
+}
+
+function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): void {
+	const dt = dtMs / 1000;
+	for (const bullet of state.bullets) {
+		bullet.x += bullet.vx * dt;
+		bullet.y += bullet.vy * dt;
+		bullet.lifeMs -= dtMs;
+	}
+	const margin = ARENA_WALL;
+	state.bullets = state.bullets.filter((bullet) => {
+		if (bullet.lifeMs <= 0) return false;
+		return (
+			bullet.x > margin &&
+			bullet.x < ARENA_SIZE - margin &&
+			bullet.y > margin &&
+			bullet.y < ARENA_SIZE - margin
+		);
+	});
+
+	for (const bullet of state.bullets) {
+		if (bullet.owner === 'player') {
+			let hit = false;
+			for (const enemy of [...state.enemies]) {
+				if (!overlaps(bullet.x, bullet.y, bullet.radius, enemy.x, enemy.y, enemy.radius)) continue;
+				hit = true;
+				if (bullet.splash > 0) {
+					explode(state, bullet.x, bullet.y, bullet.splash, bullet.damage, events);
+				} else {
+					damageEnemy(state, enemy, bullet.damage, events);
+				}
+				break;
+			}
+			if (!hit) {
+				for (const shape of [...state.shapes]) {
+					if (!overlaps(bullet.x, bullet.y, bullet.radius, shape.x, shape.y, shape.radius))
+						continue;
+					hit = true;
+					if (bullet.splash > 0) {
+						explode(state, bullet.x, bullet.y, bullet.splash, bullet.damage, events);
+					} else {
+						damageShape(state, shape, bullet.damage, true, events);
+					}
+					break;
+				}
+			}
+			if (hit) {
+				bullet.lifeMs = 0;
+				events.push({ type: 'hit', x: bullet.x, y: bullet.y });
+			}
+		} else {
+			const player = state.player;
+			if (overlaps(bullet.x, bullet.y, bullet.radius, player.x, player.y, player.radius)) {
+				bullet.lifeMs = 0;
+				hurtPlayer(state, bullet.damage, events);
+			}
+		}
+	}
+	state.bullets = state.bullets.filter((bullet) => bullet.lifeMs > 0);
+}
+
+function stepShapes(state: ArenaState, dtMs: number): void {
+	const dt = dtMs / 1000;
+	for (const shape of state.shapes) {
+		shape.x += shape.vx * dt;
+		shape.y += shape.vy * dt;
+		shape.rotation += shape.spin * dt;
+		shape.flashMs = Math.max(0, shape.flashMs - dtMs);
+		const low = ARENA_WALL + shape.radius;
+		const high = ARENA_SIZE - ARENA_WALL - shape.radius;
+		if (shape.x < low || shape.x > high) {
+			shape.vx = -shape.vx;
+			shape.x = clamp(shape.x, low, high);
+		}
+		if (shape.y < low || shape.y > high) {
+			shape.vy = -shape.vy;
+			shape.y = clamp(shape.y, low, high);
+		}
+	}
+}
+
+function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: ArenaEvent[]): void {
+	const dt = dtMs / 1000;
+	const player = state.player;
+	for (const enemy of state.enemies) {
+		const def = ENEMY_KINDS[enemy.kind];
+		enemy.flashMs = Math.max(0, enemy.flashMs - dtMs);
+		enemy.spawnMs = Math.max(0, enemy.spawnMs - dtMs);
+		enemy.strafeMs -= dtMs;
+		if (enemy.strafeMs <= 0) {
+			enemy.strafe = enemy.strafe === 1 ? -1 : 1;
+			enemy.strafeMs = 800 + random() * 900;
+		}
+
+		const dx = player.x - enemy.x;
+		const dy = player.y - enemy.y;
+		const dist = Math.hypot(dx, dy) || 1;
+		const towardX = dx / dist;
+		const towardY = dy / dist;
+		enemy.turret = Math.atan2(dy, dx);
+		enemy.angle = enemy.turret;
+
+		let moveX: number;
+		let moveY: number;
+		if (def.kamikaze) {
+			moveX = towardX;
+			moveY = towardY;
+		} else {
+			const ideal = def.range * 0.62;
+			if (dist > ideal * 1.15) {
+				moveX = towardX;
+				moveY = towardY;
+			} else if (dist < ideal * 0.7) {
+				moveX = -towardX;
+				moveY = -towardY;
+			} else {
+				moveX = -towardY * enemy.strafe;
+				moveY = towardX * enemy.strafe;
+			}
+		}
+
+		const margin = ARENA_WALL + enemy.radius;
+		enemy.x = clamp(enemy.x + moveX * def.speed * dt, margin, ARENA_SIZE - margin);
+		enemy.y = clamp(enemy.y + moveY * def.speed * dt, margin, ARENA_SIZE - margin);
+
+		// Touch the player: drones detonate, armor grinds
+		if (
+			enemy.spawnMs <= 0 &&
+			overlaps(enemy.x, enemy.y, enemy.radius, player.x, player.y, player.radius)
+		) {
+			if (def.kamikaze) {
+				state.enemies = state.enemies.filter((other) => other.id !== enemy.id);
+				events.push({ type: 'kamikaze', x: enemy.x, y: enemy.y, damage: def.bulletDamage });
+				hurtPlayer(state, def.bulletDamage, events);
+			} else {
+				hurtPlayer(state, def.ramDamage * dt, events);
+				// Keep the armor from sitting inside the player
+				const push = enemy.radius + player.radius - dist + 0.5;
+				enemy.x += towardX * -push;
+				enemy.y += towardY * -push;
+			}
+			continue;
+		}
+
+		enemy.cooldownMs -= dtMs;
+		if (enemy.cooldownMs > 0 || dist > def.range || enemy.spawnMs > 0) continue;
+		const spreadBase = enemy.turret + (random() - 0.5) * 0.1;
+		const power = enemyPower(player.level);
+		for (let shot = 0; shot < def.volley; shot++) {
+			const angle = spreadBase + (shot - (def.volley - 1) / 2) * 0.16;
+			state.bullets.push({
+				id: state.nextId++,
+				owner: 'enemy',
+				x: enemy.x + Math.cos(angle) * (enemy.radius + def.barrelLength),
+				y: enemy.y + Math.sin(angle) * (enemy.radius + def.barrelLength),
+				vx: Math.cos(angle) * def.bulletSpeed,
+				vy: Math.sin(angle) * def.bulletSpeed,
+				radius: 4,
+				damage: def.bulletDamage * power,
+				lifeMs: 1600,
+				splash: 0,
+				rocket: def.volley > 1
+			});
+		}
+		enemy.cooldownMs = def.reloadMs;
+	}
+
+	// Armor does not stack on one spot
+	for (let i = 0; i < state.enemies.length; i++) {
+		for (let j = i + 1; j < state.enemies.length; j++) {
+			const a = state.enemies[i];
+			const b = state.enemies[j];
+			const dx = b.x - a.x;
+			const dy = b.y - a.y;
+			const dist = Math.hypot(dx, dy) || 1;
+			const reach = a.radius + b.radius;
+			if (dist >= reach) continue;
+			const push = (reach - dist) / 2;
+			const nx = dx / dist;
+			const ny = dy / dist;
+			a.x -= nx * push;
+			a.y -= ny * push;
+			b.x += nx * push;
+			b.y += ny * push;
+		}
+	}
+}
+
+function refill(state: ArenaState, random: Random): void {
+	for (const kind of SHAPE_ORDER) {
+		const target = SHAPE_KINDS[kind].count;
+		const have = state.shapes.filter((shape) => shape.kind === kind).length;
+		if (have < target) spawnShape(state, kind, random);
+	}
+}
+
+/**
+ * One fixed step. Returns what happened; the state is changed in place. While a hull choice is
+ * pending the arena holds still, so the player can decide.
+ */
+export function stepGame(
+	state: ArenaState,
+	input: ArenaInput,
+	random: Random,
+	dtMs = 1000 / 60
+): ArenaEvent[] {
+	const events: ArenaEvent[] = [];
+	if (state.status !== 'playing' || state.choice) return events;
+	state.timeMs += dtMs;
+
+	stepPlayer(state, input, dtMs, events);
+	stepBullets(state, dtMs, events);
+	stepShapes(state, dtMs);
+	stepEnemies(state, random, dtMs, events);
+	refill(state, random);
+
+	state.spawnTimerMs -= dtMs;
+	if (state.spawnTimerMs <= 0) {
+		state.spawnTimerMs = spawnIntervalMs(state.player.level);
+		if (state.enemies.length < maxEnemies(state.player.level)) {
+			const spawn = spawnEnemy(state, random);
+			if (spawn) events.push(spawn);
+		}
+	}
+	return events;
+}
