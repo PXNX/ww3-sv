@@ -5603,5 +5603,6 @@
 	"popthebubble_rank": "#{rank} of {total}",
 	"popthebubble_kills_label": "Models eaten",
 	"popthebubble_size_reached": "Size reached",
-	"popthebubble_joystick": "Steering joystick"
+	"popthebubble_joystick": "Steering joystick",
+	"steelarena_stat_cap_hint": "Raise a stat's limit with the coin button on its card."
 }

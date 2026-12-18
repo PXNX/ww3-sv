@@ -5603,5 +5603,6 @@
 	"popthebubble_rank": "#{rank} من {total}",
 	"popthebubble_kills_label": "النماذج المبتلعة",
 	"popthebubble_size_reached": "الحجم المحقق",
-	"popthebubble_joystick": "عصا التوجيه"
+	"popthebubble_joystick": "عصا التوجيه",
+	"steelarena_stat_cap_hint": "ارفع حد أي خاصية بزر العملة على بطاقتها."
 }
