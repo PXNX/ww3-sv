@@ -93,6 +93,7 @@ function armor(
 		strafe: 1,
 		strafeMs: 1000,
 		flashMs: 0,
+		slowMs: 0,
 		spawnMs: 0
 	};
 }
@@ -509,6 +510,21 @@ describe('shells, ramming and the stat cap', () => {
 		stepGame(state, NO_INPUT, createRandom(1), STEP);
 		expect(state.bullets.map((bullet) => bullet.id)).toEqual([1]);
 		expect(state.bullets[0].hp).toBe(15);
+	});
+
+	it('announces the ramming hit so it reads as an attack', () => {
+		const state = quietGame();
+		state.player.cooldownMs = 1e9;
+		state.player.hp = 1e6;
+		state.player.stats.ram = MAX_STAT;
+		state.enemies = [armor(state, 1, state.player.x + 8, state.player.y)];
+		const events = run(state, 700, NO_INPUT);
+		const hits = ofType(events, 'ram');
+		expect(hits.length).toBeGreaterThan(0);
+		expect(hits.every((hit) => hit.damage > 0)).toBe(true);
+		expect(hits.length).toBeLessThanOrEqual(4);
+		// The pinned hull stays in reach long enough for a real hit, not one frame
+		expect(Math.max(...hits.map((hit) => hit.damage))).toBeGreaterThan(1);
 	});
 
 	it('rams harder with the ram stat', () => {

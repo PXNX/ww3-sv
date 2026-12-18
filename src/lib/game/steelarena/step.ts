@@ -48,7 +48,10 @@ import {
 	MINE_TRIGGER_RADIUS,
 	MOVE_PER_STAT,
 	PLAYER_TEAM,
+	RAM_EVENT_MS,
 	RAM_PER_STAT,
+	RAM_SLOW_FACTOR,
+	RAM_SLOW_MS,
 	REGEN_DELAY_MS,
 	REGEN_PER_STAT,
 	RELOAD_PER_STAT,
@@ -135,6 +138,8 @@ export interface Enemy {
 	strafe: 1 | -1;
 	strafeMs: number;
 	flashMs: number;
+	/** Pinned by a ramming hull, moving slowly while it lasts */
+	slowMs: number;
 	/** Fades in for a moment after spawning; it cannot hurt or be hurt meanwhile */
 	spawnMs: number;
 }
@@ -161,6 +166,10 @@ export interface PlayerState {
 	flashMs: number;
 	/** How long the hull has stood still, for camouflage */
 	stillMs: number;
+	/** Countdown to the next ram hit announcement */
+	ramEventMs: number;
+	/** Ram damage piled up since the last announcement */
+	ramBuildup: number;
 }
 
 /** A mine the player laid; it explodes when a hostile hull drives over it */
@@ -243,6 +252,7 @@ export type ArenaEvent =
 	| { type: 'spawn'; kind: EnemyKindId; x: number; y: number }
 	| { type: 'kamikaze'; x: number; y: number; damage: number }
 	| { type: 'zone-strike'; zone: number; x: number; y: number; angle: number; onPlayer: boolean }
+	| { type: 'ram'; x: number; y: number; damage: number }
 	| { type: 'mine-laid'; x: number; y: number }
 	| { type: 'mine-exploded'; x: number; y: number };
 
@@ -463,6 +473,7 @@ function makeEnemy(
 		strafe: random() < 0.5 ? -1 : 1,
 		strafeMs: 800 + random() * 900,
 		flashMs: 0,
+		slowMs: 0,
 		spawnMs: 700
 	};
 }
@@ -557,7 +568,9 @@ export function createGame(
 			cooldownMs: 0,
 			lastHitMs: -REGEN_DELAY_MS,
 			flashMs: 0,
-			stillMs: 0
+			stillMs: 0,
+			ramEventMs: 0,
+			ramBuildup: 0
 		},
 		enemies: [],
 		bullets: [],
@@ -764,6 +777,7 @@ function stepPlayer(
 
 	player.cooldownMs -= dtMs;
 	player.flashMs = Math.max(0, player.flashMs - dtMs);
+	player.ramEventMs = Math.max(0, player.ramEventMs - dtMs);
 	if (player.cooldownMs > 0) return;
 
 	const hull = klass(state);
@@ -1020,6 +1034,7 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 		const def = ENEMY_KINDS[enemy.kind];
 		enemy.flashMs = Math.max(0, enemy.flashMs - dtMs);
 		enemy.spawnMs = Math.max(0, enemy.spawnMs - dtMs);
+		enemy.slowMs = Math.max(0, enemy.slowMs - dtMs);
 		enemy.strafeMs -= dtMs;
 		if (enemy.strafeMs <= 0) {
 			enemy.strafe = enemy.strafe === 1 ? -1 : 1;
@@ -1059,8 +1074,9 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 		}
 
 		const margin = ARENA_WALL + enemy.radius;
-		enemy.x = clamp(enemy.x + moveX * def.speed * dt, margin, ARENA_SIZE - margin);
-		enemy.y = clamp(enemy.y + moveY * def.speed * dt, margin, ARENA_SIZE - margin);
+		const speed = def.speed * (enemy.slowMs > 0 ? RAM_SLOW_FACTOR : 1);
+		enemy.x = clamp(enemy.x + moveX * speed * dt, margin, ARENA_SIZE - margin);
+		enemy.y = clamp(enemy.y + moveY * speed * dt, margin, ARENA_SIZE - margin);
 
 		// Touch the target: drones detonate, armor grinds
 		if (
@@ -1076,11 +1092,24 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 				}
 			} else if (target.kind === 'player') {
 				hurtPlayer(state, def.ramDamage * dt, events);
-				damageEnemy(state, enemy, playerRamDps(state) * dt, events, true, state.playerTeam);
-				// Keep the armor from sitting inside the player
-				const push = enemy.radius + target.radius - dist + 0.5;
-				enemy.x -= towardX * push;
-				enemy.y -= towardY * push;
+				const ram = playerRamDps(state) * dt;
+				damageEnemy(state, enemy, ram, events, true, state.playerTeam);
+				// A rammed hull is pinned briefly, so the attack grinds instead of bouncing off
+				enemy.slowMs = RAM_SLOW_MS;
+				// Announce the grinding hit now and then, so ramming reads as an attack. A fresh
+				// contact opens a full window first: no one-frame "1" popup.
+				if (state.player.ramBuildup === 0) state.player.ramEventMs = RAM_EVENT_MS;
+				state.player.ramBuildup += ram;
+				if (state.player.ramEventMs <= 0) {
+					events.push({
+						type: 'ram',
+						x: enemy.x,
+						y: enemy.y,
+						damage: state.player.ramBuildup
+					});
+					state.player.ramBuildup = 0;
+					state.player.ramEventMs = RAM_EVENT_MS;
+				}
 			} else if (target.enemy) {
 				// Two AI hulls grinding: slow damage, nobody's score
 				damageEnemy(state, target.enemy, def.ramDamage * dt, events, false, enemy.team);

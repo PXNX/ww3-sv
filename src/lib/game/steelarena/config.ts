@@ -103,6 +103,12 @@ export const ENEMY_BULLET_HP = 5;
 /** Damage per second the player's hull grinds into a tank it rams */
 export const BASE_RAM_DPS = 5;
 export const RAM_PER_STAT = 3;
+/** How often a ramming hit is announced to the effects, in milliseconds */
+export const RAM_EVENT_MS = 300;
+/** A rammed hull is pinned for this long... */
+export const RAM_SLOW_MS = 220;
+/** ...and moves at this share of its speed meanwhile, so the rammer can keep grinding */
+export const RAM_SLOW_FACTOR = 0.05;
 
 /**
  * Permanent raises of a stat's point cap, bought with Fake News on the stat's own card. Each

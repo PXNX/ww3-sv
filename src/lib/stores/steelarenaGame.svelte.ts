@@ -315,6 +315,11 @@ export class SteelarenaGame {
 				this.shakeMs = SHAKE_MS;
 				soundManager().play('shahed-impact', 0.8);
 				break;
+			case 'ram':
+				this.#spark(event.x, event.y, (event.x * 0.37 + event.y * 0.11) % (Math.PI * 2), true);
+				this.#popup(event.x, event.y - 8, `${Math.max(1, Math.round(event.damage))}`);
+				soundManager().play('impact-stone', 0.5);
+				break;
 			case 'mine-laid':
 				this.effects.push({
 					kind: 'smoke',
