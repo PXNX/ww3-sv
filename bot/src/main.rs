@@ -16,6 +16,7 @@ use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgPool, Row};
 use tokio::net::TcpListener;
 
+mod progress;
 mod rivals;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -24,7 +25,7 @@ const MAX_AGE: i64 = 24 * 3600;
 /// Invoices one player may open per minute
 const INVOICES_PER_MINUTE: i64 = 5;
 /// The largest request body the Mini App API reads
-const MAX_BODY_BYTES: usize = 256 * 1024;
+const MAX_BODY_BYTES: usize = progress::MAX_SNAPSHOT_BYTES + 16 * 1024;
 
 fn now() -> i64 {
     SystemTime::now()
@@ -515,6 +516,20 @@ CREATE TABLE IF NOT EXISTS hacker_hacks (
     created_at bigint NOT NULL,
     settled_at bigint
 );
+CREATE TABLE IF NOT EXISTS progress_saves (
+    user_id bigint PRIMARY KEY,
+    data text NOT NULL,
+    updated_at bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS progress_transfers (
+    code text PRIMARY KEY,
+    data text,
+    address_key text NOT NULL,
+    created_at bigint NOT NULL,
+    claimed_at bigint,
+    claimed_by bigint
+);
+CREATE INDEX IF NOT EXISTS idx_progress_transfers_created ON progress_transfers (created_at);
 CREATE TABLE IF NOT EXISTS mode_telemetry (
     user_id bigint NOT NULL,
     mode text NOT NULL,
@@ -967,12 +982,16 @@ async fn endpoint_handler(
     State(state): State<AppState>,
     Path(name): Path<String>,
     headers: HeaderMap,
+    extensions: axum::http::Extensions,
     body: axum::body::Bytes,
 ) -> Response {
     let cors = cors_headers(&headers, &state.cfg.api_origins);
     let data: Value = serde_json::from_slice(&body).unwrap_or(json!({}));
     let data = if data.is_object() { data } else { json!({}) };
-    let open = matches!(name.as_str(), "gamescore" | "ads" | "adevent");
+    let open = matches!(
+        name.as_str(),
+        "gamescore" | "ads" | "adevent" | "progress_transfer"
+    );
     let init_data = if open {
         None
     } else {
@@ -1016,6 +1035,16 @@ async fn endpoint_handler(
         | "hackers_hack" | "hackers_result" | "hackers_firewall" => {
             ep_rival(&state, &name, &data, init_data.as_ref().unwrap()).await
         }
+        "progress_load" => progress::load(&state.db, user_id(init_data.as_ref().unwrap())).await,
+        "progress_save" => {
+            progress::save(&state.db, user_id(init_data.as_ref().unwrap()), &data).await
+        }
+        "progress_import" => {
+            progress::import(&state.db, user_id(init_data.as_ref().unwrap()), &data).await
+        }
+        "progress_transfer" => {
+            progress::transfer(&state.db, &client_address(&headers, &extensions), &data).await
+        }
         "gift_look" | "claim_gift" => {
             ep_gift_look(&state, &data, init_data.as_ref().unwrap()).await
         }
@@ -1052,6 +1081,23 @@ async fn endpoint_handler(
             )
         }
     }
+}
+
+/// The caller's address for rate limits: the first hop a reverse proxy reports, else the peer
+fn client_address(headers: &HeaderMap, extensions: &axum::http::Extensions) -> String {
+    let forwarded = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(str::trim)
+        .filter(|v| !v.is_empty());
+    if let Some(address) = forwarded {
+        return address.to_string();
+    }
+    extensions
+        .get::<axum::extract::ConnectInfo<SocketAddr>>()
+        .map(|c| c.0.ip().to_string())
+        .unwrap_or_default()
 }
 
 #[derive(Debug)]
@@ -2536,7 +2582,7 @@ async fn poll_loop(state: AppState) {
 fn app(state: AppState) -> Router {
     Router::new()
         .route("/api/{name}", options(preflight).post(endpoint_handler))
-        // No endpoint takes more than a published base; refuse bigger bodies before reading them
+        // No endpoint takes more than a cloud-save snapshot; refuse bigger bodies before reading them
         .layer(axum::extract::DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }
@@ -2569,7 +2615,10 @@ async fn main() -> Result<()> {
     let listener = TcpListener::bind(addr).await?;
     tracing::info!(%addr, "http listening");
 
-    let server = axum::serve(listener, app);
+    let server = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    );
     tokio::select! {
         _ = server => { tracing::warn!("http server exited"); }
         _ = poll_loop(state) => { }
