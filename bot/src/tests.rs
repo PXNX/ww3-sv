@@ -2150,3 +2150,53 @@ async fn progress_saves_load_and_transfer_once() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn redeem_sends_pro_until_as_an_iso_time() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["ok"], json!(true), "{body}");
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/redeem",
+        Some(json!({"code": "PRO6M"})),
+        Some(&init),
+        None,
+    )
+    .await;
+    let result = &body["result"];
+    assert_eq!(result["status"], json!("ok"), "{body}");
+    let iso = result["pro_until"].as_str().unwrap();
+    assert!(chrono::DateTime::parse_from_rfc3339(iso).is_ok(), "{iso}");
+    assert_eq!(result["wallet"]["pro_until"], json!(iso));
+    assert_eq!(result["wallet"]["pro"], json!(true));
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["pro_until"], json!(iso));
+}
+
+#[test]
+fn iso_times_are_utc_with_milliseconds() {
+    assert_eq!(iso_time(0), "1970-01-01T00:00:00.000Z");
+    assert_eq!(iso_time(1_700_000_000), "2023-11-14T22:13:20.000Z");
+}
