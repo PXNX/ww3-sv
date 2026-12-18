@@ -178,10 +178,10 @@
 
 		<ul class="flex flex-col gap-2">
 			<li class="flex items-center gap-3 rounded-xl border-2 border-ink bg-sand/70 px-3 py-2">
-				<span class="min-w-0 flex-1 font-bold" dir="ltr">×1</span>
+				<span class="shrink-0 font-bold" dir="ltr">×1</span>
 				<button
 					type="button"
-					class="btn-chunky bg-khaki px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-55"
+					class="btn-chunky ms-auto bg-khaki px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-55"
 					disabled={!singleAffordable}
 					onclick={() => buy(1)}
 				>
