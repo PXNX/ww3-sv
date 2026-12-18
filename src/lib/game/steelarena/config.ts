@@ -570,6 +570,32 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 	}
 };
 
+/** The personalities the bot crews are drawn from, so a match never feels like one opponent */
+export const BOT_PERSONALITIES = ['aggressive', 'cautious', 'flanker', 'sluggish'] as const;
+export type BotPersonality = (typeof BOT_PERSONALITIES)[number];
+
+export interface BotBehavior {
+	/** Multiplier on the distance it likes to keep from its target */
+	range: number;
+	/** Multiplier on its speed */
+	speed: number;
+	/** Multiplier on its reload time */
+	reload: number;
+	/** How fast its turret turns, in radians per second */
+	turn: number;
+}
+
+export const BOT_BEHAVIOR: Record<BotPersonality, BotBehavior> = {
+	// Closes right in and keeps shooting
+	aggressive: { range: 0.62, speed: 1.15, reload: 0.85, turn: 5 },
+	// Keeps its distance and gives ground early
+	cautious: { range: 1.05, speed: 0.95, reload: 1.1, turn: 3 },
+	// Circles the target more than it charges
+	flanker: { range: 0.9, speed: 1.05, reload: 1, turn: 4 },
+	// Slow to move, turn and reload: easy to run rings around
+	sluggish: { range: 0.95, speed: 0.7, reload: 1.5, turn: 1.1 }
+};
+
 export const ENEMY_ORDER: readonly EnemyKindId[] = [
 	'fpv',
 	'bmp',

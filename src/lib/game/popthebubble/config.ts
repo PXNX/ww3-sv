@@ -50,6 +50,29 @@ export const AI_SPAWN_PER_RADIUS = 6;
 eat a full-health player on the spot */
 export const AI_SIZE = [0.45, 1.1] as const;
 export const AI_SPEED = 0.9;
+/** The personalities the rival models are drawn from */
+export const RIVAL_PERSONALITIES = ['greedy', 'cautious', 'reckless', 'sleepy'] as const;
+export type RivalPersonality = (typeof RIVAL_PERSONALITIES)[number];
+
+export interface RivalBehavior {
+	/** Multiplier on its speed */
+	speed: number;
+	/** Multiplier on how far it notices something bigger than itself */
+	threat: number;
+	/** Milliseconds between two looks at the field: the slow ones react late */
+	reaction: number;
+}
+
+export const RIVAL_BEHAVIOR: Record<RivalPersonality, RivalBehavior> = {
+	// Goes for chips and small prey, barely looks over its shoulder
+	greedy: { speed: 1, threat: 0.8, reaction: 380 },
+	// Gives ground early and keeps looking around
+	cautious: { speed: 0.95, threat: 1.4, reaction: 280 },
+	// Charges in and takes chances
+	reckless: { speed: 1.12, threat: 0.6, reaction: 220 },
+	// Slow to move and slow to notice
+	sleepy: { speed: 0.75, threat: 1, reaction: 750 }
+};
 /** An AI flees a bigger bubble inside this distance */
 export const AI_THREAT_RANGE = 360;
 

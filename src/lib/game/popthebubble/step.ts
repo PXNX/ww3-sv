@@ -32,11 +32,14 @@ import {
 	RAM_COUNT,
 	RAM_RADIUS,
 	RAM_SCORE,
+	RIVAL_BEHAVIOR,
+	RIVAL_PERSONALITIES,
 	SPLIT_MIN_RADIUS,
 	START_RADIUS,
 	WALL,
 	WORLD_SIZE,
-	aiSpawnInterval
+	aiSpawnInterval,
+	type RivalPersonality
 } from './config';
 
 const TAU = Math.PI * 2;
@@ -66,6 +69,12 @@ export interface AiBubble extends Bubble {
 	/** Current wandering heading, when there is nothing to chase */
 	wanderAngle: number;
 	wanderMs: number;
+	/** How this model behaves */
+	personality: RivalPersonality;
+	/** Where it is heading until it looks at the field again */
+	intentAngle: number;
+	/** Countdown to the next look */
+	thinkMs: number;
 }
 
 export interface PlayerBubble extends Bubble {
@@ -215,13 +224,18 @@ function spawnAi(state: BubbleState, random: Random): BubbleEvent {
 		MAX_RADIUS
 	);
 	const { x, y } = randomPoint(random, radius, state.player);
+	const personality = RIVAL_PERSONALITIES[Math.floor(random() * RIVAL_PERSONALITIES.length)];
+	const wanderAngle = random() * TAU;
 	state.ais.push({
 		id: state.nextId++,
 		x,
 		y,
 		radius,
-		wanderAngle: random() * TAU,
-		wanderMs: 400 + random() * 900
+		wanderAngle,
+		wanderMs: 400 + random() * 900,
+		personality,
+		intentAngle: wanderAngle,
+		thinkMs: RIVAL_BEHAVIOR[personality].reaction * random()
 	});
 	return { type: 'spawn', x, y, radius };
 }
@@ -440,9 +454,9 @@ function stepPlayer(
 	}
 }
 
-function nearestThreat(state: BubbleState, ai: AiBubble): Bubble | null {
+function nearestThreat(state: BubbleState, ai: AiBubble, range: number): Bubble | null {
 	let best: Bubble | null = null;
-	let bestDistance = AI_THREAT_RANGE;
+	let bestDistance = range;
 	const consider = (other: Bubble) => {
 		if (other.id === ai.id || !canEat(other, ai)) return;
 		const d = distance(other.x, other.y, ai.x, ai.y);
@@ -495,19 +509,24 @@ function stepAi(state: BubbleState, random: Random, dtMs: number, events: Bubble
 			ai.wanderMs = 400 + random() * 900;
 		}
 
-		const threat = nearestThreat(state, ai);
-		const prey = threat ? null : nearestPrey(state, ai);
-		const chip = threat || prey ? null : nearestPellet(state, ai);
-		let angle: number;
-		if (threat) angle = Math.atan2(ai.y - threat.y, ai.x - threat.x);
-		else if (prey) angle = Math.atan2(prey.y - ai.y, prey.x - ai.x);
-		else if (chip) angle = Math.atan2(chip.y - ai.y, chip.x - ai.x);
-		else angle = ai.wanderAngle;
+		const behavior = RIVAL_BEHAVIOR[ai.personality];
+		ai.thinkMs -= dtMs;
+		if (ai.thinkMs <= 0) {
+			// A look at the field: the slow personalities keep their old heading longer
+			ai.thinkMs = behavior.reaction;
+			const threat = nearestThreat(state, ai, AI_THREAT_RANGE * behavior.threat);
+			const prey = threat ? null : nearestPrey(state, ai);
+			const chip = threat || prey ? null : nearestPellet(state, ai);
+			if (threat) ai.intentAngle = Math.atan2(ai.y - threat.y, ai.x - threat.x);
+			else if (prey) ai.intentAngle = Math.atan2(prey.y - ai.y, prey.x - ai.x);
+			else if (chip) ai.intentAngle = Math.atan2(chip.y - ai.y, chip.x - ai.x);
+			else ai.intentAngle = ai.wanderAngle;
+		}
 
-		const speed = speedFor(ai.radius) * AI_SPEED;
+		const speed = speedFor(ai.radius) * AI_SPEED * behavior.speed;
 		const next = clampPoint(
-			ai.x + Math.cos(angle) * speed * dt,
-			ai.y + Math.sin(angle) * speed * dt,
+			ai.x + Math.cos(ai.intentAngle) * speed * dt,
+			ai.y + Math.sin(ai.intentAngle) * speed * dt,
 			ai.radius
 		);
 		ai.x = next.x;

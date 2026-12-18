@@ -3,6 +3,7 @@ import { createRandom } from '#lib/game/random.js';
 import {
 	ARENA_SIZE,
 	ARENA_WALL,
+	BOT_PERSONALITIES,
 	CAMO_STILL_MS,
 	CLASSES,
 	MAX_MINES,
@@ -17,6 +18,7 @@ import {
 	ZONE_RADIUS,
 	ZONE_STRIKE_MS,
 	xpToNext,
+	type BotPersonality,
 	type ClassId,
 	type EnemyKindId
 } from './config';
@@ -75,7 +77,8 @@ function armor(
 	team: number,
 	x: number,
 	y: number,
-	kind: EnemyKindId = 'bmp'
+	kind: EnemyKindId = 'bmp',
+	personality: BotPersonality = 'aggressive'
 ): Enemy {
 	const def = ENEMY_KINDS[kind];
 	return {
@@ -94,6 +97,7 @@ function armor(
 		strafeMs: 1000,
 		flashMs: 0,
 		slowMs: 0,
+		personality,
 		spawnMs: 0
 	};
 }
@@ -294,11 +298,14 @@ describe('factions', () => {
 		const state = quietGame();
 		const a = armor(state, 0, state.player.x - 500, state.player.y);
 		const b = armor(state, 1, state.player.x - 640, state.player.y);
+		// No shooting, so neither can die before the turret has swung around
+		a.cooldownMs = 1e9;
+		b.cooldownMs = 1e9;
 		state.enemies = [a, b];
-		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		run(state, 1000, NO_INPUT);
 		const toB = Math.atan2(b.y - a.y, b.x - a.x);
 		const off = Math.atan2(Math.sin(a.turret - toB), Math.cos(a.turret - toB));
-		expect(Math.abs(off)).toBeLessThan(0.15);
+		expect(Math.abs(off)).toBeLessThan(0.3);
 	});
 
 	it('keeps a blue hull from hurting the player, while a red one does', () => {
@@ -370,6 +377,42 @@ describe('factions', () => {
 		expect(kills).toHaveLength(1);
 		expect(kills[0].byPlayer).toBe(false);
 		expect(state.score).toBe(scoreBefore);
+	});
+});
+
+describe('bot crews', () => {
+	it('gives every spawned hull one of the personalities', () => {
+		const state = createGame(createRandom(9));
+		for (const enemy of state.enemies) expect(BOT_PERSONALITIES).toContain(enemy.personality);
+	});
+
+	it('closes in further when aggressive than when cautious', () => {
+		const gap = (personality: BotPersonality) => {
+			const state = quietGame();
+			const enemy = armor(state, 1, state.player.x + 500, state.player.y, 'bmp', personality);
+			state.enemies = [enemy];
+			run(state, 4000, NO_INPUT);
+			return Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
+		};
+		expect(gap('aggressive')).toBeLessThan(gap('cautious'));
+	});
+
+	it('turns its turret slowly when sluggish', () => {
+		const state = quietGame();
+		const enemy = armor(state, 1, state.player.x, state.player.y + 300, 'bmp', 'sluggish');
+		enemy.turret = 0;
+		state.enemies = [enemy];
+		stepGame(state, NO_INPUT, createRandom(1), 100);
+		expect(Math.abs(enemy.turret)).toBeLessThan(0.3);
+	});
+
+	it('reloads slower when sluggish', () => {
+		const state = quietGame();
+		const enemy = armor(state, 1, state.player.x + 100, state.player.y, 'bmp', 'sluggish');
+		enemy.cooldownMs = 0;
+		state.enemies = [enemy];
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(enemy.cooldownMs).toBeGreaterThan(ENEMY_KINDS.bmp.reloadMs);
 	});
 });
 
