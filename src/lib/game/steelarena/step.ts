@@ -37,6 +37,7 @@ import {
 	ENEMY_SPAWN_FAR,
 	ENEMY_SPAWN_NEAR,
 	HEALTH_PER_STAT,
+	HULL_UPGRADE_POINTS,
 	MAX_MINES,
 	MAX_STAT,
 	MINE_ARM_MS,
@@ -639,6 +640,8 @@ export function applyClassChoice(state: ArenaState, id: ClassId): boolean {
 	player.radius = CLASSES[id].radius;
 	player.maxHp = playerMaxHp(state);
 	player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.4);
+	// A salvaged hull comes with a handful of points to fit out its new guns
+	player.statPoints += HULL_UPGRADE_POINTS;
 	state.choice = null;
 	maybeOfferChoice(state, []);
 	return true;
