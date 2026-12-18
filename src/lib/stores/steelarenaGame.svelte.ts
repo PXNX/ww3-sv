@@ -5,9 +5,15 @@
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { prefersReducedMotion } from '#lib/game/loop.js';
+import { career } from '#lib/game/career/store.svelte.js';
 import {
 	CLASSES,
+	FIELD_REWARD_COINS,
+	FIELD_REWARD_MS,
+	MAX_STAT,
+	STAT_CAP_STEPS,
 	STAT_IDS,
+	fieldRewardXp,
 	type ArenaMode,
 	type ClassId,
 	type StatId,
@@ -18,6 +24,8 @@ import {
 	createGame,
 	distance,
 	emptyStats,
+	grantXp,
+	isPlayerCamo,
 	nearestEnemyAngle,
 	spendStat,
 	stepGame,
@@ -61,6 +69,17 @@ export class SteelarenaGame {
 	panelOpen = $state(false);
 	/** The player stands in the enemy spawn zone, under its missile guard */
 	inEnemyZone = $state(false);
+	/** A camo hull is hidden right now */
+	camouflaged = $state(false);
+	/** How many points one stat may hold in this run */
+	statCap = $state(MAX_STAT);
+	/** The next cap raise for sale, or null at the top */
+	nextStatCap = $state<{ id: string; cap: number; price: number } | null>(null);
+	/** The small reward paid for time on the field */
+	bonus = $state<{ xp: number; coins: number } | null>(null);
+	bonusMs = $state(0);
+	/** How often the field bonus pays; a test can shorten it */
+	rewardEveryMs = FIELD_REWARD_MS;
 
 	/** Simulation state, deliberately not reactive */
 	state: ArenaState;
@@ -72,12 +91,14 @@ export class SteelarenaGame {
 	#random: Random = createRandom(randomSeed());
 	#move = { x: 0, y: 0 };
 	#aim = { x: 1, y: 0 };
+	#rewardMs = 0;
 
 	constructor() {
 		this.bestScore = highscores().get(STEELARENA_BEST);
 		this.#random = createRandom(randomSeed());
-		this.state = createGame(this.#random);
+		this.state = createGame(this.#random, 'ffa', this.#statCapNow());
 		this.#sync();
+		this.#refreshStatCap();
 	}
 
 	// -- Running --------------------------------------------------------------------------------
@@ -85,15 +106,19 @@ export class SteelarenaGame {
 	start(mode: ArenaMode = this.mode): void {
 		this.mode = mode;
 		this.#random = createRandom(randomSeed());
-		this.state = createGame(this.#random, mode);
+		this.state = createGame(this.#random, mode, this.#statCapNow());
 		this.effects = [];
 		this.timeMs = 0;
 		this.shakeMs = 0;
 		this.isNewBest = false;
 		this.choice = null;
 		this.panelOpen = false;
+		this.#rewardMs = 0;
+		this.bonus = null;
+		this.bonusMs = 0;
 		this.releaseInputs();
 		this.#sync();
+		this.#refreshStatCap();
 		this.status = 'playing';
 	}
 
@@ -186,6 +211,37 @@ export class SteelarenaGame {
 		if (open) this.releaseInputs();
 	}
 
+	// -- Stat cap and the field bonus ---------------------------------------------------------
+
+	/** Fake News in the wallet, for the cap offer */
+	get coins(): number {
+		return career().profile.coins;
+	}
+
+	#statCapNow(): number {
+		let cap = MAX_STAT;
+		const owned = career().profile.unlocked;
+		for (const step of STAT_CAP_STEPS) if (owned.includes(step.id)) cap = step.cap;
+		return cap;
+	}
+
+	#refreshStatCap(): void {
+		this.statCap = this.state.statCap;
+		const next = STAT_CAP_STEPS.find((step) => step.cap > this.state.statCap);
+		this.nextStatCap = next ? { id: next.id, cap: next.cap, price: next.price } : null;
+	}
+
+	/** Buys the next stat cap raise with Fake News; false when it is too expensive */
+	buyStatCap(): boolean {
+		const next = this.nextStatCap;
+		if (!next) return false;
+		if (!career().buyUnlock(next.id, next.price)) return false;
+		this.state.statCap = next.cap;
+		this.#refreshStatCap();
+		soundManager().play('chime-big');
+		return true;
+	}
+
 	// -- The loop -------------------------------------------------------------------------------
 
 	update(dtMs: number): void {
@@ -204,6 +260,7 @@ export class SteelarenaGame {
 		for (const event of events) this.#handle(event);
 		this.#ageEffects(dtMs);
 		this.shakeMs = Math.max(0, this.shakeMs - dtMs);
+		this.#reward(dtMs);
 		this.#sync();
 		if (this.state.status === 'over') this.#finish();
 	}
@@ -244,6 +301,22 @@ export class SteelarenaGame {
 				this.#explode(event.x, event.y, 38, 460);
 				this.shakeMs = SHAKE_MS;
 				soundManager().play('shahed-impact', 0.8);
+				break;
+			case 'mine-laid':
+				this.effects.push({
+					kind: 'smoke',
+					x: event.x,
+					y: event.y,
+					size: 8,
+					ageMs: 0,
+					durationMs: 420
+				});
+				soundManager().play('click', 0.6);
+				break;
+			case 'mine-exploded':
+				this.#explode(event.x, event.y, 52, 500);
+				this.shakeMs = Math.max(this.shakeMs, 140);
+				soundManager().play('mine-explosion', 0.8);
 				break;
 			case 'zone-strike':
 				this.effects.push({
@@ -325,6 +398,24 @@ export class SteelarenaGame {
 		this.effects = this.effects.filter((effect) => effect.ageMs < effect.durationMs);
 	}
 
+	/** Every few minutes on the field pays a small bonus: a bit of XP and a Fake News coin */
+	#reward(dtMs: number): void {
+		if (this.bonusMs > 0) {
+			this.bonusMs = Math.max(0, this.bonusMs - dtMs);
+			if (this.bonusMs === 0) this.bonus = null;
+		}
+		this.#rewardMs += dtMs;
+		if (this.#rewardMs < this.rewardEveryMs) return;
+		this.#rewardMs -= this.rewardEveryMs;
+		const xp = fieldRewardXp(this.state.player.level);
+		const coins = career().grantCoins(FIELD_REWARD_COINS);
+		for (const event of grantXp(this.state, xp)) this.#handle(event);
+		this.bonus = { xp, coins };
+		this.bonusMs = 4200;
+		this.#popup(this.state.player.x, this.state.player.y - 26, `+${xp}`);
+		soundManager().play('chime-big', 0.7);
+	}
+
 	#sync(): void {
 		const player = this.state.player;
 		this.score = this.state.score;
@@ -337,8 +428,10 @@ export class SteelarenaGame {
 		this.kills = this.state.kills;
 		this.classId = player.classId;
 		this.stats = { ...player.stats };
+		this.statCap = this.state.statCap;
 		this.choice = this.state.choice ? [...this.state.choice] : null;
 		this.teamScores = [...this.state.teamScores];
+		this.camouflaged = isPlayerCamo(this.state);
 		this.inEnemyZone = this.state.zones.some(
 			(zone) =>
 				zone.team !== this.state.playerTeam &&

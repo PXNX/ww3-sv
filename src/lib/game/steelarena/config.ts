@@ -60,9 +60,18 @@ export const BASE_BARREL_LENGTH = 20;
 export const REGEN_DELAY_MS = 2600;
 export const BASE_REGEN_PER_SEC = 1.2;
 
-/** Each stat can hold this many points; six stats, so at most 42 */
+/** Each stat can hold this many points by default; the cap can be raised with Fake News */
 export const MAX_STAT = 7;
-export const STAT_IDS = ['damage', 'reload', 'bulletSpeed', 'health', 'regen', 'speed'] as const;
+export const STAT_IDS = [
+	'damage',
+	'reload',
+	'bulletSpeed',
+	'bulletHealth',
+	'health',
+	'regen',
+	'speed',
+	'ram'
+] as const;
 export type StatId = (typeof STAT_IDS)[number];
 export type Stats = Record<StatId, number>;
 
@@ -73,12 +82,57 @@ export const HEALTH_PER_STAT = 0.15;
 export const REGEN_PER_STAT = 0.8;
 export const MOVE_PER_STAT = 0.06;
 
+/** Hit points of a shell: each impact costs BULLET_HIT_COST, so more lets it punch through */
+export const BASE_BULLET_HP = 6;
+export const BULLET_HEALTH_PER_STAT = 0.35;
+export const BULLET_HIT_COST = 6;
+/** A hostile shell has this much health in a shell-on-shell collision */
+export const ENEMY_BULLET_HP = 5;
+
+/** Damage per second the player's hull grinds into a tank it rams */
+export const BASE_RAM_DPS = 5;
+export const RAM_PER_STAT = 3;
+
+/**
+ * Permanent raises of the per-stat point cap, bought with Fake News in the upgrade panel.
+ * Each id is stored in the career profile's bought unlocks, so the cap survives a reload.
+ */
+export const STAT_CAP_STEPS = [
+	{ cap: 8, id: 'steelarena-statcap-8', price: 250 },
+	{ cap: 9, id: 'steelarena-statcap-9', price: 500 },
+	{ cap: 10, id: 'steelarena-statcap-10', price: 1000 }
+] as const;
+
+/** Every three minutes of play pays a small field bonus */
+// -- Camouflage and mines ----------------------------------------------------------------------
+
+/** Standing still this long turns a camo hull invisible to the AI */
+export const CAMO_STILL_MS = 700;
+/** A camo hull is still spotted this close */
+export const CAMO_SPOT_RADIUS = 90;
+
+export const MINE_RELOAD_MS = 900;
+export const MINE_ARM_MS = 900;
+export const MINE_LIFE_MS = 22_000;
+export const MINE_DAMAGE = 60;
+export const MINE_BLAST_RADIUS = 46;
+export const MINE_TRIGGER_RADIUS = 26;
+export const MAX_MINES = 10;
+
+export const FIELD_REWARD_MS = 180_000;
+export const FIELD_REWARD_COINS = 1;
+
+export function fieldRewardXp(level: number): number {
+	return 20 + level * 5;
+}
+
 /** The levels at which a hull upgrade is offered */
 export const CLASS_LEVELS = [8, 20] as const;
 
 // -- Hulls -------------------------------------------------------------------------------------
 
-export type ClassId = 'scout' | 'bmp' | 't72' | 'pantsir' | 'grad' | 't90' | 'msta';
+export type ClassId =
+	'scout' | 'bmp' | 't72' | 'ram' | 'pantsir' | 'grad' | 't90' | 'msta' | 'camo' | 'miner';
 
 /** How the hull is drawn; the renderer switches on this */
 export type HullKind = 'wheels' | 'tracks' | 'truck' | 'drone' | 'quad';
@@ -105,6 +159,12 @@ export interface ArenaClass {
 	radius: number;
 	/** Barrel length past the hull, in world units */
 	barrelLength: number;
+	/** Multiplier on the ram damage the hull grinds out; 1 when it has no ram focus */
+	ramMul?: number;
+	/** Turns invisible to the enemy AI after standing still for CAMO_STILL_MS */
+	camo?: boolean;
+	/** Drops mines instead of firing shells */
+	laysMines?: boolean;
 }
 
 export const CLASSES: Record<ClassId, ArenaClass> = {
@@ -223,6 +283,66 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		barrelLength: 30
 	},
 	// Tier 2 from t72: a long-range howitzer
+	// Tier 1, brawler branch: thick armor and a mine plow, meant to drive into things
+	ram: {
+		id: 'ram',
+		parent: 'scout',
+		tier: 1,
+		hull: 'tracks',
+		barrels: 1,
+		spread: 0,
+		damageMul: 0.7,
+		reloadMul: 1.2,
+		bulletSpeedMul: 0.85,
+		bulletRadiusMul: 1.2,
+		lifeMul: 0.9,
+		splash: 0,
+		hpMul: 1.55,
+		speedMul: 0.95,
+		radius: 20,
+		barrelLength: 16,
+		ramMul: 2.2
+	},
+	// Tier 2 from ram: an ambush hull that hides while it waits
+	camo: {
+		id: 'camo',
+		parent: 'ram',
+		tier: 2,
+		hull: 'tracks',
+		barrels: 1,
+		spread: 0,
+		damageMul: 1.6,
+		reloadMul: 1.1,
+		bulletSpeedMul: 1.3,
+		bulletRadiusMul: 0.9,
+		lifeMul: 1.3,
+		splash: 0,
+		hpMul: 1.15,
+		speedMul: 0.9,
+		radius: 18,
+		barrelLength: 28,
+		camo: true
+	},
+	// Tier 2 from ram: a mine layer with no gun at all
+	miner: {
+		id: 'miner',
+		parent: 'ram',
+		tier: 2,
+		hull: 'truck',
+		barrels: 0,
+		spread: 0,
+		damageMul: 1,
+		reloadMul: 1,
+		bulletSpeedMul: 1,
+		bulletRadiusMul: 1,
+		lifeMul: 1,
+		splash: 0,
+		hpMul: 1.3,
+		speedMul: 1,
+		radius: 19,
+		barrelLength: 0,
+		laysMines: true
+	},
 	msta: {
 		id: 'msta',
 		parent: 't72',
@@ -248,10 +368,13 @@ export const CLASS_ORDER: readonly ClassId[] = [
 	'scout',
 	'bmp',
 	't72',
+	'ram',
 	'pantsir',
 	'grad',
 	't90',
-	'msta'
+	'msta',
+	'camo',
+	'miner'
 ];
 
 /** The hulls offered at the player's current level, or empty when no choice is due */

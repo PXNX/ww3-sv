@@ -3,7 +3,10 @@ import { createRandom } from '#lib/game/random.js';
 import {
 	ARENA_SIZE,
 	ARENA_WALL,
+	CAMO_STILL_MS,
 	CLASSES,
+	MAX_MINES,
+	MINE_ARM_MS,
 	ENEMY_KINDS,
 	MAX_STAT,
 	PLAYER_TEAM,
@@ -13,6 +16,7 @@ import {
 	ZONE_RADIUS,
 	ZONE_STRIKE_MS,
 	xpToNext,
+	type ClassId,
 	type EnemyKindId
 } from './config';
 import {
@@ -22,6 +26,7 @@ import {
 	playerMaxHp,
 	playerMoveSpeed,
 	playerReloadMs,
+	grantXp,
 	spendStat,
 	stepGame,
 	type ArenaEvent,
@@ -226,7 +231,7 @@ describe('hull upgrades', () => {
 		state.player.level = 7;
 		state.player.xp = state.player.xpNext - 1;
 		const events = run(state, 1000, RIGHT);
-		expect(ofType(events, 'class-choice')[0].options.sort()).toEqual(['bmp', 't72']);
+		expect(ofType(events, 'class-choice')[0].options.sort()).toEqual(['bmp', 'ram', 't72']);
 		expect(state.choice).not.toBeNull();
 
 		const time = state.timeMs;
@@ -282,13 +287,15 @@ describe('factions', () => {
 		expect(state.teamScores).toEqual([0, 0]);
 	});
 
-	it('lets computer hulls fight each other in free-for-all', () => {
+	it('turns computer hulls on each other in free-for-all', () => {
 		const state = quietGame();
 		const a = armor(state, 0, state.player.x - 500, state.player.y);
 		const b = armor(state, 1, state.player.x - 640, state.player.y);
 		state.enemies = [a, b];
-		run(state, 4000, RIGHT);
-		expect(a.hp < a.maxHp || b.hp < b.maxHp).toBe(true);
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		const toB = Math.atan2(b.y - a.y, b.x - a.x);
+		const off = Math.atan2(Math.sin(a.turret - toB), Math.cos(a.turret - toB));
+		expect(Math.abs(off)).toBeLessThan(0.15);
 	});
 
 	it('keeps a blue hull from hurting the player, while a red one does', () => {
@@ -335,14 +342,31 @@ describe('factions', () => {
 
 	it('pays no XP when one computer hull kills another', () => {
 		const state = quietGame();
-		const a = armor(state, 0, state.player.x - 500, state.player.y);
-		const b = armor(state, 1, state.player.x - 620, state.player.y);
-		a.hp = 1;
-		state.enemies = [a, b];
-		const events = run(state, 4000, RIGHT);
+		const victim = armor(state, 1, state.player.x + 300, state.player.y);
+		const shooter = armor(state, 0, state.player.x + 200, state.player.y);
+		state.enemies = [victim, shooter];
+		state.player.cooldownMs = 1e9;
+		state.bullets.push({
+			id: state.nextId++,
+			owner: 'enemy',
+			team: shooter.team,
+			x: victim.x,
+			y: victim.y,
+			vx: 0,
+			vy: 0,
+			radius: 4,
+			damage: 999,
+			hp: 5,
+			lifeMs: 500,
+			splash: 0,
+			rocket: false
+		});
+		const scoreBefore = state.score;
+		const events = stepGame(state, NO_INPUT, createRandom(1), STEP);
 		const kills = ofType(events, 'enemy-destroyed');
-		expect(kills.length).toBeGreaterThan(0);
-		expect(kills.every((kill) => !kill.byPlayer)).toBe(true);
+		expect(kills).toHaveLength(1);
+		expect(kills[0].byPlayer).toBe(false);
+		expect(state.score).toBe(scoreBefore);
 	});
 });
 
@@ -405,6 +429,177 @@ describe('spawn zones', () => {
 			}
 		}
 		expect(inside).toBeGreaterThan(0);
+	});
+});
+
+describe('shells, ramming and the stat cap', () => {
+	it('keeps a shell alive through a hit with bullet health', () => {
+		const state = quietGame();
+		state.player.stats.bulletHealth = MAX_STAT;
+		const crates = state.shapes.filter((shape) => shape.kind === 'crate').slice(0, 2);
+		for (const [index, crate] of crates.entries()) {
+			crate.x = state.player.x + 70 + index * 80;
+			crate.y = state.player.y;
+			crate.vx = 0;
+			crate.vy = 0;
+			crate.hp = 1;
+		}
+		stepGame(state, RIGHT, createRandom(1), STEP);
+		state.player.cooldownMs = 1e9;
+		run(state, 1200, RIGHT);
+		expect(state.shapes.some((shape) => shape.id === crates[0].id)).toBe(false);
+		expect(state.shapes.some((shape) => shape.id === crates[1].id)).toBe(false);
+	});
+
+	it('stops the shell after one hit without bullet health', () => {
+		const state = quietGame();
+		const crates = state.shapes.filter((shape) => shape.kind === 'crate').slice(0, 2);
+		for (const [index, crate] of crates.entries()) {
+			crate.x = state.player.x + 70 + index * 80;
+			crate.y = state.player.y;
+			crate.vx = 0;
+			crate.vy = 0;
+			crate.hp = 1;
+		}
+		stepGame(state, RIGHT, createRandom(1), STEP);
+		state.player.cooldownMs = 1e9;
+		run(state, 1200, RIGHT);
+		expect(state.shapes.some((shape) => shape.id === crates[0].id)).toBe(false);
+		expect(state.shapes.some((shape) => shape.id === crates[1].id)).toBe(true);
+	});
+
+	it('lets a tougher shell knock out an enemy shell', () => {
+		const state = quietGame();
+		state.shapes = [];
+		state.player.cooldownMs = 1e9;
+		state.bullets = [
+			{
+				id: 1,
+				owner: 'player',
+				team: state.playerTeam,
+				x: 800,
+				y: 800,
+				vx: 0,
+				vy: 0,
+				radius: 5,
+				damage: 1,
+				hp: 20,
+				lifeMs: 500,
+				splash: 0,
+				rocket: false
+			},
+			{
+				id: 2,
+				owner: 'enemy',
+				team: 0,
+				x: 802,
+				y: 800,
+				vx: 0,
+				vy: 0,
+				radius: 4,
+				damage: 1,
+				hp: 5,
+				lifeMs: 500,
+				splash: 0,
+				rocket: false
+			}
+		];
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(state.bullets.map((bullet) => bullet.id)).toEqual([1]);
+		expect(state.bullets[0].hp).toBe(15);
+	});
+
+	it('rams harder with the ram stat', () => {
+		const grind = (ram: number) => {
+			const state = quietGame();
+			state.player.cooldownMs = 1e9;
+			state.player.hp = 1e6;
+			state.player.stats.ram = ram;
+			const enemy = armor(state, 1, state.player.x + 8, state.player.y);
+			state.enemies = [enemy];
+			run(state, 400, NO_INPUT);
+			return enemy.maxHp - enemy.hp;
+		};
+		expect(grind(MAX_STAT)).toBeGreaterThan(grind(0));
+	});
+
+	it('only lets a stat past the old cap once the cap is raised', () => {
+		const state = quietGame();
+		state.player.statPoints = MAX_STAT + 1;
+		for (let point = 0; point < MAX_STAT; point++) expect(spendStat(state, 'damage')).toBe(true);
+		expect(spendStat(state, 'damage')).toBe(false);
+		state.statCap = MAX_STAT + 1;
+		expect(spendStat(state, 'damage')).toBe(true);
+		expect(state.player.stats.damage).toBe(MAX_STAT + 1);
+	});
+
+	it('pays XP from a field bonus, leveling like a kill would', () => {
+		const state = quietGame();
+		state.player.xp = state.player.xpNext - 1;
+		const events = grantXp(state, 5);
+		expect(events.some((event) => event.type === 'level-up')).toBe(true);
+		expect(state.player.level).toBe(2);
+	});
+});
+
+describe('the brawler hulls', () => {
+	it('rams much harder in the breacher than in the scout', () => {
+		const grind = (classId: ClassId) => {
+			const state = quietGame();
+			state.player.classId = classId;
+			state.player.radius = CLASSES[classId].radius;
+			state.player.maxHp = playerMaxHp(state);
+			state.player.hp = 1e6;
+			state.player.cooldownMs = 1e9;
+			const enemy = armor(state, 1, state.player.x + 8, state.player.y);
+			state.enemies = [enemy];
+			run(state, 400, NO_INPUT);
+			return enemy.maxHp - enemy.hp;
+		};
+		expect(grind('ram')).toBeGreaterThan(grind('scout') * 1.5);
+	});
+
+	it('hides a camo hull from the AI while it stands still', () => {
+		const seen = (classId: ClassId, stillMs: number) => {
+			const state = quietGame();
+			state.player.classId = classId;
+			state.player.cooldownMs = 1e9;
+			state.player.stillMs = stillMs;
+			const enemy = armor(state, 1, state.player.x + 320, state.player.y);
+			enemy.cooldownMs = 0;
+			state.enemies = [enemy];
+			const events = run(state, 1200, NO_INPUT);
+			return (
+				state.bullets.filter((bullet) => bullet.owner === 'enemy').length +
+				events.filter((event) => event.type === 'player-hit').length
+			);
+		};
+		expect(seen('camo', CAMO_STILL_MS)).toBe(0);
+		expect(seen('scout', CAMO_STILL_MS)).toBeGreaterThan(0);
+	});
+
+	it('drops armed mines that blast a hostile hull, and keeps at most the limit', () => {
+		const state = quietGame();
+		state.player.classId = 'miner';
+		state.player.radius = CLASSES.miner.radius;
+		state.player.hp = 1e6;
+		state.player.cooldownMs = 0;
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(state.mines).toHaveLength(1);
+		const mine = state.mines[0];
+		run(state, MINE_ARM_MS + 120, NO_INPUT);
+		const enemy = armor(state, 1, mine.x, mine.y);
+		state.enemies = [enemy];
+		const events = run(state, 100, NO_INPUT);
+		expect(events.some((event) => event.type === 'mine-exploded')).toBe(true);
+		expect(enemy.hp).toBeLessThan(enemy.maxHp);
+
+		const busy = quietGame();
+		busy.player.classId = 'miner';
+		busy.player.hp = 1e6;
+		busy.player.stats.reload = MAX_STAT;
+		run(busy, 12_000, NO_INPUT);
+		expect(busy.mines.length).toBeLessThanOrEqual(MAX_MINES);
 	});
 });
 

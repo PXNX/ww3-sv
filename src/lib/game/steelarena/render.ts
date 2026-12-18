@@ -13,8 +13,8 @@ import {
 	type ArenaMode,
 	type HullKind
 } from './config';
-import type { ArenaState, Bullet, Enemy, Shape } from './step';
-import { playerReloadMs } from './step';
+import type { ArenaState, Bullet, Enemy, Mine, Shape } from './step';
+import { isPlayerCamo, playerReloadMs } from './step';
 
 const INK = '#111111';
 const PAPER = '#ffffff';
@@ -471,6 +471,42 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, timeMs: number):
 		ctx.stroke();
 		ctx.restore();
 	}
+}
+
+/** A laid mine: a squat disc with a blinking fuse light once it is armed */
+function drawMine(ctx: CanvasRenderingContext2D, mine: Mine, timeMs: number): void {
+	const armed = mine.armMs <= 0;
+	ctx.save();
+	ctx.translate(mine.x, mine.y);
+	ctx.fillStyle = 'rgba(17,17,17,0.18)';
+	ctx.beginPath();
+	ctx.ellipse(2, 3, 9, 6, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = armed ? '#3d3d33' : '#6b6b5a';
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.arc(0, 0, 7, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	if (armed) {
+		const blink = (Math.sin(timeMs / 140) + 1) / 2;
+		ctx.fillStyle = `rgba(229,72,77,${0.4 + blink * 0.6})`;
+		ctx.beginPath();
+		ctx.arc(0, 0, 3, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.strokeStyle = 'rgba(229,72,77,0.3)';
+		ctx.lineWidth = 1;
+		ctx.beginPath();
+		ctx.arc(0, 0, 12, 0, Math.PI * 2);
+		ctx.stroke();
+	} else {
+		ctx.fillStyle = MUSTARD;
+		ctx.beginPath();
+		ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
 }
 
 // -- Tanks -------------------------------------------------------------------------------------
@@ -1104,6 +1140,10 @@ export function drawArena(
 		if (visible(shape.x, shape.y, shape.radius + 16, viewLeft, viewTop, viewWidth, viewHeight))
 			drawShape(ctx, shape, timeMs);
 	}
+	for (const mine of state.mines) {
+		if (visible(mine.x, mine.y, 20, viewLeft, viewTop, viewWidth, viewHeight))
+			drawMine(ctx, mine, timeMs);
+	}
 	for (const bullet of state.bullets) {
 		if (visible(bullet.x, bullet.y, 20, viewLeft, viewTop, viewWidth, viewHeight))
 			drawBullet(ctx, bullet, state.mode);
@@ -1124,7 +1164,21 @@ export function drawArena(
 	}
 
 	const player = state.player;
+	const camo = isPlayerCamo(state);
+	ctx.save();
+	if (camo) ctx.globalAlpha = 0.42;
 	drawVehicle(ctx, player.x, player.y, player.angle, player.turret, playerStyle(state), timeMs);
+	ctx.restore();
+	if (camo) {
+		// A dashed ghost ring says the hull is hidden, not merely drawn faintly
+		ctx.strokeStyle = 'rgba(124,140,92,0.85)';
+		ctx.lineWidth = 2;
+		ctx.setLineDash([4, 6]);
+		ctx.beginPath();
+		ctx.arc(player.x, player.y, player.radius + 12, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.setLineDash([]);
+	}
 	// The player's ring, so the blue hull reads as "you" at a glance
 	ctx.strokeStyle = `rgba(245,200,58,${0.55 + (reducedMotion ? 0 : Math.sin(timeMs / 300) * 0.2)})`;
 	ctx.lineWidth = 2;

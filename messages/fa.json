@@ -5576,5 +5576,19 @@
 	"steelarena_mode_tdm_blurb": "به تیم آبی بپیوند. با هم‌پیمانانت در برابر زره سرخ خط را نگه دار.",
 	"steelarena_team_blue": "آبی",
 	"steelarena_team_red": "سرخ",
-	"steelarena_zone_warning": "منطقه استقرار دشمن - موشک‌ها در راه‌اند!"
+	"steelarena_zone_warning": "منطقه استقرار دشمن - موشک‌ها در راه‌اند!",
+	"steelarena_stat_bullet_health": "جان گلوله",
+	"steelarena_stat_ram": "آسیب کوبشی",
+	"steelarena_stat_cap": "سقف {cap}",
+	"steelarena_stat_cap_buy": "افزایش به {cap} با {price} اخبار جعلی",
+	"steelarena_stat_cap_max": "سقف تکمیل شد",
+	"steelarena_field_bonus": "پاداش میدان: +{xp} تجربه، +{coins} اخبار جعلی",
+	"steelarena_field_bonus_xp": "پاداش میدان: +{xp} تجربه",
+	"steelarena_camo": "استتار",
+	"steelarena_class_ram": "مهندس تهاجمی",
+	"steelarena_class_ram_blurb": "زره ضخیم و گاوآهن مین: به بدنه‌ها بکوب تا خرد شوند.",
+	"steelarena_class_camo": "شکارچی کمین",
+	"steelarena_class_camo_blurb": "وقتی ساکن است برای هوش مصنوعی دشمن نامرئی می‌شود.",
+	"steelarena_class_miner": "مین‌گذار",
+	"steelarena_class_miner_blurb": "بی‌توپ: مین می‌گذارد که هر دشمنی رویش برود منفجر می‌کند."
 }
