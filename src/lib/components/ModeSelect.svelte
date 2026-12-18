@@ -131,11 +131,14 @@
 					{progress.best}
 				</span>
 			{/if}
-			<span class="tile-icon mt-auto rounded-xl border-3 border-ink p-3 {mode.tileClass}" aria-hidden="true">
+			<span
+				class="tile-icon mt-auto rounded-xl border-3 border-ink p-3 {mode.tileClass}"
+				aria-hidden="true"
+			>
 				<Icon class="card-icon size-12" stroke-width="2.5" />
 			</span>
 			<h4
-				class="text-lg leading-tight font-bold text-paper [text-shadow:0_2px_0_rgb(0_0_0/0.65)]"
+				class="text-lg leading-tight font-bold [overflow-wrap:anywhere] hyphens-auto text-paper [text-shadow:0_2px_0_rgb(0_0_0/0.65)]"
 			>
 				{mode.name()}
 			</h4>
