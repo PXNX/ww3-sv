@@ -53,6 +53,7 @@ import IconTreePalm from '~icons/lucide/tree-palm';
 import IconBrickWall from '~icons/lucide/brick-wall';
 import IconBrainCircuit from '~icons/lucide/brain-circuit';
 import IconCircuitBoard from '~icons/lucide/circuit-board';
+import IconTarget from '~icons/lucide/target';
 
 export type ModeId =
 	| 'blocks'
@@ -118,7 +119,8 @@ export type ModeId =
 	| 'blend'
 	| 'maginot'
 	| 'grove'
-	| 'boxfight';
+	| 'boxfight'
+	| 'steelarena';
 
 /**
  * The design-token colours an icon tile may use. Every one is bright enough to carry the same
@@ -796,6 +798,16 @@ export const MODES: readonly GameMode[] = [
 		leaders: [],
 		name: m.mode_boxfight_name,
 		description: m.mode_boxfight_description
+	},
+	{
+		id: 'steelarena',
+		status: 'playable',
+		href: '/play/steelarena',
+		icon: IconTarget,
+		tileClass: 'bg-khaki',
+		leaders: ['zelensky', 'putin'],
+		name: m.mode_steelarena_name,
+		description: m.mode_steelarena_description
 	}
 ];
 
