@@ -87,9 +87,10 @@ FirewallEntry = { id: string; ip: string; player: Player; stolen: number; blocke
 
 ## Server decisions
 
-What the bot's server (`bot/ww3bot/rivals.py`) settles where the contract above leaves room:
+What the bot's server (`bot/src/rivals.rs`) settles where the contract above leaves room:
 
-- Malformed input is refused with `INVALID_INPUT`. Building and crystal kinds are only checked for their form (`[a-z][a-z0-9-]*`), since they change with the game; a base must have exactly one `hq`. Unknown keys are dropped. A stored base is at most 64 KB and a `look` at most 4 KB as JSON. Resources above 10 000 000 and levels above 99 are capped.
+- Player, attack and hack ids sent back are read as strings and also accepted as JSON numbers; one that is not a known id answers `NOT_FOUND` (players) or `EXPIRED` (attacks and hacks).
+- Malformed input is refused with `INVALID_INPUT`. Building and crystal kinds are only checked for their form (`[a-z][a-z0-9-]*`), since they change with the game; a base must have exactly one `hq`. Unknown keys are dropped. A stored base is at most 64 KB and a `look` at most 4 KB as JSON. Resources above 10 000 000, levels above 99 and banks above 1 000 000 000 are capped.
 - `hackers_publish` without `look` clears the stored look.
 - `hackers_hack` needs a published rig of the caller (its IP goes into the trace), otherwise `NOT_FOUND`.
 - A player has one open attack per mode: opening another gives up the previous one, whose result is then `EXPIRED`. Only settled attacks count for `COOLDOWN`, failed ones included.
