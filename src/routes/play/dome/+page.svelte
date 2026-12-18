@@ -132,7 +132,7 @@
 				{#each ['standard', 'swift', 'heavy'] as kind (kind)}
 					<button
 						type="button"
-						class="btn-chunky px-1.5 py-0.5 text-[0.65rem] {game.interceptor === kind
+						class="btn-chunky min-h-8 px-1.5 py-0.5 text-[0.65rem] {game.interceptor === kind
 							? 'bg-explosion-yellow'
 							: 'bg-paper'}"
 						aria-pressed={game.interceptor === kind}
