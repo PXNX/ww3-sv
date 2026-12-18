@@ -5575,5 +5575,6 @@
 	"steelarena_mode_tdm": "Blue vs Red",
 	"steelarena_mode_tdm_blurb": "Join the blue team. Hold the line with your allies against the red armor.",
 	"steelarena_team_blue": "Blue",
-	"steelarena_team_red": "Red"
+	"steelarena_team_red": "Red",
+	"steelarena_zone_warning": "Enemy spawn zone - missiles inbound!"
 }

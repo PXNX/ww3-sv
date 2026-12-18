@@ -5575,5 +5575,6 @@
 	"steelarena_mode_tdm": "Blau gegen Rot",
 	"steelarena_mode_tdm_blurb": "Tritt dem blauen Team bei. Halte mit deinen Verbündeten die Linie gegen die rote Panzerung.",
 	"steelarena_team_blue": "Blau",
-	"steelarena_team_red": "Rot"
+	"steelarena_team_red": "Rot",
+	"steelarena_zone_warning": "Feindliche Spawnzone - Raketen im Anflug!"
 }

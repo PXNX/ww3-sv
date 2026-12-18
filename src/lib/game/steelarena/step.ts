@@ -41,6 +41,12 @@ import {
 	SHAPE_ORDER,
 	SOLO_TEAM,
 	STAT_IDS,
+	ZONE_MARGIN,
+	ZONE_RADIUS,
+	ZONE_SHAPE_SHARE,
+	ZONE_STRIKE_DAMAGE,
+	ZONE_STRIKE_ENEMY_DAMAGE,
+	ZONE_STRIKE_MS,
 	enemyPower,
 	enemyTierCap,
 	maxEnemies,
@@ -135,6 +141,14 @@ export interface PlayerState {
 	flashMs: number;
 }
 
+/** A team's home ground in team deathmatch, guarded by its own missiles */
+export interface SpawnZone {
+	team: number;
+	x: number;
+	y: number;
+	radius: number;
+}
+
 export interface ArenaState {
 	timeMs: number;
 	mode: ArenaMode;
@@ -144,6 +158,10 @@ export interface ArenaState {
 	nextTeam: number;
 	/** Kills of the blue and red team, kept in team deathmatch only */
 	teamScores: [number, number];
+	/** Home zones of both teams; empty outside team deathmatch */
+	zones: SpawnZone[];
+	/** Countdown to the next strike of each zone's guard */
+	zoneStrikeMs: [number, number];
 	player: PlayerState;
 	enemies: Enemy[];
 	bullets: Bullet[];
@@ -186,7 +204,8 @@ export type ArenaEvent =
 	| { type: 'level-up'; level: number }
 	| { type: 'class-choice'; options: ClassId[] }
 	| { type: 'spawn'; kind: EnemyKindId; x: number; y: number }
-	| { type: 'kamikaze'; x: number; y: number; damage: number };
+	| { type: 'kamikaze'; x: number; y: number; damage: number }
+	| { type: 'zone-strike'; zone: number; x: number; y: number; angle: number; onPlayer: boolean };
 
 // -- Small helpers -----------------------------------------------------------------------------
 
@@ -324,14 +343,28 @@ function makeShape(
 
 function spawnShape(state: ArenaState, kind: ShapeKindId, random: Random): void {
 	const def = SHAPE_KINDS[kind];
-	const { x, y } = randomPoint(
+	let point: { x: number; y: number } | null = null;
+	// Team deathmatch: some of the harvest grows inside the guarded spawn zones
+	if (state.zones.length > 0 && random() < ZONE_SHAPE_SHARE) {
+		const zone = state.zones[Math.floor(random() * state.zones.length)];
+		for (let attempt = 0; attempt < 8 && !point; attempt++) {
+			const angle = random() * TAU;
+			const reach = Math.sqrt(random()) * Math.max(10, zone.radius - def.radius - 10);
+			const x = zone.x + Math.cos(angle) * reach;
+			const y = zone.y + Math.sin(angle) * reach;
+			if (distance(x, y, state.player.x, state.player.y) >= SHAPE_MIN_PLAYER_DISTANCE) {
+				point = { x, y };
+			}
+		}
+	}
+	point ??= randomPoint(
 		random,
 		state.player.x,
 		state.player.y,
 		SHAPE_MIN_PLAYER_DISTANCE,
 		def.radius
 	);
-	state.shapes.push(makeShape(state, kind, x, y, random));
+	state.shapes.push(makeShape(state, kind, point.x, point.y, random));
 }
 
 function makeEnemy(
@@ -381,27 +414,59 @@ function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
 	const kinds = ENEMY_ORDER.filter((id) => ENEMY_KINDS[id].tier <= cap);
 	if (kinds.length === 0) return null;
 	const kind = kinds[Math.floor(random() * kinds.length)];
-	const angle = random() * TAU;
-	const dist = ENEMY_SPAWN_NEAR + random() * (ENEMY_SPAWN_FAR - ENEMY_SPAWN_NEAR);
+	const team = pickTeam(state);
 	const margin = ARENA_WALL + ENEMY_KINDS[kind].radius + 8;
-	const x = clamp(state.player.x + Math.cos(angle) * dist, margin, ARENA_SIZE - margin);
-	const y = clamp(state.player.y + Math.sin(angle) * dist, margin, ARENA_SIZE - margin);
-	const enemy = makeEnemy(state, kind, pickTeam(state), x, y, random);
+	let x: number;
+	let y: number;
+	const zone = state.zones.find((candidate) => candidate.team === team);
+	if (zone) {
+		// Team deathmatch: each side rolls out of its own spawn zone
+		const angle = random() * TAU;
+		const reach = Math.sqrt(random()) * Math.max(20, zone.radius - ENEMY_KINDS[kind].radius - 20);
+		x = clamp(zone.x + Math.cos(angle) * reach, margin, ARENA_SIZE - margin);
+		y = clamp(zone.y + Math.sin(angle) * reach, margin, ARENA_SIZE - margin);
+	} else {
+		const angle = random() * TAU;
+		const dist = ENEMY_SPAWN_NEAR + random() * (ENEMY_SPAWN_FAR - ENEMY_SPAWN_NEAR);
+		x = clamp(state.player.x + Math.cos(angle) * dist, margin, ARENA_SIZE - margin);
+		y = clamp(state.player.y + Math.sin(angle) * dist, margin, ARENA_SIZE - margin);
+	}
+	const enemy = makeEnemy(state, kind, team, x, y, random);
 	state.enemies.push(enemy);
 	return { type: 'spawn', kind, x, y };
 }
 
 export function createGame(random: Random, mode: ArenaMode = 'ffa'): ArenaState {
 	const center = ARENA_SIZE / 2;
+	const zones: SpawnZone[] =
+		mode === 'tdm'
+			? [
+					{
+						team: PLAYER_TEAM,
+						x: ARENA_WALL + ZONE_MARGIN + ZONE_RADIUS,
+						y: center,
+						radius: ZONE_RADIUS
+					},
+					{
+						team: 1 - PLAYER_TEAM,
+						x: ARENA_SIZE - ARENA_WALL - ZONE_MARGIN - ZONE_RADIUS,
+						y: center,
+						radius: ZONE_RADIUS
+					}
+				]
+			: [];
+	const home = zones[0] ?? { x: center, y: center };
 	const state: ArenaState = {
 		timeMs: 0,
 		mode,
 		playerTeam: mode === 'tdm' ? PLAYER_TEAM : SOLO_TEAM,
 		nextTeam: 0,
 		teamScores: [0, 0],
+		zones,
+		zoneStrikeMs: [ZONE_STRIKE_MS, ZONE_STRIKE_MS],
 		player: {
-			x: center,
-			y: center,
+			x: home.x,
+			y: home.y,
 			angle: -Math.PI / 2,
 			turret: -Math.PI / 2,
 			hp: BASE_MAX_HP,
@@ -909,6 +974,56 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 	}
 }
 
+/**
+ * The guard of a spawn zone: a hostile hull inside the circle draws a missile every
+ * ZONE_STRIKE_MS - flamingos over the blue home ground, Gerans over the red one.
+ */
+function stepZones(state: ArenaState, random: Random, dtMs: number, events: ArenaEvent[]): void {
+	if (state.zones.length === 0) return;
+	for (const zone of state.zones) {
+		const intruders: Target[] = [];
+		if (
+			state.playerTeam !== zone.team &&
+			distance(state.player.x, state.player.y, zone.x, zone.y) <=
+				zone.radius + state.player.radius * 0.5
+		) {
+			intruders.push({
+				kind: 'player',
+				x: state.player.x,
+				y: state.player.y,
+				radius: state.player.radius
+			});
+		}
+		for (const enemy of state.enemies) {
+			if (enemy.team === zone.team) continue;
+			if (distance(enemy.x, enemy.y, zone.x, zone.y) <= zone.radius + enemy.radius * 0.5) {
+				intruders.push({ kind: 'enemy', x: enemy.x, y: enemy.y, radius: enemy.radius, enemy });
+			}
+		}
+		if (intruders.length === 0) {
+			state.zoneStrikeMs[zone.team] = ZONE_STRIKE_MS;
+			continue;
+		}
+		state.zoneStrikeMs[zone.team] -= dtMs;
+		if (state.zoneStrikeMs[zone.team] > 0) continue;
+		state.zoneStrikeMs[zone.team] = ZONE_STRIKE_MS;
+		const target = intruders[Math.floor(random() * intruders.length)];
+		events.push({
+			type: 'zone-strike',
+			zone: zone.team,
+			x: target.x,
+			y: target.y,
+			angle: Math.atan2(target.y - zone.y, target.x - zone.x),
+			onPlayer: target.kind === 'player'
+		});
+		if (target.kind === 'player') {
+			hurtPlayer(state, ZONE_STRIKE_DAMAGE, events);
+		} else if (target.enemy) {
+			damageEnemy(state, target.enemy, ZONE_STRIKE_ENEMY_DAMAGE, events, false, zone.team);
+		}
+	}
+}
+
 function refill(state: ArenaState, random: Random): void {
 	for (const kind of SHAPE_ORDER) {
 		const target = SHAPE_KINDS[kind].count;
@@ -935,6 +1050,7 @@ export function stepGame(
 	stepBullets(state, dtMs, events);
 	stepShapes(state, dtMs);
 	stepEnemies(state, random, dtMs, events);
+	stepZones(state, random, dtMs, events);
 	refill(state, random);
 
 	state.spawnTimerMs -= dtMs;

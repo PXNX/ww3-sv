@@ -59,6 +59,8 @@ export class SteelarenaGame {
 	choice = $state<ClassId[] | null>(null);
 	/** The stat card is up; the arena waits while it is open */
 	panelOpen = $state(false);
+	/** The player stands in the enemy spawn zone, under its missile guard */
+	inEnemyZone = $state(false);
 
 	/** Simulation state, deliberately not reactive */
 	state: ArenaState;
@@ -243,6 +245,25 @@ export class SteelarenaGame {
 				this.shakeMs = SHAKE_MS;
 				soundManager().play('shahed-impact', 0.8);
 				break;
+			case 'zone-strike':
+				this.effects.push({
+					kind: 'strike',
+					x: event.x,
+					y: event.y,
+					size: 1,
+					angle: event.angle,
+					team: event.zone,
+					ageMs: 0,
+					durationMs: 520
+				});
+				this.#trim();
+				if (event.onPlayer) {
+					this.shakeMs = SHAKE_MS;
+					soundManager().play('alarm', 0.8);
+				} else {
+					soundManager().play('explosion-small', 0.6);
+				}
+				break;
 			case 'player-hit':
 				this.shakeMs = Math.max(this.shakeMs, 120);
 				soundManager().play('thud', 0.6);
@@ -318,6 +339,11 @@ export class SteelarenaGame {
 		this.stats = { ...player.stats };
 		this.choice = this.state.choice ? [...this.state.choice] : null;
 		this.teamScores = [...this.state.teamScores];
+		this.inEnemyZone = this.state.zones.some(
+			(zone) =>
+				zone.team !== this.state.playerTeam &&
+				distance(zone.x, zone.y, player.x, player.y) <= zone.radius
+		);
 	}
 
 	#finish(): void {

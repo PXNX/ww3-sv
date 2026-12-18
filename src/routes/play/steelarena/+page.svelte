@@ -28,6 +28,7 @@
 	import IconPlay from '~icons/lucide/play';
 	import IconPlus from '~icons/lucide/plus';
 	import IconSliders from '~icons/lucide/sliders-horizontal';
+	import IconSiren from '~icons/lucide/siren';
 	import IconUsers from '~icons/lucide/users';
 	import IconX from '~icons/lucide/x';
 	import IconZap from '~icons/lucide/zap';
@@ -147,8 +148,20 @@
 
 		<!-- The combat console: everything you need while driving, along the bottom edge -->
 		<div
-			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
 		>
+			{#if game.inEnemyZone && game.mode === 'tdm'}
+				<p
+					role="status"
+					class="rounded-[6px_3px_7px_4px] border-2 border-ink bg-tie-red px-2 py-0.5 text-[10px] leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+					dir="auto"
+				>
+					<span class="flex items-center justify-center gap-1">
+						<IconSiren class="size-3" aria-hidden="true" />
+						{m.steelarena_zone_warning()}
+					</span>
+				</p>
+			{/if}
 			<div class="relative w-full max-w-md -rotate-[0.4deg]">
 				<div
 					class="hazard-strip absolute inset-x-0 top-0 h-1.5 rounded-t-[12px_4px_14px_6px]"

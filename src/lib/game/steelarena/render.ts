@@ -27,7 +27,7 @@ const STEEL = '#9aa3a8';
 
 // -- Effects the store keeps -------------------------------------------------------------------
 
-export type EffectKind = 'explosion' | 'smoke' | 'spark' | 'popup';
+export type EffectKind = 'explosion' | 'smoke' | 'spark' | 'popup' | 'strike';
 
 export interface Effect {
 	kind: EffectKind;
@@ -40,6 +40,8 @@ export interface Effect {
 	text?: string;
 	/** For sparks */
 	angle?: number;
+	/** For strikes: the zone that fired, 0 blue or 1 red */
+	team?: number;
 }
 
 export interface RenderExtras {
@@ -211,6 +213,87 @@ function drawWalls(ctx: CanvasRenderingContext2D): void {
 				ctx.stroke();
 			}
 		}
+	}
+}
+
+// -- Shapes ------------------------------------------------------------------------------------
+
+/** Turns #rrggbb into an rgba() string */
+function withAlpha(hex: string, alpha: number): string {
+	const value = hex.replace('#', '');
+	const r = parseInt(value.slice(0, 2), 16);
+	const g = parseInt(value.slice(2, 4), 16);
+	const b = parseInt(value.slice(4, 6), 16);
+	return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/** A team's home ground: a tinted circle, a slow radar sweep and a flag at the center */
+function drawZones(ctx: CanvasRenderingContext2D, state: ArenaState, timeMs: number): void {
+	for (const zone of state.zones) {
+		const color = zone.team === PLAYER_TEAM ? BLUE : RED;
+		const gradient = ctx.createRadialGradient(
+			zone.x,
+			zone.y,
+			zone.radius * 0.15,
+			zone.x,
+			zone.y,
+			zone.radius
+		);
+		gradient.addColorStop(0, withAlpha(color, 0.03));
+		gradient.addColorStop(0.72, withAlpha(color, 0.1));
+		gradient.addColorStop(1, withAlpha(color, 0.26));
+		ctx.fillStyle = gradient;
+		ctx.beginPath();
+		ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+		ctx.fill();
+
+		// A radar sweep, so the zone reads as guarded
+		const sweep = ((timeMs / 4200) % 1) * Math.PI * 2;
+		ctx.fillStyle = withAlpha(color, 0.06);
+		ctx.beginPath();
+		ctx.moveTo(zone.x, zone.y);
+		ctx.arc(zone.x, zone.y, zone.radius, sweep, sweep + 0.55);
+		ctx.closePath();
+		ctx.fill();
+
+		ctx.strokeStyle = withAlpha(color, 0.6);
+		ctx.lineWidth = 2.5;
+		ctx.setLineDash([16, 12]);
+		ctx.beginPath();
+		ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.setLineDash([]);
+		ctx.strokeStyle = withAlpha(color, 0.3);
+		ctx.lineWidth = 1.5;
+		for (const share of [0.66, 0.33]) {
+			ctx.beginPath();
+			ctx.arc(zone.x, zone.y, zone.radius * share, 0, Math.PI * 2);
+			ctx.stroke();
+		}
+
+		// The flag on the parade ground
+		const wave = Math.sin(timeMs / 300 + zone.team) * 3;
+		ctx.fillStyle = '#8c8054';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.ellipse(zone.x, zone.y + 18, 16, 7, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		ctx.moveTo(zone.x, zone.y + 16);
+		ctx.lineTo(zone.x, zone.y - 24);
+		ctx.stroke();
+		ctx.fillStyle = color;
+		ctx.beginPath();
+		ctx.moveTo(zone.x + 1, zone.y - 22);
+		ctx.quadraticCurveTo(zone.x + 18, zone.y - 20 + wave, zone.x + 30, zone.y - 14);
+		ctx.quadraticCurveTo(zone.x + 18, zone.y - 10 - wave, zone.x + 1, zone.y - 8);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
 	}
 }
 
@@ -902,6 +985,51 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
 			ctx.restore();
 			break;
 		}
+		case 'strike': {
+			// A flamingo (blue zone) or a Geran (red zone) streaks in, then the impact blooms
+			const color = (effect.team ?? 1) === 0 ? BLUE : RED;
+			const angle = effect.angle ?? 0;
+			const dirX = Math.cos(angle);
+			const dirY = Math.sin(angle);
+			const incoming = Math.min(1, progress / 0.55);
+			const mx = effect.x - dirX * 300 * (1 - incoming);
+			const my = effect.y - dirY * 300 * (1 - incoming);
+			for (let i = 1; i <= 6; i++) {
+				ctx.fillStyle = `rgba(120,110,90,${0.22 * (1 - i / 8)})`;
+				ctx.beginPath();
+				ctx.arc(mx - dirX * i * 13, my - dirY * i * 13, 4 - i * 0.4, 0, Math.PI * 2);
+				ctx.fill();
+			}
+			ctx.save();
+			ctx.translate(mx, my);
+			ctx.rotate(angle);
+			ctx.fillStyle = color;
+			ctx.strokeStyle = INK;
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.moveTo(9, 0);
+			ctx.lineTo(-6, -4);
+			ctx.lineTo(-3, 0);
+			ctx.lineTo(-6, 4);
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+			ctx.restore();
+			if (progress > 0.55) {
+				const boom = (progress - 0.55) / 0.45;
+				const alpha = 1 - boom;
+				ctx.fillStyle = `rgba(245,200,58,${alpha * 0.6})`;
+				ctx.beginPath();
+				ctx.arc(effect.x, effect.y, 10 + 36 * boom, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.strokeStyle = `rgba(17,17,17,${alpha * 0.8})`;
+				ctx.lineWidth = 2.5;
+				ctx.beginPath();
+				ctx.arc(effect.x, effect.y, 10 + 36 * boom, 0, Math.PI * 2);
+				ctx.stroke();
+			}
+			break;
+		}
 	}
 }
 
@@ -970,6 +1098,7 @@ export function drawArena(
 	}
 
 	drawWalls(ctx);
+	drawZones(ctx, state, timeMs);
 
 	for (const shape of state.shapes) {
 		if (visible(shape.x, shape.y, shape.radius + 16, viewLeft, viewTop, viewWidth, viewHeight))

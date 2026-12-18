@@ -29,6 +29,21 @@ export const PLAYER_TEAM = 0;
 /** The player's faction in free-for-all, shared with nobody */
 export const SOLO_TEAM = -1;
 
+// -- Spawn zones (team deathmatch) --------------------------------------------------------------
+
+/** Radius of a team's spawn zone */
+export const ZONE_RADIUS = 230;
+/** Gap between a zone edge and the arena wall */
+export const ZONE_MARGIN = 70;
+/** Milliseconds between two missile strikes of a zone on the intruders inside it */
+export const ZONE_STRIKE_MS = 650;
+/** Damage one flamingo or Geran strike does to the player */
+export const ZONE_STRIKE_DAMAGE = 20;
+/** Damage one strike does to an AI hull */
+export const ZONE_STRIKE_ENEMY_DAMAGE = 45;
+/** Chance that a (re)spawned shape appears inside a spawn zone */
+export const ZONE_SHAPE_SHARE = 0.3;
+
 // -- The player --------------------------------------------------------------------------------
 
 export const PLAYER_RADIUS = 16;
