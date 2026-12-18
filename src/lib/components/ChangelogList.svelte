@@ -48,7 +48,9 @@
 			id={dayAnchor(day.date)}
 			open={index < 2 || unseen.has(day.date) || day.date === today}
 		>
-			<summary class="flex cursor-pointer list-none flex-wrap items-baseline gap-2">
+			<summary
+				class="flex min-h-8 cursor-pointer list-none flex-wrap content-center items-baseline gap-2"
+			>
 				<!-- Folded in, a day is just its title and the date -->
 				<span class="font-display text-lg leading-tight font-bold">{dayTitle(day)}</span>
 				{#if unseen.has(day.date)}
