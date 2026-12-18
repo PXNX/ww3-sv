@@ -5569,5 +5569,11 @@
 	"steelarena_class_t90": "T-90M",
 	"steelarena_class_t90_blurb": "A rolling fortress with a huge shell.",
 	"steelarena_class_msta": "2S19 Msta-S",
-	"steelarena_class_msta_blurb": "Long-range howitzer: slow, brutal hits."
+	"steelarena_class_msta_blurb": "Long-range howitzer: slow, brutal hits.",
+	"steelarena_mode_ffa": "All vs all",
+	"steelarena_mode_ffa_blurb": "Every hull for itself. The computer crews fight each other too.",
+	"steelarena_mode_tdm": "Blue vs Red",
+	"steelarena_mode_tdm_blurb": "Join the blue team. Hold the line with your allies against the red armor.",
+	"steelarena_team_blue": "Blue",
+	"steelarena_team_red": "Red"
 }

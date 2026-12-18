@@ -19,6 +19,16 @@ export const ENEMY_SPAWN_FAR = 820;
 /** A shape never appears closer than this to the player */
 export const SHAPE_MIN_PLAYER_DISTANCE = 240;
 
+/**
+ * How the arena is split. In free-for-all every AI hull is its own faction and fights everyone
+ * else; in team deathmatch the player joins the blue team and blue fights red.
+ */
+export type ArenaMode = 'ffa' | 'tdm';
+/** The player's team in team deathmatch */
+export const PLAYER_TEAM = 0;
+/** The player's faction in free-for-all, shared with nobody */
+export const SOLO_TEAM = -1;
+
 // -- The player --------------------------------------------------------------------------------
 
 export const PLAYER_RADIUS = 16;

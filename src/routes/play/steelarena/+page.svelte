@@ -1,15 +1,17 @@
 <!--
 	Steel Arena: a diep.io-style arena where a salvaged scout grows into a rolling fortress.
 	The canvas draws the battlefield; this page owns the HUD, the hull and stat choices, the
-	pause and start cards and the shared result sheet.
+	pause and start cards and the shared result sheet. Played sideways like the other wide games.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { enterLandscape, leaveLandscape } from '#lib/game/landscape.js';
 	import {
 		CLASSES,
 		MAX_STAT,
 		STAT_IDS,
+		type ArenaMode,
 		type ClassId,
 		type StatId
 	} from '#lib/game/steelarena/config.js';
@@ -18,6 +20,7 @@
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
+	import RotateHint from '#lib/components/RotateHint.svelte';
 	import SteelarenaCanvas from '#lib/components/SteelarenaCanvas.svelte';
 	import IconCrosshair from '~icons/lucide/crosshair';
 	import IconHeart from '~icons/lucide/heart';
@@ -25,6 +28,7 @@
 	import IconPlay from '~icons/lucide/play';
 	import IconPlus from '~icons/lucide/plus';
 	import IconSliders from '~icons/lucide/sliders-horizontal';
+	import IconUsers from '~icons/lucide/users';
 	import IconX from '~icons/lucide/x';
 	import IconZap from '~icons/lucide/zap';
 
@@ -39,6 +43,14 @@
 			(window as unknown as { __ww3_steelarena?: SteelarenaGame }).__ww3_steelarena = game;
 		}
 	});
+
+	onDestroy(() => leaveLandscape());
+
+	// The tap that picks a battle is also the gesture full screen needs
+	function start(mode: ArenaMode) {
+		void enterLandscape();
+		game.start(mode);
+	}
 
 	// A little pulse on the upgrade button when a point is waiting
 	let lastPoints = 0;
@@ -78,7 +90,6 @@
 
 	const healthShare = $derived(game.maxHp > 0 ? Math.max(0, Math.min(1, game.hp / game.maxHp)) : 0);
 	const xpShare = $derived(game.xpNext > 0 ? Math.max(0, Math.min(1, game.xp / game.xpNext)) : 0);
-	const canAddPoint = $derived(game.statPoints > 0);
 </script>
 
 <GameShell
@@ -86,6 +97,7 @@
 	score={game.score}
 	best={game.bestScore}
 	immersive
+	landscape
 	confirmLeave={game.status === 'playing' || game.status === 'paused'}
 	onQuit={() => game.forfeit()}
 >
@@ -133,83 +145,120 @@
 	<div class="relative min-h-0 flex-1" data-playfield>
 		<SteelarenaCanvas {game} />
 
-		<!-- The readouts float over the field, clear of the header's own buttons -->
+		<!-- The combat console: everything you need while driving, along the bottom edge -->
 		<div
-			class="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-1.5"
-			style:padding-top="var(--hud-top)"
-			style:padding-left="var(--hud-left)"
-			style:padding-right="var(--hud-right)"
+			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
 		>
-			<div class="flex items-start justify-between gap-2">
-				<div class="flex flex-wrap items-center gap-1.5">
-					<span
-						class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-mustard px-1.5 py-0.5 font-display text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
-					>
-						{m.steelarena_level({ level: game.level })}
-					</span>
-					<span
-						class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-paper/90 px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
-						dir="auto"
-					>
-						{CLASS_LABELS[game.classId]()}
-					</span>
-				</div>
-				<span
-					class="flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-banner-slate px-1.5 py-0.5 text-sm leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+			<div class="relative w-full max-w-md -rotate-[0.4deg]">
+				<div
+					class="hazard-strip absolute inset-x-0 top-0 h-1.5 rounded-t-[12px_4px_14px_6px]"
+					aria-hidden="true"
+				></div>
+				<div
+					class="rounded-[14px_6px_16px_8px] border-3 border-ink bg-paper/95 px-2.5 pt-3 pb-2 shadow-[4px_4px_0_var(--color-ink)]"
 				>
-					<IconCrosshair class="size-3.5" aria-hidden="true" />
-					<span class="sr-only">{m.steelarena_kills_label()}</span>
-					{game.kills}
-				</span>
-			</div>
+					<div class="flex flex-wrap items-center gap-1.5">
+						<span
+							class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-mustard px-1.5 py-0.5 font-display text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+						>
+							{m.steelarena_level({ level: game.level })}
+						</span>
+						<span
+							class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-sand px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+							dir="auto"
+						>
+							{CLASS_LABELS[game.classId]()}
+						</span>
+						{#if game.mode === 'tdm'}
+							<span
+								class="flex items-center gap-1 rounded-full border-2 border-ink bg-flag-blue px-1.5 py-0.5 text-[11px] leading-none font-bold text-ink"
+							>
+								<span class="sr-only">{m.steelarena_team_blue()}</span>
+								<span aria-hidden="true">B</span>
+								{game.teamScores[0]}
+							</span>
+							<span class="text-xs font-bold" aria-hidden="true">:</span>
+							<span
+								class="flex items-center gap-1 rounded-full border-2 border-ink bg-tie-red px-1.5 py-0.5 text-[11px] leading-none font-bold text-paper"
+							>
+								{game.teamScores[1]}
+								<span aria-hidden="true">R</span>
+								<span class="sr-only">{m.steelarena_team_red()}</span>
+							</span>
+						{/if}
+						<span
+							class="ms-auto flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-banner-slate px-1.5 py-0.5 text-sm leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+						>
+							<IconCrosshair class="size-3.5" aria-hidden="true" />
+							<span class="sr-only">{m.steelarena_kills_label()}</span>
+							{game.kills}
+						</span>
+						{#if game.statPoints > 0}
+							<button
+								type="button"
+								class="pointer-events-auto flex min-h-8 min-w-8 items-center justify-center gap-0.5 rounded-[8px_4px_9px_5px] border-3 border-ink bg-explosion-yellow px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+								aria-label={m.steelarena_stats()}
+								onclick={() => game.togglePanel(true)}
+							>
+								<IconPlus class="size-3.5" aria-hidden="true" />
+								{game.statPoints}
+							</button>
+						{/if}
+					</div>
 
-			<div class="flex max-w-md flex-col gap-1">
-				<!-- Hull -->
-				<div
-					class="relative h-5 overflow-hidden rounded-full border-3 border-ink bg-paper/85"
-					role="progressbar"
-					aria-label={m.steelarena_hp()}
-					aria-valuemin={0}
-					aria-valuemax={game.maxHp}
-					aria-valuenow={Math.round(game.hp)}
-				>
-					<div
-						class="absolute inset-y-0 left-0 bg-tie-red transition-[width] duration-150"
-						style:width="{healthShare * 100}%"
-					></div>
-					<span
-						class="absolute inset-0 flex items-center gap-1 px-1.5 text-[11px] leading-none font-bold text-paper mix-blend-difference"
-					>
-						<IconHeart class="size-3" aria-hidden="true" />
-						{Math.ceil(game.hp)} / {game.maxHp}
-					</span>
-				</div>
-				<!-- XP -->
-				<div
-					class="relative h-3.5 overflow-hidden rounded-full border-3 border-ink bg-paper/85"
-					role="progressbar"
-					aria-label={m.steelarena_xp()}
-					aria-valuemin={0}
-					aria-valuemax={game.xpNext}
-					aria-valuenow={game.xp}
-				>
-					<div
-						class="absolute inset-y-0 left-0 bg-explosion-yellow transition-[width] duration-150"
-						style:width="{xpShare * 100}%"
-					></div>
-					<span
-						class="absolute inset-0 flex items-center px-1.5 text-[10px] leading-none font-bold"
-					>
-						<IconZap class="size-3" aria-hidden="true" />
-					</span>
+					<div class="mt-1.5 flex flex-col gap-1">
+						<div
+							class="relative h-4 overflow-hidden rounded-full border-2 border-ink bg-heart-outline/50"
+							role="progressbar"
+							aria-label={m.steelarena_hp()}
+							aria-valuemin={0}
+							aria-valuemax={game.maxHp}
+							aria-valuenow={Math.round(game.hp)}
+						>
+							<div
+								class="absolute inset-y-0 left-0 bg-tie-red transition-[width] duration-150"
+								style:width="{healthShare * 100}%"
+							>
+								<div class="absolute inset-x-0 top-0 h-1/2 bg-white/25"></div>
+							</div>
+							<span
+								class="absolute inset-0 flex items-center justify-between px-1.5 text-[10px] leading-none font-bold text-paper [text-shadow:0_1px_0_var(--color-ink)]"
+							>
+								<span class="flex items-center gap-0.5">
+									<IconHeart class="size-3" aria-hidden="true" />
+									{m.steelarena_hp()}
+								</span>
+								<span class="tabular-nums">{Math.ceil(game.hp)} / {game.maxHp}</span>
+							</span>
+						</div>
+						<div
+							class="relative h-2.5 overflow-hidden rounded-full border-2 border-ink bg-ink/15"
+							role="progressbar"
+							aria-label={m.steelarena_xp()}
+							aria-valuemin={0}
+							aria-valuemax={game.xpNext}
+							aria-valuenow={game.xp}
+						>
+							<div
+								class="absolute inset-y-0 left-0 bg-explosion-yellow transition-[width] duration-150"
+								style:width="{xpShare * 100}%"
+							></div>
+							<span
+								class="absolute inset-0 flex items-center justify-end px-1.5 text-[9px] leading-none font-bold tabular-nums"
+							>
+								<IconZap class="me-auto size-2.5" aria-hidden="true" />
+								{game.xp} / {game.xpNext}
+							</span>
+						</div>
+					</div>
 				</div>
 			</div>
 		</div>
 
 		{#if game.status === 'ready'}
 			<div
-				class="absolute inset-0 z-20 grid place-items-center bg-ink/35 p-4"
-				style:padding-top="var(--hud-top)"
+				class="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-ink/35 p-3"
+				style:padding-top="calc(var(--hud-top) + 0.5rem)"
 			>
 				<div
 					class="sticker pop-in relative flex w-full max-w-sm flex-col items-center gap-3 overflow-hidden px-4 pt-5 pb-4 text-center"
@@ -219,23 +268,45 @@
 						class="hazard-strip pointer-events-none absolute inset-x-0 top-0 h-2 opacity-70"
 						aria-hidden="true"
 					></div>
-					<p class="relative leading-snug font-semibold" dir="auto">{m.steelarena_how_to()}</p>
+					<p class="relative text-sm leading-snug font-semibold" dir="auto">
+						{m.steelarena_how_to()}
+					</p>
+					<div class="relative grid w-full gap-2">
+						<button
+							type="button"
+							class="btn-chunky flex-col items-start gap-0.5 bg-flag-blue px-3 py-2 text-left"
+							onclick={() => start('tdm')}
+						>
+							<span class="flex items-center gap-1.5 font-display text-lg leading-tight">
+								<IconUsers class="size-5" aria-hidden="true" />
+								{m.steelarena_mode_tdm()}
+							</span>
+							<span class="text-xs leading-snug font-normal" dir="auto">
+								{m.steelarena_mode_tdm_blurb()}
+							</span>
+						</button>
+						<button
+							type="button"
+							class="btn-chunky flex-col items-start gap-0.5 bg-mustard px-3 py-2 text-left"
+							onclick={() => start('ffa')}
+						>
+							<span class="flex items-center gap-1.5 font-display text-lg leading-tight">
+								<IconCrosshair class="size-5" aria-hidden="true" />
+								{m.steelarena_mode_ffa()}
+							</span>
+							<span class="text-xs leading-snug font-normal" dir="auto">
+								{m.steelarena_mode_ffa_blurb()}
+							</span>
+						</button>
+					</div>
 					{#if showTutorial}
-						<p class="relative hidden text-sm sm:block" dir="auto">
+						<p class="relative hidden text-xs leading-snug sm:block" dir="auto">
 							{m.steelarena_keyboard_hint()}
 						</p>
-						<p class="relative text-sm sm:hidden" dir="auto">
+						<p class="relative text-xs leading-snug sm:hidden" dir="auto">
 							{m.steelarena_touch_hint()}
 						</p>
 					{/if}
-					<button
-						type="button"
-						class="btn-chunky relative bg-tie-red text-xl"
-						onclick={() => game.start()}
-					>
-						<IconPlay class="size-5" aria-hidden="true" />
-						{m.steelarena_start()}
-					</button>
 				</div>
 			</div>
 		{:else if game.status === 'paused'}
@@ -310,7 +381,7 @@
 								<button
 									type="button"
 									class="btn-chunky grid size-8 place-items-center p-0"
-									disabled={!canAddPoint || game.stats[stat] >= MAX_STAT}
+									disabled={game.statPoints <= 0 || game.stats[stat] >= MAX_STAT}
 									aria-label={m.steelarena_add_point_to({ stat: STAT_LABELS[stat]() })}
 									onclick={() => game.spend(stat)}
 								>
@@ -330,6 +401,8 @@
 				</div>
 			</div>
 		{/if}
+
+		<RotateHint onportrait={(upright) => upright && game.pause()} />
 	</div>
 
 	<GameOverModal

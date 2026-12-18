@@ -5569,5 +5569,11 @@
 	"steelarena_class_t90": "T-90M",
 	"steelarena_class_t90_blurb": "حصن متحرك بقذيفة هائلة.",
 	"steelarena_class_msta": "2S19 Msta-S",
-	"steelarena_class_msta_blurb": "هاوتزر بعيد المدى: بطيء لكن قاتل."
+	"steelarena_class_msta_blurb": "هاوتزر بعيد المدى: بطيء لكن قاتل.",
+	"steelarena_mode_ffa": "الكل ضد الكل",
+	"steelarena_mode_ffa_blurb": "كل هيكل لنفسه. أطقم الحاسوب تتقاتل أيضاً.",
+	"steelarena_mode_tdm": "الأزرق ضد الأحمر",
+	"steelarena_mode_tdm_blurb": "انضم إلى الفريق الأزرق. اثبت مع حلفائك في وجه المدرعات الحمراء.",
+	"steelarena_team_blue": "الأزرق",
+	"steelarena_team_red": "الأحمر"
 }

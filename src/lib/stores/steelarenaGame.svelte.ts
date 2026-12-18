@@ -8,6 +8,7 @@ import { prefersReducedMotion } from '#lib/game/loop.js';
 import {
 	CLASSES,
 	STAT_IDS,
+	type ArenaMode,
 	type ClassId,
 	type StatId,
 	type Stats
@@ -37,9 +38,12 @@ const SHAKE_MS = 260;
 
 export class SteelarenaGame {
 	status = $state<SteelarenaStatus>('ready');
+	mode = $state<ArenaMode>('ffa');
 	score = $state(0);
 	bestScore = $state<number | null>(null);
 	isNewBest = $state(false);
+	/** Kills of the blue and red team, team deathmatch only */
+	teamScores = $state<[number, number]>([0, 0]);
 
 	// The HUD, copied from the rules state after every tick
 	hp = $state(0);
@@ -76,9 +80,10 @@ export class SteelarenaGame {
 
 	// -- Running --------------------------------------------------------------------------------
 
-	start(): void {
+	start(mode: ArenaMode = this.mode): void {
+		this.mode = mode;
 		this.#random = createRandom(randomSeed());
-		this.state = createGame(this.#random);
+		this.state = createGame(this.#random, mode);
 		this.effects = [];
 		this.timeMs = 0;
 		this.shakeMs = 0;
@@ -225,9 +230,13 @@ export class SteelarenaGame {
 				break;
 			case 'enemy-destroyed':
 				this.#explode(event.x, event.y, 44, 520);
-				this.#popup(event.x, event.y - 14, `+${event.xp}`);
-				this.shakeMs = SHAKE_MS;
-				soundManager().play('explosion-big', 0.8);
+				if (event.byPlayer) {
+					this.#popup(event.x, event.y - 14, `+${event.xp}`);
+					this.shakeMs = SHAKE_MS;
+					soundManager().play('explosion-big', 0.8);
+				} else {
+					soundManager().play('explosion-small', 0.5);
+				}
 				break;
 			case 'kamikaze':
 				this.#explode(event.x, event.y, 38, 460);
@@ -308,6 +317,7 @@ export class SteelarenaGame {
 		this.classId = player.classId;
 		this.stats = { ...player.stats };
 		this.choice = this.state.choice ? [...this.state.choice] : null;
+		this.teamScores = [...this.state.teamScores];
 	}
 
 	#finish(): void {
