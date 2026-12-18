@@ -5595,15 +5595,16 @@
 	"mode_popthebubble_description": "Расти свой ИИ-пузырь на чипах RAM и GPU и глотай модели поменьше.",
 	"popthebubble_playfield_label": "Поле «Лопни пузырь»",
 	"popthebubble_start": "Плыть",
-	"popthebubble_how_to": "Управляй мышью или пальцем и скользи по чипам RAM и GPU, чтобы расти. Ты глотаешь любой пузырь поменьше - а любой побольше глотает тебя.",
-	"popthebubble_keyboard_hint": "Клавиатура: WASD или стрелки - руль, пробел - рывок, P - пауза.",
-	"popthebubble_touch_hint": "Касание: тяни где угодно, чтобы управлять, и коснись полосы рывка, чтобы рвануть.",
-	"popthebubble_boost": "Рывок",
+	"popthebubble_how_to": "Управляй джойстиком (или WASD) и скользи по чипам RAM и GPU, чтобы расти. Разделись, чтобы двигаться быстрее, бросай чипы в поле - и помни: любой пузырь больше тебя глотает тебя.",
+	"popthebubble_keyboard_hint": "Клавиатура: WASD или стрелки - руль, пробел - разделиться, E - покормить, P - пауза.",
+	"popthebubble_touch_hint": "Касание: тяни джойстик, чтобы управлять, и касайся «Разделиться» или «Покормить».",
 	"popthebubble_size": "Размер {size}",
 	"popthebubble_rank": "#{rank} из {total}",
 	"popthebubble_kills_label": "Съедено моделей",
 	"popthebubble_size_reached": "Достигнутый размер",
 	"popthebubble_joystick": "Джойстик управления",
 	"steelarena_stat_cap_hint": "Поднимай лимит характеристики кнопкой с монетой на её карточке.",
-	"popthebubble_combo": "Множитель очков ×{combo}"
+	"popthebubble_combo": "Множитель очков ×{combo}",
+	"popthebubble_split": "Разделиться",
+	"popthebubble_feed": "Покормить"
 }

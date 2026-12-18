@@ -5595,15 +5595,16 @@
 	"mode_popthebubble_description": "كبّر فقاعة الذكاء الاصطناعي على رقاقات RAM و GPU وابتلع النماذج الأصغر منك.",
 	"popthebubble_playfield_label": "ساحة «افقع الفقاعة»",
 	"popthebubble_start": "طف",
-	"popthebubble_how_to": "وجّه بالفأرة أو بإصبعك وانزلق فوق رقاقات RAM و GPU لتنمو. تبتلع كل فقاعة أصغر منك - وكل فقاعة أكبر تبتلعك.",
-	"popthebubble_keyboard_hint": "لوحة المفاتيح: WASD أو الأسهم للتوجيه، والمسافة للاندفاع، وP للإيقاف.",
-	"popthebubble_touch_hint": "اللمس: اسحب في أي مكان للتوجيه، واضغط شريط الاندفاع لتندفع.",
-	"popthebubble_boost": "اندفاع",
+	"popthebubble_how_to": "وجّه بالعصا (أو WASD) وانزلق فوق رقاقات RAM و GPU لتنمو. انقسم لتصبح أسرع، وارمِ الرقاقات في الميدان - وتذكّر: كل فقاعة أكبر منك تبتلعك.",
+	"popthebubble_keyboard_hint": "لوحة المفاتيح: WASD أو الأسهم للتوجيه، والمسافة للانقسام، وE للطعام، وP للإيقاف.",
+	"popthebubble_touch_hint": "اللمس: اسحب العصا للتوجيه، واضغط «انقسام» أو «طعام».",
 	"popthebubble_size": "الحجم {size}",
 	"popthebubble_rank": "#{rank} من {total}",
 	"popthebubble_kills_label": "النماذج المبتلعة",
 	"popthebubble_size_reached": "الحجم المحقق",
 	"popthebubble_joystick": "عصا التوجيه",
 	"steelarena_stat_cap_hint": "ارفع حد أي خاصية بزر العملة على بطاقتها.",
-	"popthebubble_combo": "مضاعف النقاط ×{combo}"
+	"popthebubble_combo": "مضاعف النقاط ×{combo}",
+	"popthebubble_split": "انقسام",
+	"popthebubble_feed": "طعام"
 }

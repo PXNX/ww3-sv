@@ -57,13 +57,22 @@ export const AI_THREAT_RANGE = 360;
 export const MAGNET_REACH = 30;
 export const MAGNET_SPEED = 170;
 
-/** A boost costs this share of the bubble's area */
-export const BOOST_COST_SHARE = 0.08;
-export const BOOST_MS = 300;
-export const BOOST_COOLDOWN_MS = 1400;
-export const BOOST_SPEED = 1.8;
-/** A boost never takes the bubble below this radius */
-export const BOOST_FLOOR = START_RADIUS;
+// -- Splitting and feeding ---------------------------------------------------------------------
+
+/** The bubble must be this big to split */
+export const SPLIT_MIN_RADIUS = 22;
+/** The two halves can merge again after this long */
+export const MERGE_MS = 9000;
+/** Share of a cell's area thrown by one feed */
+export const FEED_SHARE = 0.18;
+/** The bubble must be this big to feed */
+export const FEED_MIN_RADIUS = 16;
+/** Share of the thrown area that lands as a chip the world can eat */
+export const FEED_KEEP = 0.8;
+/** Initial speed of a thrown chip */
+export const EJECT_SPEED = 330;
+/** Per-second share of a thrown chip's speed that survives; below 8 px/s it rests */
+export const EJECT_DRAG = 0.04;
 
 /** How often a rival spawns at a given player size */
 export function aiSpawnInterval(radius: number): number {

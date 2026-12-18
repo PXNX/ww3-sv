@@ -4,7 +4,7 @@
  * state and never changes it.
  */
 import { START_RADIUS, WALL, WORLD_SIZE } from './config';
-import { canEat, distance, type BubbleState, type Pellet } from './step';
+import { canEat, distance, playerCells, type BubbleState, type Pellet } from './step';
 
 const INK = '#111111';
 const PAPER = '#ffffff';
@@ -237,6 +237,19 @@ function drawPellet(ctx: CanvasRenderingContext2D, pellet: Pellet, timeMs: numbe
 	const bob = Math.sin(timeMs / 600 + pellet.x * 0.05) * 1.5;
 	ctx.save();
 	ctx.translate(pellet.x, pellet.y + bob);
+	const rush = Math.hypot(pellet.vx, pellet.vy);
+	if (rush > 20) {
+		const angle = Math.atan2(pellet.vy, pellet.vx);
+		ctx.save();
+		ctx.rotate(angle);
+		for (let i = 1; i <= 4; i++) {
+			ctx.fillStyle = `rgba(217,165,33,${0.22 - i * 0.04})`;
+			ctx.beginPath();
+			ctx.arc(-i * 7, 0, 4 - i * 0.6, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+	}
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 1.5;
 	if (pellet.kind === 'ram') {
@@ -563,29 +576,32 @@ export function drawArena(
 		);
 	}
 
-	const player = state.player;
-	const halo = ctx.createRadialGradient(
-		player.x,
-		player.y,
-		player.radius * 0.5,
-		player.x,
-		player.y,
-		player.radius * 2.6
-	);
-	halo.addColorStop(0, 'rgba(79,168,216,0.18)');
-	halo.addColorStop(1, 'rgba(79,168,216,0)');
-	ctx.fillStyle = halo;
-	ctx.beginPath();
-	ctx.arc(player.x, player.y, player.radius * 2.6, 0, Math.PI * 2);
-	ctx.fill();
-	drawBubble(ctx, player.x, player.y, player.radius, BLUE, timeMs, true);
+	for (const cell of [...playerCells(state)].sort((a, b) => a.radius - b.radius)) {
+		const halo = ctx.createRadialGradient(
+			cell.x,
+			cell.y,
+			cell.radius * 0.5,
+			cell.x,
+			cell.y,
+			cell.radius * 2.6
+		);
+		halo.addColorStop(0, 'rgba(79,168,216,0.18)');
+		halo.addColorStop(1, 'rgba(79,168,216,0)');
+		ctx.fillStyle = halo;
+		ctx.beginPath();
+		ctx.arc(cell.x, cell.y, cell.radius * 2.6, 0, Math.PI * 2);
+		ctx.fill();
+		drawBubble(ctx, cell.x, cell.y, cell.radius, BLUE, timeMs, true);
+	}
 
 	for (const effect of extras.effects ?? []) drawEffect(ctx, effect);
 	ctx.restore();
 
 	drawVignette(ctx, width, height);
-	const threat = state.ais.some(
-		(ai) => canEat(ai, state.player) && distance(ai.x, ai.y, state.player.x, state.player.y) < 380
+	const threat = state.ais.some((ai) =>
+		playerCells(state).some(
+			(cell) => canEat(ai, cell) && distance(ai.x, ai.y, cell.x, cell.y) < 380
+		)
 	);
 	drawThreat(ctx, width, height, timeMs, threat);
 }
