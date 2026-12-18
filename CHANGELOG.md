@@ -23,6 +23,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - The Fake News wallet sits at the top of the upgrade panel
 - The combat console is redrawn as a dark armored panel with a segmented hull bar and a separate experience bar
 - Bot crews now have personalities - aggressive, cautious, flanking and sluggish - each with its own range, speed, reload and turret turn
+- A Squad button on the start screen opens the raid's squad lobby
 
 #### popthebubble
 - A new Agar.io-style arena: your AI bubble grows on RAM and GPU chips, swallows smaller models and is swallowed by bigger ones
@@ -34,6 +35,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Rival bubbles wear the AI companies' marks from the cameo roster
 - Split in two or throw RAM/GPU chips with the new buttons: both cost size, and a smaller bubble is always the faster one; the halves merge back after a while
 - Rival models react at their own pace: greedy, cautious, reckless and sleepy personalities
+- A Squad button on the start screen opens the raid's squad lobby
 - A combat console along the bottom edge keeps hull, XP, kills and the team score in view, and the game plays sideways
 
 ### Improved
