@@ -2200,3 +2200,47 @@ fn iso_times_are_utc_with_milliseconds() {
     assert_eq!(iso_time(0), "1970-01-01T00:00:00.000Z");
     assert_eq!(iso_time(1_700_000_000), "2023-11-14T22:13:20.000Z");
 }
+
+#[tokio::test]
+async fn a_grove_move_without_a_join_still_shows_the_player() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (walker, watcher) = (unique_user(), unique_user());
+    let [walker_init, watcher_init] =
+        [&walker, &watcher].map(|u| signed_init_data(TEST_TOKEN, u, now()));
+    let room = format!("R{}", walker["id"].as_i64().unwrap() % 1_000_000_000);
+    let look = json!({"shirt": "#123456", "skin": "#abc", "hair": "#000"});
+    // Known from an earlier call, such as `me`
+    upsert_account(&state.db, &walker).await.unwrap();
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/grove_move",
+        Some(json!({"room": room, "x": 12.5, "y": 3, "look": look})),
+        Some(&walker_init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"], json!({}), "{body}");
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/grove_world",
+        Some(json!({"room": room})),
+        Some(&watcher_init),
+        None,
+    )
+    .await;
+    // The shape src/lib/services/groveWorld.ts reads: an id, finite x/y >= 0, a name source, the look
+    let players = body["result"]["players"].as_array().unwrap();
+    assert_eq!(players.len(), 1, "{body}");
+    let player = &players[0];
+    assert_eq!(player["id"], walker["id"]);
+    assert_eq!(
+        (player["x"].as_f64(), player["y"].as_f64()),
+        (Some(12.5), Some(3.0))
+    );
+    assert_eq!(player["first_name"], json!("Tester"));
+    assert_eq!(player["look"], look);
+}
