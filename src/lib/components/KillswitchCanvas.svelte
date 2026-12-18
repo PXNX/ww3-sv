@@ -314,17 +314,22 @@
 
 		{#if game.status === 'ready'}
 			<div
-				class="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-[inherit] bg-ink/45 p-4"
+				class="absolute inset-0 flex overflow-y-auto rounded-[inherit] bg-ink/45 p-4 [@media(max-height:520px)]:p-2"
 			>
+				<!-- Scrolls instead of clipping when a sideways phone leaves the screen short -->
 				<div
-					class="sticker pop-in flex max-w-sm flex-col items-center gap-3 p-4 text-center"
+					class="sticker pop-in m-auto flex max-w-sm flex-col items-center gap-3 p-4 text-center [@media(max-height:520px)]:max-w-md [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:p-3"
 					style:--tilt="-1.5deg"
 				>
-					<p dir="auto" class="leading-snug font-semibold">{m.killswitch_how_to()}</p>
-					<p dir="auto" class="hidden text-sm sm:block">{m.killswitch_keyboard_hint()}</p>
+					<p dir="auto" class="leading-snug font-semibold [@media(max-height:520px)]:text-sm">
+						{m.killswitch_how_to()}
+					</p>
+					<p dir="auto" class="hidden text-sm sm:block [@media(max-height:520px)]:hidden">
+						{m.killswitch_keyboard_hint()}
+					</p>
 					<button
 						type="button"
-						class="btn-chunky bg-tie-red text-xl text-paper"
+						class="btn-chunky bg-tie-red text-xl text-paper [@media(max-height:520px)]:order-first"
 						onclick={() => game.start()}
 					>
 						<IconPlay class="size-5" aria-hidden="true" />

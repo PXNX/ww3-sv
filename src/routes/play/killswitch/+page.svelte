@@ -170,7 +170,7 @@
 
 	<!-- The HUD and the canvas share one width: as wide as the screen allows, within the height -->
 	<section
-		class="mx-auto flex w-full flex-col items-center gap-2 [--chrome:13.5rem] [@media(max-height:520px)]:[--chrome:9rem]"
+		class="mx-auto flex w-full flex-col items-center gap-2 [--chrome:13.5rem] [@media(max-height:520px)]:[--chrome:7rem]"
 		style:max-width="min(100%, 48rem, calc((100dvh - var(--chrome)) * 1.52))"
 	>
 		<div
