@@ -38,7 +38,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 #### home
 - The daily panel, daily goal and contest buttons wrap neatly on small phones instead of cutting text
 - Long game titles hyphenate instead of running past their cards
-- Sideways screens get a two-pane start screen: player, daily dispatch and links in a left rail, the whole game roster beside it
+- Sideways screens get a two-pane start screen with the roster leading: a denser game grid, a one-row leader filter and tighter style groups, with player, daily dispatch and links in the side rail
 
 #### play
 - Bigger header buttons in every game, and bigger Dome interceptor and Tycoon multiplier buttons
