@@ -13,6 +13,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - A new tank arena: grow a salvaged scout car into a rolling fortress, harvest the field and fight hostile armor and loitering drones
 - Spend level points on damage, reload, shell speed, armor, repair and engine, and salvage a new hull at levels 8 and 20
 - Two battles: all vs all, where the computer hulls fight each other too, or blue vs red team deathmatch
+- Each team's spawn zone is guarded: flamingos strike red hulls near the blue zone, Gerans strike blue ones near the red zone, and extra XP grows inside both
 - A combat console along the bottom edge keeps hull, XP, kills and the team score in view, and the game plays sideways
 
 ### Improved
