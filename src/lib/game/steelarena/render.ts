@@ -3,7 +3,16 @@
  * armor, the harvest and every tracer between them. Purely visual - it reads the rules state and
  * never changes it. World units are CSS pixels at the default zoom.
  */
-import { ARENA_SIZE, ARENA_WALL, CLASSES, ENEMY_KINDS, SHAPE_KINDS, type HullKind } from './config';
+import {
+	ARENA_SIZE,
+	ARENA_WALL,
+	CLASSES,
+	ENEMY_KINDS,
+	PLAYER_TEAM,
+	SHAPE_KINDS,
+	type ArenaMode,
+	type HullKind
+} from './config';
 import type { ArenaState, Bullet, Enemy, Shape } from './step';
 import { playerReloadMs } from './step';
 
@@ -705,21 +714,26 @@ function playerStyle(state: ArenaState): VehicleStyle {
 	};
 }
 
-function enemyStyle(enemy: Enemy): VehicleStyle {
+function enemyStyle(enemy: Enemy, mode: ArenaMode): VehicleStyle {
 	const def = ENEMY_KINDS[enemy.kind];
 	const drone = enemy.kind === 'shahed';
 	const quad = enemy.kind === 'fpv';
+	// In team deathmatch the player's team reads blue, the other red; in free-for-all everyone
+	// but the player is hostile red.
+	const ally = mode === 'tdm' && enemy.team === PLAYER_TEAM;
+	const body = drone ? '#5c5f52' : quad ? '#6b6b63' : ally ? '#3f7fa6' : '#c2413f';
+	const bodyDark = drone ? '#3f4238' : quad ? '#4a4a42' : ally ? '#2b5a78' : '#7e2a2a';
 	return {
 		hull: def.hull,
 		radius: enemy.radius,
-		body: drone ? '#5c5f52' : quad ? '#6b6b63' : '#c2413f',
-		bodyDark: drone ? '#3f4238' : quad ? '#4a4a42' : '#7e2a2a',
+		body,
+		bodyDark,
 		turret: SAND,
 		barrels: def.volley > 0 ? def.volley : 0,
 		spread: def.volley > 1 ? 0.16 : 0,
 		barrelLength: def.barrelLength,
 		flashMs: enemy.flashMs,
-		friendly: false,
+		friendly: ally,
 		muzzle: muzzleStyle(enemy.cooldownMs, def.reloadMs)
 	};
 }
@@ -750,8 +764,10 @@ function drawHealthBar(
 
 // -- Bullets -----------------------------------------------------------------------------------
 
-function drawBullet(ctx: CanvasRenderingContext2D, bullet: Bullet): void {
+function drawBullet(ctx: CanvasRenderingContext2D, bullet: Bullet, mode: ArenaMode): void {
 	const angle = Math.atan2(bullet.vy, bullet.vx);
+	// In team deathmatch the player's team fires pale blue tracers, the other side red ones
+	const ally = mode === 'tdm' && bullet.owner === 'enemy' && bullet.team === PLAYER_TEAM;
 	ctx.save();
 	ctx.translate(bullet.x, bullet.y);
 	ctx.rotate(angle);
@@ -770,7 +786,7 @@ function drawBullet(ctx: CanvasRenderingContext2D, bullet: Bullet): void {
 		ctx.roundRect(-7, -2.6, 14, 5.2, 2);
 		ctx.fill();
 		ctx.stroke();
-		ctx.fillStyle = bullet.owner === 'player' ? MUSTARD : RED;
+		ctx.fillStyle = bullet.owner === 'player' ? MUSTARD : ally ? BLUE : RED;
 		ctx.beginPath();
 		ctx.moveTo(7, 0);
 		ctx.lineTo(2, -2.4);
@@ -778,8 +794,13 @@ function drawBullet(ctx: CanvasRenderingContext2D, bullet: Bullet): void {
 		ctx.closePath();
 		ctx.fill();
 	} else {
-		const color = bullet.owner === 'player' ? YELLOW : '#ff8a7a';
-		const glow = bullet.owner === 'player' ? 'rgba(245,200,58,0.35)' : 'rgba(229,72,77,0.35)';
+		const color = bullet.owner === 'player' ? YELLOW : ally ? '#8fd8ff' : '#ff8a7a';
+		const glow =
+			bullet.owner === 'player'
+				? 'rgba(245,200,58,0.35)'
+				: ally
+					? 'rgba(79,168,216,0.35)'
+					: 'rgba(229,72,77,0.35)';
 		ctx.fillStyle = glow;
 		ctx.beginPath();
 		ctx.arc(0, 0, bullet.radius * 2.4, 0, Math.PI * 2);
@@ -956,12 +977,20 @@ export function drawArena(
 	}
 	for (const bullet of state.bullets) {
 		if (visible(bullet.x, bullet.y, 20, viewLeft, viewTop, viewWidth, viewHeight))
-			drawBullet(ctx, bullet);
+			drawBullet(ctx, bullet, state.mode);
 	}
 	for (const enemy of state.enemies) {
 		if (!visible(enemy.x, enemy.y, enemy.radius + 30, viewLeft, viewTop, viewWidth, viewHeight))
 			continue;
-		drawVehicle(ctx, enemy.x, enemy.y, enemy.angle, enemy.turret, enemyStyle(enemy), timeMs);
+		drawVehicle(
+			ctx,
+			enemy.x,
+			enemy.y,
+			enemy.angle,
+			enemy.turret,
+			enemyStyle(enemy, state.mode),
+			timeMs
+		);
 		drawHealthBar(ctx, enemy.x, enemy.y, enemy.radius, enemy.hp, enemy.maxHp, false);
 	}
 

@@ -5569,5 +5569,11 @@
 	"steelarena_class_t90": "T-90M",
 	"steelarena_class_t90_blurb": "Рухома фортеця з величезним снарядом.",
 	"steelarena_class_msta": "2S19 Msta-S",
-	"steelarena_class_msta_blurb": "Далекобійна гаубиця: повільно, але боляче."
+	"steelarena_class_msta_blurb": "Далекобійна гаубиця: повільно, але боляче.",
+	"steelarena_mode_ffa": "Усі проти всіх",
+	"steelarena_mode_ffa_blurb": "Кожен корпус сам за себе. Комп'ютерні екіпажі теж воюють між собою.",
+	"steelarena_mode_tdm": "Сині проти червоних",
+	"steelarena_mode_tdm_blurb": "Приєднуйся до синьої команди. Тримай лінію з союзниками проти червоної броні.",
+	"steelarena_team_blue": "Сині",
+	"steelarena_team_red": "Червоні"
 }

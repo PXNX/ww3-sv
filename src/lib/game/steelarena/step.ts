@@ -32,18 +32,21 @@ import {
 	HEALTH_PER_STAT,
 	MAX_STAT,
 	MOVE_PER_STAT,
+	PLAYER_TEAM,
 	REGEN_DELAY_MS,
 	REGEN_PER_STAT,
 	RELOAD_PER_STAT,
 	SHAPE_KINDS,
 	SHAPE_MIN_PLAYER_DISTANCE,
 	SHAPE_ORDER,
+	SOLO_TEAM,
 	STAT_IDS,
 	enemyPower,
 	enemyTierCap,
 	maxEnemies,
 	spawnIntervalMs,
 	xpToNext,
+	type ArenaMode,
 	type ClassId,
 	type EnemyKindId,
 	type HullKind,
@@ -57,6 +60,8 @@ import {
 export interface Bullet {
 	id: number;
 	owner: 'player' | 'enemy';
+	/** The faction that fired it; a bullet only hurts tanks of another faction */
+	team: number;
 	x: number;
 	y: number;
 	vx: number;
@@ -88,6 +93,8 @@ export interface Shape {
 export interface Enemy {
 	id: number;
 	kind: EnemyKindId;
+	/** Its faction: unique per hull in free-for-all, 0 or 1 in team deathmatch */
+	team: number;
 	x: number;
 	y: number;
 	/** Hull facing, kept in step with the movement */
@@ -130,6 +137,13 @@ export interface PlayerState {
 
 export interface ArenaState {
 	timeMs: number;
+	mode: ArenaMode;
+	/** The player's faction: solo in free-for-all, blue (0) in team deathmatch */
+	playerTeam: number;
+	/** Next faction number handed out in free-for-all */
+	nextTeam: number;
+	/** Kills of the blue and red team, kept in team deathmatch only */
+	teamScores: [number, number];
 	player: PlayerState;
 	enemies: Enemy[];
 	bullets: Bullet[];
@@ -159,7 +173,14 @@ export type ArenaEvent =
 	| { type: 'shot'; x: number; y: number; angle: number; classId: ClassId; heavy: boolean }
 	| { type: 'hit'; x: number; y: number }
 	| { type: 'shape-destroyed'; kind: ShapeKindId; x: number; y: number; xp: number }
-	| { type: 'enemy-destroyed'; kind: EnemyKindId; x: number; y: number; xp: number }
+	| {
+			type: 'enemy-destroyed';
+			kind: EnemyKindId;
+			x: number;
+			y: number;
+			xp: number;
+			byPlayer: boolean;
+	  }
 	| { type: 'player-hit'; damage: number; x: number; y: number }
 	| { type: 'player-died'; x: number; y: number }
 	| { type: 'level-up'; level: number }
@@ -258,11 +279,12 @@ export function playerHullKind(state: ArenaState): HullKind {
 	return klass(state).hull;
 }
 
-/** Direction to the closest enemy, for a touch player without an aim stick */
+/** Direction to the closest hostile, for a touch player without an aim stick */
 export function nearestEnemyAngle(state: ArenaState): number {
 	let best = Number.POSITIVE_INFINITY;
 	let angle = state.player.turret;
 	for (const enemy of state.enemies) {
+		if (enemy.team === state.playerTeam) continue;
 		const d = distance(enemy.x, enemy.y, state.player.x, state.player.y);
 		if (d < best) {
 			best = d;
@@ -315,6 +337,7 @@ function spawnShape(state: ArenaState, kind: ShapeKindId, random: Random): void 
 function makeEnemy(
 	state: ArenaState,
 	kind: EnemyKindId,
+	team: number,
 	x: number,
 	y: number,
 	random: Random
@@ -325,6 +348,7 @@ function makeEnemy(
 	return {
 		id: state.nextId++,
 		kind,
+		team,
 		x,
 		y,
 		angle: Math.atan2(state.player.y - y, state.player.x - x),
@@ -340,6 +364,17 @@ function makeEnemy(
 	};
 }
 
+/**
+ * The faction a new hull joins. Free-for-all hands every hull its own, so they all fight each
+ * other; team deathmatch keeps the player's team a little outnumbered.
+ */
+function pickTeam(state: ArenaState): number {
+	if (state.mode === 'ffa') return state.nextTeam++;
+	const blue = state.enemies.filter((enemy) => enemy.team === PLAYER_TEAM).length + 1;
+	const red = state.enemies.filter((enemy) => enemy.team !== PLAYER_TEAM).length;
+	return red >= blue + 1 ? PLAYER_TEAM : 1 - PLAYER_TEAM;
+}
+
 /** Adds one enemy of an unlocked kind somewhere off the player's shoulder */
 function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
 	const cap = enemyTierCap(state.player.level);
@@ -351,15 +386,19 @@ function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
 	const margin = ARENA_WALL + ENEMY_KINDS[kind].radius + 8;
 	const x = clamp(state.player.x + Math.cos(angle) * dist, margin, ARENA_SIZE - margin);
 	const y = clamp(state.player.y + Math.sin(angle) * dist, margin, ARENA_SIZE - margin);
-	const enemy = makeEnemy(state, kind, x, y, random);
+	const enemy = makeEnemy(state, kind, pickTeam(state), x, y, random);
 	state.enemies.push(enemy);
 	return { type: 'spawn', kind, x, y };
 }
 
-export function createGame(random: Random): ArenaState {
+export function createGame(random: Random, mode: ArenaMode = 'ffa'): ArenaState {
 	const center = ARENA_SIZE / 2;
 	const state: ArenaState = {
 		timeMs: 0,
+		mode,
+		playerTeam: mode === 'tdm' ? PLAYER_TEAM : SOLO_TEAM,
+		nextTeam: 0,
+		teamScores: [0, 0],
 		player: {
 			x: center,
 			y: center,
@@ -393,6 +432,7 @@ export function createGame(random: Random): ArenaState {
 		for (let i = 0; i < SHAPE_KINDS[kind].count; i++) spawnShape(state, kind, random);
 	}
 	spawnEnemy(state, random);
+	if (mode === 'tdm') spawnEnemy(state, random);
 	return state;
 }
 
@@ -464,16 +504,28 @@ function damageEnemy(
 	state: ArenaState,
 	enemy: Enemy,
 	damage: number,
-	events: ArenaEvent[]
+	events: ArenaEvent[],
+	byPlayer: boolean,
+	team: number | null
 ): boolean {
 	enemy.hp -= damage;
 	enemy.flashMs = 90;
 	if (enemy.hp > 0) return false;
 	const def = ENEMY_KINDS[enemy.kind];
 	state.enemies = state.enemies.filter((other) => other.id !== enemy.id);
-	state.kills += 1;
-	awardXp(state, def.xp, events);
-	events.push({ type: 'enemy-destroyed', kind: enemy.kind, x: enemy.x, y: enemy.y, xp: def.xp });
+	if (byPlayer) {
+		state.kills += 1;
+		awardXp(state, def.xp, events);
+	}
+	if (state.mode === 'tdm' && (team === 0 || team === 1)) state.teamScores[team] += 1;
+	events.push({
+		type: 'enemy-destroyed',
+		kind: enemy.kind,
+		x: enemy.x,
+		y: enemy.y,
+		xp: def.xp,
+		byPlayer
+	});
 	return true;
 }
 
@@ -503,16 +555,18 @@ function explode(
 	y: number,
 	radius: number,
 	damage: number,
-	events: ArenaEvent[]
+	events: ArenaEvent[],
+	byPlayer: boolean,
+	team: number | null
 ): void {
 	for (const enemy of [...state.enemies]) {
 		if (distance(enemy.x, enemy.y, x, y) <= radius + enemy.radius) {
-			damageEnemy(state, enemy, damage, events);
+			damageEnemy(state, enemy, damage, events, byPlayer, team);
 		}
 	}
 	for (const shape of [...state.shapes]) {
 		if (distance(shape.x, shape.y, x, y) <= radius + shape.radius) {
-			damageShape(state, shape, damage * 0.5, true, events);
+			damageShape(state, shape, damage * 0.5, byPlayer, events);
 		}
 	}
 }
@@ -571,6 +625,7 @@ function stepPlayer(
 		state.bullets.push({
 			id: state.nextId++,
 			owner: 'player',
+			team: state.playerTeam,
 			x,
 			y,
 			vx: Math.cos(angle) * speedOfBullet,
@@ -615,12 +670,22 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 		if (bullet.owner === 'player') {
 			let hit = false;
 			for (const enemy of [...state.enemies]) {
+				if (enemy.team === bullet.team) continue;
 				if (!overlaps(bullet.x, bullet.y, bullet.radius, enemy.x, enemy.y, enemy.radius)) continue;
 				hit = true;
 				if (bullet.splash > 0) {
-					explode(state, bullet.x, bullet.y, bullet.splash, bullet.damage, events);
+					explode(
+						state,
+						bullet.x,
+						bullet.y,
+						bullet.splash,
+						bullet.damage,
+						events,
+						true,
+						bullet.team
+					);
 				} else {
-					damageEnemy(state, enemy, bullet.damage, events);
+					damageEnemy(state, enemy, bullet.damage, events, true, bullet.team);
 				}
 				break;
 			}
@@ -630,7 +695,16 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 						continue;
 					hit = true;
 					if (bullet.splash > 0) {
-						explode(state, bullet.x, bullet.y, bullet.splash, bullet.damage, events);
+						explode(
+							state,
+							bullet.x,
+							bullet.y,
+							bullet.splash,
+							bullet.damage,
+							events,
+							true,
+							bullet.team
+						);
 					} else {
 						damageShape(state, shape, bullet.damage, true, events);
 					}
@@ -643,9 +717,21 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 			}
 		} else {
 			const player = state.player;
-			if (overlaps(bullet.x, bullet.y, bullet.radius, player.x, player.y, player.radius)) {
+			if (
+				bullet.team !== state.playerTeam &&
+				overlaps(bullet.x, bullet.y, bullet.radius, player.x, player.y, player.radius)
+			) {
 				bullet.lifeMs = 0;
 				hurtPlayer(state, bullet.damage, events);
+				continue;
+			}
+			// In a free-for-all the computer hulls are enemies to each other as well
+			for (const enemy of [...state.enemies]) {
+				if (enemy.team === bullet.team) continue;
+				if (!overlaps(bullet.x, bullet.y, bullet.radius, enemy.x, enemy.y, enemy.radius)) continue;
+				bullet.lifeMs = 0;
+				damageEnemy(state, enemy, bullet.damage, events, false, bullet.team);
+				break;
 			}
 		}
 	}
@@ -672,10 +758,39 @@ function stepShapes(state: ArenaState, dtMs: number): void {
 	}
 }
 
+interface Target {
+	kind: 'player' | 'enemy';
+	x: number;
+	y: number;
+	radius: number;
+	enemy?: Enemy;
+}
+
+function nearestTarget(state: ArenaState, from: Enemy): Target | null {
+	let best: Target | null = null;
+	let bestDistance = Number.POSITIVE_INFINITY;
+	const consider = (target: Target) => {
+		const d = distance(target.x, target.y, from.x, from.y);
+		if (d < bestDistance) {
+			bestDistance = d;
+			best = target;
+		}
+	};
+	if (state.playerTeam !== from.team) {
+		consider({ kind: 'player', x: state.player.x, y: state.player.y, radius: state.player.radius });
+	}
+	for (const other of state.enemies) {
+		if (other.id === from.id || other.team === from.team) continue;
+		consider({ kind: 'enemy', x: other.x, y: other.y, radius: other.radius, enemy: other });
+	}
+	return best;
+}
+
 function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: ArenaEvent[]): void {
 	const dt = dtMs / 1000;
-	const player = state.player;
-	for (const enemy of state.enemies) {
+	// A snapshot: an enemy can die mid-loop (a drone hits it, or its last bullet lands)
+	for (const enemy of [...state.enemies]) {
+		if (!state.enemies.some((other) => other.id === enemy.id)) continue;
 		const def = ENEMY_KINDS[enemy.kind];
 		enemy.flashMs = Math.max(0, enemy.flashMs - dtMs);
 		enemy.spawnMs = Math.max(0, enemy.spawnMs - dtMs);
@@ -685,8 +800,13 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 			enemy.strafeMs = 800 + random() * 900;
 		}
 
-		const dx = player.x - enemy.x;
-		const dy = player.y - enemy.y;
+		const target = nearestTarget(state, enemy);
+		if (!target) {
+			enemy.turret += dt * 0.4;
+			continue;
+		}
+		const dx = target.x - enemy.x;
+		const dy = target.y - enemy.y;
 		const dist = Math.hypot(dx, dy) || 1;
 		const towardX = dx / dist;
 		const towardY = dy / dist;
@@ -716,21 +836,30 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 		enemy.x = clamp(enemy.x + moveX * def.speed * dt, margin, ARENA_SIZE - margin);
 		enemy.y = clamp(enemy.y + moveY * def.speed * dt, margin, ARENA_SIZE - margin);
 
-		// Touch the player: drones detonate, armor grinds
+		// Touch the target: drones detonate, armor grinds
 		if (
 			enemy.spawnMs <= 0 &&
-			overlaps(enemy.x, enemy.y, enemy.radius, player.x, player.y, player.radius)
+			overlaps(enemy.x, enemy.y, enemy.radius, target.x, target.y, target.radius)
 		) {
 			if (def.kamikaze) {
 				state.enemies = state.enemies.filter((other) => other.id !== enemy.id);
 				events.push({ type: 'kamikaze', x: enemy.x, y: enemy.y, damage: def.bulletDamage });
-				hurtPlayer(state, def.bulletDamage, events);
-			} else {
+				if (target.kind === 'player') hurtPlayer(state, def.bulletDamage, events);
+				else if (target.enemy) {
+					damageEnemy(state, target.enemy, def.bulletDamage, events, false, enemy.team);
+				}
+			} else if (target.kind === 'player') {
 				hurtPlayer(state, def.ramDamage * dt, events);
 				// Keep the armor from sitting inside the player
-				const push = enemy.radius + player.radius - dist + 0.5;
-				enemy.x += towardX * -push;
-				enemy.y += towardY * -push;
+				const push = enemy.radius + target.radius - dist + 0.5;
+				enemy.x -= towardX * push;
+				enemy.y -= towardY * push;
+			} else if (target.enemy) {
+				// Two AI hulls grinding: slow damage, nobody's score
+				damageEnemy(state, target.enemy, def.ramDamage * dt, events, false, enemy.team);
+				const push = (enemy.radius + target.radius - dist) / 2 + 0.5;
+				enemy.x -= towardX * push;
+				enemy.y -= towardY * push;
 			}
 			continue;
 		}
@@ -738,12 +867,13 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 		enemy.cooldownMs -= dtMs;
 		if (enemy.cooldownMs > 0 || dist > def.range || enemy.spawnMs > 0) continue;
 		const spreadBase = enemy.turret + (random() - 0.5) * 0.1;
-		const power = enemyPower(player.level);
+		const power = enemyPower(state.player.level);
 		for (let shot = 0; shot < def.volley; shot++) {
 			const angle = spreadBase + (shot - (def.volley - 1) / 2) * 0.16;
 			state.bullets.push({
 				id: state.nextId++,
 				owner: 'enemy',
+				team: enemy.team,
 				x: enemy.x + Math.cos(angle) * (enemy.radius + def.barrelLength),
 				y: enemy.y + Math.sin(angle) * (enemy.radius + def.barrelLength),
 				vx: Math.cos(angle) * def.bulletSpeed,

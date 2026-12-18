@@ -4,11 +4,14 @@ import {
 	ARENA_SIZE,
 	ARENA_WALL,
 	CLASSES,
+	ENEMY_KINDS,
 	MAX_STAT,
+	PLAYER_TEAM,
 	SHAPE_KINDS,
 	SHAPE_ORDER,
 	STAT_IDS,
-	xpToNext
+	xpToNext,
+	type EnemyKindId
 } from './config';
 import {
 	NO_INPUT,
@@ -21,7 +24,8 @@ import {
 	stepGame,
 	type ArenaEvent,
 	type ArenaInput,
-	type ArenaState
+	type ArenaState,
+	type Enemy
 } from './step';
 
 const STEP = 1000 / 60;
@@ -56,6 +60,34 @@ function targetCrate(state: ArenaState, distance = 70) {
 
 const ofType = <T extends ArenaEvent['type']>(events: ArenaEvent[], type: T) =>
 	events.filter((event): event is Extract<ArenaEvent, { type: T }> => event.type === type);
+
+/** A ready-to-fight AI hull at a spot, ignoring the arena's own spawner */
+function armor(
+	state: ArenaState,
+	team: number,
+	x: number,
+	y: number,
+	kind: EnemyKindId = 'bmp'
+): Enemy {
+	const def = ENEMY_KINDS[kind];
+	return {
+		id: state.nextId++,
+		kind,
+		team,
+		x,
+		y,
+		angle: 0,
+		turret: 0,
+		hp: def.hp,
+		maxHp: def.hp,
+		radius: def.radius,
+		cooldownMs: 0,
+		strafe: 1,
+		strafeMs: 1000,
+		flashMs: 0,
+		spawnMs: 0
+	};
+}
 
 describe('the arena', () => {
 	it('starts the player in the middle with full health and the harvest around', () => {
@@ -229,6 +261,86 @@ describe('hull upgrades', () => {
 		state.player.xp = state.player.xpNext - 1;
 		run(state, 1000, RIGHT);
 		expect(state.choice?.sort()).toEqual(['msta', 't90']);
+	});
+});
+
+describe('factions', () => {
+	it('gives every hull its own faction in free-for-all', () => {
+		const state = createGame(createRandom(11));
+		expect(state.mode).toBe('ffa');
+		expect(state.playerTeam).toBe(-1);
+		const teams = state.enemies.map((enemy) => enemy.team);
+		expect(new Set(teams).size).toBe(teams.length);
+	});
+
+	it('splits the field into blue and red in team deathmatch', () => {
+		const state = createGame(createRandom(11), 'tdm');
+		expect(state.playerTeam).toBe(PLAYER_TEAM);
+		for (const enemy of state.enemies) expect([0, 1]).toContain(enemy.team);
+		expect(state.teamScores).toEqual([0, 0]);
+	});
+
+	it('lets computer hulls fight each other in free-for-all', () => {
+		const state = quietGame();
+		const a = armor(state, 0, state.player.x - 500, state.player.y);
+		const b = armor(state, 1, state.player.x - 640, state.player.y);
+		state.enemies = [a, b];
+		run(state, 4000, RIGHT);
+		expect(a.hp < a.maxHp || b.hp < b.maxHp).toBe(true);
+	});
+
+	it('keeps a blue hull from hurting the player, while a red one does', () => {
+		const ally = createGame(createRandom(5), 'tdm');
+		ally.spawnTimerMs = Number.POSITIVE_INFINITY;
+		ally.enemies = [armor(ally, 0, ally.player.x + 120, ally.player.y)];
+		ally.player.hp = 60;
+		ally.player.lastHitMs = 0;
+		run(ally, 2000, NO_INPUT);
+		expect(ally.player.hp).toBe(60);
+
+		const foe = createGame(createRandom(5), 'tdm');
+		foe.spawnTimerMs = Number.POSITIVE_INFINITY;
+		foe.enemies = [armor(foe, 1, foe.player.x + 120, foe.player.y)];
+		foe.player.hp = 60;
+		foe.player.lastHitMs = 0;
+		run(foe, 2000, NO_INPUT);
+		expect(foe.player.hp).toBeLessThan(60);
+	});
+
+	it("lets the player's shells pass through a blue hull but not a red one", () => {
+		const state = createGame(createRandom(5), 'tdm');
+		state.spawnTimerMs = Number.POSITIVE_INFINITY;
+		const target = armor(state, 0, state.player.x + 80, state.player.y);
+		state.enemies = [target];
+		run(state, 1500, RIGHT);
+		expect(target.hp).toBe(target.maxHp);
+		target.team = 1;
+		run(state, 2500, RIGHT);
+		expect(target.hp).toBeLessThan(target.maxHp);
+	});
+
+	it('counts a team kill and still pays the player for it', () => {
+		const state = createGame(createRandom(5), 'tdm');
+		state.spawnTimerMs = Number.POSITIVE_INFINITY;
+		const victim = armor(state, 1, state.player.x + 80, state.player.y);
+		victim.hp = 1;
+		state.enemies = [victim];
+		const events = run(state, 1500, RIGHT);
+		expect(state.teamScores[0]).toBe(1);
+		expect(ofType(events, 'enemy-destroyed').every((kill) => kill.byPlayer)).toBe(true);
+		expect(state.score).toBeGreaterThan(0);
+	});
+
+	it('pays no XP when one computer hull kills another', () => {
+		const state = quietGame();
+		const a = armor(state, 0, state.player.x - 500, state.player.y);
+		const b = armor(state, 1, state.player.x - 620, state.player.y);
+		a.hp = 1;
+		state.enemies = [a, b];
+		const events = run(state, 4000, RIGHT);
+		const kills = ofType(events, 'enemy-destroyed');
+		expect(kills.length).toBeGreaterThan(0);
+		expect(kills.every((kill) => !kill.byPlayer)).toBe(true);
 	});
 });
 

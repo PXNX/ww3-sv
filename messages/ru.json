@@ -5569,5 +5569,11 @@
 	"steelarena_class_t90": "T-90M",
 	"steelarena_class_t90_blurb": "Катящаяся крепость с огромным снарядом.",
 	"steelarena_class_msta": "2S19 Msta-S",
-	"steelarena_class_msta_blurb": "Дальнобойная гаубица: медленно, но больно."
+	"steelarena_class_msta_blurb": "Дальнобойная гаубица: медленно, но больно.",
+	"steelarena_mode_ffa": "Все против всех",
+	"steelarena_mode_ffa_blurb": "Каждый корпус сам за себя. Компьютерные экипажи тоже воюют между собой.",
+	"steelarena_mode_tdm": "Синие против красных",
+	"steelarena_mode_tdm_blurb": "Присоединяйся к синей команде. Держи линию с союзниками против красной брони.",
+	"steelarena_team_blue": "Синие",
+	"steelarena_team_red": "Красные"
 }

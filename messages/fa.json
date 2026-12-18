@@ -5569,5 +5569,11 @@
 	"steelarena_class_t90": "T-90M",
 	"steelarena_class_t90_blurb": "دژ متحرک با گلوله‌ای غول‌آسا.",
 	"steelarena_class_msta": "2S19 Msta-S",
-	"steelarena_class_msta_blurb": "هویتزر دوربرد: کند اما کوبنده."
+	"steelarena_class_msta_blurb": "هویتزر دوربرد: کند اما کوبنده.",
+	"steelarena_mode_ffa": "همه در برابر همه",
+	"steelarena_mode_ffa_blurb": "هر بدنه برای خودش. خدمه‌های رایانه‌ای هم با هم می‌جنگند.",
+	"steelarena_mode_tdm": "آبی در برابر سرخ",
+	"steelarena_mode_tdm_blurb": "به تیم آبی بپیوند. با هم‌پیمانانت در برابر زره سرخ خط را نگه دار.",
+	"steelarena_team_blue": "آبی",
+	"steelarena_team_red": "سرخ"
 }
