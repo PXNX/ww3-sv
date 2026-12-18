@@ -5590,5 +5590,17 @@
 	"steelarena_class_camo": "Мисливець із засідки",
 	"steelarena_class_camo_blurb": "Стає невидимим для ШІ ворога, коли стоїть на місці.",
 	"steelarena_class_miner": "Мінер",
-	"steelarena_class_miner_blurb": "Без гармати: ставить міни, що знищують усе вороже, що на них наїде."
+	"steelarena_class_miner_blurb": "Без гармати: ставить міни, що знищують усе вороже, що на них наїде.",
+	"mode_popthebubble_name": "Лопни бульбашку",
+	"mode_popthebubble_description": "Рости свою ШІ-бульбашку на чіпах RAM і GPU та ковтай менші моделі.",
+	"popthebubble_playfield_label": "Поле «Лопни бульбашку»",
+	"popthebubble_start": "Пливи",
+	"popthebubble_how_to": "Кермуй мишею або пальцем і ковзай по чіпах RAM і GPU, щоб рости. Ти ковтаєш будь-яку меншу бульбашку - а будь-яка більша ковтає тебе.",
+	"popthebubble_keyboard_hint": "Клавіатура: WASD або стрілки - кермо, пробіл - ривок, P - пауза.",
+	"popthebubble_touch_hint": "Дотик: тягни будь-де, щоб кермувати, і торкни смугу ривка, щоб рвонути.",
+	"popthebubble_boost": "Ривок",
+	"popthebubble_size": "Розмір {size}",
+	"popthebubble_rank": "#{rank} з {total}",
+	"popthebubble_kills_label": "З'їдено моделей",
+	"popthebubble_size_reached": "Досягнутий розмір"
 }

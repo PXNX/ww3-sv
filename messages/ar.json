@@ -5590,5 +5590,17 @@
 	"steelarena_class_camo": "صياد الكمين",
 	"steelarena_class_camo_blurb": "يصبح غير مرئي لذكاء العدو عندما يقف ساكناً.",
 	"steelarena_class_miner": "زرّاع الألغام",
-	"steelarena_class_miner_blurb": "بلا مدفع: يزرع ألغاماً تفجّر كل عدو يمر فوقها."
+	"steelarena_class_miner_blurb": "بلا مدفع: يزرع ألغاماً تفجّر كل عدو يمر فوقها.",
+	"mode_popthebubble_name": "افقع الفقاعة",
+	"mode_popthebubble_description": "كبّر فقاعة الذكاء الاصطناعي على رقاقات RAM و GPU وابتلع النماذج الأصغر منك.",
+	"popthebubble_playfield_label": "ساحة «افقع الفقاعة»",
+	"popthebubble_start": "طف",
+	"popthebubble_how_to": "وجّه بالفأرة أو بإصبعك وانزلق فوق رقاقات RAM و GPU لتنمو. تبتلع كل فقاعة أصغر منك - وكل فقاعة أكبر تبتلعك.",
+	"popthebubble_keyboard_hint": "لوحة المفاتيح: WASD أو الأسهم للتوجيه، والمسافة للاندفاع، وP للإيقاف.",
+	"popthebubble_touch_hint": "اللمس: اسحب في أي مكان للتوجيه، واضغط شريط الاندفاع لتندفع.",
+	"popthebubble_boost": "اندفاع",
+	"popthebubble_size": "الحجم {size}",
+	"popthebubble_rank": "#{rank} من {total}",
+	"popthebubble_kills_label": "النماذج المبتلعة",
+	"popthebubble_size_reached": "الحجم المحقق"
 }

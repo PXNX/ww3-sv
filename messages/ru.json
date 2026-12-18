@@ -5590,5 +5590,17 @@
 	"steelarena_class_camo": "Охотник из засады",
 	"steelarena_class_camo_blurb": "Становится невидимым для ИИ врага, когда стоит на месте.",
 	"steelarena_class_miner": "Минёр",
-	"steelarena_class_miner_blurb": "Без пушки: ставит мины, которые уничтожают всё вражеское, что на них наедет."
+	"steelarena_class_miner_blurb": "Без пушки: ставит мины, которые уничтожают всё вражеское, что на них наедет.",
+	"mode_popthebubble_name": "Лопни пузырь",
+	"mode_popthebubble_description": "Расти свой ИИ-пузырь на чипах RAM и GPU и глотай модели поменьше.",
+	"popthebubble_playfield_label": "Поле «Лопни пузырь»",
+	"popthebubble_start": "Плыть",
+	"popthebubble_how_to": "Управляй мышью или пальцем и скользи по чипам RAM и GPU, чтобы расти. Ты глотаешь любой пузырь поменьше - а любой побольше глотает тебя.",
+	"popthebubble_keyboard_hint": "Клавиатура: WASD или стрелки - руль, пробел - рывок, P - пауза.",
+	"popthebubble_touch_hint": "Касание: тяни где угодно, чтобы управлять, и коснись полосы рывка, чтобы рвануть.",
+	"popthebubble_boost": "Рывок",
+	"popthebubble_size": "Размер {size}",
+	"popthebubble_rank": "#{rank} из {total}",
+	"popthebubble_kills_label": "Съедено моделей",
+	"popthebubble_size_reached": "Достигнутый размер"
 }

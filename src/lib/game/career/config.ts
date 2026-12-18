@@ -48,7 +48,8 @@ export const CAREER_MODES = [
 	'warroom',
 	'meatgrinder',
 	'boxfight',
-	'steelarena'
+	'steelarena',
+	'popthebubble'
 ] as const satisfies readonly ModeId[];
 
 export type CareerMode = (typeof CAREER_MODES)[number];

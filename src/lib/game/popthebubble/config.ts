@@ -1,0 +1,57 @@
+/*
+ * Pop the Bubble: an Agar.io-style arena where the player is an AI bubble growing on the RAM
+ * and GPU chips of a circuit-board world, swallowing smaller models and trying not to be
+ * swallowed. This module holds the tuning; the rules live in step.ts and the drawing in render.ts.
+ */
+
+/** Side length of the square world, in world units */
+export const WORLD_SIZE = 2200;
+/** The border bubbles cannot cross */
+export const WALL = 40;
+
+/** A fresh bubble */
+export const START_RADIUS = 18;
+/** Nothing shrinks below this, not even a boost */
+export const MIN_RADIUS = 12;
+/** The biggest a bubble can get */
+export const MAX_RADIUS = 150;
+
+/** Speed at MIN_RADIUS; bigger bubbles are slower */
+export const BASE_SPEED = 250;
+
+/** Area a RAM chip adds */
+export const RAM_AREA = 7;
+/** Area a GPU card adds */
+export const GPU_AREA = 20;
+export const RAM_RADIUS = 5;
+export const GPU_RADIUS = 8;
+/** How many of each lie on the board */
+export const RAM_COUNT = 130;
+export const GPU_COUNT = 45;
+/** Score per chip */
+export const RAM_SCORE = 1;
+export const GPU_SCORE = 3;
+
+/** A bubble eats another only when it is this much bigger (times the other's radius) */
+export const EAT_RATIO = 1.15;
+/** ...and the smaller one's center is inside it by this share of the smaller radius */
+export const EAT_OVERLAP = 0.5;
+/** Share of the eaten bubble's area that carries over */
+export const EAT_GAIN = 0.85;
+
+export const AI_MAX = 12;
+export const AI_SPAWN_MS = 1700;
+/** A new AI bubble starts between these shares of the player's radius, never big enough to
+eat a full-health player on the spot */
+export const AI_SIZE = [0.45, 1.1] as const;
+export const AI_SPEED = 0.9;
+/** An AI flees a bigger bubble inside this distance */
+export const AI_THREAT_RANGE = 360;
+
+/** A boost costs this share of the bubble's area */
+export const BOOST_COST_SHARE = 0.08;
+export const BOOST_MS = 300;
+export const BOOST_COOLDOWN_MS = 1400;
+export const BOOST_SPEED = 1.8;
+/** A boost never takes the bubble below this radius */
+export const BOOST_FLOOR = START_RADIUS;

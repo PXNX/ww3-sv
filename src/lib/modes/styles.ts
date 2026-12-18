@@ -34,6 +34,7 @@ export const STYLE_OF_MODE: Record<ModeId, PlayStyle> = {
 	pfand: 'reaction',
 	maginot: 'reaction',
 	boxfight: 'reaction',
+	popthebubble: 'reaction',
 
 	// Run, jump, steer and fly past what is in the way
 	runcomrade: 'platformer',

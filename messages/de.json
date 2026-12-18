@@ -5590,5 +5590,17 @@
 	"steelarena_class_camo": "Hinterhaltjäger",
 	"steelarena_class_camo_blurb": "Wird für die gegnerische KI unsichtbar, wenn er stillsteht.",
 	"steelarena_class_miner": "Minenleger",
-	"steelarena_class_miner_blurb": "Keine Kanone: legt Minen, die alles Feindliche sprengen, das darüberrollt."
+	"steelarena_class_miner_blurb": "Keine Kanone: legt Minen, die alles Feindliche sprengen, das darüberrollt.",
+	"mode_popthebubble_name": "Platz die Blase",
+	"mode_popthebubble_description": "Lass deine KI-Blase mit RAM- und GPU-Chips wachsen und schluck die kleineren Modelle.",
+	"popthebubble_playfield_label": "Spielfeld von „Platz die Blase“",
+	"popthebubble_start": "Schweben",
+	"popthebubble_how_to": "Steuere mit der Maus oder dem Finger und gleite über RAM- und GPU-Chips, um zu wachsen. Du schluckst jede Blase, die kleiner ist - und jede größere schluckt dich.",
+	"popthebubble_keyboard_hint": "Tastatur: WASD oder Pfeiltasten zum Lenken, Leertaste für den Boost, P für Pause.",
+	"popthebubble_touch_hint": "Touch: Zieh überall, um zu lenken, und tippe auf die Boost-Leiste zum Sprinten.",
+	"popthebubble_boost": "Boost",
+	"popthebubble_size": "Größe {size}",
+	"popthebubble_rank": "#{rank} von {total}",
+	"popthebubble_kills_label": "Gefressene Modelle",
+	"popthebubble_size_reached": "Erreichte Größe"
 }
