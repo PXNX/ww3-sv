@@ -50,8 +50,10 @@
 	const game = new MeatGrinderGame({ reducedMotion });
 	const renderer = new MeatGrinderRenderer(reducedMotion);
 	const modeName = m.mode_meatgrinder_name();
-	// Phones need every pixel of height for the field: the slim banner there, the full one elsewhere
+	// Phones need every pixel of height for the field: the slim banner there (and on any short,
+	// sideways screen), the full one elsewhere
 	const narrow = new MediaQuery('max-width: 639px', false);
+	const short = new MediaQuery('max-height: 520px', false);
 	const waveLabel = (number: number) => m.meatgrinder_wave_label({ number });
 	onDestroy(() => game.destroy());
 
@@ -222,7 +224,7 @@
 	best={game.best}
 	confirmLeave={running}
 	onQuit={() => game.forfeit()}
-	compact={narrow.current}
+	compact={narrow.current || short.current}
 >
 	{#snippet actions()}
 		<button
@@ -262,9 +264,15 @@
 		</button>
 	{/snippet}
 
-	<div class="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-2 pb-1 lg:max-w-lg">
+	<!-- A sideways phone puts the HUD and the airstrike beside the field instead of above and below it -->
+	<div
+		class="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-2 pb-1 lg:max-w-lg [@media(max-height:520px)]:grid [@media(max-height:520px)]:max-w-2xl [@media(max-height:520px)]:grid-cols-[minmax(0,1fr)_11rem] [@media(max-height:520px)]:grid-rows-[auto_minmax(0,1fr)] [@media(max-height:520px)]:gap-x-3"
+	>
 		<!-- HUD: wave, troops ready to send, base HP -->
-		<div data-tutorial="hud" class="flex items-stretch gap-1.5 font-display font-bold">
+		<div
+			data-tutorial="hud"
+			class="flex items-stretch gap-1.5 font-display font-bold [@media(max-height:520px)]:col-start-2 [@media(max-height:520px)]:flex-wrap"
+		>
 			<div
 				class="hud-chip"
 				title={m.meatgrinder_wave_label({ number: game.wave })}
@@ -293,7 +301,7 @@
 				</span>
 			</div>
 			<div
-				class="hud-chip min-w-0 flex-1"
+				class="hud-chip min-w-0 flex-1 [@media(max-height:520px)]:basis-full"
 				role="meter"
 				aria-label={m.meatgrinder_base_hp({ hp: game.baseHp })}
 				aria-valuemin={0}
@@ -322,10 +330,11 @@
 		<!-- The field and its lane controls, one sticker card; lanes are spatial, so always LTR -->
 		<div
 			data-playfield
-			class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px_6px_14px_8px] border-3 border-ink bg-[#8b7a52] shadow-[3px_3px_0_var(--color-ink)]"
+			class="relative flex flex-[1_0_auto] flex-col overflow-hidden [@media(max-height:520px)]:col-start-1 [@media(max-height:520px)]:row-span-2 [@media(max-height:520px)]:row-start-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-[#8b7a52] shadow-[3px_3px_0_var(--color-ink)]"
 		>
+			<!-- A sideways phone has no room for the full-height field; the lane buttons must stay on screen -->
 			<div
-				class="relative min-h-64 flex-1 bg-[url(/assets/backgrounds/meatgrinder.svg)] bg-size-[100%_100%]"
+				class="relative min-h-64 flex-1 [@media(max-height:520px)]:min-h-32 bg-[url(/assets/backgrounds/meatgrinder.svg)] bg-size-[100%_100%]"
 				bind:this={wrap}
 				data-tutorial="field"
 			>
@@ -349,15 +358,20 @@
 					{/key}
 				{/if}
 				{#if game.status === 'ready'}
-					<div class="absolute inset-0 flex items-center justify-center bg-[#1a1208]/35 p-4">
+					<div
+						class="absolute inset-0 flex overflow-y-auto bg-[#1a1208]/35 p-4 [@media(max-height:520px)]:p-2"
+					>
 						<div
-							class="sticker pop-in flex max-w-xs flex-col items-center gap-3 bg-paper p-5 text-center text-ink"
+							class="sticker pop-in m-auto flex max-w-xs flex-col items-center gap-3 bg-paper p-5 text-center text-ink [@media(max-height:520px)]:max-w-md [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:p-3"
 							style="--tilt: -1.5deg"
 						>
 							<h2 class="font-display text-2xl leading-tight font-bold">
 								{m.meatgrinder_start_title()}
 							</h2>
-							<p class="text-sm leading-relaxed opacity-80">{m.meatgrinder_start_body()}</p>
+							<!-- No room on a sideways phone: the rules stay one tap away under How to play -->
+							<p class="text-sm leading-relaxed opacity-80 [@media(max-height:520px)]:hidden">
+								{m.meatgrinder_start_body()}
+							</p>
 							<button
 								type="button"
 								class="btn-chunky bg-explosion-yellow px-6 py-2 font-display text-lg font-bold"
@@ -426,7 +440,9 @@
 		</div>
 
 		<!-- Grind multiplier and the airstrike charge -->
-		<div class="flex items-stretch gap-2">
+		<div
+			class="flex items-stretch gap-2 [@media(max-height:520px)]:col-start-2 [@media(max-height:520px)]:row-start-2 [@media(max-height:520px)]:flex-col [@media(max-height:520px)]:self-start"
+		>
 			<div
 				class="hud-chip"
 				role="meter"
