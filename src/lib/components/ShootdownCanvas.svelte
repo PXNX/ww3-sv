@@ -21,6 +21,9 @@
 	let scale = 1;
 	let dragPointer: number | null = null;
 
+	const HAZARD_STRIPES =
+		'repeating-linear-gradient(135deg, var(--color-mustard) 0 6px, var(--color-ink) 6px 12px)';
+
 	function draw() {
 		if (!canvas || !context) return;
 		const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -203,8 +206,7 @@
 				>
 					<div
 						class="pointer-events-none absolute inset-x-0 top-0 h-2 opacity-70"
-						style:background="repeating-linear-gradient(135deg, var(--color-mustard) 0 6px,
-						var(--color-ink) 6px 12px)"
+						style:background={HAZARD_STRIPES}
 						aria-hidden="true"
 					></div>
 					<div
