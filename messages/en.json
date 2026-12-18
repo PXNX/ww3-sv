@@ -5602,5 +5602,6 @@
 	"popthebubble_size": "Size {size}",
 	"popthebubble_rank": "#{rank} of {total}",
 	"popthebubble_kills_label": "Models eaten",
-	"popthebubble_size_reached": "Size reached"
+	"popthebubble_size_reached": "Size reached",
+	"popthebubble_joystick": "Steering joystick"
 }

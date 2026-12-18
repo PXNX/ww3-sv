@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
+	AI_SPAWN_MIN,
 	BOOST_FLOOR,
 	BOOST_MS,
 	EAT_RATIO,
@@ -9,7 +10,8 @@ import {
 	RAM_COUNT,
 	START_RADIUS,
 	WALL,
-	WORLD_SIZE
+	WORLD_SIZE,
+	aiSpawnInterval
 } from './config';
 import {
 	NO_INPUT,
@@ -178,6 +180,24 @@ describe('eating', () => {
 		state.player.radius = MIN_RADIUS;
 		run(state, 2000);
 		expect(state.player.radius).toBeGreaterThanOrEqual(MIN_RADIUS);
+	});
+});
+
+describe('keeping the pace', () => {
+	it('pulls a nearby chip in before it is eaten', () => {
+		const state = quietGame();
+		const chip = state.pellets.find((pellet) => pellet.kind === 'ram')!;
+		chip.x = state.player.x + state.player.radius + 18;
+		chip.y = state.player.y;
+		const before = chip.x;
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		const after = state.pellets.find((pellet) => pellet.id === chip.id);
+		expect(after ? after.x < before : true).toBe(true);
+	});
+
+	it('spawns rivals faster as the player grows, down to the floor', () => {
+		expect(aiSpawnInterval(100)).toBeLessThan(aiSpawnInterval(18));
+		expect(aiSpawnInterval(1000)).toBe(AI_SPAWN_MIN);
 	});
 });
 

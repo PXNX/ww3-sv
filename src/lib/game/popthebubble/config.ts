@@ -41,12 +41,19 @@ export const EAT_GAIN = 0.85;
 
 export const AI_MAX = 12;
 export const AI_SPAWN_MS = 1700;
+/** The spawn gap shrinks as the player grows, down to this */
+export const AI_SPAWN_MIN = 700;
+export const AI_SPAWN_PER_RADIUS = 6;
 /** A new AI bubble starts between these shares of the player's radius, never big enough to
 eat a full-health player on the spot */
 export const AI_SIZE = [0.45, 1.1] as const;
 export const AI_SPEED = 0.9;
 /** An AI flees a bigger bubble inside this distance */
 export const AI_THREAT_RANGE = 360;
+
+/** Chips this close to the bubble's edge drift into it */
+export const MAGNET_REACH = 30;
+export const MAGNET_SPEED = 170;
 
 /** A boost costs this share of the bubble's area */
 export const BOOST_COST_SHARE = 0.08;
@@ -55,3 +62,8 @@ export const BOOST_COOLDOWN_MS = 1400;
 export const BOOST_SPEED = 1.8;
 /** A boost never takes the bubble below this radius */
 export const BOOST_FLOOR = START_RADIUS;
+
+/** How often a rival spawns at a given player size */
+export function aiSpawnInterval(radius: number): number {
+	return Math.max(AI_SPAWN_MIN, AI_SPAWN_MS - radius * AI_SPAWN_PER_RADIUS);
+}

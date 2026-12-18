@@ -4,7 +4,7 @@
  * state and never changes it.
  */
 import { START_RADIUS, WALL, WORLD_SIZE } from './config';
-import type { BubbleState, Pellet } from './step';
+import { canEat, distance, type BubbleState, type Pellet } from './step';
 
 const INK = '#111111';
 const PAPER = '#ffffff';
@@ -89,6 +89,14 @@ function mix(hex: string, towards: string, share: number): string {
 	return `rgb(${channel(r1, r2)}, ${channel(g1, g2)}, ${channel(b1, b2)})`;
 }
 
+function withAlpha(hex: string, alpha: number): string {
+	const value = hex.replace('#', '');
+	const r = parseInt(value.slice(0, 2), 16);
+	const g = parseInt(value.slice(2, 4), 16);
+	const b = parseInt(value.slice(4, 6), 16);
+	return `rgba(${r},${g},${b},${alpha})`;
+}
+
 // -- Ground ------------------------------------------------------------------------------------
 
 function scatter(seed: number): () => number {
@@ -98,6 +106,23 @@ function scatter(seed: number): () => number {
 		return value / 4294967296;
 	};
 }
+
+interface Mote {
+	x: number;
+	y: number;
+	size: number;
+	phase: number;
+}
+
+const MOTES: readonly Mote[] = (() => {
+	const random = scatter(0x7a11);
+	return Array.from({ length: 70 }, () => ({
+		x: random() * WORLD_SIZE,
+		y: random() * WORLD_SIZE,
+		size: 0.8 + random() * 1.8,
+		phase: random() * Math.PI * 2
+	}));
+})();
 
 let boardTile: HTMLCanvasElement | null = null;
 
@@ -228,30 +253,51 @@ function drawBubble(
 	timeMs: number,
 	isPlayer: boolean
 ): void {
+	const wobble = Math.sin(timeMs / 280 + x * 0.03) * 0.03;
 	ctx.save();
 	ctx.translate(x, y);
 
-	// Contact shadow
-	ctx.fillStyle = 'rgba(17,17,17,0.13)';
+	// Contact shadow on the board
+	ctx.fillStyle = 'rgba(17,17,17,0.12)';
 	ctx.beginPath();
-	ctx.ellipse(4, 5, radius, radius * 0.92, 0, 0, Math.PI * 2);
+	ctx.ellipse(5, 6, radius, radius * 0.92, 0, 0, Math.PI * 2);
 	ctx.fill();
 
+	// Soft outer glow
+	const glow = ctx.createRadialGradient(0, 0, radius * 0.75, 0, 0, radius * 1.35);
+	glow.addColorStop(0, withAlpha(color, 0.24));
+	glow.addColorStop(1, withAlpha(color, 0));
+	ctx.fillStyle = glow;
+	ctx.beginPath();
+	ctx.arc(0, 0, radius * 1.35, 0, Math.PI * 2);
+	ctx.fill();
+
+	ctx.scale(1 + wobble, 1 - wobble);
+
+	// The film: bright at the top left, deep at the rim
 	const gradient = ctx.createRadialGradient(
 		-radius * 0.35,
-		-radius * 0.4,
-		radius * 0.08,
+		-radius * 0.42,
+		radius * 0.06,
 		0,
 		0,
 		radius
 	);
-	gradient.addColorStop(0, mix(color, PAPER, 0.55));
-	gradient.addColorStop(0.6, color);
-	gradient.addColorStop(1, mix(color, INK, 0.25));
+	gradient.addColorStop(0, mix(color, PAPER, 0.8));
+	gradient.addColorStop(0.45, mix(color, PAPER, 0.3));
+	gradient.addColorStop(0.82, color);
+	gradient.addColorStop(1, mix(color, INK, 0.3));
 	ctx.fillStyle = gradient;
 	ctx.beginPath();
 	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.fill();
+
+	// An inner rim light, like a soap film catching the sky
+	ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+	ctx.lineWidth = Math.max(1.5, radius * 0.05);
+	ctx.beginPath();
+	ctx.arc(0, 0, radius * 0.84, Math.PI * 0.1, Math.PI * 0.95);
+	ctx.stroke();
 
 	// Circuit veins inside, so a bubble reads as a machine
 	if (radius > 26) {
@@ -259,7 +305,7 @@ function drawBubble(
 		ctx.beginPath();
 		ctx.arc(0, 0, radius - 3, 0, Math.PI * 2);
 		ctx.clip();
-		ctx.strokeStyle = 'rgba(17,17,17,0.16)';
+		ctx.strokeStyle = 'rgba(17,17,17,0.14)';
 		ctx.lineWidth = Math.max(1, radius * 0.015);
 		const veins = Math.max(3, Math.round(radius / 28));
 		for (let i = 0; i < veins; i++) {
@@ -273,7 +319,7 @@ function drawBubble(
 				Math.sin(angle) * reach + Math.sin(angle + 1.2) * radius * 0.22
 			);
 			ctx.stroke();
-			ctx.fillStyle = 'rgba(17,17,17,0.2)';
+			ctx.fillStyle = 'rgba(17,17,17,0.18)';
 			ctx.beginPath();
 			ctx.arc(
 				Math.cos(angle) * reach,
@@ -313,10 +359,14 @@ function drawBubble(
 		ctx.fill();
 	}
 
-	// Glossy highlight
-	ctx.fillStyle = 'rgba(255,255,255,0.42)';
+	// Specular highlights: one big, one small, like any glossy ball
+	ctx.fillStyle = 'rgba(255,255,255,0.55)';
 	ctx.beginPath();
-	ctx.ellipse(-radius * 0.34, -radius * 0.4, radius * 0.26, radius * 0.15, -0.6, 0, Math.PI * 2);
+	ctx.ellipse(-radius * 0.34, -radius * 0.42, radius * 0.3, radius * 0.16, -0.6, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = 'rgba(255,255,255,0.26)';
+	ctx.beginPath();
+	ctx.ellipse(radius * 0.32, radius * 0.34, radius * 0.12, radius * 0.06, -0.6, 0, Math.PI * 2);
 	ctx.fill();
 
 	ctx.strokeStyle = INK;
@@ -427,6 +477,18 @@ export function drawArena(
 	const pattern = boardPattern(ctx);
 	ctx.fillStyle = pattern ?? '#e9efe9';
 	ctx.fillRect(viewLeft, viewTop, viewWidth, viewHeight);
+
+	// Dust drifting over the board
+	ctx.fillStyle = 'rgba(17,17,17,0.09)';
+	for (const mote of MOTES) {
+		const drift = Math.sin(timeMs / 2200 + mote.phase) * 7;
+		const x = mote.x + drift;
+		const y = mote.y - drift * 0.6;
+		if (!visible(x, y, 3, viewLeft, viewTop, viewWidth, viewHeight)) continue;
+		ctx.beginPath();
+		ctx.arc(x, y, mote.size, 0, Math.PI * 2);
+		ctx.fill();
+	}
 	drawWall(ctx);
 
 	for (const pellet of state.pellets) {
@@ -450,12 +512,30 @@ export function drawArena(
 	}
 
 	const player = state.player;
+	const halo = ctx.createRadialGradient(
+		player.x,
+		player.y,
+		player.radius * 0.5,
+		player.x,
+		player.y,
+		player.radius * 2.6
+	);
+	halo.addColorStop(0, 'rgba(79,168,216,0.18)');
+	halo.addColorStop(1, 'rgba(79,168,216,0)');
+	ctx.fillStyle = halo;
+	ctx.beginPath();
+	ctx.arc(player.x, player.y, player.radius * 2.6, 0, Math.PI * 2);
+	ctx.fill();
 	drawBubble(ctx, player.x, player.y, player.radius, BLUE, timeMs, true);
 
 	for (const effect of extras.effects ?? []) drawEffect(ctx, effect);
 	ctx.restore();
 
 	drawVignette(ctx, width, height);
+	const threat = state.ais.some(
+		(ai) => canEat(ai, state.player) && distance(ai.x, ai.y, state.player.x, state.player.y) < 380
+	);
+	drawThreat(ctx, width, height, timeMs, threat);
 }
 
 function visible(
@@ -473,6 +553,30 @@ function visible(
 		y + radius >= top &&
 		y - radius <= top + height
 	);
+}
+
+/** A pulsing red edge while a bigger bubble is close enough to eat you */
+function drawThreat(
+	ctx: CanvasRenderingContext2D,
+	width: number,
+	height: number,
+	timeMs: number,
+	threat: boolean
+): void {
+	if (!threat) return;
+	const pulse = 0.5 + Math.sin(timeMs / 180) * 0.5;
+	const gradient = ctx.createRadialGradient(
+		width / 2,
+		height / 2,
+		Math.min(width, height) * 0.3,
+		width / 2,
+		height / 2,
+		Math.max(width, height) * 0.7
+	);
+	gradient.addColorStop(0, 'rgba(229,72,77,0)');
+	gradient.addColorStop(1, `rgba(229,72,77,${0.16 + pulse * 0.18})`);
+	ctx.fillStyle = gradient;
+	ctx.fillRect(0, 0, width, height);
 }
 
 function drawVignette(ctx: CanvasRenderingContext2D, width: number, height: number): void {

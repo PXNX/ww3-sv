@@ -5602,5 +5602,6 @@
 	"popthebubble_size": "Größe {size}",
 	"popthebubble_rank": "#{rank} von {total}",
 	"popthebubble_kills_label": "Gefressene Modelle",
-	"popthebubble_size_reached": "Erreichte Größe"
+	"popthebubble_size_reached": "Erreichte Größe",
+	"popthebubble_joystick": "Lenk-Joystick"
 }

@@ -23,6 +23,8 @@ import {
 	GPU_COUNT,
 	GPU_RADIUS,
 	GPU_SCORE,
+	MAGNET_REACH,
+	MAGNET_SPEED,
 	MAX_RADIUS,
 	MIN_RADIUS,
 	RAM_AREA,
@@ -31,7 +33,8 @@ import {
 	RAM_SCORE,
 	START_RADIUS,
 	WALL,
-	WORLD_SIZE
+	WORLD_SIZE,
+	aiSpawnInterval
 } from './config';
 
 const TAU = Math.PI * 2;
@@ -236,6 +239,19 @@ function eatBubble(
 	events.push({ type: 'swallow', x: victim.x, y: victim.y, radius: victim.radius, byPlayer });
 }
 
+/** Chips near the rim drift in, so collecting feels like a vacuum rather than a pixel-perfect fit */
+function magnetPellets(state: BubbleState, bubble: Bubble, dtMs: number): void {
+	const dt = dtMs / 1000;
+	const reach = bubble.radius + MAGNET_REACH;
+	for (const pellet of state.pellets) {
+		const d = distance(bubble.x, bubble.y, pellet.x, pellet.y);
+		if (d >= reach || d < 1) continue;
+		const pull = Math.min(d, MAGNET_SPEED * dt);
+		pellet.x += ((bubble.x - pellet.x) / d) * pull;
+		pellet.y += ((bubble.y - pellet.y) / d) * pull;
+	}
+}
+
 /** A bubble sweeps up every chip it covers */
 function eatPellets(
 	state: BubbleState,
@@ -287,6 +303,7 @@ function stepPlayer(
 		player.y = next.y;
 	}
 
+	magnetPellets(state, player, dtMs);
 	eatPellets(state, player, true, events);
 
 	// Swallow the smaller models
@@ -414,7 +431,7 @@ export function stepGame(
 
 	state.spawnTimerMs -= dtMs;
 	if (state.spawnTimerMs <= 0) {
-		state.spawnTimerMs = AI_SPAWN_MS;
+		state.spawnTimerMs = aiSpawnInterval(state.player.radius);
 		if (state.ais.length < AI_MAX) events.push(spawnAi(state, random));
 	}
 	return events;
