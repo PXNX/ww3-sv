@@ -15,9 +15,11 @@
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
 	import PopthebubbleCanvas from '#lib/components/PopthebubbleCanvas.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
+	import SquadSheet from '#lib/components/SquadSheet.svelte';
 	import IconCrosshair from '~icons/lucide/crosshair';
 	import IconSend from '~icons/lucide/send';
 	import IconSplit from '~icons/lucide/split';
+	import IconUsers from '~icons/lucide/users';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
 	import IconTrophy from '~icons/lucide/trophy';
@@ -25,6 +27,7 @@
 	const game = new PopthebubbleGame();
 	const modeName = m.mode_popthebubble_name();
 	let showTutorial = $state(false);
+	let squadOpen = $state(false);
 
 	/** Circumference of the growth ring (r = 18 in a 44 viewBox) */
 	const RING = 2 * Math.PI * 18;
@@ -66,6 +69,18 @@
 	onQuit={() => game.forfeit()}
 >
 	{#snippet actions()}
+		{#if game.status === 'ready'}
+			<button
+				type="button"
+				class="btn-chunky px-2 py-1 text-sm sm:px-3"
+				aria-label={m.squad_title()}
+				title={m.squad_title()}
+				onclick={() => (squadOpen = true)}
+			>
+				<IconUsers class="size-4" aria-hidden="true" />
+				<span class="hidden sm:inline">{m.squad_title()}</span>
+			</button>
+		{/if}
 		{#if game.status === 'playing' || game.status === 'paused'}
 			<button
 				type="button"
@@ -218,6 +233,8 @@
 
 		<RotateHint onportrait={(upright) => upright && game.pause()} />
 	</div>
+
+	<SquadSheet open={squadOpen} onclose={() => (squadOpen = false)} />
 
 	<GameOverModal
 		open={game.status === 'over'}

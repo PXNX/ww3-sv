@@ -20,6 +20,7 @@
 	import GameShell from '#lib/components/GameShell.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
+	import SquadSheet from '#lib/components/SquadSheet.svelte';
 	import SteelarenaCanvas from '#lib/components/SteelarenaCanvas.svelte';
 	import IconCrosshair from '~icons/lucide/crosshair';
 	import IconEyeOff from '~icons/lucide/eye-off';
@@ -46,6 +47,7 @@
 	const modeName = m.mode_steelarena_name();
 	let showTutorial = $state(false);
 	let levelBump = $state(0);
+	let squadOpen = $state(false);
 
 	onMount(() => {
 		showTutorial = firstPlay('steelarena');
@@ -142,6 +144,18 @@
 	onQuit={() => game.forfeit()}
 >
 	{#snippet actions()}
+		{#if game.status === 'ready'}
+			<button
+				type="button"
+				class="btn-chunky px-2 py-1 text-sm sm:px-3"
+				aria-label={m.squad_title()}
+				title={m.squad_title()}
+				onclick={() => (squadOpen = true)}
+			>
+				<IconUsers class="size-4" aria-hidden="true" />
+				<span class="hidden sm:inline">{m.squad_title()}</span>
+			</button>
+		{/if}
 		{#if game.status === 'playing' || game.status === 'paused'}
 			<button
 				type="button"
@@ -574,6 +588,8 @@
 
 			<RotateHint onportrait={(upright) => upright && game.pause()} />
 		</div>
+
+		<SquadSheet open={squadOpen} onclose={() => (squadOpen = false)} />
 
 		<GameOverModal
 			open={game.status === 'over'}
