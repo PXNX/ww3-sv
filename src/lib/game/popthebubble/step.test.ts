@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
 	AI_SPAWN_MIN,
-	BOOST_FLOOR,
-	BOOST_MS,
 	COMBO_MS,
-	EAT_RATIO,
 	GPU_COUNT,
+	MERGE_MS,
 	MIN_RADIUS,
 	RAM_COUNT,
+	SPLIT_MIN_RADIUS,
 	START_RADIUS,
 	WALL,
 	WORLD_SIZE,
@@ -18,13 +17,17 @@ import {
 	NO_INPUT,
 	canEat,
 	createGame,
+	feedPlayer,
 	grow,
+	playerCells,
 	speedFor,
+	splitPlayer,
 	stepGame,
+	totalRadius,
+	type AiBubble,
 	type BubbleEvent,
 	type BubbleInput,
-	type BubbleState,
-	type AiBubble
+	type BubbleState
 } from './step';
 
 const STEP = 1000 / 60;
@@ -60,6 +63,7 @@ describe('the bubble board', () => {
 		expect(state.player.x).toBe(WORLD_SIZE / 2);
 		expect(state.player.y).toBe(WORLD_SIZE / 2);
 		expect(state.player.radius).toBe(START_RADIUS);
+		expect(state.shard).toBeNull();
 		expect(state.pellets.filter((pellet) => pellet.kind === 'ram')).toHaveLength(RAM_COUNT);
 		expect(state.pellets.filter((pellet) => pellet.kind === 'gpu')).toHaveLength(GPU_COUNT);
 		expect(state.ais.length).toBe(5);
@@ -69,7 +73,7 @@ describe('the bubble board', () => {
 	it('is reproducible from the same seed', () => {
 		const a = createGame(createRandom(55));
 		const b = createGame(createRandom(55));
-		const input: BubbleInput = { dirX: 1, dirY: 0.4, boost: false };
+		const input: BubbleInput = { dirX: 1, dirY: 0.4 };
 		for (let i = 0; i < 240; i++) {
 			stepGame(a, input, createRandom(i), STEP);
 			stepGame(b, input, createRandom(i), STEP);
@@ -93,27 +97,95 @@ describe('floating', () => {
 	it('slows a bigger bubble down', () => {
 		expect(speedFor(100)).toBeLessThan(speedFor(20));
 	});
+});
 
-	it('boosts for a moment at the cost of some area, with a cooldown', () => {
+describe('splitting and feeding', () => {
+	it('splits into two faster halves, once', () => {
 		const state = quietGame();
-		state.player.radius = BOOST_FLOOR + 10;
-		const before = state.player.radius;
-		const events = stepGame(state, { ...NO_INPUT, boost: true }, createRandom(1), STEP);
-		expect(ofType(events, 'boost')).toHaveLength(1);
-		expect(state.player.radius).toBeLessThan(before);
-		expect(state.player.boostMs).toBe(BOOST_MS);
-		expect(speedFor(state.player.radius, state.player.boostMs)).toBeGreaterThan(
-			speedFor(state.player.radius)
-		);
-		// The cooldown blocks a second boost right away
-		const radius = state.player.radius;
-		stepGame(state, { ...NO_INPUT, boost: true }, createRandom(1), STEP);
-		expect(state.player.radius).toBe(radius);
+		state.player.radius = 30;
+		state.aimAngle = 0;
+		expect(splitPlayer(state)).toBe(true);
+		expect(state.shard).not.toBeNull();
+		expect(state.player.radius).toBeCloseTo(Math.sqrt(450), 5);
+		expect(totalRadius(state)).toBeCloseTo(30, 5);
+		expect(speedFor(state.player.radius)).toBeGreaterThan(speedFor(30));
+		expect(splitPlayer(state)).toBe(false);
+	});
 
-		const small = quietGame();
-		small.player.radius = BOOST_FLOOR;
-		stepGame(small, { ...NO_INPUT, boost: true }, createRandom(1), STEP);
-		expect(small.player.radius).toBe(BOOST_FLOOR);
+	it('cannot split a bubble that is too small', () => {
+		const state = quietGame();
+		state.player.radius = SPLIT_MIN_RADIUS - 1;
+		expect(splitPlayer(state)).toBe(false);
+		expect(state.shard).toBeNull();
+	});
+
+	it('merges the halves again once the timer is over', () => {
+		const state = quietGame();
+		state.player.radius = 20;
+		state.player.mergeMs = 0;
+		state.shard = {
+			id: state.nextId++,
+			x: state.player.x + 4,
+			y: state.player.y,
+			radius: 12,
+			mergeMs: 0
+		};
+		const expected = Math.sqrt(20 * 20 + 12 * 12);
+		const events = stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(state.shard).toBeNull();
+		expect(state.player.radius).toBeCloseTo(expected, 5);
+		expect(ofType(events, 'merge')).toHaveLength(1);
+	});
+
+	it('does not merge while the timer runs', () => {
+		const state = quietGame();
+		state.shard = {
+			id: state.nextId++,
+			x: state.player.x + 4,
+			y: state.player.y,
+			radius: 12,
+			mergeMs: MERGE_MS
+		};
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(state.shard).not.toBeNull();
+	});
+
+	it('throws a chip ahead, shrinking the thrower', () => {
+		const state = quietGame();
+		state.player.radius = 30;
+		state.aimAngle = 0;
+		const before = state.player.radius;
+		expect(feedPlayer(state)).toBe(true);
+		expect(state.player.radius).toBeLessThan(before);
+		const chip = state.pellets.at(-1)!;
+		expect(chip.vx).toBeGreaterThan(0);
+		expect(chip.x).toBeGreaterThan(state.player.x);
+		expect(chip.area).toBeLessThan(before * before - state.player.radius * state.player.radius);
+		// It flies on for a moment
+		const x = chip.x;
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(chip.x).toBeGreaterThan(x);
+	});
+
+	it('will not feed a bubble that is too small', () => {
+		const state = quietGame();
+		state.player.radius = 10;
+		expect(feedPlayer(state)).toBe(false);
+	});
+
+	it('throws the chip from the bigger half', () => {
+		const state = quietGame();
+		state.player.radius = 18;
+		state.shard = {
+			id: state.nextId++,
+			x: state.player.x,
+			y: state.player.y,
+			radius: 26,
+			mergeMs: MERGE_MS
+		};
+		expect(feedPlayer(state)).toBe(true);
+		expect(state.shard.radius).toBeLessThan(26);
+		expect(state.player.radius).toBe(18);
 	});
 });
 
@@ -133,12 +205,7 @@ describe('eating', () => {
 
 	it('swallows a smaller rival but not a nearly equal one', () => {
 		const state = quietGame();
-		const small = rival(
-			state,
-			state.player.radius / EAT_RATIO - 2,
-			state.player.x + 2,
-			state.player.y
-		);
+		const small = rival(state, state.player.radius / 1.15 - 2, state.player.x + 2, state.player.y);
 		const before = state.player.radius;
 		const events = stepGame(state, NO_INPUT, createRandom(1), STEP);
 		expect(state.ais.some((ai) => ai.id === small.id)).toBe(false);
@@ -147,9 +214,19 @@ describe('eating', () => {
 		expect(state.kills).toBe(1);
 
 		const even = quietGame();
-		const match = rival(even, even.player.radius / EAT_RATIO + 1, even.player.x + 2, even.player.y);
+		const match = rival(even, even.player.radius / 1.15 + 1, even.player.x + 2, even.player.y);
 		stepGame(even, NO_INPUT, createRandom(1), STEP);
 		expect(even.ais.some((ai) => ai.id === match.id)).toBe(true);
+	});
+
+	it('lets both halves swallow rivals', () => {
+		const state = quietGame();
+		state.player.radius = 30;
+		splitPlayer(state);
+		const shard = state.shard!;
+		const small = rival(state, 6, shard.x + 1, shard.y);
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(state.ais.some((ai) => ai.id === small.id)).toBe(false);
 	});
 
 	it('compares sizes the same way everywhere', () => {
@@ -165,6 +242,18 @@ describe('eating', () => {
 		const events = stepGame(state, NO_INPUT, createRandom(1), STEP);
 		expect(ofType(events, 'player-died')).toHaveLength(1);
 		expect(state.status).toBe('over');
+	});
+
+	it('lets a rival eat the split-off half without ending the run', () => {
+		const state = quietGame();
+		state.player.radius = 30;
+		splitPlayer(state);
+		const shard = state.shard!;
+		const big = rival(state, shard.radius * 2, shard.x, shard.y);
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(state.shard).toBeNull();
+		expect(big.radius).toBeGreaterThan(shard.radius * 2);
+		expect(state.status).toBe('playing');
 	});
 
 	it('lets rivals eat each other', () => {
@@ -230,5 +319,19 @@ describe('the run ends', () => {
 		state.pellets = state.pellets.filter((pellet) => pellet.kind !== 'gpu').slice(0, 10);
 		run(state, 120 * STEP);
 		expect(state.pellets.filter((pellet) => pellet.kind === 'gpu')).toHaveLength(GPU_COUNT);
+	});
+
+	it('counts both halves in the player size', () => {
+		const state = quietGame();
+		state.player.radius = 20;
+		state.shard = {
+			id: state.nextId++,
+			x: state.player.x,
+			y: state.player.y,
+			radius: 10,
+			mergeMs: MERGE_MS
+		};
+		expect(totalRadius(state)).toBeCloseTo(Math.sqrt(500), 5);
+		expect(playerCells(state)).toHaveLength(2);
 	});
 });

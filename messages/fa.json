@@ -5595,15 +5595,16 @@
 	"mode_popthebubble_description": "حباب هوش مصنوعی‌ات را با تراشه‌های RAM و GPU بزرگ کن و مدل‌های کوچک‌تر را ببلع.",
 	"popthebubble_playfield_label": "میدان «حباب را بترکان»",
 	"popthebubble_start": "شنا کن",
-	"popthebubble_how_to": "با ماوس یا انگشت هدایت کن و روی تراشه‌های RAM و GPU بلغز تا بزرگ شوی. هر حبابی که کوچک‌تر از توست را می‌بلعی - و هر حباب بزرگ‌تر تو را می‌بلعد.",
-	"popthebubble_keyboard_hint": "صفحه‌کلید: WASD یا کلیدهای جهت برای هدایت، فاصله برای شتاب، P برای توقف.",
-	"popthebubble_touch_hint": "لمس: هر جا را بکش تا هدایت کنی و نوار شتاب را بزن تا جفت بزنی.",
-	"popthebubble_boost": "شتاب",
+	"popthebubble_how_to": "با اهرم (یا WASD) هدایت کن و روی تراشه‌های RAM و GPU بلغز تا بزرگ شوی. برای سریع‌تر شدن از هم جدا شو، تراشه به میدان بینداز - و یادت باشد: هر حباب بزرگ‌تر از تو، تو را می‌بلعد.",
+	"popthebubble_keyboard_hint": "صفحه‌کلید: WASD یا کلیدهای جهت برای هدایت، فاصله برای جدا شدن، E برای خوراک دادن، P برای توقف.",
+	"popthebubble_touch_hint": "لمس: اهرم را بکش تا هدایت کنی و «جدا شدن» یا «خوراک» را بزن.",
 	"popthebubble_size": "اندازه {size}",
 	"popthebubble_rank": "#{rank} از {total}",
 	"popthebubble_kills_label": "مدل‌های بلعیده",
 	"popthebubble_size_reached": "اندازه رسیده",
 	"popthebubble_joystick": "اهرم فرمان",
 	"steelarena_stat_cap_hint": "سقف هر ویژگی را با دکمه سکه روی کارتش بالا ببر.",
-	"popthebubble_combo": "ضریب امتیاز ×{combo}"
+	"popthebubble_combo": "ضریب امتیاز ×{combo}",
+	"popthebubble_split": "جدا شدن",
+	"popthebubble_feed": "خوراک"
 }

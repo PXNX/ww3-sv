@@ -16,7 +16,8 @@
 	import PopthebubbleCanvas from '#lib/components/PopthebubbleCanvas.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import IconCrosshair from '~icons/lucide/crosshair';
-	import IconFlame from '~icons/lucide/flame';
+	import IconSend from '~icons/lucide/send';
+	import IconSplit from '~icons/lucide/split';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
 	import IconTrophy from '~icons/lucide/trophy';
@@ -27,8 +28,6 @@
 
 	/** Circumference of the growth ring (r = 18 in a 44 viewBox) */
 	const RING = 2 * Math.PI * 18;
-	/** Circumference of the boost ring (r = 27 in a 64 viewBox) */
-	const BOOST_RING = 2 * Math.PI * 27;
 	const sizeShare = $derived(Math.min(1, game.radius / MAX_RADIUS));
 
 	onMount(() => {
@@ -46,13 +45,14 @@
 		game.start();
 	}
 
-	function boostDown(event: PointerEvent) {
+	function splitDown(event: PointerEvent) {
 		event.preventDefault();
-		game.setBoost(true);
+		game.split();
 	}
 
-	function boostUp() {
-		game.setBoost(false);
+	function feedDown(event: PointerEvent) {
+		event.preventDefault();
+		game.feed();
 	}
 </script>
 
@@ -139,6 +139,13 @@
 				<span class="sr-only">{m.popthebubble_kills_label()}</span>
 				{game.kills}
 			</span>
+			{#if game.pieces > 1}
+				<span
+					class="flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-flag-blue px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+				>
+					<IconSplit class="size-3.5" aria-hidden="true" />×{game.pieces}
+				</span>
+			{/if}
 			{#if game.combo > 1}
 				<span
 					class="pop-in rounded-[8px_4px_9px_5px] border-3 border-ink bg-explosion-yellow px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
@@ -149,41 +156,30 @@
 			{/if}
 		</div>
 
-		<!-- Boost: a thumb-sized button whose ring shows how ready it is -->
+		<!-- Split and feed, under the right thumb -->
 		{#if game.status === 'playing'}
-			<button
-				type="button"
-				class="absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 grid size-16 touch-none place-items-center rounded-full border-3 border-ink bg-explosion-yellow text-ink shadow-[3px_3px_0_var(--color-ink)] active:translate-y-0.5"
-				onpointerdown={boostDown}
-				onpointerup={boostUp}
-				onpointercancel={boostUp}
-				onpointerleave={boostUp}
+			<div
+				class="absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 flex items-end gap-2"
 			>
-				<svg viewBox="0 0 64 64" class="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-					<circle
-						cx="32"
-						cy="32"
-						r="27"
-						fill="none"
-						stroke="var(--color-ink)"
-						stroke-opacity="0.14"
-						stroke-width="5"
-					/>
-					<circle
-						cx="32"
-						cy="32"
-						r="27"
-						fill="none"
-						stroke="var(--color-flag-blue)"
-						stroke-width="5"
-						stroke-linecap="round"
-						stroke-dasharray={BOOST_RING}
-						stroke-dashoffset={BOOST_RING * (1 - game.boostShare)}
-					/>
-				</svg>
-				<IconFlame class="relative size-7" aria-hidden="true" />
-				<span class="sr-only">{m.popthebubble_boost()}</span>
-			</button>
+				<button
+					type="button"
+					class="grid size-12 touch-none place-items-center rounded-full border-3 border-ink bg-paper text-ink shadow-[2px_2px_0_var(--color-ink)] active:translate-y-0.5 disabled:opacity-40"
+					disabled={!game.canFeed}
+					onpointerdown={feedDown}
+				>
+					<IconSend class="size-5" aria-hidden="true" />
+					<span class="sr-only">{m.popthebubble_feed()}</span>
+				</button>
+				<button
+					type="button"
+					class="grid size-16 touch-none place-items-center rounded-full border-3 border-ink bg-explosion-yellow text-ink shadow-[3px_3px_0_var(--color-ink)] active:translate-y-0.5 disabled:opacity-40"
+					disabled={!game.canSplit}
+					onpointerdown={splitDown}
+				>
+					<IconSplit class="size-7" aria-hidden="true" />
+					<span class="sr-only">{m.popthebubble_split()}</span>
+				</button>
+			</div>
 		{/if}
 
 		{#if game.status === 'ready'}

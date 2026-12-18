@@ -1,8 +1,8 @@
 <!--
 	Pop the Bubble's playfield: a high-DPI canvas driven by the fixed-step loop. Steering is a
 	floating joystick that appears wherever you press (thumb or mouse), with WASD or arrows as the
-	keyboard way; Space or the page's boost button darts forward at the cost of some area. The
-	world is a circuit board and never mirrors in right-to-left languages.
+	keyboard way; Space splits the bubble and E throws a chip. The world is a circuit board and
+	never mirrors in right-to-left languages.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -14,6 +14,7 @@
 		loadBrandSprites,
 		zoomFor
 	} from '#lib/game/popthebubble/render.js';
+	import { playerCenter, totalRadius } from '#lib/game/popthebubble/step.js';
 	import type { PopthebubbleGame } from '#lib/stores/popthebubbleGame.svelte.js';
 
 	let { game }: { game: PopthebubbleGame } = $props();
@@ -100,9 +101,9 @@
 		const context = canvas.getContext('2d');
 		if (!context) return;
 		context.setTransform(dpr, 0, 0, dpr, 0, 0);
-		const player = game.state.player;
-		const zoom = zoomFor(player.radius);
-		const camera = cameraFor(player.x, player.y, width, height, zoom);
+		const focus = playerCenter(game.state);
+		const zoom = zoomFor(totalRadius(game.state));
+		const camera = cameraFor(focus.x, focus.y, width, height, zoom);
 		const shaking = game.shakeMs > 0 && !game.reducedMotion;
 		const amplitude = shaking ? (game.shakeMs / 220) * 5 : 0;
 		drawArena(context, game.state, {
@@ -178,7 +179,12 @@
 		}
 		if (event.code === 'Space') {
 			event.preventDefault();
-			game.setBoost(true);
+			if (!event.repeat) game.split();
+			return;
+		}
+		if (event.code === 'KeyE') {
+			event.preventDefault();
+			if (!event.repeat) game.feed();
 			return;
 		}
 		if (event.code === 'KeyP' || event.code === 'Escape') {
@@ -191,12 +197,10 @@
 	function onKeyUp(event: KeyboardEvent): void {
 		const control = KEY_MAP[event.code];
 		if (control) keys.delete(control);
-		if (event.code === 'Space') game.setBoost(false);
 	}
 
 	function onBlur(): void {
 		keys.clear();
-		game.setBoost(false);
 		stickPointerId = null;
 		stick = { active: false, originX: 0, originY: 0, dx: 0, dy: 0 };
 	}

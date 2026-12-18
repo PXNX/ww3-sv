@@ -5595,15 +5595,16 @@
 	"mode_popthebubble_description": "Рости свою ШІ-бульбашку на чіпах RAM і GPU та ковтай менші моделі.",
 	"popthebubble_playfield_label": "Поле «Лопни бульбашку»",
 	"popthebubble_start": "Пливи",
-	"popthebubble_how_to": "Кермуй мишею або пальцем і ковзай по чіпах RAM і GPU, щоб рости. Ти ковтаєш будь-яку меншу бульбашку - а будь-яка більша ковтає тебе.",
-	"popthebubble_keyboard_hint": "Клавіатура: WASD або стрілки - кермо, пробіл - ривок, P - пауза.",
-	"popthebubble_touch_hint": "Дотик: тягни будь-де, щоб кермувати, і торкни смугу ривка, щоб рвонути.",
-	"popthebubble_boost": "Ривок",
+	"popthebubble_how_to": "Кермуй джойстиком (або WASD) і ковзай по чіпах RAM та GPU, щоб рости. Розділися, щоб рухатися швидше, кидай чіпи в поле - і пам'ятай: будь-яка більша бульбашка ковтає тебе.",
+	"popthebubble_keyboard_hint": "Клавіатура: WASD або стрілки - кермо, пробіл - розділитися, E - нагодувати, P - пауза.",
+	"popthebubble_touch_hint": "Дотик: тягни джойстик, щоб кермувати, і торкай «Розділити» або «Нагодувати».",
 	"popthebubble_size": "Розмір {size}",
 	"popthebubble_rank": "#{rank} з {total}",
 	"popthebubble_kills_label": "З'їдено моделей",
 	"popthebubble_size_reached": "Досягнутий розмір",
 	"popthebubble_joystick": "Джойстик керування",
 	"steelarena_stat_cap_hint": "Піднімай ліміт властивості кнопкою з монетою на її картці.",
-	"popthebubble_combo": "Множник очок ×{combo}"
+	"popthebubble_combo": "Множник очок ×{combo}",
+	"popthebubble_split": "Розділитися",
+	"popthebubble_feed": "Нагодувати"
 }

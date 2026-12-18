@@ -1,15 +1,19 @@
 /*
- * Pop the Bubble's store: wraps the pure bubble rules with steering, the boost, sound, effects
- * and the personal best. The simulation is a plain object the canvas reads every frame; only
- * what the HUD shows is reactive.
+ * Pop the Bubble's store: wraps the pure bubble rules with steering, splitting and feeding,
+ * sound, effects and the personal best. The simulation is a plain object the canvas reads every
+ * frame; only what the HUD shows is reactive.
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { prefersReducedMotion } from '#lib/game/loop.js';
-import { BOOST_COOLDOWN_MS, START_RADIUS } from '#lib/game/popthebubble/config.js';
+import { FEED_MIN_RADIUS, SPLIT_MIN_RADIUS, START_RADIUS } from '#lib/game/popthebubble/config.js';
 import {
 	createGame,
 	distance,
+	feedPlayer,
+	playerCells,
+	splitPlayer,
 	stepGame,
+	totalRadius,
 	type BubbleEvent,
 	type BubbleState
 } from '#lib/game/popthebubble/step.js';
@@ -37,8 +41,11 @@ export class PopthebubbleGame {
 	kills = $state(0);
 	/** Score multiplier of the swallow streak */
 	combo = $state(1);
-	/** 1 when the boost is ready, 0 while it cools down */
-	boostShare = $state(1);
+	/** How many bubbles the player is spread over, 1 or 2 */
+	pieces = $state(1);
+	/** The split and feed buttons light up when they would do something */
+	canSplit = $state(false);
+	canFeed = $state(false);
 
 	/** Simulation state, deliberately not reactive */
 	state: BubbleState;
@@ -49,7 +56,6 @@ export class PopthebubbleGame {
 
 	#random: Random = createRandom(randomSeed());
 	#dir = { x: 0, y: 0 };
-	#boost = false;
 
 	constructor() {
 		this.bestScore = highscores().get(POPTHEBUBBLE_BEST);
@@ -68,7 +74,6 @@ export class PopthebubbleGame {
 		this.shakeMs = 0;
 		this.isNewBest = false;
 		this.#dir = { x: 0, y: 0 };
-		this.#boost = false;
 		this.#sync();
 		this.status = 'playing';
 	}
@@ -76,7 +81,6 @@ export class PopthebubbleGame {
 	pause(): void {
 		if (this.status === 'playing') this.status = 'paused';
 		this.#dir = { x: 0, y: 0 };
-		this.#boost = false;
 	}
 
 	resume(): void {
@@ -98,9 +102,9 @@ export class PopthebubbleGame {
 		if (this.status !== 'over') return;
 		const player = this.state.player;
 		this.state.status = 'playing';
+		this.state.shard = null;
 		player.radius = Math.max(START_RADIUS, player.radius * 0.6);
-		player.boostMs = 0;
-		player.boostCooldownMs = 0;
+		player.mergeMs = 0;
 		// Clear the area so the revival is not instantly lost again
 		this.state.ais = this.state.ais.filter((ai) => distance(ai.x, ai.y, player.x, player.y) > 420);
 		this.isNewBest = false;
@@ -114,8 +118,18 @@ export class PopthebubbleGame {
 		this.#dir = { x, y };
 	}
 
-	setBoost(held: boolean): void {
-		this.#boost = held;
+	/** Splits the bubble in two; both halves are smaller and faster */
+	split(): void {
+		if (!splitPlayer(this.state)) return;
+		soundManager().play('ability-split', 0.8);
+		this.#sync();
+	}
+
+	/** Throws a chip ahead, shrinking the bubble */
+	feed(): void {
+		if (!feedPlayer(this.state)) return;
+		soundManager().play('whoosh', 0.5);
+		this.#sync();
 	}
 
 	// -- The loop -------------------------------------------------------------------------------
@@ -129,7 +143,7 @@ export class PopthebubbleGame {
 		this.timeMs += dtMs;
 		const events = stepGame(
 			this.state,
-			{ dirX: this.#dir.x, dirY: this.#dir.y, boost: this.#boost },
+			{ dirX: this.#dir.x, dirY: this.#dir.y },
 			this.#random,
 			dtMs
 		);
@@ -180,16 +194,16 @@ export class PopthebubbleGame {
 					soundManager().play('pop', 0.35);
 				}
 				break;
-			case 'boost':
+			case 'merge':
 				this.effects.push({
 					kind: 'ring',
 					x: event.x,
 					y: event.y,
-					size: 26,
+					size: event.radius * 1.6,
 					ageMs: 0,
-					durationMs: 320
+					durationMs: 380
 				});
-				soundManager().play('whoosh', 0.7);
+				soundManager().play('splash', 0.6);
 				break;
 			case 'spawn':
 				break;
@@ -224,14 +238,17 @@ export class PopthebubbleGame {
 
 	#sync(): void {
 		const player = this.state.player;
+		const cells = playerCells(this.state);
 		this.score = this.state.score;
-		this.radius = player.radius;
+		this.radius = totalRadius(this.state);
 		this.kills = this.state.kills;
 		this.combo = this.state.combo;
-		this.boostShare = 1 - player.boostCooldownMs / BOOST_COOLDOWN_MS;
-		const bubbles = [player, ...this.state.ais].sort((a, b) => b.radius - a.radius);
-		this.rank = bubbles.findIndex((bubble) => bubble.id === player.id) + 1;
-		this.total = bubbles.length;
+		this.pieces = cells.length;
+		this.canSplit = !this.state.shard && player.radius >= SPLIT_MIN_RADIUS;
+		this.canFeed = Math.max(...cells.map((cell) => cell.radius)) >= FEED_MIN_RADIUS;
+		const largest = Math.max(...cells.map((cell) => cell.radius));
+		this.rank = 1 + this.state.ais.filter((ai) => ai.radius > largest).length;
+		this.total = this.state.ais.length + 1;
 	}
 
 	#finish(): void {
@@ -240,7 +257,6 @@ export class PopthebubbleGame {
 		this.isNewBest = result.isNewBest;
 		this.bestScore = result.best;
 		this.#dir = { x: 0, y: 0 };
-		this.#boost = false;
 		this.status = 'over';
 	}
 }
