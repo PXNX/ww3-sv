@@ -99,7 +99,9 @@
 	// A page that can end its own run takes over the back link while that run is going; a page with
 	// its own level or difficulty choice goes back there, which is not a loss
 	const terminalBack = $derived(backStyle === 'terminal');
-	const backClass = $derived(terminalBack ? 'hk-back' : 'btn-chunky px-2 py-1 text-sm sm:px-3');
+	const backClass = $derived(
+		terminalBack ? 'hk-back' : 'btn-chunky min-h-8 min-w-8 px-2 py-1 text-sm sm:px-3'
+	);
 	const labelClass = (confirming: boolean) =>
 		terminalBack ? '' : confirming ? '' : 'hidden sm:inline';
 
@@ -264,7 +266,8 @@
 					</div>
 				{/if}
 			</div>
-			<div class="flex items-center gap-2">
+			<!-- Header buttons stay at least 32px, a comfortable tap on a small phone -->
+			<div class="flex items-center gap-2 [&_.btn-chunky]:min-h-8 [&_.btn-chunky]:min-w-8">
 				{@render actions?.()}
 			</div>
 		</div>
@@ -274,7 +277,7 @@
 		<h1 class="sr-only">{title}</h1>
 	{:else if compact}
 		<header
-			class="game-banner ms-(--top-left-inset) me-(--top-right-inset) flex items-center gap-2 rounded-[14px_8px_16px_10px] border-3 border-ink bg-banner-slate ps-1.5 pe-3 pt-2.5 pb-1 text-paper shadow-[4px_4px_0_var(--color-ink)] sm:gap-3 sm:ps-2 sm:pe-4 sm:pt-3"
+			class="game-banner ms-(--top-left-inset) me-(--top-right-inset) flex items-center gap-2 [&_.btn-chunky]:min-h-8 [&_.btn-chunky]:min-w-8 rounded-[14px_8px_16px_10px] border-3 border-ink bg-banner-slate ps-1.5 pe-3 pt-2.5 pb-1 text-paper shadow-[4px_4px_0_var(--color-ink)] sm:gap-3 sm:ps-2 sm:pe-4 sm:pt-3"
 		>
 			{@render backLink()}
 			<h1
