@@ -189,14 +189,17 @@
 					{m.shop_buy({ cost: m.career_coins({ count: REVIVE_COST }) })}
 				</button>
 			</li>
-			<li class="flex items-center gap-3 rounded-xl border-2 border-ink bg-sand/70 px-3 py-2">
-				<span class="flex min-w-0 flex-1 flex-col">
+			<!-- The button moves under the text when both do not fit, instead of crushing the text -->
+			<li
+				class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-ink bg-sand/70 px-3 py-2"
+			>
+				<span class="flex min-w-0 flex-[1_1_9rem] flex-col">
 					<span class="font-bold">{m.shop_pack_name()}</span>
 					<span class="text-xs leading-snug opacity-75">{m.shop_pack_body()}</span>
 				</span>
 				<button
 					type="button"
-					class="btn-chunky bg-explosion-yellow px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-55"
+					class="btn-chunky ms-auto bg-explosion-yellow px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-55"
 					disabled={!packAffordable}
 					onclick={() => buy(REVIVE_PACK_SIZE)}
 				>
