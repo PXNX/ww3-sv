@@ -4,6 +4,7 @@ import {
 	AI_SPAWN_MIN,
 	BOOST_FLOOR,
 	BOOST_MS,
+	COMBO_MS,
 	EAT_RATIO,
 	GPU_COUNT,
 	MIN_RADIUS,
@@ -173,6 +174,20 @@ describe('eating', () => {
 		run(state, 200);
 		expect(state.ais.some((ai) => ai.id === small.id)).toBe(false);
 		expect(big.radius).toBeGreaterThan(40);
+	});
+
+	it('multiplies the score for swallows in quick succession', () => {
+		const state = quietGame();
+		rival(state, 8, state.player.x + 2, state.player.y);
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(state.combo).toBe(1);
+		rival(state, 8, state.player.x + 2, state.player.y);
+		const events = stepGame(state, NO_INPUT, createRandom(1), STEP);
+		const swallow = ofType(events, 'swallow')[0];
+		expect(swallow.combo).toBe(2);
+		expect(swallow.score).toBe(16);
+		run(state, COMBO_MS + 100);
+		expect(state.combo).toBe(1);
 	});
 
 	it('keeps a tiny bubble tiny at the low end', () => {

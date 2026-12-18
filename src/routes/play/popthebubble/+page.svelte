@@ -139,6 +139,14 @@
 				<span class="sr-only">{m.popthebubble_kills_label()}</span>
 				{game.kills}
 			</span>
+			{#if game.combo > 1}
+				<span
+					class="pop-in rounded-[8px_4px_9px_5px] border-3 border-ink bg-explosion-yellow px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+					aria-label={m.popthebubble_combo({ combo: game.combo })}
+				>
+					×{game.combo}
+				</span>
+			{/if}
 		</div>
 
 		<!-- Boost: a thumb-sized button whose ring shows how ready it is -->

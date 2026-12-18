@@ -38,6 +38,8 @@ export const EAT_RATIO = 1.15;
 export const EAT_OVERLAP = 0.5;
 /** Share of the eaten bubble's area that carries over */
 export const EAT_GAIN = 0.85;
+/** A swallow this soon after the last one keeps the score multiplier going */
+export const COMBO_MS = 3000;
 
 export const AI_MAX = 12;
 export const AI_SPAWN_MS = 1700;

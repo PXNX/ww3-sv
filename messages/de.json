@@ -5604,5 +5604,6 @@
 	"popthebubble_kills_label": "Gefressene Modelle",
 	"popthebubble_size_reached": "Erreichte Größe",
 	"popthebubble_joystick": "Lenk-Joystick",
-	"steelarena_stat_cap_hint": "Erhöhe das Limit einer Eigenschaft über den Münzknopf auf ihrer Karte."
+	"steelarena_stat_cap_hint": "Erhöhe das Limit einer Eigenschaft über den Münzknopf auf ihrer Karte.",
+	"popthebubble_combo": "Punktemultiplikator ×{combo}"
 }

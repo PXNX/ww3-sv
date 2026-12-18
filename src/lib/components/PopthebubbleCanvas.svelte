@@ -8,7 +8,12 @@
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
-	import { cameraFor, drawArena, zoomFor } from '#lib/game/popthebubble/render.js';
+	import {
+		cameraFor,
+		drawArena,
+		loadBrandSprites,
+		zoomFor
+	} from '#lib/game/popthebubble/render.js';
 	import type { PopthebubbleGame } from '#lib/stores/popthebubbleGame.svelte.js';
 
 	let { game }: { game: PopthebubbleGame } = $props();
@@ -133,6 +138,7 @@
 			draw();
 		});
 		observer.observe(canvas);
+		void loadBrandSprites().then(draw);
 		const stopHidden = onAppHidden(() => game.pause());
 		return () => {
 			loop.pause();

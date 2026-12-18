@@ -35,6 +35,8 @@ export class PopthebubbleGame {
 	rank = $state(1);
 	total = $state(1);
 	kills = $state(0);
+	/** Score multiplier of the swallow streak */
+	combo = $state(1);
 	/** 1 when the boost is ready, 0 while it cools down */
 	boostShare = $state(1);
 
@@ -148,15 +150,32 @@ export class PopthebubbleGame {
 	#handle(event: BubbleEvent): void {
 		switch (event.type) {
 			case 'eat':
+				this.effects.push({
+					kind: 'ring',
+					x: event.x,
+					y: event.y,
+					size: 10,
+					ageMs: 0,
+					durationMs: 220
+				});
 				this.#popup(event.x, event.y, `+${event.score}`);
 				soundManager().play(event.kind === 'gpu' ? 'chime' : 'pickup', 0.5);
 				break;
 			case 'swallow':
-				this.#pop(event.x, event.y, event.radius * 1.4);
-				this.#popup(event.x, event.y, event.byPlayer ? 'POP' : '');
+				this.#pop(event.x, event.y, event.radius * 1.5);
+				this.effects.push({
+					kind: 'ring',
+					x: event.x,
+					y: event.y,
+					size: event.radius * 2,
+					ageMs: 0,
+					durationMs: 480
+				});
 				if (event.byPlayer) {
-					this.shakeMs = SHAKE_MS;
-					soundManager().play('pop', Math.min(1, 0.5 + event.radius / 120));
+					this.#popup(event.x, event.y, `+${event.score}`);
+					if (event.combo > 1) this.#popup(event.x, event.y - 18, `×${event.combo}`);
+					this.shakeMs = Math.min(340, 130 + event.radius * 5);
+					soundManager().play('pop', Math.min(1, 0.5 + event.radius / 100 + event.combo * 0.05));
 				} else {
 					soundManager().play('pop', 0.35);
 				}
@@ -208,6 +227,7 @@ export class PopthebubbleGame {
 		this.score = this.state.score;
 		this.radius = player.radius;
 		this.kills = this.state.kills;
+		this.combo = this.state.combo;
 		this.boostShare = 1 - player.boostCooldownMs / BOOST_COOLDOWN_MS;
 		const bubbles = [player, ...this.state.ais].sort((a, b) => b.radius - a.radius);
 		this.rank = bubbles.findIndex((bubble) => bubble.id === player.id) + 1;
