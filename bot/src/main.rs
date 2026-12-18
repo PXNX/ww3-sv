@@ -120,12 +120,22 @@ fn parse_local_config(raw: &str) -> (String, Vec<i64>, String) {
 /// The advert feed as last fetched, and when
 type FeedCache = std::sync::Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>;
 
+/// Who had the Mini App open lately: user id → (last heartbeat in seconds, in a raid). Kept only in
+/// memory, as the squad contract asks
+type Presence = std::sync::Arc<std::sync::Mutex<HashMap<i64, (i64, bool)>>>;
+
+/// A player is online for this long after their last heartbeat
+const ONLINE_WINDOW: i64 = 60;
+/// Stale heartbeats are dropped once this many players have reported one
+const PRESENCE_PRUNE_AT: usize = 1000;
+
 #[derive(Clone)]
 struct AppState {
     cfg: Config,
     db: PgPool,
     http: reqwest::Client,
     ads_feed: FeedCache,
+    presence: Presence,
 }
 
 /// How long a fetched advert feed is served before it is fetched again
@@ -140,6 +150,25 @@ impl AppState {
             db,
             http,
             ads_feed: FeedCache::default(),
+            presence: Presence::default(),
+        }
+    }
+
+    /// Records a heartbeat of a player
+    fn report_presence(&self, user_id: i64, in_raid: bool, at: i64) {
+        let mut map = self.presence.lock().unwrap_or_else(|e| e.into_inner());
+        map.insert(user_id, (at, in_raid));
+        if map.len() > PRESENCE_PRUNE_AT {
+            map.retain(|_, (seen, _)| at - *seen <= ONLINE_WINDOW);
+        }
+    }
+
+    /// (online, in a raid) of a player; in a raid only counts while online
+    fn presence_of(&self, user_id: i64, at: i64) -> (bool, bool) {
+        let map = self.presence.lock().unwrap_or_else(|e| e.into_inner());
+        match map.get(&user_id) {
+            Some((seen, in_raid)) if at - seen <= ONLINE_WINDOW => (true, *in_raid),
+            _ => (false, false),
         }
     }
 
@@ -1581,14 +1610,43 @@ async fn ep_friends(state: &AppState, init_data: &Value) -> Result<Value> {
     let uid = user_id(init_data);
     let rows = sqlx::query("SELECT f.friend_id, a.first_name, a.username FROM friendships f LEFT JOIN accounts a ON a.user_id=f.friend_id WHERE f.user_id=$1 ORDER BY f.created_at DESC LIMIT 50")
         .bind(uid).fetch_all(&state.db).await?;
+    let t = now();
     let mut out = Vec::new();
     for r in rows {
-        out.push(json!({"id": r.try_get::<i64,_>("friend_id")?, "first_name": r.try_get::<Option<String>,_>("first_name")?.unwrap_or_default(), "username": r.try_get::<Option<String>,_>("username")?, "online": false, "in_raid": false}));
+        let id: i64 = r.try_get("friend_id")?;
+        let (online, in_raid) = state.presence_of(id, t);
+        out.push(friend_entry(
+            id,
+            r.try_get::<Option<String>, _>("first_name")?.as_deref(),
+            r.try_get::<Option<String>, _>("username")?.as_deref(),
+            online,
+            in_raid,
+        ));
     }
     Ok(json!({"friends": out}))
 }
 
-async fn ep_presence(_state: &AppState, _data: &Value, _init_data: &Value) -> Result<Value> {
+/// A friend as the client's `parseFriend` reads it: id as a string, a name that is never empty
+fn friend_entry(
+    id: i64,
+    first_name: Option<&str>,
+    username: Option<&str>,
+    online: bool,
+    in_raid: bool,
+) -> Value {
+    let mut entry = rivals::player_entry(id, first_name, username);
+    entry["online"] = json!(online);
+    entry["in_raid"] = json!(in_raid);
+    entry
+}
+
+/// The heartbeat of an open Mini App: friends see the player online for a minute after it
+async fn ep_presence(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let in_raid = data
+        .get("in_raid")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    state.report_presence(user_id(init_data), in_raid, now());
     Ok(json!({}))
 }
 

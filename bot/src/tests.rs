@@ -559,20 +559,40 @@ async fn ad_events_count_nothing_without_a_feed() {
 }
 
 #[tokio::test]
-async fn presence_is_a_no_op() {
+async fn presence_records_a_heartbeat() {
     let state = test_state();
     let init = signed_init_data(TEST_TOKEN, &json!({"id": 1}), now());
+    assert_eq!(state.presence_of(1, now()), (false, false));
     let (status, _, body) = call(
         &state,
         "POST",
         "/api/presence",
-        Some(json!({})),
+        Some(json!({"in_raid": true})),
         Some(&init),
         None,
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({"ok": true, "result": {}}));
+    assert_eq!(state.presence_of(1, now()), (true, true));
+    // A minute without a heartbeat is offline, and in a raid only counts while online
+    assert_eq!(
+        state.presence_of(1, now() + ONLINE_WINDOW + 1),
+        (false, false)
+    );
+}
+
+#[test]
+fn friends_have_string_ids_and_a_name() {
+    let friend = friend_entry(42, Some(" "), Some("mo"), true, false);
+    assert_eq!(
+        friend,
+        json!({"id": "42", "name": "mo", "online": true, "in_raid": false})
+    );
+    assert_eq!(
+        friend_entry(42, None, None, false, false)["name"],
+        json!("Player")
+    );
 }
 
 #[tokio::test]
@@ -766,6 +786,32 @@ async fn friends_start_empty() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["result"]["friends"], json!([]));
+
+    // A friend comes in the client's shape, online once they sent a heartbeat
+    let friend = unique_user();
+    let (uid, fid) = (user["id"].as_i64().unwrap(), friend["id"].as_i64().unwrap());
+    upsert_account(&state.db, &friend).await.unwrap();
+    sqlx::query("INSERT INTO friendships (user_id, friend_id, created_at) VALUES ($1,$2,$3)")
+        .bind(uid)
+        .bind(fid)
+        .bind(now())
+        .execute(&state.db)
+        .await
+        .unwrap();
+    state.report_presence(fid, false, now());
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/friends",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["result"]["friends"],
+        json!([{"id": fid.to_string(), "name": "Tester", "online": true, "in_raid": false}])
+    );
 }
 
 #[tokio::test]
