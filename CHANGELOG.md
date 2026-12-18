@@ -14,6 +14,10 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Spend level points on damage, reload, shell speed, armor, repair and engine, and salvage a new hull at levels 8 and 20
 - Two battles: all vs all, where the computer hulls fight each other too, or blue vs red team deathmatch
 - Each team's spawn zone is guarded: flamingos strike red hulls near the blue zone, Gerans strike blue ones near the red zone, and extra XP grows inside both
+- Two more stats to grow: shell health lets a shell punch through several targets, and ram damage turns your hull into a weapon
+- Every three minutes on the field pays a small bonus of XP and Fake News
+- Raise the per-stat point limit permanently with Fake News, up to 10 points a stat
+- Three new hulls on the brawler branch: an assault breacher, an ambush hunter that camouflages while standing still, and a mine layer with no gun
 - A combat console along the bottom edge keeps hull, XP, kills and the team score in view, and the game plays sideways
 
 ### Improved
