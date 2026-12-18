@@ -27,6 +27,8 @@
 
 	/** Circumference of the growth ring (r = 18 in a 44 viewBox) */
 	const RING = 2 * Math.PI * 18;
+	/** Circumference of the boost ring (r = 27 in a 64 viewBox) */
+	const BOOST_RING = 2 * Math.PI * 27;
 	const sizeShare = $derived(Math.min(1, game.radius / MAX_RADIUS));
 
 	onMount(() => {
@@ -87,90 +89,94 @@
 	<div class="relative min-h-0 flex-1" data-playfield>
 		<PopthebubbleCanvas {game} />
 
-		<!-- The console: how big you are, where you rank, and the boost -->
+		<!-- The readout: how big you are, where you rank, and how many models you ate -->
 		<div
-			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+			class="pointer-events-none absolute top-0 left-0 z-10 flex items-center gap-1.5"
+			style:top="var(--hud-top)"
+			style:left="var(--hud-left)"
 		>
-			<div class="relative w-full max-w-md rotate-[0.4deg]">
-				<div
-					class="hazard-strip absolute inset-x-0 top-0 h-1.5 rounded-t-[12px_4px_14px_6px]"
-					aria-hidden="true"
-				></div>
-				<div
-					class="rounded-[14px_6px_16px_8px] border-3 border-ink bg-paper/95 px-2.5 pt-3 pb-2 shadow-[4px_4px_0_var(--color-ink)]"
+			<div
+				class="relative grid size-10 shrink-0 place-items-center rounded-full border-3 border-ink bg-paper/90 shadow-[2px_2px_0_var(--color-ink)]"
+			>
+				<svg viewBox="0 0 44 44" class="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+					<circle
+						cx="22"
+						cy="22"
+						r="18"
+						fill="none"
+						stroke="var(--color-ink)"
+						stroke-opacity="0.12"
+						stroke-width="4"
+					/>
+					<circle
+						cx="22"
+						cy="22"
+						r="18"
+						fill="none"
+						stroke="var(--color-mustard)"
+						stroke-width="4"
+						stroke-linecap="round"
+						stroke-dasharray={RING}
+						stroke-dashoffset={RING * (1 - sizeShare)}
+					/>
+				</svg>
+				<span
+					class="relative font-display text-xs leading-none font-bold"
+					aria-label={m.popthebubble_size({ size: Math.round(game.radius) })}
 				>
-					<div class="flex items-center gap-2">
-						<div class="relative grid size-11 shrink-0 place-items-center">
-							<svg
-								viewBox="0 0 44 44"
-								class="absolute inset-0 size-full -rotate-90"
-								aria-hidden="true"
-							>
-								<circle
-									cx="22"
-									cy="22"
-									r="18"
-									fill="none"
-									stroke="var(--color-ink)"
-									stroke-opacity="0.15"
-									stroke-width="5"
-								/>
-								<circle
-									cx="22"
-									cy="22"
-									r="18"
-									fill="none"
-									stroke="var(--color-mustard)"
-									stroke-width="5"
-									stroke-linecap="round"
-									stroke-dasharray={RING}
-									stroke-dashoffset={RING * (1 - sizeShare)}
-								/>
-							</svg>
-							<span
-								class="relative font-display text-sm leading-none font-bold"
-								aria-label={m.popthebubble_size({ size: Math.round(game.radius) })}
-							>
-								{Math.round(game.radius)}
-							</span>
-						</div>
-						<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-							<span
-								class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-sand px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
-							>
-								{m.popthebubble_rank({ rank: game.rank, total: game.total })}
-							</span>
-							<span
-								class="flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-banner-slate px-1.5 py-0.5 text-sm leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
-							>
-								<IconCrosshair class="size-3.5" aria-hidden="true" />
-								<span class="sr-only">{m.popthebubble_kills_label()}</span>
-								{game.kills}
-							</span>
-						</div>
-					</div>
-
-					<button
-						type="button"
-						class="relative mt-1.5 flex h-9 w-full touch-none items-center justify-center overflow-hidden rounded-[10px_5px_11px_6px] border-3 border-ink bg-flag-blue font-display text-sm font-bold text-ink shadow-[2px_2px_0_var(--color-ink)] active:translate-y-0.5"
-						onpointerdown={boostDown}
-						onpointerup={boostUp}
-						onpointercancel={boostUp}
-						onpointerleave={boostUp}
-					>
-						<span
-							class="absolute inset-y-0 left-0 bg-explosion-yellow/80"
-							style:width="{game.boostShare * 100}%"
-							aria-hidden="true"
-						></span>
-						<span class="relative flex items-center gap-1.5">
-							<IconFlame class="size-4" aria-hidden="true" />
-							{m.popthebubble_boost()}
-						</span>
-					</button>
-				</div>
+					{Math.round(game.radius)}
+				</span>
 			</div>
+			<span
+				class="rounded-[8px_4px_9px_5px] border-3 border-ink bg-sand px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+			>
+				{m.popthebubble_rank({ rank: game.rank, total: game.total })}
+			</span>
+			<span
+				class="flex items-center gap-1 rounded-[8px_4px_9px_5px] border-3 border-ink bg-banner-slate px-1.5 py-0.5 text-sm leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+			>
+				<IconCrosshair class="size-3.5" aria-hidden="true" />
+				<span class="sr-only">{m.popthebubble_kills_label()}</span>
+				{game.kills}
+			</span>
 		</div>
+
+		<!-- Boost: a thumb-sized button whose ring shows how ready it is -->
+		{#if game.status === 'playing'}
+			<button
+				type="button"
+				class="absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 grid size-16 touch-none place-items-center rounded-full border-3 border-ink bg-explosion-yellow text-ink shadow-[3px_3px_0_var(--color-ink)] active:translate-y-0.5"
+				onpointerdown={boostDown}
+				onpointerup={boostUp}
+				onpointercancel={boostUp}
+				onpointerleave={boostUp}
+			>
+				<svg viewBox="0 0 64 64" class="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+					<circle
+						cx="32"
+						cy="32"
+						r="27"
+						fill="none"
+						stroke="var(--color-ink)"
+						stroke-opacity="0.14"
+						stroke-width="5"
+					/>
+					<circle
+						cx="32"
+						cy="32"
+						r="27"
+						fill="none"
+						stroke="var(--color-flag-blue)"
+						stroke-width="5"
+						stroke-linecap="round"
+						stroke-dasharray={BOOST_RING}
+						stroke-dashoffset={BOOST_RING * (1 - game.boostShare)}
+					/>
+				</svg>
+				<IconFlame class="relative size-7" aria-hidden="true" />
+				<span class="sr-only">{m.popthebubble_boost()}</span>
+			</button>
+		{/if}
 
 		{#if game.status === 'ready'}
 			<div
