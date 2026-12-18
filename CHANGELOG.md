@@ -18,6 +18,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Every three minutes on the field pays a small bonus of XP and Fake News
 - Raise the per-stat point limit permanently with Fake News, up to 10 points a stat
 - Three new hulls on the brawler branch: an assault breacher, an ambush hunter that camouflages while standing still, and a mine layer with no gun
+- Every salvaged hull brings 5 upgrade points, and the upgrade panel is redrawn as stat cards with icons, pips and the stat-cap workshop in one place
 
 #### popthebubble
 - A new Agar.io-style arena: your AI bubble grows on RAM and GPU chips, swallows smaller models and is swallowed by bigger ones
