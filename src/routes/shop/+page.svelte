@@ -113,9 +113,9 @@
 </svelte:head>
 
 <main
-	class="mx-auto flex max-w-2xl flex-col gap-5 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
+	class="mx-auto flex max-w-2xl flex-col gap-5 px-4 pt-[calc(1rem+var(--top-inset))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
 >
-	<div class="flex items-center gap-2">
+	<div class="flex items-center gap-2 pr-(--top-right-inset) pl-(--top-left-inset)">
 		<a href={resolve('/')} class="btn-chunky px-3 py-1 text-sm">
 			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
 			{m.game_back()}
