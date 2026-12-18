@@ -176,7 +176,7 @@
 	@media (orientation: landscape) and (max-height: 620px) {
 		.home {
 			display: grid;
-			grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
 			gap: 0;
 			max-width: none;
 			height: 100dvh;
@@ -184,11 +184,19 @@
 			overflow: hidden;
 		}
 
-		.home-side {
-			gap: 0.75rem;
+		/* The roster leads; the player and the day keep the right rail */
+		.home-games {
+			order: 0;
 			overflow-y: auto;
 			padding: calc(0.5rem + var(--top-inset)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-			border-inline-end: 3px solid var(--color-ink);
+		}
+
+		.home-side {
+			order: 1;
+			gap: 0.75rem;
+			overflow-y: auto;
+			padding: calc(0.5rem + var(--top-inset)) 0.6rem calc(0.75rem + env(safe-area-inset-bottom));
+			border-inline-start: 3px solid var(--color-ink);
 			background: color-mix(in srgb, var(--color-sand) 40%, transparent);
 		}
 
@@ -206,14 +214,61 @@
 			font-size: 1.9rem;
 		}
 
-		.home-games {
-			overflow-y: auto;
-			padding: calc(0.5rem + var(--top-inset)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+		/* The roster heading stays in view while the list scrolls */
+		.home-games > h2 {
+			position: sticky;
+			top: 0;
+			z-index: 4;
+			padding-block: 0.25rem;
+			background: color-mix(in srgb, var(--color-paper) 80%, transparent);
+			backdrop-filter: blur(6px);
 		}
 
-		/* The roster pane is narrower than the viewport, so it stays at two cards a row */
+		/* The leader filter becomes one scrollable row instead of a tall grid */
+		.home-games :global(.sticker > ul) {
+			display: flex;
+			gap: 0.4rem;
+			overflow-x: auto;
+			padding: 0.4rem;
+		}
+
+		.home-games :global(.sticker > ul > li) {
+			width: 2.75rem;
+			flex: none;
+		}
+
+		/* Two cards a row in the narrower pane, a little shorter than on the full page */
 		.home-games :global(ul.grid) {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0.75rem;
+		}
+
+		.home-games :global(ul.grid > li > a),
+		.home-games :global(ul.grid > li > div) {
+			min-height: 8rem;
+		}
+
+		/* A smaller badge on each card, so two full rows fit a short pane */
+		.home-games :global(ul.grid .tile-icon) {
+			padding: 0.5rem;
+		}
+
+		.home-games :global(ul.grid .tile-icon svg) {
+			width: 2rem;
+			height: 2rem;
+		}
+
+		/* Tighter style groups: the hint is nice once, not on every scroll */
+		.home-games :global(section) {
+			gap: 0.5rem;
+		}
+
+		.home-games :global(section > div > p) {
+			display: none;
+		}
+
+		.home-games :global(section h3) {
+			font-size: 1.1rem;
 		}
 	}
 </style>
