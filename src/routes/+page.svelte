@@ -33,58 +33,83 @@
 	);
 </script>
 
-<main
-	class="mx-auto flex max-w-5xl flex-col gap-8 px-4 pt-[calc(1rem+var(--top-inset))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
->
-	<ClipPreloadLine class="mx-auto w-full max-w-xs" />
+<main class="home">
+	<!-- Everything about the player and the day: one pane on a sideways screen -->
+	<div class="home-side">
+		<ClipPreloadLine class="mx-auto w-full max-w-xs" />
 
-	<header class="flex flex-col items-center gap-3 text-center">
-		<h1
-			class="game-banner pop-in inline-block rotate-1 rounded-[16px_8px_14px_10px] border-3 border-ink bg-banner-slate px-4 pt-2 pb-1 text-4xl leading-none font-bold text-paper shadow-[4px_4px_0_var(--color-ink)] sm:text-5xl"
-		>
-			{APP_NAME}
-		</h1>
-
-		<!-- Straight under the title: who is playing and how far they got, one tap into the profile -->
-		<a
-			href={resolve('/profile')}
-			class="sticker sticker-interactive flex max-w-full items-center gap-3 bg-paper p-2 ps-2 pe-3"
-			style:--tilt="-0.8deg"
-		>
-			<span
-				class="shrink-0 -rotate-3 rounded-[10px_5px_9px_6px] border-3 border-ink bg-flag-blue/25 p-0.5"
+		<header class="home-heading">
+			<h1
+				class="home-title game-banner pop-in inline-block rotate-1 border-3 border-ink bg-banner-slate px-4 pt-2 pb-1 text-4xl leading-none font-bold text-paper shadow-[4px_4px_0_var(--color-ink)] sm:text-5xl"
 			>
-				<Avatar size={40} />
-			</span>
-			<span class="min-w-0 text-start">
-				<span class="block max-w-52 truncate font-display text-lg leading-tight font-bold">
-					{playerName}
+				{APP_NAME}
+			</h1>
+
+			<!-- Straight under the title: who is playing and how far they got, one tap into the profile -->
+			<a
+				href={resolve('/profile')}
+				class="sticker sticker-interactive flex max-w-full items-center gap-3 bg-paper p-2 ps-2 pe-3"
+				style:--tilt="-0.8deg"
+			>
+				<span
+					class="shrink-0 -rotate-3 rounded-[10px_5px_9px_6px] border-3 border-ink bg-flag-blue/25 p-0.5"
+				>
+					<Avatar size={40} />
 				</span>
-				<span class="block max-w-52 truncate text-xs font-semibold opacity-75">
-					{playerRank}
+				<span class="min-w-0 text-start">
+					<span class="block max-w-52 truncate font-display text-lg leading-tight font-bold">
+						{playerName}
+					</span>
+					<span class="block max-w-52 truncate text-xs font-semibold opacity-75">
+						{playerRank}
+					</span>
 				</span>
-			</span>
-			<IconChevronRight class="size-5 shrink-0 opacity-70 rtl:rotate-180" aria-hidden="true" />
-		</a>
-	</header>
+				<IconChevronRight class="size-5 shrink-0 opacity-70 rtl:rotate-180" aria-hidden="true" />
+			</a>
+		</header>
 
-	{#if lastGame && lastGame.status === 'playable'}
-		{@const Icon = lastGame.icon}
-		<a
-			href={lastGame.href}
-			class="btn-chunky sticker-interactive flex w-full items-center justify-center gap-2 bg-explosion-yellow px-4 py-3 text-base font-bold"
-		>
-			<Icon class="continue-nudge size-5 shrink-0" aria-hidden="true" />
-			<span>{m.home_continue({ game: lastGame.name() })}</span>
-			<IconChevronRight class="size-5 rtl:rotate-180" aria-hidden="true" />
-		</a>
-	{/if}
+		{#if lastGame && lastGame.status === 'playable'}
+			{@const Icon = lastGame.icon}
+			<a
+				href={lastGame.href}
+				class="btn-chunky sticker-interactive flex w-full items-center justify-center gap-2 bg-explosion-yellow px-4 py-3 text-base font-bold"
+			>
+				<Icon class="continue-nudge size-5 shrink-0" aria-hidden="true" />
+				<span>{m.home_continue({ game: lastGame.name() })}</span>
+				<IconChevronRight class="size-5 rtl:rotate-180" aria-hidden="true" />
+			</a>
+		{/if}
 
-	<CloudSaveHint />
+		<CloudSaveHint />
 
-	<DailyPanel />
+		<DailyPanel />
 
-	<section class="flex flex-col gap-4" aria-labelledby="choose-mode">
+		<footer class="home-footer">
+			<a href={resolve('/shop')} class="btn-chunky rounded-full px-3 py-1 text-sm font-bold"
+				>{m.career_shop()}</a
+			>
+
+			<a
+				href={resolve('/settings')}
+				class="btn-chunky rounded-full px-3 py-1 text-sm font-bold"
+				aria-label={m.settings_title()}
+			>
+				<IconSettings class="size-4" aria-hidden="true" />
+				{m.settings_title()}
+			</a>
+		</footer>
+
+		<!-- Telegram installs and updates the Mini App itself -->
+		{#if !account.inTelegram}
+			<div class="relative z-50 mx-auto w-full pt-2">
+				<InstallPwaHint />
+				<UpdateScreen />
+			</div>
+		{/if}
+	</div>
+
+	<!-- The roster: it gets the full height of a sideways screen -->
+	<section class="home-games" aria-labelledby="choose-mode">
 		<h2 id="choose-mode" class="flex items-center gap-2 font-display text-2xl font-bold">
 			<span class="hazard-dot" aria-hidden="true"></span>
 			{m.home_choose_mode()}
@@ -95,49 +120,100 @@
 		</div>
 		<ModeSelect bind:leader />
 	</section>
-
-	<footer class="flex flex-wrap items-center justify-center gap-3 text-center text-sm">
-		<a href={resolve('/shop')} class="btn-chunky rounded-full px-3 py-1 text-sm font-bold"
-			>{m.career_shop()}</a
-		>
-
-		<a
-			href={resolve('/settings')}
-			class="btn-chunky rounded-full px-3 py-1 text-sm font-bold"
-			aria-label={m.settings_title()}
-		>
-			<IconSettings class="size-4" aria-hidden="true" />
-			{m.settings_title()}
-		</a>
-	</footer>
-
-	<div
-		class="relative z-50 mx-auto w-full max-w-5xl px-4 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom))]"
-	>
-		<!-- Telegram installs and updates the Mini App itself -->
-		{#if !account.inTelegram}
-			<InstallPwaHint />
-			<UpdateScreen />
-		{/if}
-	</div>
 </main>
 
 <style>
-	:global(.continue-nudge) {
-		animation: continue-nudge 1.8s ease-in-out infinite;
+	/* Stacked on a portrait screen: the original single column */
+	.home {
+		display: flex;
+		flex-direction: column;
+		gap: 2rem;
+		max-width: 64rem;
+		margin-inline: auto;
+		padding: calc(1rem + var(--top-inset)) 1rem calc(3rem + env(safe-area-inset-bottom));
 	}
-	@keyframes continue-nudge {
-		0%,
-		100% {
-			transform: translateX(0);
-		}
-		50% {
-			transform: translateX(3px) scale(1.08);
-		}
+
+	.home-side {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: 2rem;
 	}
-	@media (prefers-reduced-motion: reduce) {
-		:global(.continue-nudge) {
-			animation: none;
+
+	.home-heading {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.75rem;
+		text-align: center;
+	}
+
+	.home-title {
+		border-radius: 16px 8px 14px 10px;
+	}
+
+	.home-footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 0.75rem;
+		text-align: center;
+		font-size: 0.875rem;
+	}
+
+	.home-games {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	/*
+	 * Sideways phones and tablets: two panes that each scroll on their own. The player and the day
+	 * sit in the left rail, the game roster gets the rest of the width and the full height.
+	 */
+	@media (orientation: landscape) and (max-height: 620px) {
+		.home {
+			display: grid;
+			grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+			gap: 0;
+			max-width: none;
+			height: 100dvh;
+			padding: 0;
+			overflow: hidden;
+		}
+
+		.home-side {
+			gap: 0.75rem;
+			overflow-y: auto;
+			padding: calc(0.5rem + var(--top-inset)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+			border-inline-end: 3px solid var(--color-ink);
+			background: color-mix(in srgb, var(--color-sand) 40%, transparent);
+		}
+
+		.home-heading {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: center;
+			gap: 0.5rem;
+			text-align: start;
+		}
+
+		.home-title {
+			padding: 0.4rem 0.8rem 0.25rem;
+			font-size: 1.9rem;
+		}
+
+		.home-games {
+			overflow-y: auto;
+			padding: calc(0.5rem + var(--top-inset)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+		}
+
+		/* The roster pane is narrower than the viewport, so it stays at two cards a row */
+		.home-games :global(ul.grid) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 </style>
