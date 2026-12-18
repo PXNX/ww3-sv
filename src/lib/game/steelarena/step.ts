@@ -25,6 +25,8 @@ import {
 	BULLET_HEALTH_PER_STAT,
 	BULLET_HIT_COST,
 	BULLET_SPEED_PER_STAT,
+	BOT_BEHAVIOR,
+	BOT_PERSONALITIES,
 	CAMO_SPOT_RADIUS,
 	CAMO_STILL_MS,
 	CLASSES,
@@ -73,6 +75,7 @@ import {
 	spawnIntervalMs,
 	xpToNext,
 	type ArenaMode,
+	type BotPersonality,
 	type ClassId,
 	type EnemyKindId,
 	type HullKind,
@@ -140,6 +143,8 @@ export interface Enemy {
 	flashMs: number;
 	/** Pinned by a ramming hull, moving slowly while it lasts */
 	slowMs: number;
+	/** How this crew fights */
+	personality: BotPersonality;
 	/** Fades in for a moment after spawning; it cannot hurt or be hurt meanwhile */
 	spawnMs: number;
 }
@@ -266,6 +271,12 @@ export function clamp(value: number, min: number, max: number): number {
 
 export function distance(ax: number, ay: number, bx: number, by: number): number {
 	return Math.hypot(ax - bx, ay - by);
+}
+
+/** Turns an angle toward another by at most step radians, the short way around */
+export function turnToward(from: number, to: number, step: number): number {
+	const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+	return from + clamp(delta, -step, step);
 }
 
 function overlaps(ax: number, ay: number, ar: number, bx: number, by: number, br: number): boolean {
@@ -474,6 +485,7 @@ function makeEnemy(
 		strafeMs: 800 + random() * 900,
 		flashMs: 0,
 		slowMs: 0,
+		personality: BOT_PERSONALITIES[Math.floor(random() * BOT_PERSONALITIES.length)],
 		spawnMs: 700
 	};
 }
@@ -1051,8 +1063,9 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 		const dist = Math.hypot(dx, dy) || 1;
 		const towardX = dx / dist;
 		const towardY = dy / dist;
-		enemy.turret = Math.atan2(dy, dx);
-		enemy.angle = enemy.turret;
+		const behavior = BOT_BEHAVIOR[enemy.personality];
+		// The turret swings toward the target instead of snapping: a sluggish crew lags behind
+		enemy.turret = turnToward(enemy.turret, Math.atan2(dy, dx), behavior.turn * dt);
 
 		let moveX: number;
 		let moveY: number;
@@ -1060,7 +1073,7 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 			moveX = towardX;
 			moveY = towardY;
 		} else {
-			const ideal = def.range * 0.62;
+			const ideal = def.range * 0.62 * behavior.range;
 			if (dist > ideal * 1.15) {
 				moveX = towardX;
 				moveY = towardY;
@@ -1074,9 +1087,10 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 		}
 
 		const margin = ARENA_WALL + enemy.radius;
-		const speed = def.speed * (enemy.slowMs > 0 ? RAM_SLOW_FACTOR : 1);
+		const speed = def.speed * behavior.speed * (enemy.slowMs > 0 ? RAM_SLOW_FACTOR : 1);
 		enemy.x = clamp(enemy.x + moveX * speed * dt, margin, ARENA_SIZE - margin);
 		enemy.y = clamp(enemy.y + moveY * speed * dt, margin, ARENA_SIZE - margin);
+		if (Math.hypot(moveX, moveY) > 0.01) enemy.angle = Math.atan2(moveY, moveX);
 
 		// Touch the target: drones detonate, armor grinds
 		if (
@@ -1142,7 +1156,7 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 				rocket: def.volley > 1
 			});
 		}
-		enemy.cooldownMs = def.reloadMs;
+		enemy.cooldownMs = def.reloadMs * behavior.reload;
 	}
 
 	// Armor does not stack on one spot

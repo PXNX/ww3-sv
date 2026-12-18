@@ -7,6 +7,7 @@ import {
 	MERGE_MS,
 	MIN_RADIUS,
 	RAM_COUNT,
+	RIVAL_PERSONALITIES,
 	SPLIT_MIN_RADIUS,
 	START_RADIUS,
 	WALL,
@@ -29,6 +30,7 @@ import {
 	type BubbleInput,
 	type BubbleState
 } from './step';
+import type { RivalPersonality } from './config';
 
 const STEP = 1000 / 60;
 const RIGHT: BubbleInput = { ...NO_INPUT, dirX: 1 };
@@ -48,8 +50,24 @@ function quietGame(): BubbleState {
 	return state;
 }
 
-function rival(state: BubbleState, radius: number, x: number, y: number): AiBubble {
-	const ai: AiBubble = { id: state.nextId++, x, y, radius, wanderAngle: 0, wanderMs: 1e9 };
+function rival(
+	state: BubbleState,
+	radius: number,
+	x: number,
+	y: number,
+	personality: RivalPersonality = 'reckless'
+): AiBubble {
+	const ai: AiBubble = {
+		id: state.nextId++,
+		x,
+		y,
+		radius,
+		wanderAngle: 0,
+		wanderMs: 1e9,
+		personality,
+		intentAngle: 0,
+		thinkMs: 0
+	};
 	state.ais.push(ai);
 	return ai;
 }
@@ -284,6 +302,47 @@ describe('eating', () => {
 		state.player.radius = MIN_RADIUS;
 		run(state, 2000);
 		expect(state.player.radius).toBeGreaterThanOrEqual(MIN_RADIUS);
+	});
+});
+
+describe('rival models', () => {
+	it('draws every rival from the personality list', () => {
+		const state = createGame(createRandom(12));
+		for (const ai of state.ais) expect(RIVAL_PERSONALITIES).toContain(ai.personality);
+	});
+
+	it('reacts slower when sleepy', () => {
+		const state = quietGame();
+		const sleepy = rival(state, 12, state.player.x + 400, state.player.y, 'sleepy');
+		const reckless = rival(state, 12, state.player.x - 400, state.player.y, 'reckless');
+		sleepy.thinkMs = 0;
+		reckless.thinkMs = 0;
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		expect(sleepy.thinkMs).toBeGreaterThan(reckless.thinkMs);
+	});
+
+	it('flees a bigger bubble from further away when cautious', () => {
+		const state = quietGame();
+		const big = rival(state, 60, state.player.x + 320, state.player.y);
+		const cautious = rival(state, 12, state.player.x + 320, state.player.y + 200, 'cautious');
+		cautious.thinkMs = 0;
+		stepGame(state, NO_INPUT, createRandom(1), STEP);
+		// The threat is above it, so it heads down
+		expect(Math.sin(cautious.intentAngle)).toBeGreaterThan(0.5);
+		expect(big.radius).toBeGreaterThan(cautious.radius);
+	});
+
+	it('moves slower when sleepy', () => {
+		const drift = (personality: RivalPersonality) => {
+			const state = quietGame();
+			const ai = rival(state, 12, state.player.x + 300, state.player.y, personality);
+			ai.intentAngle = 0;
+			ai.thinkMs = 1e9;
+			const start = ai.x;
+			stepGame(state, NO_INPUT, createRandom(1), 500);
+			return ai.x - start;
+		};
+		expect(drift('reckless')).toBeGreaterThan(drift('sleepy'));
 	});
 });
 
