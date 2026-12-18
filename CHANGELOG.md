@@ -22,6 +22,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Ramming is a real attack: a rammed hull is pinned in place and its damage pops up as a number
 - The Fake News wallet sits at the top of the upgrade panel
 - The combat console is redrawn as a dark armored panel with a segmented hull bar and a separate experience bar
+- Bot crews now have personalities - aggressive, cautious, flanking and sluggish - each with its own range, speed, reload and turret turn
 
 #### popthebubble
 - A new Agar.io-style arena: your AI bubble grows on RAM and GPU chips, swallows smaller models and is swallowed by bigger ones
@@ -32,6 +33,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 - Eating feels bigger: a swallow streak multiplies the score, with shockwave rings, score popups and a harder shake
 - Rival bubbles wear the AI companies' marks from the cameo roster
 - Split in two or throw RAM/GPU chips with the new buttons: both cost size, and a smaller bubble is always the faster one; the halves merge back after a while
+- Rival models react at their own pace: greedy, cautious, reckless and sleepy personalities
 - A combat console along the bottom edge keeps hull, XP, kills and the team score in view, and the game plays sideways
 
 ### Improved
