@@ -98,21 +98,25 @@
 					<p class="text-sm leading-snug opacity-80">{m.telemetry_subtitle()}</p>
 				</div>
 			</div>
-			<dl class="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_events()}</dt>
-					<dd class="font-display text-2xl leading-none font-bold tabular-nums">{events.length}</dd>
-				</div>
-				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
-					<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_session()}</dt>
-					<dd class="truncate font-mono text-xs leading-6" title={session}>{session}</dd>
-				</div>
+			<div class="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+				<dl class="contents">
+					<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+						<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_events()}</dt>
+						<dd class="font-display text-2xl leading-none font-bold tabular-nums">
+							{events.length}
+						</dd>
+					</div>
+					<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+						<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_session()}</dt>
+						<dd class="truncate font-mono text-xs leading-6" title={session}>{session}</dd>
+					</div>
+				</dl>
 				<p
 					class="col-span-2 rounded-lg border-2 border-ink bg-sand/60 p-2 text-xs font-bold sm:col-span-1"
 				>
 					{m.telemetry_since({ time: stamp(startedAt) })}
 				</p>
-			</dl>
+			</div>
 			<p class="mt-3 text-xs leading-snug opacity-60">{m.telemetry_note()}</p>
 		</section>
 
