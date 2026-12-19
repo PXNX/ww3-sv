@@ -131,6 +131,48 @@ function withAlpha(hex: string, alpha: number): string {
 	return `rgba(${r},${g},${b},${alpha})`;
 }
 
+/** Mixed colours are pure functions of their inputs, so they are worth remembering */
+const mixedColors = new Map<string, string>();
+
+function mixed(color: string, towards: string, share: number): string {
+	const key = `${color}|${towards}|${share}`;
+	let value = mixedColors.get(key);
+	if (!value) {
+		value = mix(color, towards, share);
+		mixedColors.set(key, value);
+	}
+	return value;
+}
+
+/** Gradients only depend on the colour and roughly the radius: cache them by both */
+const bubbleGradients = new Map<string, CanvasGradient>();
+
+function bubbleGradient(
+	ctx: CanvasRenderingContext2D,
+	color: string,
+	radius: number
+): CanvasGradient {
+	const bucket = Math.max(6, Math.round(radius / 3) * 3);
+	const key = `${color}|${bucket}`;
+	let gradient = bubbleGradients.get(key);
+	if (!gradient) {
+		gradient = ctx.createRadialGradient(
+			-bucket * 0.35,
+			-bucket * 0.42,
+			bucket * 0.06,
+			0,
+			0,
+			bucket
+		);
+		gradient.addColorStop(0, mixed(color, PAPER, 0.8));
+		gradient.addColorStop(0.45, mixed(color, PAPER, 0.3));
+		gradient.addColorStop(0.82, color);
+		gradient.addColorStop(1, mixed(color, INK, 0.3));
+		bubbleGradients.set(key, gradient);
+	}
+	return gradient;
+}
+
 // -- Ground ------------------------------------------------------------------------------------
 
 function scatter(seed: number): () => number {
@@ -159,6 +201,7 @@ const MOTES: readonly Mote[] = (() => {
 })();
 
 let boardTile: HTMLCanvasElement | null = null;
+let boardPatternCache: CanvasPattern | null = null;
 
 /** The PCB floor, baked once into a repeating tile */
 function boardPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
@@ -203,7 +246,8 @@ function boardPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
 			tile.fill();
 		}
 	}
-	return ctx.createPattern(boardTile, 'repeat');
+	boardPatternCache ??= ctx.createPattern(boardTile, 'repeat');
+	return boardPatternCache;
 }
 
 function drawWall(ctx: CanvasRenderingContext2D): void {
@@ -323,19 +367,7 @@ function drawBubble(
 	ctx.scale(1 + wobble, 1 - wobble);
 
 	// The film: bright at the top left, deep at the rim
-	const gradient = ctx.createRadialGradient(
-		-radius * 0.35,
-		-radius * 0.42,
-		radius * 0.06,
-		0,
-		0,
-		radius
-	);
-	gradient.addColorStop(0, mix(color, PAPER, 0.8));
-	gradient.addColorStop(0.45, mix(color, PAPER, 0.3));
-	gradient.addColorStop(0.82, color);
-	gradient.addColorStop(1, mix(color, INK, 0.3));
-	ctx.fillStyle = gradient;
+	ctx.fillStyle = bubbleGradient(ctx, color, radius);
 	ctx.beginPath();
 	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.fill();
@@ -561,8 +593,7 @@ export function drawArena(
 	}
 
 	// Small bubbles under big ones, so the big one is never hidden
-	const ais = [...state.ais].sort((a, b) => a.radius - b.radius);
-	for (const ai of ais) {
+	for (const ai of [...state.ais].sort((a, b) => a.radius - b.radius)) {
 		if (!visible(ai.x, ai.y, ai.radius + 20, viewLeft, viewTop, viewWidth, viewHeight)) continue;
 		drawBubble(
 			ctx,
@@ -576,7 +607,8 @@ export function drawArena(
 		);
 	}
 
-	for (const cell of [...playerCells(state)].sort((a, b) => a.radius - b.radius)) {
+	const cells = playerCells(state);
+	for (const cell of cells) {
 		const halo = ctx.createRadialGradient(
 			cell.x,
 			cell.y,
@@ -599,9 +631,7 @@ export function drawArena(
 
 	drawVignette(ctx, width, height);
 	const threat = state.ais.some((ai) =>
-		playerCells(state).some(
-			(cell) => canEat(ai, cell) && distance(ai.x, ai.y, cell.x, cell.y) < 380
-		)
+		cells.some((cell) => canEat(ai, cell) && distance(ai.x, ai.y, cell.x, cell.y) < 380)
 	);
 	drawThreat(ctx, width, height, timeMs, threat);
 }
@@ -624,6 +654,9 @@ function visible(
 }
 
 /** A pulsing red edge while a bigger bubble is close enough to eat you */
+let threatKey = '';
+let threatGradient: CanvasGradient | null = null;
+
 function drawThreat(
 	ctx: CanvasRenderingContext2D,
 	width: number,
@@ -633,32 +666,45 @@ function drawThreat(
 ): void {
 	if (!threat) return;
 	const pulse = 0.5 + Math.sin(timeMs / 180) * 0.5;
-	const gradient = ctx.createRadialGradient(
-		width / 2,
-		height / 2,
-		Math.min(width, height) * 0.3,
-		width / 2,
-		height / 2,
-		Math.max(width, height) * 0.7
-	);
-	gradient.addColorStop(0, 'rgba(229,72,77,0)');
-	gradient.addColorStop(1, `rgba(229,72,77,${0.16 + pulse * 0.18})`);
-	ctx.fillStyle = gradient;
+	const key = `${width}x${height}`;
+	if (key !== threatKey || !threatGradient) {
+		threatKey = key;
+		threatGradient = ctx.createRadialGradient(
+			width / 2,
+			height / 2,
+			Math.min(width, height) * 0.3,
+			width / 2,
+			height / 2,
+			Math.max(width, height) * 0.7
+		);
+		threatGradient.addColorStop(0, 'rgba(229,72,77,0)');
+		threatGradient.addColorStop(1, 'rgba(229,72,77,1)');
+	}
+	ctx.globalAlpha = 0.16 + pulse * 0.18;
+	ctx.fillStyle = threatGradient;
 	ctx.fillRect(0, 0, width, height);
+	ctx.globalAlpha = 1;
 }
 
+let vignetteKey = '';
+let vignetteGradient: CanvasGradient | null = null;
+
 function drawVignette(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-	const gradient = ctx.createRadialGradient(
-		width / 2,
-		height / 2,
-		Math.min(width, height) * 0.35,
-		width / 2,
-		height / 2,
-		Math.max(width, height) * 0.75
-	);
-	gradient.addColorStop(0, 'rgba(17,17,17,0)');
-	gradient.addColorStop(1, 'rgba(17,17,17,0.3)');
-	ctx.fillStyle = gradient;
+	const key = `${width}x${height}`;
+	if (key !== vignetteKey || !vignetteGradient) {
+		vignetteKey = key;
+		vignetteGradient = ctx.createRadialGradient(
+			width / 2,
+			height / 2,
+			Math.min(width, height) * 0.35,
+			width / 2,
+			height / 2,
+			Math.max(width, height) * 0.75
+		);
+		vignetteGradient.addColorStop(0, 'rgba(17,17,17,0)');
+		vignetteGradient.addColorStop(1, 'rgba(17,17,17,0.3)');
+	}
+	ctx.fillStyle = vignetteGradient;
 	ctx.fillRect(0, 0, width, height);
 }
 

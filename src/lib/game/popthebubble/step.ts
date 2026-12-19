@@ -389,7 +389,9 @@ function eatPellets(
 	byPlayer: boolean,
 	events: BubbleEvent[]
 ): void {
-	for (const pellet of [...state.pellets]) {
+	// Backwards: eating removes the current chip, which leaves the lower indices intact
+	for (let index = state.pellets.length - 1; index >= 0; index--) {
+		const pellet = state.pellets[index];
 		const reach = bubble.radius - (pellet.kind === 'ram' ? RAM_RADIUS : GPU_RADIUS) * 0.4;
 		if (distance(bubble.x, bubble.y, pellet.x, pellet.y) > reach) continue;
 		eatPellet(state, pellet, bubble, byPlayer, events);
@@ -445,8 +447,9 @@ function stepPlayer(
 	for (const cell of playerCells(state)) {
 		magnetPellets(state, cell, dtMs);
 		eatPellets(state, cell, true, events);
-		// Swallow the smaller models
-		for (const ai of [...state.ais]) {
+		// Swallow the smaller models (backwards, since eating removes from the array)
+		for (let index = state.ais.length - 1; index >= 0; index--) {
+			const ai = state.ais[index];
 			if (!canEat(cell, ai) || !inMouth(cell, ai)) continue;
 			state.ais = state.ais.filter((other) => other.id !== ai.id);
 			eatBubble(state, cell, ai, true, events);
@@ -574,13 +577,14 @@ function stepChips(state: BubbleState, dtMs: number): void {
 }
 
 function refill(state: BubbleState, random: Random): void {
-	for (const [kind, count] of [
-		['ram', RAM_COUNT],
-		['gpu', GPU_COUNT]
-	] as const) {
-		const have = state.pellets.filter((pellet) => pellet.kind === kind).length;
-		if (have < count) spawnPellet(state, kind, random);
+	let ram = 0;
+	let gpu = 0;
+	for (const pellet of state.pellets) {
+		if (pellet.kind === 'ram') ram += 1;
+		else gpu += 1;
 	}
+	if (ram < RAM_COUNT) spawnPellet(state, 'ram', random);
+	if (gpu < GPU_COUNT) spawnPellet(state, 'gpu', random);
 }
 
 /** One fixed step; the state is changed in place and what happened is returned */

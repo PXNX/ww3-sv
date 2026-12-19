@@ -854,7 +854,8 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 	for (const bullet of state.bullets) {
 		if (bullet.owner === 'player') {
 			let hit = false;
-			for (const enemy of [...state.enemies]) {
+			for (let index = 0; index < state.enemies.length; index++) {
+				const enemy = state.enemies[index];
 				if (enemy.team === bullet.team) continue;
 				if (!overlaps(bullet.x, bullet.y, bullet.radius, enemy.x, enemy.y, enemy.radius)) continue;
 				hit = true;
@@ -877,7 +878,8 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 				break;
 			}
 			if (!hit) {
-				for (const shape of [...state.shapes]) {
+				for (let index = 0; index < state.shapes.length; index++) {
+					const shape = state.shapes[index];
 					if (!overlaps(bullet.x, bullet.y, bullet.radius, shape.x, shape.y, shape.radius))
 						continue;
 					hit = true;
@@ -912,7 +914,8 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 				continue;
 			}
 			// In a free-for-all the computer hulls are enemies to each other as well
-			for (const enemy of [...state.enemies]) {
+			for (let index = 0; index < state.enemies.length; index++) {
+				const enemy = state.enemies[index];
 				if (enemy.team === bullet.team) continue;
 				if (!overlaps(bullet.x, bullet.y, bullet.radius, enemy.x, enemy.y, enemy.radius)) continue;
 				bullet.lifeMs = 0;
@@ -1231,10 +1234,10 @@ function stepZones(state: ArenaState, random: Random, dtMs: number, events: Aren
 }
 
 function refill(state: ArenaState, random: Random): void {
+	const counts: Partial<Record<ShapeKindId, number>> = {};
+	for (const shape of state.shapes) counts[shape.kind] = (counts[shape.kind] ?? 0) + 1;
 	for (const kind of SHAPE_ORDER) {
-		const target = SHAPE_KINDS[kind].count;
-		const have = state.shapes.filter((shape) => shape.kind === kind).length;
-		if (have < target) spawnShape(state, kind, random);
+		if ((counts[kind] ?? 0) < SHAPE_KINDS[kind].count) spawnShape(state, kind, random);
 	}
 }
 

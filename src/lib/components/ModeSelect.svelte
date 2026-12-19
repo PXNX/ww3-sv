@@ -33,10 +33,10 @@
 		)
 	);
 
+	// One formatter for the whole roster instead of one per card render
+	const listFormat = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
 	const featured = (ids: readonly LeaderId[]) =>
-		new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(
-			ids.map((id) => leaderById(id).name())
-		);
+		listFormat.format(ids.map((id) => leaderById(id).name()));
 
 	const progressFor = (id: (typeof MODES)[number]['id']) =>
 		isCareerMode(id) ? careerState.profile.modes[id] : undefined;
@@ -116,6 +116,8 @@
 							src={leaderById(id).flag}
 							alt=""
 							class="h-4 w-6 rounded-sm border-2 border-ink object-cover"
+							loading="lazy"
+							decoding="async"
 							draggable="false"
 						/>
 					{/each}
@@ -212,3 +214,11 @@
 		{/each}
 	</ul>
 {/if}
+
+<style>
+	/* Off-screen cards are skipped until they scroll in: the roster is over 60 cards long */
+	ul.grid > li {
+		content-visibility: auto;
+		contain-intrinsic-size: auto 10rem;
+	}
+</style>

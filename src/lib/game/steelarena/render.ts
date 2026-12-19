@@ -81,6 +81,79 @@ export function cameraFor(
 	return { x, y };
 }
 
+/** Blends two #rrggbb colours, keeping the result a CSS colour string */
+function mix(hex: string, towards: string, share: number): string {
+	const parse = (value: string) => {
+		const v = value.replace('#', '');
+		return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
+	};
+	const [r1, g1, b1] = parse(hex);
+	const [r2, g2, b2] = parse(towards);
+	const channel = (a: number, b: number) => Math.round(a + (b - a) * share);
+	return `rgb(${channel(r1, r2)}, ${channel(g1, g2)}, ${channel(b1, b2)})`;
+}
+
+/** Mixed colours are pure functions of their inputs, so they are worth remembering */
+const mixedColors = new Map<string, string>();
+
+function mixed(color: string, towards: string, share: number): string {
+	const key = `${color}|${towards}|${share}`;
+	const cached = mixedColors.get(key);
+	if (cached) return cached;
+	const value = mix(color, towards, share);
+	mixedColors.set(key, value);
+	return value;
+}
+
+/** A bubble's glossy gradient only depends on its colour and roughly its radius */
+const vehicleGradients = new Map<string, CanvasGradient>();
+
+function vehicleGradient(
+	ctx: CanvasRenderingContext2D,
+	color: string,
+	radius: number
+): CanvasGradient {
+	const bucket = Math.max(8, Math.round(radius / 3) * 3);
+	const key = `${color}|${bucket}`;
+	let gradient = vehicleGradients.get(key);
+	if (!gradient) {
+		gradient = ctx.createRadialGradient(
+			-bucket * 0.35,
+			-bucket * 0.42,
+			bucket * 0.06,
+			0,
+			0,
+			bucket
+		);
+		gradient.addColorStop(0, mixed(color, PAPER, 0.78));
+		gradient.addColorStop(0.45, mixed(color, PAPER, 0.3));
+		gradient.addColorStop(0.82, color);
+		gradient.addColorStop(1, mixed(color, INK, 0.3));
+		vehicleGradients.set(key, gradient);
+	}
+	return gradient;
+}
+
+/** A spawn zone's tint, cached per colour and radius (drawn translated to the zone center) */
+const zoneGradients = new Map<string, CanvasGradient>();
+
+function zoneGradient(
+	ctx: CanvasRenderingContext2D,
+	color: string,
+	radius: number
+): CanvasGradient {
+	const key = `${color}|${radius}`;
+	let gradient = zoneGradients.get(key);
+	if (!gradient) {
+		gradient = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius);
+		gradient.addColorStop(0, withAlpha(color, 0.03));
+		gradient.addColorStop(0.72, withAlpha(color, 0.1));
+		gradient.addColorStop(1, withAlpha(color, 0.26));
+		zoneGradients.set(key, gradient);
+	}
+	return gradient;
+}
+
 // -- Ground ------------------------------------------------------------------------------------
 
 /** A tiny deterministic generator for decorative scatter (never the game's Random) */
@@ -133,6 +206,7 @@ const SCORCH: readonly Scorch[] = (() => {
 })();
 
 let groundTile: HTMLCanvasElement | null = null;
+let groundPatternCache: CanvasPattern | null = null;
 
 /** The steppe floor, baked once into a repeating tile */
 function groundPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
@@ -170,12 +244,18 @@ function groundPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
 			tile.stroke();
 		}
 	}
-	return ctx.createPattern(groundTile, 'repeat');
+	groundPatternCache ??= ctx.createPattern(groundTile, 'repeat');
+	return groundPatternCache;
 }
 
 // -- The arena walls ---------------------------------------------------------------------------
 
-function drawWalls(ctx: CanvasRenderingContext2D): void {
+function drawWalls(
+	ctx: CanvasRenderingContext2D,
+	viewLeft: number,
+	viewTop: number,
+	viewWidth: number
+): void {
 	const size = ARENA_SIZE;
 	ctx.fillStyle = '#5b5138';
 	ctx.fillRect(0, 0, size, ARENA_WALL);
@@ -200,7 +280,9 @@ function drawWalls(ctx: CanvasRenderingContext2D): void {
 
 	// Sandbag blocks along the inside of the wall
 	const bag = 22;
-	for (let x = ARENA_WALL; x < size - ARENA_WALL; x += bag) {
+	const from = Math.max(ARENA_WALL, Math.floor((viewLeft - bag) / bag) * bag);
+	const to = Math.min(size - ARENA_WALL, viewLeft + viewWidth + bag);
+	for (let x = viewTop < ARENA_WALL + 20 ? from : size; x < to; x += bag) {
 		for (let row = 0; row < 2; row++) {
 			const y = ARENA_WALL - 10 - row * 9;
 			if (x > ARENA_WALL && x < size - ARENA_WALL - bag) {
@@ -231,21 +313,13 @@ function withAlpha(hex: string, alpha: number): string {
 function drawZones(ctx: CanvasRenderingContext2D, state: ArenaState, timeMs: number): void {
 	for (const zone of state.zones) {
 		const color = zone.team === PLAYER_TEAM ? BLUE : RED;
-		const gradient = ctx.createRadialGradient(
-			zone.x,
-			zone.y,
-			zone.radius * 0.15,
-			zone.x,
-			zone.y,
-			zone.radius
-		);
-		gradient.addColorStop(0, withAlpha(color, 0.03));
-		gradient.addColorStop(0.72, withAlpha(color, 0.1));
-		gradient.addColorStop(1, withAlpha(color, 0.26));
-		ctx.fillStyle = gradient;
+		ctx.save();
+		ctx.translate(zone.x, zone.y);
+		ctx.fillStyle = zoneGradient(ctx, color, zone.radius);
 		ctx.beginPath();
-		ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+		ctx.arc(0, 0, zone.radius, 0, Math.PI * 2);
 		ctx.fill();
+		ctx.restore();
 
 		// A radar sweep, so the zone reads as guarded
 		const sweep = ((timeMs / 4200) % 1) * Math.PI * 2;
@@ -1133,7 +1207,7 @@ export function drawArena(
 		ctx.fill();
 	}
 
-	drawWalls(ctx);
+	drawWalls(ctx, viewLeft, viewTop, viewWidth);
 	drawZones(ctx, state, timeMs);
 
 	for (const shape of state.shapes) {
@@ -1262,27 +1336,30 @@ function hexPath(
 	}
 }
 
+let vignetteKey = '';
+let vignetteGradient: CanvasGradient | null = null;
+let dangerGradient: CanvasGradient | null = null;
+
 function drawVignette(
 	ctx: CanvasRenderingContext2D,
 	width: number,
 	height: number,
 	healthShare: number
 ): void {
-	const gradient = ctx.createRadialGradient(
-		width / 2,
-		height / 2,
-		Math.min(width, height) * 0.35,
-		width / 2,
-		height / 2,
-		Math.max(width, height) * 0.75
-	);
-	gradient.addColorStop(0, 'rgba(17,17,17,0)');
-	gradient.addColorStop(1, 'rgba(17,17,17,0.35)');
-	ctx.fillStyle = gradient;
-	ctx.fillRect(0, 0, width, height);
-	if (healthShare < 0.34) {
-		const danger = 1 - healthShare / 0.34;
-		const red = ctx.createRadialGradient(
+	const key = `${width}x${height}`;
+	if (key !== vignetteKey) {
+		vignetteKey = key;
+		vignetteGradient = ctx.createRadialGradient(
+			width / 2,
+			height / 2,
+			Math.min(width, height) * 0.35,
+			width / 2,
+			height / 2,
+			Math.max(width, height) * 0.75
+		);
+		vignetteGradient.addColorStop(0, 'rgba(17,17,17,0)');
+		vignetteGradient.addColorStop(1, 'rgba(17,17,17,0.35)');
+		dangerGradient = ctx.createRadialGradient(
 			width / 2,
 			height / 2,
 			Math.min(width, height) * 0.3,
@@ -1290,10 +1367,17 @@ function drawVignette(
 			height / 2,
 			Math.max(width, height) * 0.7
 		);
-		red.addColorStop(0, 'rgba(229,72,77,0)');
-		red.addColorStop(1, `rgba(229,72,77,${0.28 + danger * 0.25})`);
-		ctx.fillStyle = red;
+		dangerGradient.addColorStop(0, 'rgba(229,72,77,0)');
+		dangerGradient.addColorStop(1, 'rgba(229,72,77,1)');
+	}
+	ctx.fillStyle = vignetteGradient!;
+	ctx.fillRect(0, 0, width, height);
+	if (healthShare < 0.34) {
+		const danger = 1 - healthShare / 0.34;
+		ctx.globalAlpha = 0.28 + danger * 0.25;
+		ctx.fillStyle = dangerGradient!;
 		ctx.fillRect(0, 0, width, height);
+		ctx.globalAlpha = 1;
 	}
 }
 

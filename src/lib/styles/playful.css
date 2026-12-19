@@ -166,25 +166,28 @@
 	}
 
 	/* A soft band of light crossing a game card on hover, like tilting a trading card */
-	.card-sheen::after {
-		content: '';
-		position: absolute;
-		inset: -40% -70%;
-		z-index: 1;
-		pointer-events: none;
-		background: linear-gradient(
-			105deg,
-			transparent 42%,
-			rgb(255 255 255 / 0.16) 50%,
-			transparent 58%
-		);
-		translate: -125% 0;
-		transition: translate 750ms ease-out;
-	}
+	/* The sheen only exists where a pointer can hover: on touch it would be 60+ dead layers */
+	@media (hover: hover) {
+		.card-sheen::after {
+			content: '';
+			position: absolute;
+			inset: -40% -70%;
+			z-index: 1;
+			pointer-events: none;
+			background: linear-gradient(
+				105deg,
+				transparent 42%,
+				rgb(255 255 255 / 0.16) 50%,
+				transparent 58%
+			);
+			translate: -125% 0;
+			transition: translate 750ms ease-out;
+		}
 
-	.card-sheen:hover::after,
-	.card-sheen:focus-visible::after {
-		translate: 125% 0;
+		.card-sheen:hover::after,
+		.card-sheen:focus-visible::after {
+			translate: 125% 0;
+		}
 	}
 
 	/* The icon tile leans in with the card, a small reward for pointing at a game */
