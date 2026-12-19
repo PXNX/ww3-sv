@@ -131,12 +131,12 @@
 			</span>
 			<button
 				type="button"
-				class="btn-chunky flex size-8 shrink-0 items-center justify-center rounded-full p-0"
+				class="btn-chunky flex size-10 shrink-0 items-center justify-center rounded-full p-0"
 				aria-label={m.beachhead_tutorial_close()}
 				title={m.beachhead_tutorial_close()}
 				onclick={close}
 			>
-				<IconX class="size-4" aria-hidden="true" />
+				<IconX class="size-5" aria-hidden="true" />
 			</button>
 		</header>
 

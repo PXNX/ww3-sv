@@ -137,12 +137,12 @@
 			</span>
 			<button
 				type="button"
-				class="btn-chunky flex size-8 shrink-0 items-center justify-center rounded-full p-0"
+				class="btn-chunky flex size-10 shrink-0 items-center justify-center rounded-full p-0"
 				aria-label={m.venezuela_brief_close()}
 				title={m.venezuela_brief_close()}
 				onclick={() => (briefIndex = null)}
 			>
-				<IconX class="size-4" aria-hidden="true" />
+				<IconX class="size-5" aria-hidden="true" />
 			</button>
 		</header>
 

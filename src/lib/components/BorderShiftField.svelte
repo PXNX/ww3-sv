@@ -146,19 +146,22 @@
 	<!-- The radio's transmission for this shift, over the post until it is dismissed -->
 	{#if dispatch && game.status === 'playing'}
 		<div
-			class="dispatch absolute inset-x-2 top-2 z-10 flex items-start gap-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-[#f3e6c2] px-2.5 py-1.5 text-start shadow-[2px_2px_0_var(--color-ink)]"
+			class="dispatch absolute inset-x-2 top-2 z-10 flex items-start gap-1.5 rounded-[10px_6px_12px_8px] border-2 border-ink bg-[#f3e6c2] px-2 py-1 text-start shadow-[2px_2px_0_var(--color-ink)]"
 			role="note"
+			aria-live="polite"
 		>
-			<IconRadio class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			<IconRadio class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 			<div class="min-w-0 flex-1">
-				<p class="font-display text-[0.68rem] leading-tight font-bold uppercase opacity-70">
+				<p class="font-display text-[0.62rem] leading-tight font-bold uppercase opacity-70">
 					{dispatch.speaker}
 				</p>
-				<p dir="auto" class="text-xs leading-snug font-semibold">{dispatch.text}</p>
+				<p dir="auto" class="text-[0.7rem] leading-snug font-semibold sm:text-xs">
+					{dispatch.text}
+				</p>
 			</div>
 			<button
 				type="button"
-				class="btn-chunky flex size-7 shrink-0 items-center justify-center rounded-full p-0"
+				class="btn-chunky -me-0.5 flex size-10 shrink-0 items-center justify-center rounded-full p-0"
 				aria-label={m.bordershift_story_dismiss()}
 				title={m.bordershift_story_dismiss()}
 				onclick={() => (dispatch = null)}
@@ -412,7 +415,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.notice {
+		.notice,
+		.dispatch {
 			animation: none;
 		}
 
