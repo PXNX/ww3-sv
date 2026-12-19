@@ -19,6 +19,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { BorderShiftGame } from '#lib/stores/bordershiftGame.svelte.js';
+	import { closingFor } from '#lib/components/bordershiftStory.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
@@ -31,6 +32,9 @@
 	let showTutorial = $state(false);
 	onMount(() => {
 		game.loadBest();
+		if (import.meta.env.DEV) {
+			(window as unknown as { __ww3_bordershift?: BorderShiftGame }).__ww3_bordershift = game;
+		}
 		showTutorial = firstPlay('bordershift');
 	});
 
@@ -177,6 +181,14 @@
 		drawBoard={game.drawBoard}
 		onRetry={() => game.start()}
 	>
+		<div
+			class="mb-2 w-full -rotate-[0.4deg] rounded-[10px_6px_12px_8px] border-2 border-ink bg-paper px-3 py-2 text-start"
+		>
+			<p class="font-display text-xs font-bold uppercase opacity-70">
+				{m.bordershift_press_title()}
+			</p>
+			<p dir="auto" class="text-sm leading-snug font-semibold">{closingFor(game.outcome)}</p>
+		</div>
 		<dl class="grid grid-cols-2 gap-2 font-display text-sm">
 			<div class="flex flex-col items-center rounded-md border-2 border-ink bg-sand p-2">
 				<dt class="font-bold">{m.bordershift_stat_admitted()}</dt>

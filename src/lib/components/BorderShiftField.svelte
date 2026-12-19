@@ -12,6 +12,7 @@
 	import BorderShiftCheckpoint from './BorderShiftCheckpoint.svelte';
 	import BorderShiftRadio from './BorderShiftRadio.svelte';
 	import PauseOverlay from './PauseOverlay.svelte';
+	import { transmissionFor, verdictStory } from './bordershiftStory.js';
 	import { clueText, toolLabel, truthText, vehicleText } from './bordershiftText.js';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
 	import IconArrowRight from '~icons/lucide/arrow-right';
@@ -19,6 +20,8 @@
 	import IconFileText from '~icons/lucide/file-text';
 	import IconPlay from '~icons/lucide/play';
 	import IconRadar from '~icons/lucide/radar';
+	import IconRadio from '~icons/lucide/radio';
+	import IconX from '~icons/lucide/x';
 
 	let { game }: { game: BorderShiftGame } = $props();
 
@@ -69,6 +72,20 @@
 
 	/** The latest close-up shown over the checkpoint; the clue text for every tool stays below */
 	let latest = $state<{ tool: Tool; hint: Hint } | null>(null);
+
+	/** The radio transmission of the newest shift, until the player dismisses it */
+	let dispatch = $state<{ wave: number; speaker: string; text: string } | null>(null);
+	let shownWave = 0;
+
+	// A new shift brings a new transmission from the radio; a fresh night starts the story over
+	$effect(() => {
+		const fresh = game.convoyNumber === 1 && game.correct === 0 && game.wrong === 0;
+		if (fresh) shownWave = 0;
+		if (game.status !== 'playing' || game.wave === shownWave) return;
+		shownWave = game.wave;
+		const transmission = transmissionFor(game.wave);
+		dispatch = { wave: game.wave, speaker: transmission.speaker(), text: transmission.text() };
+	});
 
 	// A new convoy clears the revealed hints, so the close-up goes with them
 	$effect(() => {
@@ -125,6 +142,31 @@
 >
 	<!-- The night post: watchtower, booth, fence, floodlights, barrier and the waiting convoy -->
 	<BorderShiftCheckpoint {game} inspection={latest} reducedMotion={game.reducedMotion} />
+
+	<!-- The radio's transmission for this shift, over the post until it is dismissed -->
+	{#if dispatch && game.status === 'playing'}
+		<div
+			class="dispatch absolute inset-x-2 top-2 z-10 flex items-start gap-2 rounded-[10px_6px_12px_8px] border-2 border-ink bg-[#f3e6c2] px-2.5 py-1.5 text-start shadow-[2px_2px_0_var(--color-ink)]"
+			role="note"
+		>
+			<IconRadio class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			<div class="min-w-0 flex-1">
+				<p class="font-display text-[0.68rem] leading-tight font-bold uppercase opacity-70">
+					{dispatch.speaker}
+				</p>
+				<p dir="auto" class="text-xs leading-snug font-semibold">{dispatch.text}</p>
+			</div>
+			<button
+				type="button"
+				class="btn-chunky flex size-7 shrink-0 items-center justify-center rounded-full p-0"
+				aria-label={m.bordershift_story_dismiss()}
+				title={m.bordershift_story_dismiss()}
+				onclick={() => (dispatch = null)}
+			>
+				<IconX class="size-4" aria-hidden="true" />
+			</button>
+		</div>
+	{/if}
 
 	<!-- The radio behind the queue, its voice print following the campaign -->
 	<BorderShiftRadio {game} reducedMotion={game.reducedMotion} />
@@ -271,6 +313,9 @@
 			<p dir="auto" class="text-xs leading-tight font-semibold sm:text-sm">
 				{m.bordershift_verdict_was({ truth: truthText(game.last.truth) })}
 			</p>
+			<p dir="auto" class="text-xs leading-snug font-semibold italic opacity-90">
+				{verdictStory(game.last.truth, game.last.kind)}
+			</p>
 		</div>
 	{/if}
 
@@ -329,6 +374,17 @@
 <style>
 	.notice {
 		animation: notice 1300ms ease-out forwards;
+	}
+
+	.dispatch {
+		animation: dispatch-in 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
+	}
+
+	@keyframes dispatch-in {
+		from {
+			opacity: 0;
+			transform: translateY(-10px) scale(0.96);
+		}
 	}
 
 	.hurt {
