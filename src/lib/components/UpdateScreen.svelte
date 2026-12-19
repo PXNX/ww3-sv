@@ -8,7 +8,9 @@
 <script lang="ts">
 	import { updated } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
+	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import CharacterMascot from './CharacterMascot.svelte';
+	import Confetti from './Confetti.svelte';
 	import type { MascotPose } from '#lib/theme/character.js';
 	import IconRefresh from '~icons/lucide/refresh-cw';
 
@@ -35,9 +37,14 @@
 	let speed = $state(0); // bytes per second, smoothed
 	let attempt = $state(0);
 
-	// Once the new files are in, take over: reload after a short celebration. A reload that did
-	// not clear the update is not repeated within a minute, so a stale worker cannot loop the app.
+	// Once the new files are in, take over: the character celebrates and the app reloads by
+	// itself. A reload that did not clear the update is not repeated within a minute, so a stale
+	// worker cannot loop the app; only when the reload cannot be scheduled does the button remain.
 	const RELOAD_KEY = 'update:lastAutoReload';
+	/** How long the celebration runs before the reload; the animation is timed to match */
+	const CELEBRATE_MS = 2400;
+	/** Whether the reload is on its way, so no button is needed */
+	let autoRestart = $state(false);
 	$effect(() => {
 		if (phase !== 'ready') return;
 		// Storage can be blocked (private mode, some webviews): then the restart button remains
@@ -45,17 +52,25 @@
 		try {
 			last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0) || 0;
 		} catch {
+			autoRestart = false;
 			return;
 		}
-		if (Date.now() - last < 60_000) return;
-		const timer = setTimeout(() => {
-			try {
-				sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-			} catch {
-				return;
-			}
-			location.reload();
-		}, 1600);
+		if (Date.now() - last < 60_000) {
+			autoRestart = false;
+			return;
+		}
+		autoRestart = true;
+		const timer = setTimeout(
+			() => {
+				try {
+					sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+				} catch {
+					return;
+				}
+				location.reload();
+			},
+			prefersReducedMotion() ? 900 : CELEBRATE_MS
+		);
 		return () => clearTimeout(timer);
 	});
 
@@ -195,8 +210,11 @@
 	oncancel={(event) => event.preventDefault()}
 >
 	<div
-		class="update-screen modal-box mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-t-[18px_10px_16px_8px] border-3 border-ink bg-paper px-4 pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center shadow-(--shadow-hard)"
+		class="update-screen modal-box relative mx-auto flex w-full max-w-md flex-col items-center gap-2 rounded-t-[18px_10px_16px_8px] border-3 border-ink bg-paper px-4 pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center shadow-(--shadow-hard)"
 	>
+		{#if phase === 'ready'}
+			<Confetti />
+		{/if}
 		<button
 			type="button"
 			class="update-mascot -mt-1 w-20 shrink-0"
@@ -212,11 +230,13 @@
 		<h2 id="update-screen-title" class="font-display text-lg leading-tight font-bold">
 			{m.update_fetch_title()}
 		</h2>
-		<p class="text-sm leading-snug opacity-80">
+		<p class="text-sm leading-snug opacity-80" aria-live="polite">
 			{phase === 'fetching'
 				? m.update_fetch_body()
 				: phase === 'ready'
-					? m.update_fetch_ready()
+					? autoRestart
+						? m.update_fetch_restarting()
+						: m.update_fetch_ready()
 					: m.update_fetch_failed()}
 		</p>
 
@@ -230,7 +250,11 @@
 				aria-valuenow={Math.round(progress * 100)}
 			>
 				<div
-					class="update-fill h-full {phase === 'error' ? 'bg-tie-red' : 'bg-flag-blue'}"
+					class="update-fill h-full {phase === 'error'
+						? 'bg-tie-red'
+						: phase === 'ready'
+							? 'bg-[#8fd19e]'
+							: 'bg-flag-blue'}"
 					style:width="{Math.round(progress * 100)}%"
 				></div>
 			</div>
@@ -250,7 +274,7 @@
 			</div>
 		</div>
 
-		{#if phase === 'ready'}
+		{#if phase === 'ready' && !autoRestart}
 			<button
 				type="button"
 				class="btn-chunky mt-1 flex w-full items-center justify-center gap-2 bg-explosion-yellow py-2 text-base"
@@ -285,9 +309,10 @@
 	.update-mascot {
 		animation: update-mascot 2.4s ease-in-out infinite;
 	}
-	/* The download is done: the character hops while the app restarts */
+	/* The download is done: one joyful jump with a spin, timed to the reload */
 	.update-mascot.done {
-		animation: update-hop 0.7s ease-in-out infinite;
+		animation: update-celebrate 2.2s cubic-bezier(0.3, 1.4, 0.4, 1) both;
+		transform-origin: 50% 100%;
 	}
 	:global(.mascot-poke) {
 		animation: mascot-poke 300ms var(--ease-spring);
@@ -311,19 +336,40 @@
 			opacity: 0;
 		}
 	}
-	@keyframes update-hop {
-		0%,
-		100% {
-			transform: translateY(0) scale(1, 1);
+	@keyframes update-celebrate {
+		0% {
+			transform: translateY(0) scale(1);
 		}
-		15% {
-			transform: translateY(0) scale(1.08, 0.9);
+		/* crouch */
+		8% {
+			transform: translateY(0.2rem) scale(1.16, 0.8);
 		}
-		45% {
-			transform: translateY(-0.7rem) scale(0.95, 1.06) rotate(-4deg);
+		/* first leap */
+		22% {
+			transform: translateY(-1.3rem) scale(0.9, 1.14) rotate(-7deg);
 		}
+		/* land */
+		34% {
+			transform: translateY(0) scale(1.08, 0.92);
+		}
+		46% {
+			transform: translateY(-0.6rem) scale(0.96, 1.05) rotate(6deg);
+		}
+		56% {
+			transform: translateY(0) scale(1.05, 0.95);
+		}
+		/* the big spin */
 		70% {
-			transform: translateY(0) scale(1.05, 0.94);
+			transform: translateY(-1.5rem) rotate(180deg) scale(0.95, 1.05);
+		}
+		84% {
+			transform: translateY(0) rotate(360deg) scale(1.1, 0.9);
+		}
+		93% {
+			transform: translateY(-0.15rem) rotate(360deg) scale(1);
+		}
+		100% {
+			transform: translateY(0) rotate(360deg) scale(1);
 		}
 	}
 	@keyframes mascot-poke {
