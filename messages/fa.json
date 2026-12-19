@@ -5612,5 +5612,6 @@
 	"telemetry_hours": "فعالیت بر حسب ساعت (UTC)",
 	"telemetry_mode_opens": "بازکردن",
 	"telemetry_mode_ends": "پایان",
-	"telemetry_mode_best": "بهترین"
+	"telemetry_mode_best": "بهترین",
+	"game_new_game": "بازی جدید"
 }

@@ -5612,5 +5612,6 @@
 	"telemetry_hours": "Активність за годиною (UTC)",
 	"telemetry_mode_opens": "Запуски",
 	"telemetry_mode_ends": "Завершення",
-	"telemetry_mode_best": "Найкраще"
+	"telemetry_mode_best": "Найкраще",
+	"game_new_game": "Нова гра"
 }
