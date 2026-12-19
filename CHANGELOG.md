@@ -25,6 +25,7 @@ A full roster audit: games fixed across the collection, richer admin diagnostics
 
 #### games
 
+- Chess's board sizes itself to the screen again: the squares were only a few pixels wide on phones
 - The home page's game cards are no longer clipped at the top and bottom, and the category headings dropped their count badges
 - Space and E keep working in Pop the Bubble while a button has focus
 - Steel Arena's start card, hull picker and upgrade panel fill the screen again instead of being squeezed into the bottom console
