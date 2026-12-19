@@ -369,13 +369,14 @@
 					</div>
 				</div>
 			</div>
-			{#if game.status === 'ready'}
+		</div>
+		{#if game.status === 'ready'}
 				<div
-					class="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-ink/35 p-3"
+					class="absolute inset-0 z-20 flex overflow-y-auto bg-ink/35 p-3"
 					style:padding-top="calc(var(--hud-top) + 0.5rem)"
 				>
 					<div
-						class="sticker pop-in relative flex w-full max-w-sm flex-col items-center gap-3 overflow-hidden px-4 pt-5 pb-4 text-center"
+						class="sticker pop-in relative m-auto flex w-full max-w-sm flex-col items-center gap-3 overflow-hidden px-4 pt-5 pb-4 text-center"
 						style:--tilt="-1.5deg"
 					>
 						<div
@@ -395,7 +396,10 @@
 									<IconUsers class="size-5" aria-hidden="true" />
 									{m.steelarena_mode_tdm()}
 								</span>
-								<span class="text-xs leading-snug font-normal" dir="auto">
+								<span
+									class="text-xs leading-snug font-normal [@media(max-height:430px)]:hidden"
+									dir="auto"
+								>
 									{m.steelarena_mode_tdm_blurb()}
 								</span>
 							</button>
@@ -408,7 +412,10 @@
 									<IconCrosshair class="size-5" aria-hidden="true" />
 									{m.steelarena_mode_ffa()}
 								</span>
-								<span class="text-xs leading-snug font-normal" dir="auto">
+								<span
+									class="text-xs leading-snug font-normal [@media(max-height:430px)]:hidden"
+									dir="auto"
+								>
 									{m.steelarena_mode_ffa_blurb()}
 								</span>
 							</button>
@@ -430,10 +437,10 @@
 			<!-- Hull choice: the arena is frozen until one is picked -->
 			{#if game.choice && game.status === 'playing'}
 				<div
-					class="absolute inset-0 z-30 grid place-items-center overflow-y-auto bg-ink/55 p-4"
+					class="absolute inset-0 z-30 flex overflow-y-auto bg-ink/55 p-4"
 					style:padding-top="calc(var(--hud-top) + 0.5rem)"
 				>
-					<div class="sticker relative w-full max-w-lg px-4 pt-5 pb-4" style:--tilt="0.8deg">
+					<div class="sticker relative m-auto w-full max-w-lg px-4 pt-5 pb-4" style:--tilt="0.8deg">
 						<div
 							class="hazard-strip pointer-events-none absolute inset-x-0 top-0 h-2 opacity-70"
 							aria-hidden="true"
@@ -466,11 +473,11 @@
 			<!-- Upgrade workshop: the arena waits while a point is fitted -->
 			{#if game.panelOpen && game.status === 'playing'}
 				<div
-					class="absolute inset-0 z-30 grid place-items-center overflow-y-auto bg-ink/55 p-3"
+					class="absolute inset-0 z-30 flex overflow-y-auto bg-ink/55 p-3"
 					style:padding-top="calc(var(--hud-top) + 0.5rem)"
 				>
 					<div
-						class="sticker relative w-full max-w-md px-3 pt-4 pb-3 sm:max-w-2xl"
+						class="sticker relative m-auto w-full max-w-md px-3 pt-4 pb-3 sm:max-w-2xl"
 						style:--tilt="-0.6deg"
 					>
 						<div
@@ -587,7 +594,6 @@
 			{/if}
 
 			<RotateHint onportrait={(upright) => upright && game.pause()} />
-		</div>
 
 		<SquadSheet open={squadOpen} onclose={() => (squadOpen = false)} />
 
