@@ -40,6 +40,7 @@ Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, 
 
 ### Improved
 #### home
+- The start screen loads its card flags and leader portraits lazily and skips off-screen cards while scrolling
 - The daily panel, daily goal and contest buttons wrap neatly on small phones instead of cutting text
 - Long game titles hyphenate instead of running past their cards
 - Sideways screens get a two-pane start screen with the roster leading: a denser game grid, a one-row leader filter and tighter style groups, with player, daily dispatch and links in the side rail
