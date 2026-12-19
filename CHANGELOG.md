@@ -14,6 +14,8 @@ A full roster audit: games fixed across the collection, richer admin diagnostics
 
 ### Fixed
 #### games
+- Steel Arena's start card, hull picker and upgrade panel fill the screen again instead of being squeezed into the bottom console
+- Blocks has separate New game and Menu buttons, and its decorative workshop scene is gone
 - Beachhead wins save the stars the battle actually earned, and each island keeps its best score
 - Boxfight guests see the result sheet, and a dodge only grants its short invulnerability
 - Vault ends the run when the clock runs out instead of locking the field
