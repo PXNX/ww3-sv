@@ -5725,5 +5725,6 @@
 	"bordershift_story_tunnel_right": "The ground crew comes up with shovels and a very surprised silence. The singing stops.",
 	"bordershift_story_tunnel_wrong": "Under the road, the singing gets louder, then fades. The shaft is finished.",
 	"bordershift_story_end_reputation": "The morning press conference writes itself: 'Border post closes after a night of errors.' The minister does not say your name. He does not have to.",
-	"bordershift_story_end_destabilised": "The morning press conference is not about you. It is about Europe, and whether it still believes in its own doors. The minister reads a statement in a voice that is not quite his."
+	"bordershift_story_end_destabilised": "The morning press conference is not about you. It is about Europe, and whether it still believes in its own doors. The minister reads a statement in a voice that is not quite his.",
+	"update_fetch_restarting": "Restarting…"
 }

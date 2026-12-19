@@ -5725,5 +5725,6 @@
 	"bordershift_story_tunnel_right": "Der Bodentrupp kommt mit Schaufeln hoch und einem sehr überraschten Schweigen. Das Singen hört auf.",
 	"bordershift_story_tunnel_wrong": "Unter der Straße wird das Singen lauter, dann leiser. Der Schacht ist fertig.",
 	"bordershift_story_end_reputation": "Die Morgenpresse schreibt sich von selbst: „Grenzposten schließt nach einer Nacht voller Fehler.“ Der Minister nennt deinen Namen nicht. Er muss nicht.",
-	"bordershift_story_end_destabilised": "Die Morgenpresse handelt nicht von dir. Sie handelt von Europa und davon, ob es noch an seine eigenen Türen glaubt. Der Minister liest eine Erklärung vor, mit einer Stimme, die nicht ganz seine ist."
+	"bordershift_story_end_destabilised": "Die Morgenpresse handelt nicht von dir. Sie handelt von Europa und davon, ob es noch an seine eigenen Türen glaubt. Der Minister liest eine Erklärung vor, mit einer Stimme, die nicht ganz seine ist.",
+	"update_fetch_restarting": "Neustart…"
 }
