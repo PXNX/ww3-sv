@@ -5606,5 +5606,11 @@
 	"steelarena_stat_cap_hint": "Erhöhe das Limit einer Eigenschaft über den Münzknopf auf ihrer Karte.",
 	"popthebubble_combo": "Punktemultiplikator ×{combo}",
 	"popthebubble_split": "Teilen",
-	"popthebubble_feed": "Füttern"
+	"popthebubble_feed": "Füttern",
+	"telemetry_active_days": "Aktive Tage",
+	"telemetry_events_per_session": "Ereignisse pro Sitzung",
+	"telemetry_hours": "Aktivität nach Stunde (UTC)",
+	"telemetry_mode_opens": "Starts",
+	"telemetry_mode_ends": "Enden",
+	"telemetry_mode_best": "Bestwert"
 }

@@ -5606,5 +5606,11 @@
 	"steelarena_stat_cap_hint": "Поднимай лимит характеристики кнопкой с монетой на её карточке.",
 	"popthebubble_combo": "Множитель очков ×{combo}",
 	"popthebubble_split": "Разделиться",
-	"popthebubble_feed": "Покормить"
+	"popthebubble_feed": "Покормить",
+	"telemetry_active_days": "Активные дни",
+	"telemetry_events_per_session": "Событий за сеанс",
+	"telemetry_hours": "Активность по часам (UTC)",
+	"telemetry_mode_opens": "Запуски",
+	"telemetry_mode_ends": "Завершения",
+	"telemetry_mode_best": "Лучший"
 }

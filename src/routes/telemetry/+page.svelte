@@ -6,7 +6,11 @@
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { telemetry, type TelemetryEvent } from '#lib/services/telemetry.js';
+	import {
+		telemetry,
+		type TelemetryEvent,
+		type TelemetryInsights
+	} from '#lib/services/telemetry.js';
 	import { playStats, type ModePlayStat } from '#lib/services/playStats.js';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import IconClipboard from '~icons/lucide/clipboard-copy';
@@ -14,6 +18,7 @@
 	import IconRadar from '~icons/lucide/radar';
 
 	let events = $state<TelemetryEvent[]>([]);
+	let insights = $state<TelemetryInsights | null>(null);
 	let counts = $state<{ name: string; count: number }[]>([]);
 	let modes = $state<ModePlayStat[]>([]);
 	let totalPlayMs = $state(0);
@@ -24,6 +29,7 @@
 	function refresh() {
 		events = telemetry.events();
 		counts = telemetry.counts();
+		insights = telemetry.insights();
 		modes = playStats.modes();
 		totalPlayMs = playStats.totalMs();
 		session = telemetry.session();
@@ -49,6 +55,8 @@
 	function stamp(at: number) {
 		return stampFormat.format(at);
 	}
+
+	const peak = $derived(Math.max(0, ...(insights?.hours ?? [])));
 
 	function propsOf(event: TelemetryEvent) {
 		return Object.entries(event.props)
@@ -118,6 +126,75 @@
 				</p>
 			</div>
 			<p class="mt-3 text-xs leading-snug opacity-60">{m.telemetry_note()}</p>
+		</section>
+
+		<!-- Overview: what the log adds up to, not every single event -->
+		<section class="sticker bg-paper p-4" style:--tilt="-0.25deg">
+			<h3 class="font-display text-xl font-bold">{m.telemetry_summary()}</h3>
+			<div class="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+					<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_sessions()}</dt>
+					<dd class="font-display text-2xl leading-none font-bold tabular-nums">
+						{insights?.sessions ?? 0}
+					</dd>
+				</div>
+				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+					<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_active_days()}</dt>
+					<dd class="font-display text-2xl leading-none font-bold tabular-nums">
+						{insights?.activeDays ?? 0}
+					</dd>
+				</div>
+				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+					<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_events_per_session()}</dt>
+					<dd class="font-display text-2xl leading-none font-bold tabular-nums">
+						{insights?.avgEventsPerSession ?? 0}
+					</dd>
+				</div>
+				<div class="rounded-lg border-2 border-ink bg-sand/60 p-2">
+					<dt class="text-xs font-bold uppercase opacity-70">{m.telemetry_events()}</dt>
+					<dd class="font-display text-2xl leading-none font-bold tabular-nums">
+						{insights?.events ?? 0}
+					</dd>
+				</div>
+			</div>
+
+			<h4 class="mt-4 font-display text-lg font-bold">{m.telemetry_hours()}</h4>
+			<div class="mt-1 flex h-16 items-end gap-0.5" aria-hidden="true">
+				{#each insights?.hours ?? [] as count, hour (hour)}
+					<div
+						class="flex-1 rounded-t-sm bg-flag-blue/60"
+						style:height="{peak > 0 ? Math.max(2, (count / peak) * 100) : 0}%"
+					></div>
+				{/each}
+			</div>
+			<div class="mt-0.5 flex justify-between text-[10px] font-bold tabular-nums opacity-60">
+				<span>0</span><span>6</span><span>12</span><span>18</span><span>23</span>
+			</div>
+
+			{#if insights && insights.modes.length > 0}
+				<div class="mt-3 overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="border-b-2 border-ink/30 text-start">
+								<th class="py-2 pe-2 font-bold">{m.telemetry_mode()}</th>
+								<th class="py-2 pe-2 font-bold">{m.telemetry_mode_opens()}</th>
+								<th class="py-2 pe-2 font-bold">{m.telemetry_mode_ends()}</th>
+								<th class="py-2 font-bold">{m.telemetry_mode_best()}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each insights.modes as mode (mode.mode)}
+								<tr class="border-b border-ink/15">
+									<td class="py-2 pe-2 font-mono text-xs">{mode.mode}</td>
+									<td class="py-2 pe-2 tabular-nums">{mode.opens}</td>
+									<td class="py-2 pe-2 tabular-nums">{mode.ends}</td>
+									<td class="py-2 font-bold tabular-nums">{mode.bestScore}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
 		</section>
 
 		<section class="sticker bg-paper p-4" style:--tilt="0.35deg">
