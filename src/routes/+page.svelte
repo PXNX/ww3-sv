@@ -220,8 +220,7 @@
 			top: 0;
 			z-index: 4;
 			padding-block: 0.25rem;
-			background: color-mix(in srgb, var(--color-paper) 80%, transparent);
-			backdrop-filter: blur(6px);
+			background: var(--color-sand);
 		}
 
 		/* The leader filter becomes one scrollable row instead of a tall grid */

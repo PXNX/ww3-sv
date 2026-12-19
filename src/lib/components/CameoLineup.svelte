@@ -30,6 +30,8 @@
 				<img
 					src={leader.portrait}
 					alt=""
+					loading="lazy"
+					decoding="async"
 					draggable="false"
 					class="aspect-square w-full {index % 2 === 0
 						? '-rotate-2'
