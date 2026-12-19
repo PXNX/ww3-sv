@@ -493,7 +493,7 @@
 									? 'bg-explosion-yellow'
 									: 'bg-paper'}"
 								aria-pressed={game.buyAmount === amount.value}
-								onclick={() => (game.buyAmount = amount.value)}
+								onclick={() => game.setBuyMode(amount.value)}
 							>
 								{amount.label()}
 							</button>

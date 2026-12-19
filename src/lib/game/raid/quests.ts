@@ -171,6 +171,9 @@ export function questKillTargets(quests: readonly Quest[]): Archetype[] {
 	return [...targets];
 }
 
+const isAmount = (value: unknown): value is number =>
+	typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
 export function isDailyQuests(value: unknown): value is DailyQuests {
 	if (typeof value !== 'object' || value === null) return false;
 	const { day, quests } = value as Record<string, unknown>;
@@ -179,16 +182,21 @@ export function isDailyQuests(value: unknown): value is DailyQuests {
 		/^\d{4}-\d{2}-\d{2}$/.test(day) &&
 		Array.isArray(quests) &&
 		quests.length <= QUESTS_PER_DAY &&
-		quests.every(
-			(quest) =>
-				typeof quest === 'object' &&
-				quest !== null &&
-				(QUEST_KINDS as readonly unknown[]).includes(quest.kind) &&
-				typeof quest.target === 'number' &&
-				typeof quest.progress === 'number' &&
-				typeof quest.claimed === 'boolean' &&
-				typeof quest.reward === 'object' &&
-				quest.reward !== null
-		)
+		quests.every((quest) => {
+			if (typeof quest !== 'object' || quest === null) return false;
+			const entry = quest as Record<string, unknown>;
+			const reward = entry.reward as Record<string, unknown> | null;
+			return (
+				(QUEST_KINDS as readonly unknown[]).includes(entry.kind) &&
+				isAmount(entry.target) &&
+				isAmount(entry.progress) &&
+				typeof entry.claimed === 'boolean' &&
+				typeof reward === 'object' &&
+				reward !== null &&
+				isAmount(reward.xp) &&
+				isAmount(reward.gold) &&
+				isAmount(reward.scrap)
+			);
+		})
 	);
 }

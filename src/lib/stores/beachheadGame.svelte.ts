@@ -27,6 +27,7 @@ import {
 	scoreOf,
 	setFocus,
 	skillCost,
+	starsOf as battleStars,
 	stepBattle,
 	timeLeftMs,
 	troopsAlive,
@@ -1970,14 +1971,18 @@ export class BeachheadGame {
 			return;
 		}
 
+		// The island's best score is kept per battle, win or loss
+		this.best = this.#scores().submit(highscoreParts(this.islandId), scoreOf(this.battle)).best;
+
 		if (this.battle.status === 'won') {
-			this.stars = 0;
+			const stars = Math.max(1, battleStars(this.battle));
+			this.stars = stars;
 			this.lastSeconds = Math.round(this.battle.timeMs / 1000);
 			const loot = this.#plannedLoot;
-			let next = controlIsland(this.campaign, this.islandId, 1);
+			let next = controlIsland(this.campaign, this.islandId, stars);
 			next = addResources(next, loot);
 			next = recordVictory(next, {
-				stars: 1,
+				stars,
 				skillsUsed: this.battle.skillsUsed,
 				heroAlive: this.battle.troops.some((troop) => troop.kind === 'hero' && troop.hp > 0)
 			});

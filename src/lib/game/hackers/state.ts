@@ -225,6 +225,7 @@ function addTrace(state: HackersState, amount: number, random: Random): HackersE
 	}
 	state.trace = TRACE_AFTER_TRACED;
 	state.proxies = PROXY_HOPS;
+	state.bruteforceProgress = 0;
 	state.contract = newContract(
 		state.number,
 		random,
@@ -343,6 +344,7 @@ export function flipRelay(state: HackersState, index: number, random: Random): H
 	// A system off the list is a one-off; the run goes back to the list where it left it
 	if (state.extra) delete state.extra;
 	else state.targetIndex = (state.targetIndex + 1) % TARGETS.length;
+	state.bruteforceProgress = 0;
 	state.contract = newContract(
 		state.number,
 		random,

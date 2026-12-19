@@ -265,7 +265,7 @@ function advanceAction(state: FightState, side: Side, events: FightEvent[]): voi
 
 	if (!action.hit && inActiveWindow(action.move, action.elapsed)) {
 		const distance = Math.abs(fighter.x - opponent.x);
-		if (distance <= spec.range && opponent.dodgeMs === 0) {
+		if (distance <= spec.range && opponent.invulnMs === 0) {
 			action.hit = true;
 			resolveHit(state, side, action.move, events);
 		} else if (distance > spec.range && !action.hit) {

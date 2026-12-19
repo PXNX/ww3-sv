@@ -163,6 +163,11 @@ export class ShuffleGame {
 		this.move = null;
 	}
 
+	/** Stops the round timer chain when the page goes away */
+	destroy() {
+		this.#clear();
+	}
+
 	#startRound() {
 		this.config = roundConfig(this.round);
 		const { ships, tankerId } = createFleet(this.config.ships, this.#random);

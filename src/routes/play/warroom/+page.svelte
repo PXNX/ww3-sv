@@ -265,11 +265,11 @@
 			</div>
 			<div class="flex flex-col items-center rounded-xl border-2 border-ink bg-sand p-2">
 				<dt dir="auto" class="text-center font-bold">{m.warroom_stat_kills()}</dt>
-				<dd class="text-2xl font-bold tabular-nums">{game.state.kills}</dd>
+				<dd class="text-2xl font-bold tabular-nums">{game.kills}</dd>
 			</div>
 			<div class="flex flex-col items-center rounded-xl border-2 border-ink bg-sand p-2">
 				<dt dir="auto" class="text-center font-bold">{m.warroom_stat_losses()}</dt>
-				<dd class="text-2xl font-bold tabular-nums">{game.state.losses}</dd>
+				<dd class="text-2xl font-bold tabular-nums">{game.losses}</dd>
 			</div>
 		</dl>
 		<dl class="mt-2 grid grid-cols-3 gap-2 font-display text-sm">
