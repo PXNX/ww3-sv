@@ -5612,5 +5612,6 @@
 	"telemetry_hours": "النشاط حسب الساعة (UTC)",
 	"telemetry_mode_opens": "مرات الفتح",
 	"telemetry_mode_ends": "مرات الإنهاء",
-	"telemetry_mode_best": "الأفضل"
+	"telemetry_mode_best": "الأفضل",
+	"game_new_game": "لعبة جديدة"
 }

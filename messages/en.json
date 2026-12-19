@@ -5612,5 +5612,6 @@
 	"telemetry_hours": "Activity by hour (UTC)",
 	"telemetry_mode_opens": "Opens",
 	"telemetry_mode_ends": "Ends",
-	"telemetry_mode_best": "Best"
+	"telemetry_mode_best": "Best",
+	"game_new_game": "New game"
 }

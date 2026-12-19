@@ -14,8 +14,6 @@
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import { PointerDrag, clamp } from '#lib/game/pointerDrag.js';
 	import BlocksCell, { KIND_HEX } from '#lib/components/BlocksCell.svelte';
-	import BlocksMetronome from '#lib/components/BlocksMetronome.svelte';
-	import BlocksWorkshopScene from '#lib/components/BlocksWorkshopScene.svelte';
 	import CharacterMascot from '#lib/components/CharacterMascot.svelte';
 	import Confetti from '#lib/components/Confetti.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
@@ -25,6 +23,7 @@
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import IconCollision from '~icons/fluent-emoji/collision';
+	import IconRotate from '~icons/lucide/rotate-ccw';
 	import IconSparkles from '~icons/fluent-emoji/sparkles';
 
 	// Opened from a chat's game message: no bonus objectives, so every run in that chat counts alike,
@@ -347,11 +346,25 @@
 	title={m.mode_blocks_name()}
 	score={game.score}
 	best={game.best}
-	onQuit={() => game.forfeit()}
 	confirmLeave={!game.over && game.score > 0}
 	compact
 	back={!groupGame}
 >
+	{#snippet actions()}
+		{#if !game.over}
+			<button
+				type="button"
+				class="btn-chunky px-2 py-1 text-sm sm:px-3"
+				aria-label={m.game_new_game()}
+				title={m.game_new_game()}
+				onclick={retry}
+			>
+				<IconRotate class="size-4" aria-hidden="true" />
+				<span class="hidden sm:inline">{m.game_new_game()}</span>
+			</button>
+		{/if}
+	{/snippet}
+
 	<div class="flex items-end gap-2 sm:gap-3">
 		<CharacterMascot pose={MOOD_POSE[game.mood]} class="w-11 shrink-0 -rotate-3 sm:w-20" />
 		<div
@@ -417,15 +430,6 @@
 				{/if}
 			</div>
 		</div>
-		<!-- The workshop metronome keeps the beat next to the mascot -->
-		<svg
-			viewBox="-18 -46 36 48"
-			class="h-12 w-9 shrink-0 sm:h-16 sm:w-12"
-			aria-hidden="true"
-			focusable="false"
-		>
-			<BlocksMetronome />
-		</svg>
 	</div>
 
 	{#if game.objectives.length > 0}
@@ -462,14 +466,6 @@
 			</ul>
 		</section>
 	{/if}
-
-	<!-- The workshop the blocks come from; hidden on short screens, where the board needs the room -->
-	<div
-		class="workshop-strip sticker mx-auto w-full max-w-[26rem] overflow-hidden p-0"
-		style:--tilt="-0.5deg"
-	>
-		<BlocksWorkshopScene class="w-full" />
-	</div>
 
 	<div class="relative">
 		<!-- Feedback overlays are absolutely positioned so they never shift the board layout -->
@@ -584,9 +580,6 @@
 	onRevive={() => game.revive()}
 >
 	<div class="flex w-full flex-col gap-2">
-		<div class="sticker overflow-hidden p-0" style:--tilt="1deg">
-			<BlocksWorkshopScene class="w-full" />
-		</div>
 		{#if game.objectives.length > 0}
 			<div class="rounded-lg border-2 border-ink bg-sand p-2 text-start">
 				<p class="text-xs font-bold">
@@ -797,15 +790,6 @@
 		.cascade-lit,
 		.cascade-bonus {
 			animation: none;
-		}
-	}
-	/* The workshop scene is a luxury: in a landscape phone's sliver of height the board keeps the room */
-	.workshop-strip {
-		display: block;
-	}
-	@container (max-height: 540px) {
-		.workshop-strip {
-			display: none;
 		}
 	}
 </style>

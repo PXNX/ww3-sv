@@ -5612,5 +5612,6 @@
 	"telemetry_hours": "Активность по часам (UTC)",
 	"telemetry_mode_opens": "Запуски",
 	"telemetry_mode_ends": "Завершения",
-	"telemetry_mode_best": "Лучший"
+	"telemetry_mode_best": "Лучший",
+	"game_new_game": "Новая игра"
 }
