@@ -32,6 +32,7 @@
 	import BeachheadRivals from './BeachheadRivals.svelte';
 	import BeachheadSeaLog from './BeachheadSeaLog.svelte';
 	import BeachheadSheet from './BeachheadSheet.svelte';
+	import BeachheadBriefing from './BeachheadBriefing.svelte';
 	import BeachheadPortrait from './BeachheadPortrait.svelte';
 	import BeachheadResources from './BeachheadResources.svelte';
 	import { ARMY_KINDS } from '#lib/game/beachhead/campaign.js';
@@ -48,6 +49,8 @@
 
 	let { game }: { game: BeachheadGame } = $props();
 	let expeditionOpen = $state(false);
+	/** The island on show in the dossier, or null while the chart is bare */
+	let briefIndex = $state<number | null>(null);
 	/** The activity log panel down the left edge */
 	let logOpen = $state(true);
 	/** The troops that would land in an attack, with how many of each */
@@ -283,10 +286,10 @@
 						class:island-locked={charted && !unlocked}
 						class:island-held={controlled}
 						class:spotlight={spotlight === index}
-						disabled={!attackable}
+						disabled={!charted}
 						aria-label={islandAria(index, islandId)}
 						title={islandName(index)}
-						onclick={() => game.openIsland(index)}
+						onclick={() => (briefIndex = index)}
 					>
 						<canvas use:miniature={{ index, zoom }} class="block h-auto w-full" aria-hidden="true"
 						></canvas>
@@ -482,6 +485,8 @@
 >
 	<BeachheadExpedition {game} />
 </BeachheadSheet>
+
+<BeachheadBriefing {game} bind:index={briefIndex} onclose={() => (briefIndex = null)} />
 
 <style>
 	.map-sea {
