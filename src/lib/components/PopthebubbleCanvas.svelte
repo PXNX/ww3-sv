@@ -177,14 +177,13 @@
 			keys.add(control);
 			return;
 		}
-		if (event.code === 'Space') {
+		if (event.code === 'Space' || event.code === 'KeyE') {
+			// A focused button keeps its own Space and Enter
+			if (target?.closest('button, a')) return;
 			event.preventDefault();
-			if (!event.repeat) game.split();
-			return;
-		}
-		if (event.code === 'KeyE') {
-			event.preventDefault();
-			if (!event.repeat) game.feed();
+			if (event.repeat) return;
+			if (event.code === 'Space') game.split();
+			else game.feed();
 			return;
 		}
 		if (event.code === 'KeyP' || event.code === 'Escape') {
