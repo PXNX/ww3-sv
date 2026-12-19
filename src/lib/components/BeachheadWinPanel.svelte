@@ -19,6 +19,8 @@
 	import IconGem from '~icons/lucide/gem';
 	import IconMap from '~icons/lucide/map';
 	import IconTrophy from '~icons/lucide/trophy';
+	import IconScroll from '~icons/lucide/scroll-text';
+	import IconCrosshair from '~icons/lucide/crosshair';
 
 	let {
 		open,
@@ -29,7 +31,10 @@
 		seconds,
 		islandName,
 		newAchievements,
-		onIslands
+		story = null,
+		hasNext = false,
+		onIslands,
+		onNext
 	}: {
 		open: boolean;
 		/** Resources won in this battle */
@@ -45,7 +50,12 @@
 		islandName: string;
 		/** Achievements unlocked by this victory */
 		newAchievements: string[];
+		/** The chapter's aftermath line, when the island had a story to close */
+		story?: string | null;
+		/** Whether another island waits to be attacked */
+		hasNext?: boolean;
 		onIslands: () => void;
+		onNext?: () => void;
 	} = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -150,7 +160,33 @@
 			</p>
 		{/if}
 
+		{#if story}
+			<!-- The chapter closes: what the island leaves behind, in the campaign's own hand -->
+			<div
+				class="w-full rotate-[0.4deg] rounded-[10px_6px_12px_8px] border-2 border-ink bg-explosion-yellow/50 px-3 py-1.5 text-start"
+			>
+				<span
+					class="mb-0.5 flex items-center gap-1 font-display text-[0.68rem] font-bold uppercase opacity-70"
+				>
+					<IconScroll class="size-3.5" aria-hidden="true" />
+					{m.beachhead_brief_after()}
+				</span>
+				<p class="text-sm leading-snug font-semibold" dir="auto">{story}</p>
+			</div>
+		{/if}
+
 		<div class="flex flex-wrap items-center justify-center gap-3">
+			{#if hasNext && onNext}
+				<button
+					type="button"
+					class="btn-chunky flex items-center gap-2 bg-tie-red text-lg text-paper"
+					aria-label={m.beachhead_next_island()}
+					title={m.beachhead_next_island()}
+					onclick={onNext}
+				>
+					<IconCrosshair class="size-6" aria-hidden="true" />
+				</button>
+			{/if}
 			<button
 				type="button"
 				class="btn-chunky flex items-center gap-2 text-lg"

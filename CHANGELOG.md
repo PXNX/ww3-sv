@@ -11,9 +11,14 @@ A full roster audit: games fixed across the collection, richer admin diagnostics
 ### Improved
 #### diagnostics
 - The diagnostics page now shows sessions, active days, events per session, activity by hour and a per-game opens/ends/best table
+#### games
+- Beachhead's sea chart now tells a campaign story: every island is a chapter, from the rum pier to the Admiral's throne
+- Tapping a Beachhead island opens a dossier with its picture, chapter, intel, stars, best score and tax - and the victory screen closes the chapter with its aftermath and a Next island button
 
 ### Fixed
 #### games
+- The home page's game cards are no longer clipped at the top and bottom, and the category headings dropped their count badges
+- Space and E keep working in Pop the Bubble while a button has focus
 - Steel Arena's start card, hull picker and upgrade panel fill the screen again instead of being squeezed into the bottom console
 - Blocks has separate New game and Menu buttons, and its decorative workshop scene is gone
 - Beachhead wins save the stars the battle actually earned, and each island keeps its best score

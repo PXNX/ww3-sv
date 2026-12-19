@@ -12,6 +12,7 @@
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import InteractiveTutorial from '#lib/components/InteractiveTutorial.svelte';
 	import { buildingName, islandName } from '#lib/components/beachheadText.js';
+	import { chapterFor } from '#lib/components/beachheadStory.js';
 	import type { SkillId } from '#lib/game/beachhead/config.js';
 	import {
 		fullscreenAvailable,
@@ -66,6 +67,9 @@
 	let canFullscreen = $state(false);
 	onMount(() => {
 		game.load();
+		if (import.meta.env.DEV) {
+			(window as unknown as { __ww3_beachhead?: BeachheadGame }).__ww3_beachhead = game;
+		}
 		// Raids on your base while you were away come off the stock right at the start
 		void game.syncRivals();
 		showTutorial = firstPlay('beachhead');
@@ -365,6 +369,9 @@
 		seconds={game.lastSeconds}
 		islandName={game.rival?.name ?? islandName(game.islandIndex)}
 		newAchievements={game.newAchievements}
+		story={game.status === 'won' ? chapterFor(game.islandIndex).after() : null}
+		hasNext={game.hasNextIsland}
+		onNext={() => game.openNextIsland()}
 		onIslands={() => game.goMap()}
 	/>
 
