@@ -4,6 +4,26 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2026-12-19
+
+A full roster audit: games fixed across the collection, richer admin diagnostics and more tests
+
+### Improved
+#### diagnostics
+- The diagnostics page now shows sessions, active days, events per session, activity by hour and a per-game opens/ends/best table
+
+### Fixed
+#### games
+- Beachhead wins save the stars the battle actually earned, and each island keeps its best score
+- Boxfight guests see the result sheet, and a dodge only grants its short invulnerability
+- Vault ends the run when the clock runs out instead of locking the field
+- Warroom's result sheet shows the real kills and losses, and a refused exercise no longer changes the map
+- Droneworks stops a building's production while it is being repaired
+- Hackers resets the auto-cracker with a new contract, and proxies cannot be burned while paused
+- Merge, chess, energiewende, shuffle, pfand and blend clean their timers up when the page closes
+- Split and feed do nothing while Pop the Bubble is paused or finished
+- Stricter save checks in AGI Foundry and Raid quests
+
 ## 2026-12-18
 
 Rival raids and hacks work again, cloud saves reach the bot, Steel Arena opens, and small-phone layouts are fixed
