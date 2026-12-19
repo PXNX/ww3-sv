@@ -4,7 +4,7 @@
 	grid trips and a heart is lost. Two cartoon critics react to the price and to the dirty mix.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import EnergiewendeCameo from '#lib/components/EnergiewendeCameo.svelte';
 	import EnergiewendeChart from '#lib/components/EnergiewendeChart.svelte';
 	import EnergiewendeScene from '#lib/components/EnergiewendeScene.svelte';
@@ -45,6 +45,7 @@
 	import { tutorialSteps } from './tutorial.js';
 
 	const game = new EnergiewendeGame({ reducedMotion: prefersReducedMotion() });
+	onDestroy(() => game.destroy());
 	const modeName = m.mode_energiewende_name();
 
 	// The how-to-play screen opens on the first visit and whenever the help button is tapped

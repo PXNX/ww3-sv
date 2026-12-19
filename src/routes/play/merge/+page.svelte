@@ -39,16 +39,19 @@
 	let boardBump = $state(false);
 	let boardBumpTimer: ReturnType<typeof setTimeout> | null = null;
 	$effect(() => {
-		if (game.notices.some((n) => n.kind === 'combo')) {
+		if (!game.notices.some((n) => n.kind === 'combo')) return;
+		boardBump = false;
+		const frame = requestAnimationFrame(() => {
+			boardBump = true;
+		});
+		if (boardBumpTimer) clearTimeout(boardBumpTimer);
+		boardBumpTimer = setTimeout(() => {
 			boardBump = false;
-			requestAnimationFrame(() => {
-				boardBump = true;
-			});
+		}, 260);
+		return () => {
+			cancelAnimationFrame(frame);
 			if (boardBumpTimer) clearTimeout(boardBumpTimer);
-			boardBumpTimer = setTimeout(() => {
-				boardBump = false;
-			}, 260);
-		}
+		};
 	});
 
 	onMount(() => {

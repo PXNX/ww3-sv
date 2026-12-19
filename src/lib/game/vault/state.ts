@@ -168,7 +168,9 @@ export function flipCard(state: VaultState, index: number): VaultEvent[] {
 	if (state.lives <= 0 || state.timeMs <= 0) {
 		state.phase = 'over';
 		state.ringMs = 0;
-		events.push(state.timeMs <= 0 ? { type: 'time-up' } : { type: 'game-over' });
+		// The run always ends with game-over; time-up is the extra note when the clock ran out
+		if (state.timeMs <= 0) events.push({ type: 'time-up' });
+		events.push({ type: 'game-over' });
 	} else {
 		state.hideMs = revealMs(state.level);
 	}

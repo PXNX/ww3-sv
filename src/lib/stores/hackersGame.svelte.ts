@@ -159,7 +159,9 @@ export class HackersGame {
 	guesses = $state.raw<Guess[]>([]);
 	/** Burns a proxy hop to reduce the trace */
 	useProxy() {
+		if (this.status !== 'playing') return;
 		for (const event of rotateProxy(this.state)) this.#handle(event);
+		this.#sync();
 	}
 
 	/** The glyphs typed into the current attempt */

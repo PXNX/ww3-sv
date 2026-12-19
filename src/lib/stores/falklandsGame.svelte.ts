@@ -172,6 +172,10 @@ export class FalklandsGame {
 				this.#play('dome-pop', 0.7);
 				haptic().play(0.3);
 				break;
+			case 'scouted':
+				this.#play('sonar-ping', 0.5);
+				haptic().play(0.1);
+				break;
 			case 'swept':
 				this.#note(m.falklands_note_swept());
 				this.#play('sonar-ping', 0.6);

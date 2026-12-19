@@ -91,14 +91,14 @@ export function rank(state: FeedState, action: Action, random: Random): FeedStat
 /** Publishes a correction: less reach now, much less outrage */
 export function factCheck(state: FeedState): FeedState {
 	if (state.status !== 'playing' || state.factChecks <= 0) return state;
+	const reach = clamp(state.reach - FACT_REACH_COST);
+	const outrage = clamp(state.outrage - FACT_OUTRAGE_DROP);
 	return {
 		...state,
 		factChecks: state.factChecks - 1,
-		reach: clamp(state.reach - FACT_REACH_COST),
-		outrage: clamp(state.outrage - FACT_OUTRAGE_DROP),
-		last: {
-			reach: clamp(state.reach - FACT_REACH_COST),
-			outrage: clamp(state.outrage - FACT_OUTRAGE_DROP)
-		}
+		reach,
+		outrage,
+		status: reach < MIN_REACH ? 'lost' : state.status,
+		last: { reach, outrage }
 	};
 }

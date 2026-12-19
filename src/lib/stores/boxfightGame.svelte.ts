@@ -240,7 +240,11 @@ export class BoxfightGame {
 				if (this.role === 'guest') {
 					this.#fight = message.state;
 					this.#sync();
-					if (this.#fight.phase === 'matchEnd') this.friendStatus = 'done';
+					if (this.#fight.phase === 'matchEnd') {
+						this.friendStatus = 'done';
+						// The guest has no local finish: the host's last snapshot is its result
+						this.showResult = true;
+					}
 				}
 				break;
 			case 'end':

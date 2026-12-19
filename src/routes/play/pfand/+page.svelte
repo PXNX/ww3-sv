@@ -73,7 +73,8 @@
 				handle(stepPfand(game, STEP_MS, random));
 				carry -= STEP_MS;
 			}
-			frame = requestAnimationFrame(loop);
+			// No work left once the run is over: the next one restarts the loop
+			frame = game.status === 'over' ? 0 : requestAnimationFrame(loop);
 		});
 	}
 
@@ -127,6 +128,7 @@
 	}
 
 	function restart() {
+		startLoop();
 		random = createRandom(randomSeed());
 		game = createPfand(random);
 		lastCatch = null;

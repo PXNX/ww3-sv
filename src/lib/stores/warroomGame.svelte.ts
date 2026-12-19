@@ -106,6 +106,8 @@ export class WarRoomGame {
 	note = $state.raw<WarRoomNote | null>(null);
 	/** Home front, the Pact's tier and the council's desk */
 	stability = $state(70);
+	kills = $state(0);
+	losses = $state(0);
 	tier = $state(0);
 	crisis = $state.raw<CrisisId | null>(null);
 	directiveUsed = $state.raw<DirectiveId | null>(null);
@@ -266,7 +268,8 @@ export class WarRoomGame {
 
 	exercise(region: RegionId) {
 		if (this.status !== 'playing') return;
-		if (!exerciseDivision(this.state, region) || !canExerciseRule(this.state, region)) {
+		// Check first: exercising mutates the state, and a refused order must leave it untouched
+		if (!canExerciseRule(this.state, region) || !exerciseDivision(this.state, region)) {
 			this.#play('ui-error', 0.6);
 			return;
 		}
@@ -479,6 +482,8 @@ export class WarRoomGame {
 		this.outcome = state.outcome;
 		this.score = this.status === 'ready' ? 0 : finalScore(state);
 		this.stability = state.stability;
+		this.kills = state.kills;
+		this.losses = state.losses;
 		this.tier = escalationTier(state.day);
 		this.crisis = state.crisis;
 		this.directiveUsed = state.directiveUsed;

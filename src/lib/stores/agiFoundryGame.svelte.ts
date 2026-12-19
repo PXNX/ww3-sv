@@ -47,7 +47,15 @@ function isFoundrySave(value: unknown): value is FoundrySave {
 		typeof state.integrity === 'number' &&
 		typeof state.nextId === 'number' &&
 		!!state.player &&
+		typeof state.player.x === 'number' &&
+		typeof state.player.y === 'number' &&
 		!!state.agi &&
+		typeof state.agi.level === 'number' &&
+		typeof state.agi.progress === 'number' &&
+		typeof state.gpu === 'number' &&
+		typeof state.compute === 'number' &&
+		typeof state.wave === 'number' &&
+		typeof state.waveLeft === 'number' &&
 		Array.isArray(state.buildings) &&
 		Array.isArray(state.enemies) &&
 		Array.isArray(state.crates)

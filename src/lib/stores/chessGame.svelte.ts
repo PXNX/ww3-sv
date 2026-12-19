@@ -439,6 +439,8 @@ export class ChessGame {
 	forfeit() {
 		if (this.over) return;
 		this.over = true;
+		clearTimeout(this.putinTimer);
+		this.thinking = false;
 		this.selected = null;
 		this.armedCard = null;
 		this.promotion = null;
@@ -514,6 +516,7 @@ export class ChessGame {
 	}
 
 	private putinMoves() {
+		if (this.over) return;
 		this.thinking = false;
 		const choice = choosePutinMove(this.match.position, this.random);
 		if (!choice) return;

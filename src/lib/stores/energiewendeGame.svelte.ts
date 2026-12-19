@@ -399,4 +399,8 @@ export class EnergiewendeGame {
 		clearTimeout(this.#noticeTimer);
 		this.status = 'over';
 	}
+
+	destroy() {
+		clearTimeout(this.#noticeTimer);
+	}
 }

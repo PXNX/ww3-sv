@@ -5,7 +5,7 @@
 	pay, and three wrong picks end the run.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import LivesBar from '#lib/components/LivesBar.svelte';
@@ -24,6 +24,7 @@
 	import { tutorialSteps } from './tutorial.js';
 
 	const game = new ShuffleGame();
+	onDestroy(() => game.destroy());
 	const modeName = m.mode_shuffle_name();
 	const reducedMotion = prefersReducedMotion();
 

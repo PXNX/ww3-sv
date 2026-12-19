@@ -331,9 +331,10 @@ export class TycoonGame {
 		return true;
 	}
 
-	setBuyMode(mode: '1x' | '10x' | 'max' | 'next') {
+	setBuyMode(amount: BuyAmount) {
+		const mode = amount === 1 ? '1x' : amount === 10 ? '10x' : amount;
+		this.buyAmount = amount;
 		this.buyMode = mode;
-		this.buyAmount = mode === '1x' ? 1 : mode === '10x' ? 10 : mode === 'max' ? 'max' : 'next';
 		this.state.buyMode = mode;
 		this.save();
 	}

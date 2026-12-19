@@ -184,6 +184,8 @@ export function timeShare(state: DroneworksState): number {
 
 /** How much of its rated output a building currently gives, 0 to 1 */
 export function outputFactor(building: Building): number {
+	// A building under repair produces nothing until the crew is done
+	if (building.repairLeftMs > 0) return 0;
 	if (building.condition === 'damaged') return DAMAGED_OUTPUT;
 	if (building.condition === 'destroyed') return 0;
 	return building.slowLeftMs > 0 ? SLOWED_OUTPUT : 1;

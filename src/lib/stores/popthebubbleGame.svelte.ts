@@ -120,6 +120,7 @@ export class PopthebubbleGame {
 
 	/** Splits the bubble in two; both halves are smaller and faster */
 	split(): void {
+		if (this.status !== 'playing') return;
 		if (!splitPlayer(this.state)) return;
 		soundManager().play('ability-split', 0.8);
 		this.#sync();
@@ -127,6 +128,7 @@ export class PopthebubbleGame {
 
 	/** Throws a chip ahead, shrinking the bubble */
 	feed(): void {
+		if (this.status !== 'playing') return;
 		if (!feedPlayer(this.state)) return;
 		soundManager().play('whoosh', 0.5);
 		this.#sync();

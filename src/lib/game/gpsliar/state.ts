@@ -454,7 +454,7 @@ function fine(state: GameState, cause: 'patrol' | 'sanction', events: GpsLiarEve
 	state.fineCooldown = FINE_COOLDOWN_S;
 	state.locks = state.locks.map(() => 0);
 	state.alert = 0;
-	events.push({ type: 'fined', cause, points: POINTS_FINE, x: state.pos.x, y: state.pos.y });
+	events.push({ type: 'fined', cause, points: paid, x: state.pos.x, y: state.pos.y });
 }
 
 /** The spoofer's energy and how far its effect has faded in */
