@@ -190,12 +190,6 @@
 						class="flex items-baseline gap-2 font-display text-xl leading-tight font-bold"
 					>
 						{STYLE_TEXT[group.style].name()}
-						<!-- The count is language-neutral and shows how the roster is split -->
-						<span
-							class="rounded-full border-2 border-ink/10 bg-ink/5 px-2 py-0.5 text-xs font-bold tabular-nums opacity-70"
-						>
-							{group.cards.length}
-						</span>
 					</h3>
 					<p class="text-sm leading-snug opacity-75">{STYLE_TEXT[group.style].hint()}</p>
 				</div>
@@ -214,11 +208,3 @@
 		{/each}
 	</ul>
 {/if}
-
-<style>
-	/* Off-screen cards are skipped until they scroll in: the roster is over 60 cards long */
-	ul.grid > li {
-		content-visibility: auto;
-		contain-intrinsic-size: auto 10rem;
-	}
-</style>
