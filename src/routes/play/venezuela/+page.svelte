@@ -9,6 +9,7 @@
 	import VenezuelaLevelSelect from '#lib/components/VenezuelaLevelSelect.svelte';
 	import VenezuelaWinPanel from '#lib/components/VenezuelaWinPanel.svelte';
 	import { levelName } from '#lib/components/venezuelaText.js';
+	import { chapterFor } from '#lib/components/venezuelaStory.js';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
@@ -34,6 +35,9 @@
 	let showTutorial = $state(false);
 	onMount(() => {
 		game.load();
+		if (import.meta.env.DEV) {
+			(window as unknown as { __ww3_venezuela?: VenezuelaGame }).__ww3_venezuela = game;
+		}
 		showTutorial = firstPlay('venezuela');
 	});
 
@@ -131,6 +135,7 @@
 		hasNext={game.hasNextLevel}
 		{modeName}
 		drawBoard={game.drawBoard}
+		story={game.status === 'won' ? chapterFor(game.levelIndex).after() : null}
 		onNext={() => game.nextLevel()}
 		onRetry={() => game.retry()}
 		onLevels={() => game.backToSelect()}

@@ -24,6 +24,7 @@
 		hasNext,
 		modeName,
 		drawBoard,
+		story = null,
 		onNext,
 		onRetry,
 		onLevels
@@ -40,6 +41,8 @@
 		hasNext: boolean;
 		modeName: string;
 		drawBoard?: ScoreCard['drawBoard'];
+		/** The chapter's aftermath, when the level had a story to close */
+		story?: string | null;
 		onNext: () => void;
 		onRetry: () => void;
 		onLevels: () => void;
@@ -96,6 +99,16 @@
 			<li>{m.venezuela_win_goons({ count: goons })}</li>
 			<li>{m.venezuela_win_hearts({ count: hearts })}</li>
 		</ul>
+
+		{#if story}
+			<!-- The chapter closes: what the level leaves behind, in the story's own hand -->
+			<p
+				class="w-full rotate-[0.4deg] rounded-[10px_6px_12px_8px] border-2 border-ink bg-explosion-yellow/50 px-3 py-1.5 text-start text-sm leading-snug font-semibold"
+				dir="auto"
+			>
+				{story}
+			</p>
+		{/if}
 
 		{#if !hasNext}
 			<p class="font-semibold">{m.venezuela_all_cleared()}</p>
