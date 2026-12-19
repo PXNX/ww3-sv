@@ -14,6 +14,8 @@ A full roster audit: games fixed across the collection, richer admin diagnostics
 #### games
 - Beachhead's sea chart now tells a campaign story: every island is a chapter, from the rum pier to the Admiral's throne
 - Tapping a Beachhead island opens a dossier with its picture, chapter, intel, stars, best score and tax - and the victory screen closes the chapter with its aftermath and a Next island button
+- Border Shift's night has a story: the radio sends a transmission with every shift, every call leaves a line behind, and the morning press conference closes it
+- El Presidente's seven levels are chapters now: a story brief before each run, an aftermath on the win panel, and the trail so far on the level select
 
 ### Fixed
 #### games
