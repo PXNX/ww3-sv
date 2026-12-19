@@ -5606,5 +5606,11 @@
 	"steelarena_stat_cap_hint": "سقف هر ویژگی را با دکمه سکه روی کارتش بالا ببر.",
 	"popthebubble_combo": "ضریب امتیاز ×{combo}",
 	"popthebubble_split": "جدا شدن",
-	"popthebubble_feed": "خوراک"
+	"popthebubble_feed": "خوراک",
+	"telemetry_active_days": "روزهای فعال",
+	"telemetry_events_per_session": "رویداد در هر نشست",
+	"telemetry_hours": "فعالیت بر حسب ساعت (UTC)",
+	"telemetry_mode_opens": "بازکردن",
+	"telemetry_mode_ends": "پایان",
+	"telemetry_mode_best": "بهترین"
 }

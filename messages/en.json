@@ -5606,5 +5606,11 @@
 	"steelarena_stat_cap_hint": "Raise a stat's limit with the coin button on its card.",
 	"popthebubble_combo": "Score multiplier ×{combo}",
 	"popthebubble_split": "Split",
-	"popthebubble_feed": "Feed"
+	"popthebubble_feed": "Feed",
+	"telemetry_active_days": "Active days",
+	"telemetry_events_per_session": "Events per session",
+	"telemetry_hours": "Activity by hour (UTC)",
+	"telemetry_mode_opens": "Opens",
+	"telemetry_mode_ends": "Ends",
+	"telemetry_mode_best": "Best"
 }

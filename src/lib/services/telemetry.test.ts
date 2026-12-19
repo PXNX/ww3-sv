@@ -136,4 +136,49 @@ describe('local telemetry', () => {
 		expect(() => broken.log.track('app_open')).not.toThrow();
 		expect(broken.log.events()).toHaveLength(1);
 	});
+
+	it('reads an admin overview out of the log', () => {
+		const { log, advance } = setup();
+		log.track('app_open');
+		log.track('game_open', { mode: 'blocks' });
+		log.track('game_end', { mode: 'blocks', score: 120, outcome: 'won' });
+		// Idle past the session window: the next events open a new session
+		advance(31 * 60 * 1000);
+		log.track('game_open', { mode: 'chess' });
+		log.track('game_open', { mode: 'blocks' });
+		log.track('game_end', { mode: 'blocks', score: 80, outcome: 'lost' });
+		log.track('page_view', { path: '/telemetry' });
+
+		const insights = log.insights();
+		expect(insights.events).toBe(7);
+		expect(insights.sessions).toBe(2);
+		expect(insights.activeDays).toBe(1);
+		expect(insights.avgEventsPerSession).toBe(3.5);
+		expect(insights.firstAt).toBe(1_700_000_000_000);
+		expect(insights.lastAt).toBeGreaterThan(insights.firstAt!);
+		expect(insights.hours.reduce((sum, count) => sum + count, 0)).toBe(7);
+		expect(insights.modes.map((mode) => mode.mode)).toEqual(['blocks', 'chess']);
+		expect(insights.modes[0]).toMatchObject({
+			opens: 2,
+			ends: 2,
+			wins: 1,
+			bestScore: 120,
+			avgScore: 100
+		});
+		expect(insights.modes[1]).toMatchObject({ opens: 1, ends: 0, bestScore: 0 });
+	});
+
+	it('starts the overview empty', () => {
+		const { log } = setup();
+		expect(log.insights()).toEqual({
+			events: 0,
+			sessions: 0,
+			activeDays: 0,
+			avgEventsPerSession: 0,
+			firstAt: null,
+			lastAt: null,
+			modes: [],
+			hours: new Array(24).fill(0)
+		});
+	});
 });

@@ -5606,5 +5606,11 @@
 	"steelarena_stat_cap_hint": "ارفع حد أي خاصية بزر العملة على بطاقتها.",
 	"popthebubble_combo": "مضاعف النقاط ×{combo}",
 	"popthebubble_split": "انقسام",
-	"popthebubble_feed": "طعام"
+	"popthebubble_feed": "طعام",
+	"telemetry_active_days": "الأيام النشطة",
+	"telemetry_events_per_session": "الأحداث لكل جلسة",
+	"telemetry_hours": "النشاط حسب الساعة (UTC)",
+	"telemetry_mode_opens": "مرات الفتح",
+	"telemetry_mode_ends": "مرات الإنهاء",
+	"telemetry_mode_best": "الأفضل"
 }

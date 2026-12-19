@@ -5606,5 +5606,11 @@
 	"steelarena_stat_cap_hint": "Піднімай ліміт властивості кнопкою з монетою на її картці.",
 	"popthebubble_combo": "Множник очок ×{combo}",
 	"popthebubble_split": "Розділитися",
-	"popthebubble_feed": "Нагодувати"
+	"popthebubble_feed": "Нагодувати",
+	"telemetry_active_days": "Активні дні",
+	"telemetry_events_per_session": "Подій за сеанс",
+	"telemetry_hours": "Активність за годиною (UTC)",
+	"telemetry_mode_opens": "Запуски",
+	"telemetry_mode_ends": "Завершення",
+	"telemetry_mode_best": "Найкраще"
 }

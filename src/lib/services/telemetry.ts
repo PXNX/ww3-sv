@@ -28,6 +28,31 @@ export interface TelemetryEvent {
 	props: TelemetryProps;
 }
 
+/** What the admin dashboard reads out of one game's events */
+export interface ModeInsight {
+	mode: string;
+	opens: number;
+	ends: number;
+	wins: number;
+	bestScore: number;
+	avgScore: number;
+}
+
+/** Aggregates over the whole log: what an admin wants at a glance, not every event */
+export interface TelemetryInsights {
+	events: number;
+	sessions: number;
+	/** Distinct UTC days with at least one event */
+	activeDays: number;
+	avgEventsPerSession: number;
+	firstAt: number | null;
+	lastAt: number | null;
+	/** Per game, most opened first */
+	modes: ModeInsight[];
+	/** Events per UTC hour of the day, index 0 to 23 */
+	hours: number[];
+}
+
 interface Log {
 	session: string;
 	startedAt: number;
@@ -100,6 +125,8 @@ export interface Telemetry {
 	events(): TelemetryEvent[];
 	/** Event counts, most frequent first */
 	counts(): { name: string; count: number }[];
+	/** The admin overview: sessions, active days and per-game funnels */
+	insights(): TelemetryInsights;
 	/** The current session id */
 	session(): string;
 	/** Removes all events but keeps the session */
@@ -181,6 +208,57 @@ export function createTelemetry(
 			return [...totals]
 				.map(([name, count]) => ({ name, count }))
 				.sort((a, b) => b.count - a.count);
+		},
+		insights() {
+			const events = read().events;
+			const sessions = new Set<string>();
+			const days = new Set<string>();
+			const hours = new Array<number>(24).fill(0);
+			const modes = new Map<
+				string,
+				{ opens: number; ends: number; wins: number; scores: number[] }
+			>();
+			for (const event of events) {
+				sessions.add(event.session);
+				const at = new Date(event.at);
+				days.add(at.toISOString().slice(0, 10));
+				hours[at.getUTCHours()] += 1;
+				const mode = typeof event.props.mode === 'string' ? event.props.mode : null;
+				if (!mode) continue;
+				const entry = modes.get(mode) ?? { opens: 0, ends: 0, wins: 0, scores: [] };
+				if (event.name === 'game_open') entry.opens += 1;
+				if (event.name === 'game_end') {
+					entry.ends += 1;
+					if (event.props.outcome === 'won') entry.wins += 1;
+					if (typeof event.props.score === 'number') entry.scores.push(event.props.score);
+				}
+				modes.set(mode, entry);
+			}
+			return {
+				events: events.length,
+				sessions: sessions.size,
+				activeDays: days.size,
+				avgEventsPerSession:
+					sessions.size > 0 ? Math.round((events.length / sessions.size) * 10) / 10 : 0,
+				firstAt: events[0]?.at ?? null,
+				lastAt: events.at(-1)?.at ?? null,
+				modes: [...modes]
+					.map(([mode, entry]) => ({
+						mode,
+						opens: entry.opens,
+						ends: entry.ends,
+						wins: entry.wins,
+						bestScore: entry.scores.length > 0 ? Math.max(...entry.scores) : 0,
+						avgScore:
+							entry.scores.length > 0
+								? Math.round(
+										entry.scores.reduce((sum, score) => sum + score, 0) / entry.scores.length
+									)
+								: 0
+					}))
+					.sort((a, b) => b.opens - a.opens || b.ends - a.ends || a.mode.localeCompare(b.mode)),
+				hours
+			};
 		},
 		session() {
 			return read().session;
