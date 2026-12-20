@@ -1781,7 +1781,8 @@ async fn ep_friends(state: &AppState, init_data: &Value) -> Result<Value> {
     Ok(json!({"friends": out}))
 }
 
-/// A friend as the client's `parseFriend` reads it: id as a string, a name that is never empty
+/// A friend as the client's `parseFriend` reads it: id as a string, a name that is never empty,
+/// presence, and the Telegram profile picture when the player has a username
 fn friend_entry(
     id: i64,
     first_name: Option<&str>,
@@ -1789,9 +1790,19 @@ fn friend_entry(
     online: bool,
     in_raid: bool,
 ) -> Value {
-    let mut entry = rivals::player_entry(id, first_name, username);
+    let mut entry = with_userpic(rivals::player_entry(id, first_name, username), username);
     entry["online"] = json!(online);
     entry["in_raid"] = json!(in_raid);
+    entry
+}
+
+/// Adds the player's public Telegram picture, the one the client shows next to their name.
+/// `t.me/i/userpic` needs no bot token; an unknown name just 404s and the client keeps the initial.
+fn with_userpic(mut entry: Value, username: Option<&str>) -> Value {
+    let username = username.map(str::trim).filter(|name| !name.is_empty());
+    if let Some(username) = username {
+        entry["photo_url"] = json!(format!("https://t.me/i/userpic/320/{username}.jpg"));
+    }
     entry
 }
 
@@ -2001,11 +2012,8 @@ async fn squad_json(state: &AppState, squad: &SquadRow) -> Result<Value> {
     let mut members = Vec::new();
     for id in squad_members(&state.db, &squad.id).await? {
         let (first, username) = account_names(&state.db, id).await?;
-        members.push(rivals::player_entry(
-            id,
-            first.as_deref(),
-            username.as_deref(),
-        ));
+        let entry = rivals::player_entry(id, first.as_deref(), username.as_deref());
+        members.push(with_userpic(entry, username.as_deref()));
     }
     Ok(json!({
         "id": squad.id,

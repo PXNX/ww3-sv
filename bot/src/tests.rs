@@ -587,7 +587,8 @@ fn friends_have_string_ids_and_a_name() {
     let friend = friend_entry(42, Some(" "), Some("mo"), true, false);
     assert_eq!(
         friend,
-        json!({"id": "42", "name": "mo", "online": true, "in_raid": false})
+        json!({"id": "42", "name": "mo", "online": true, "in_raid": false,
+            "photo_url": "https://t.me/i/userpic/320/mo.jpg"})
     );
     assert_eq!(
         friend_entry(42, None, None, false, false)["name"],
@@ -810,7 +811,8 @@ async fn friends_start_empty() {
     .await;
     assert_eq!(
         body["result"]["friends"],
-        json!([{"id": fid.to_string(), "name": "Tester", "online": true, "in_raid": false}])
+        json!([{"id": fid.to_string(), "name": "Tester", "online": true, "in_raid": false,
+            "photo_url": "https://t.me/i/userpic/320/tester.jpg"}])
     );
 }
 
