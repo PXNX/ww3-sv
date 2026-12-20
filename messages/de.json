@@ -2994,6 +2994,8 @@
 	"squad_error_failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
 	"squad_close": "Schließen",
 	"squad_waiting_leader": "Warte darauf, dass der Truppführer den Raid startet",
+
+	"squad_leader_starts": "Nur der Truppführer startet das Spiel",
 	"squad_share": "Trupp-Link teilen",
 	"squad_share_text": "Komm in meinen Raid-Trupp! Tipp auf den Link und wir ziehen zusammen los.",
 	"squad_share_copied": "Trupp-Link kopiert. Schick ihn allen, die mitkommen sollen.",
