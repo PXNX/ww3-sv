@@ -171,16 +171,36 @@ export function parseSquadLink(value: unknown): SquadLink | null {
 	return { code, expiresAt };
 }
 
-/** The Mini App start parameter that joins the squad behind a link code */
-export function squadStartParam(code: string): string {
-	return SQUAD_START_PREFIX + code;
+/**
+ * The Mini App start parameter that joins the squad behind a link code. A game id is put in
+ * front of the code, so the app can open the game the link was shared from.
+ */
+export function squadStartParam(code: string, game?: string | null): string {
+	return game ? `${SQUAD_START_PREFIX}${game}_${code}` : SQUAD_START_PREFIX + code;
+}
+
+/**
+ * The game and link code in a start parameter such as `squad_steelarena_ab12cd`, or null for any
+ * other. Only a game named in `games` is split off, so a code that itself contains an underscore
+ * still reads as one code.
+ */
+export function squadLinkOf(
+	startParam: string | null | undefined,
+	games: readonly string[] = []
+): { game: string | null; code: string } | null {
+	if (!startParam?.startsWith(SQUAD_START_PREFIX)) return null;
+	const rest = startParam.slice(SQUAD_START_PREFIX.length);
+	const at = rest.indexOf('_');
+	if (at > 0 && games.includes(rest.slice(0, at))) {
+		const code = rest.slice(at + 1);
+		return SQUAD_CODE.test(code) ? { game: rest.slice(0, at), code } : null;
+	}
+	return SQUAD_CODE.test(rest) ? { game: null, code: rest } : null;
 }
 
 /** The link code in a start parameter such as `squad_ab12cd`, or null for any other */
 export function squadCodeOf(startParam: string | null | undefined): string | null {
-	if (!startParam?.startsWith(SQUAD_START_PREFIX)) return null;
-	const code = startParam.slice(SQUAD_START_PREFIX.length);
-	return SQUAD_CODE.test(code) ? code : null;
+	return squadLinkOf(startParam)?.code ?? null;
 }
 
 /** `squad` is either a squad or null; anything else is malformed */

@@ -10,6 +10,7 @@
 	import { MAX_RADIUS } from '#lib/game/popthebubble/config.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { PopthebubbleGame } from '#lib/stores/popthebubbleGame.svelte.js';
+	import { squad } from '#lib/stores/squad.svelte.js';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
@@ -28,6 +29,11 @@
 	const modeName = m.mode_popthebubble_name();
 	let showTutorial = $state(false);
 	let squadOpen = $state(false);
+
+	// A shared squad link opened this page: open the sheet with the join offer
+	$effect(() => {
+		if (squad().joinCode) squadOpen = true;
+	});
 
 	/** Circumference of the growth ring (r = 18 in a 44 viewBox) */
 	const RING = 2 * Math.PI * 18;
@@ -234,7 +240,13 @@
 		<RotateHint onportrait={(upright) => upright && game.pause()} />
 	</div>
 
-	<SquadSheet open={squadOpen} onclose={() => (squadOpen = false)} />
+	<SquadSheet
+		open={squadOpen}
+		onclose={() => {
+			squadOpen = false;
+			squad().dismissJoin();
+		}}
+	/>
 
 	<GameOverModal
 		open={game.status === 'over'}

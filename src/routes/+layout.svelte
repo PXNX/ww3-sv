@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import type { ResolvedPathname, RouteId } from '$app/types';
 	import '../app.css';
 	import { APP_NAME } from '#lib/config.js';
 	import { streakDeadline } from '#lib/game/career/profile.js';
@@ -12,7 +13,8 @@
 	import { recoverStaleChunk } from '#lib/services/staleBuild.js';
 	import { groupGameFromUrl, launchStartParam, startRoute } from '#lib/services/telegram.js';
 	import { boxfightCodeOf } from '#lib/game/boxfight/online.js';
-	import { squadCodeOf, squadStartParam } from '#lib/services/squad.js';
+	import { squadCodeOf, squadLinkOf, squadStartParam } from '#lib/services/squad.js';
+	import { MODES } from '#lib/modes/registry.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
 	import { GROVE_INVITE_EVENT, GROVE_ROOM_KEY, groveRoomOf } from '#lib/services/groveWorld.js';
 	import { localStore } from '#lib/services/storage.js';
@@ -30,6 +32,9 @@
 	import { telemetry } from '#lib/services/telemetry.js';
 
 	let { children } = $props();
+
+	// The registry already type-checks every href against RouteId, one route at a time
+	const resolveRoute = resolve as (route: RouteId) => ResolvedPathname;
 
 	const account = telegram();
 	// Opened by the Play button of a chat's game message: its runs count on that chat's leaderboard.
@@ -96,17 +101,25 @@
 				if (page.url.pathname !== resolve('/play/boxfight')) void goto(resolve('/play/boxfight'));
 				return;
 			}
-			// A shared squad link (`startapp=squad_<code>`, or `?join=<code>` in dev) offers joining
-			// that squad in the raid lobby, or in the boxfight lobby when opened from there
+			// A shared squad link (`startapp=squad_<game>_<code>`, or `?join=<code>` in dev)
+			// offers joining that squad, in the game it was shared from
+			const link = squadLinkOf(
+				param,
+				MODES.map((mode) => mode.id)
+			);
+			if (link) {
+				squad().offerJoin(link.code);
+				const mode = link.game ? MODES.find((entry) => entry.id === link.game) : undefined;
+				const target =
+					mode?.status === 'playable' ? resolveRoute(mode.href) : resolve('/play/raid');
+				if (page.url.pathname !== target) void goto(target);
+				return;
+			}
+			// A dev link (`?join=<code>`) carries no game: the page it opened is the right one
 			const join = page.url.searchParams.get('join');
-			const code = squadCodeOf(param) ?? (join ? squadCodeOf(squadStartParam(join)) : null);
-			if (code) {
-				squad().offerJoin(code);
-				const lobby =
-					page.url.pathname === resolve('/play/boxfight')
-						? resolve('/play/boxfight')
-						: resolve('/play/raid');
-				if (page.url.pathname !== lobby) void goto(lobby);
+			const joinCode = join ? squadCodeOf(squadStartParam(join)) : null;
+			if (joinCode) {
+				squad().offerJoin(joinCode);
 				return;
 			}
 			// A grove room someone shared (`startapp=grove_<CODE>`): the grove joins it on opening

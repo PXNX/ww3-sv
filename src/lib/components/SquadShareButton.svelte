@@ -5,7 +5,10 @@
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import type { ResolvedPathname, RouteId } from '$app/types';
+	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
+	import { MODES } from '#lib/modes/registry.js';
 	import { squadStartParam } from '#lib/services/squad.js';
 	import { openTelegramLink, telegramAppLink, telegramShareUrl } from '#lib/services/telegram.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
@@ -23,6 +26,14 @@
 	} = $props();
 
 	const store = squad();
+	// The registry already type-checks every href against RouteId, one route at a time
+	const resolveRoute = resolve as (route: RouteId) => ResolvedPathname;
+	/** The game this was shared from, so the friend lands in the same one */
+	const game = $derived(
+		MODES.find(
+			(mode) => mode.status === 'playable' && resolveRoute(mode.href) === page.url.pathname
+		)?.id ?? null
+	);
 
 	async function share() {
 		const made = await store.link();
@@ -33,8 +44,8 @@
 		const text = m.squad_share_text();
 		const url =
 			store.mode === 'local'
-				? `${window.location.origin}${resolve('/play/raid')}?squad=dev&join=${made.code}`
-				: telegramAppLink(squadStartParam(made.code));
+				? `${window.location.origin}${page.url.pathname}?squad=dev&join=${made.code}`
+				: telegramAppLink(squadStartParam(made.code, game));
 		if (store.mode !== 'local' && (await openTelegramLink(telegramShareUrl(url, text)))) return;
 		if (navigator.share) {
 			try {
