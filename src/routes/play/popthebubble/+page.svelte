@@ -32,8 +32,29 @@
 
 	// A shared squad link opened this page: open the sheet with the join offer
 	$effect(() => {
-		if (squad().joinCode) squadOpen = true;
+		if (squad().joinCode) openSquad();
 	});
+
+	/** True while the squad sheet itself paused the match, so closing it resumes */
+	let pausedForSquad = false;
+
+	/** The squad sheet is a menu: the arena waits while it is open */
+	function openSquad() {
+		if (!squadOpen && game.status === 'playing') {
+			game.pause();
+			pausedForSquad = true;
+		}
+		squadOpen = true;
+	}
+
+	function closeSquad() {
+		squadOpen = false;
+		squad().dismissJoin();
+		if (pausedForSquad) {
+			pausedForSquad = false;
+			game.resume();
+		}
+	}
 
 	/** Circumference of the growth ring (r = 18 in a 44 viewBox) */
 	const RING = 2 * Math.PI * 18;
@@ -75,13 +96,13 @@
 	onQuit={() => game.forfeit()}
 >
 	{#snippet actions()}
-		{#if game.status === 'ready'}
+		{#if game.status !== 'over'}
 			<button
 				type="button"
 				class="btn-chunky px-2 py-1 text-sm sm:px-3"
 				aria-label={m.squad_title()}
 				title={m.squad_title()}
-				onclick={() => (squadOpen = true)}
+				onclick={openSquad}
 			>
 				<IconUsers class="size-4" aria-hidden="true" />
 				<span class="hidden sm:inline">{m.squad_title()}</span>
@@ -240,13 +261,7 @@
 		<RotateHint onportrait={(upright) => upright && game.pause()} />
 	</div>
 
-	<SquadSheet
-		open={squadOpen}
-		onclose={() => {
-			squadOpen = false;
-			squad().dismissJoin();
-		}}
-	/>
+	<SquadSheet open={squadOpen} onclose={closeSquad} />
 
 	<GameOverModal
 		open={game.status === 'over'}
