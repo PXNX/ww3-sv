@@ -16,6 +16,8 @@ import {
 import type { ArenaState, Bullet, Enemy, Mine, Shape } from './step';
 import { isPlayerCamo, playerReloadMs } from './step';
 import type { SteelMate } from './online';
+import type { AvatarLook } from '#lib/game/avatar/look.js';
+import { drawAgentFace } from '#lib/game/avatar/face.js';
 
 const INK = '#111111';
 const PAPER = '#ffffff';
@@ -61,6 +63,8 @@ export interface RenderExtras {
 	aim?: { x: number; y: number } | null;
 	/** Squad mates playing the same match on another device */
 	mates?: readonly SteelMate[];
+	/** The player's agent, drawn as the driver of their tank */
+	look?: AvatarLook;
 }
 
 /** Where the camera sits so the player is centered, clamped to the arena edges */
@@ -601,6 +605,8 @@ interface VehicleStyle {
 	friendly: boolean;
 	/** 0 to 1, how bright the muzzle flash is this frame */
 	muzzle: number;
+	/** The agent's look, drawn as the driver in the hatch of a player's tank */
+	look?: AvatarLook;
 }
 
 function drawTracks(ctx: CanvasRenderingContext2D, radius: number, dark: string): void {
@@ -874,6 +880,10 @@ function drawVehicle(
 	ctx.rotate(turret);
 	drawTurret(ctx, style, style.muzzle);
 	ctx.restore();
+	if (style.look) {
+		// The driver in the hatch: a small head, kept upright whichever way the turret points
+		drawAgentFace(ctx, 0, 0, Math.max(4.5, style.radius * 0.55), style.look);
+	}
 	if (style.flashMs > 0) {
 		ctx.globalAlpha = Math.min(0.75, style.flashMs / 120);
 		ctx.fillStyle = PAPER;
@@ -893,7 +903,7 @@ function muzzleStyle(cooldownMs: number, reloadMs: number): number {
 	return 0.55 * (1 - since / 90);
 }
 
-function playerStyle(state: ArenaState): VehicleStyle {
+function playerStyle(state: ArenaState, look?: AvatarLook): VehicleStyle {
 	const cls = CLASSES[state.player.classId];
 	return {
 		hull: cls.hull,
@@ -906,7 +916,8 @@ function playerStyle(state: ArenaState): VehicleStyle {
 		barrelLength: cls.barrelLength,
 		flashMs: state.player.flashMs,
 		friendly: true,
-		muzzle: muzzleStyle(state.player.cooldownMs, playerReloadMs(state))
+		muzzle: muzzleStyle(state.player.cooldownMs, playerReloadMs(state)),
+		look
 	};
 }
 
@@ -1287,7 +1298,15 @@ export function drawArena(
 	const camo = isPlayerCamo(state);
 	ctx.save();
 	if (camo) ctx.globalAlpha = 0.42;
-	drawVehicle(ctx, player.x, player.y, player.angle, player.turret, playerStyle(state), timeMs);
+	drawVehicle(
+		ctx,
+		player.x,
+		player.y,
+		player.angle,
+		player.turret,
+		playerStyle(state, extras.look),
+		timeMs
+	);
 	ctx.restore();
 	if (camo) {
 		// A dashed ghost ring says the hull is hidden, not merely drawn faintly

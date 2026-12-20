@@ -3,6 +3,8 @@
  * scattered across it and glossy AI bubbles of every size. Purely visual - it reads the rules
  * state and never changes it.
  */
+import type { AvatarLook } from '#lib/game/avatar/look.js';
+import { drawAgentFace } from '#lib/game/avatar/face.js';
 import { START_RADIUS, WALL, WORLD_SIZE } from './config';
 import { canEat, distance, playerCells, type BubbleState, type Pellet } from './step';
 
@@ -82,6 +84,8 @@ export interface RenderExtras {
 	effects?: readonly Effect[];
 	shakeX?: number;
 	shakeY?: number;
+	/** The player's agent, drawn as the face of their bubble */
+	look?: AvatarLook;
 }
 
 /** The view widens as the bubble grows, Agar-style */
@@ -624,6 +628,8 @@ export function drawArena(
 		ctx.arc(cell.x, cell.y, cell.radius * 2.6, 0, Math.PI * 2);
 		ctx.fill();
 		drawBubble(ctx, cell.x, cell.y, cell.radius, BLUE, timeMs, true);
+		// The agent's face inside the bubble, so the player's blob reads as "you"
+		if (extras.look) drawAgentFace(ctx, cell.x, cell.y, cell.radius * 0.42, extras.look);
 	}
 
 	for (const effect of extras.effects ?? []) drawEffect(ctx, effect);

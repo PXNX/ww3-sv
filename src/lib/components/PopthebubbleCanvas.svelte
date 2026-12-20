@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import {
 		cameraFor,
@@ -116,7 +117,8 @@
 			reducedMotion: game.reducedMotion,
 			effects: game.effects,
 			shakeX: shaking ? Math.sin(game.timeMs / 17) * amplitude : 0,
-			shakeY: shaking ? Math.cos(game.timeMs / 23) * amplitude : 0
+			shakeY: shaking ? Math.cos(game.timeMs / 23) * amplitude : 0,
+			look: avatar().shown
 		});
 	}
 
