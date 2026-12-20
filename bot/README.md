@@ -5,7 +5,7 @@ Telegram bot and Mini App API for World War 3 (@game_ww3_bot), written in Rust (
 It provides:
 - Telegram login / Mini App open (`/start`, `/login`)
 - Stars payments (revivals, Pro, cosmetics) with `successful_payment` booking
-- Mini App HTTP endpoints (`/api/me`, `/api/invoice`, `/api/spend`, `/api/redeem`, `/api/streak`, `/api/gamescore`, `/api/ads`, `/api/adevent`, friends/presence/rivals)
+- Mini App HTTP endpoints (`/api/me`, `/api/session`, `/api/invoice`, `/api/spend`, `/api/redeem`, `/api/streak`, `/api/gamescore`, `/api/ads`, `/api/adevent`, friends/presence/squads/rivals) and the `/ws/squad` relay socket
 - Legal command replies (`/impressum`, `/datenschutz`, `/agb`, `/widerruf`, `/paysupport`)
 - Invite/referral tracking and streak reminder settings
 

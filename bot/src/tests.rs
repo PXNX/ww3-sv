@@ -2703,3 +2703,92 @@ async fn the_squad_socket_welcomes_and_relays() {
         }
     }
 }
+
+/// A request with only a session token, the way a browser that logged in before calls.
+async fn call_with_session(
+    state: &AppState,
+    path: &str,
+    body: Value,
+    token: &str,
+) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method("POST")
+        .uri(path)
+        .header("content-type", "application/json")
+        .header("x-session-token", token)
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let response = app(state.clone()).oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn a_session_keeps_a_player_signed_in() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    let uid = user["id"].as_i64().unwrap();
+    upsert_account(&state.db, &user).await.unwrap();
+
+    // A Telegram launch mints the device's session
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/session",
+        Some(json!({"token": ""})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let token = body["result"]["token"].as_str().unwrap().to_string();
+    assert!(token.len() >= 32);
+    assert!(body["result"]["expires_at"].as_i64().unwrap() > now() * 1000);
+
+    // Asking again with the token renews it instead of making a second one
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/session",
+        Some(json!({"token": token})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["token"], json!(token));
+    let rows: i64 = sqlx::query("SELECT COUNT(*)::bigint AS c FROM sessions WHERE user_id=$1")
+        .bind(uid)
+        .fetch_one(&state.db)
+        .await
+        .unwrap()
+        .try_get("c")
+        .unwrap();
+    assert_eq!(rows, 1);
+
+    // Without initData, the token alone is the player
+    let (status, body) = call_with_session(&state, "/api/me", json!({}), &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["user"]["id"].as_i64(), Some(uid));
+
+    // An unknown token is refused
+    let (status, _) =
+        call_with_session(&state, "/api/me", json!({}), "0".repeat(64).as_str()).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // An expired one too
+    sqlx::query("UPDATE sessions SET expires_at=0 WHERE user_id=$1")
+        .bind(uid)
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let (status, _) = call_with_session(&state, "/api/me", json!({}), &token).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}

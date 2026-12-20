@@ -14,7 +14,9 @@ import {
 	parseMe,
 	postContestBoard,
 	postGroupScore,
+	rememberSession,
 	requestWriteAccess,
+	sessionToken,
 	toCallError,
 	type CatalogueItem,
 	type PendingLookGift,
@@ -126,21 +128,28 @@ class TelegramStore {
 	#contestBoardGame = '';
 
 	#started = false;
+	/** Whether this visit was launched as a Mini App, which is what Telegram-only offers need */
+	#fromMiniApp = $state(false);
 	/** The last streak report the bot accepted, so an unchanged streak is not sent again */
 	#streakSent = '';
 
 	get inTelegram(): boolean {
-		return this.status !== 'browser';
+		return this.#fromMiniApp;
 	}
 
-	/** Loads Telegram only for a Mini App launch, then asks who the player is */
+	/**
+	 * Loads Telegram only for a Mini App launch, then asks who the player is. A device that logged
+	 * in once keeps a session token and stays signed in without a launch.
+	 */
 	async start(): Promise<void> {
 		if (this.#started) return;
 		this.#started = true;
 		const app = await loadTelegram();
-		if (!app) return;
-		this.user = await launchUser();
+		this.#fromMiniApp = Boolean(app?.initData);
+		if (!app && !sessionToken()) return;
+		this.user = (await launchUser()) ?? this.user;
 		await this.refresh();
+		if (this.status === 'verified') await this.#keepSession();
 	}
 
 	/**
@@ -394,9 +403,26 @@ class TelegramStore {
 	}
 
 	async refresh(): Promise<void> {
-		if (!(await loadTelegram())) return;
+		const app = await loadTelegram();
+		this.#fromMiniApp = Boolean(app?.initData);
+		if (!app && !sessionToken()) return;
 		this.status = 'checking';
 		await this.#load();
+	}
+
+	/**
+	 * Keeps the device signed in: the bot renews the session token, or hands out one after a
+	 * Telegram login, so opening the app in a browser later still reaches the account.
+	 */
+	async #keepSession(): Promise<void> {
+		try {
+			const reply = await call<{ token?: unknown }>('session', {
+				token: sessionToken() ?? ''
+			});
+			if (typeof reply?.token === 'string' && reply.token) rememberSession(reply.token);
+		} catch {
+			// A missed renewal only shortens the session; this visit is already signed in
+		}
 	}
 
 	async #load(): Promise<void> {
@@ -428,6 +454,14 @@ class TelegramStore {
 			} catch (error) {
 				const type = toCallError(error).type;
 				if (type === 'UNAUTHORIZED') {
+					// A dead session (expired or revoked) is forgotten; a refused launch is kept, so
+					// the screens can say to reopen the app from the bot
+					if (!this.#fromMiniApp) {
+						rememberSession(null);
+						this.status = 'browser';
+						this.problem = null;
+						return;
+					}
 					this.status = 'rejected';
 					this.problem = 'refused';
 					return;

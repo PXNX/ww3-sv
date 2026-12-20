@@ -80,6 +80,29 @@ export function isTelegramLaunch(hash: string): boolean {
 /** Where the launch hash is kept for the session (the router drops it on the first navigation) */
 const LAUNCH_KEY = 'ww3:telegram-launch';
 
+/** Where the session of a Telegram login is kept, so the app stays signed in outside the Mini App */
+const SESSION_KEY = 'ww3:telegram-session';
+
+/** The session token this device kept from a Telegram login, or null */
+export function sessionToken(): string | null {
+	try {
+		const token = localStorage.getItem(SESSION_KEY);
+		return token ? token : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Keeps (or forgets, with null) the session token of this device */
+export function rememberSession(token: string | null): void {
+	try {
+		if (token) localStorage.setItem(SESSION_KEY, token);
+		else localStorage.removeItem(SESSION_KEY);
+	} catch {
+		// No storage: the login lasts as long as this visit
+	}
+}
+
 /**
  * The launch hash of this Mini App session: the one in the URL, stored again for later, or the one
  * kept from earlier when the router already dropped it. Null outside a Mini App launch.
@@ -393,11 +416,15 @@ async function postToApi<T>(
 	name: string,
 	input: unknown
 ): Promise<T> {
+	const headers: Record<string, string> = { 'content-type': 'application/json' };
+	if (initData) headers['x-telegram-init-data'] = initData;
+	const session = sessionToken();
+	if (session) headers['x-session-token'] = session;
 	let response: Response;
 	try {
 		response = await fetch(`${url}/api/${name}`, {
 			method: 'POST',
-			headers: { 'content-type': 'application/json', 'x-telegram-init-data': initData },
+			headers,
 			body: JSON.stringify(input)
 		});
 	} catch (error) {
@@ -422,10 +449,12 @@ export async function call<T>(name: string, input: unknown = {}): Promise<T> {
 		}
 	}
 	const app = await loadTelegram();
-	if (!app?.initData) throw new TelegramCallError('UNAVAILABLE');
+	const initData = app?.initData ?? '';
+	// A launch signs every call; without one, a session kept from an earlier login does
+	if (!initData && !sessionToken()) throw new TelegramCallError('UNAVAILABLE');
 	const url = apiUrl();
-	if (url) return postToApi<T>(url, app.initData, name, input);
-	const serverless = app.Serverless;
+	if (url) return postToApi<T>(url, initData, name, input);
+	const serverless = app?.Serverless;
 	if (!serverless) throw new TelegramCallError('UNAVAILABLE');
 	return new Promise<T>((resolve, reject) => {
 		try {
