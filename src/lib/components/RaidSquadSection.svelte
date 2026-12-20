@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SQUAD_SIZE } from '#lib/services/squad.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
@@ -69,15 +70,13 @@
 			<div class="flex flex-col items-end gap-1">
 				<SquadShareButton onnotice={say} />
 			</div>
-		{:else if !store.loading && !account.inTelegram}
+		{:else if !store.loading && account.status !== 'verified'}
 			<a
-				href="https://t.me/game_ww3_bot"
-				target="_blank"
-				rel="noopener"
+				href={resolve('/login')}
 				class="flex -skew-x-6 items-center gap-1.5 rounded-lg border-b-4 border-[#0f7f73] bg-[#22c3b0] px-3 py-1.5 font-display text-sm font-black uppercase italic shadow-[0_3px_0_rgb(0_0_0/0.25)] active:translate-y-0.5"
 			>
 				<IconSend class="size-4" aria-hidden="true" />
-				{m.profile_telegram_open()}
+				{m.login_title()}
 			</a>
 		{/if}
 	</div>

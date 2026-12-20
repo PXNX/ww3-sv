@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { inviteShareUrl, openTelegramLink } from '#lib/services/telegram.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
@@ -60,15 +61,13 @@
 			<p dir="auto" class="min-w-0 flex-1 text-sm leading-snug font-semibold">
 				{store.availability === 'signed-out' ? m.friends_signed_out() : m.friends_unavailable()}
 			</p>
-			{#if !account.inTelegram}
+			{#if account.status !== 'verified'}
 				<a
-					href="https://t.me/game_ww3_bot"
-					target="_blank"
-					rel="noopener"
+					href={resolve('/login')}
 					class="flex -skew-x-6 items-center gap-1.5 rounded-lg border-b-4 border-[#0f7f73] bg-[#22c3b0] px-3 py-1.5 font-display text-sm font-black uppercase italic shadow-[0_3px_0_rgb(0_0_0/0.25)] active:translate-y-0.5"
 				>
 					<IconSend class="size-4" aria-hidden="true" />
-					{m.profile_telegram_open()}
+					{m.login_title()}
 				</a>
 			{/if}
 		</div>
