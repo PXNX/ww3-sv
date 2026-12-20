@@ -7,7 +7,7 @@
  */
 import { untrack } from 'svelte';
 import { telegram, type TelegramStatus } from '#lib/stores/telegram.svelte.js';
-import { toCallError } from '#lib/services/telegram.js';
+import { sessionToken, toCallError } from '#lib/services/telegram.js';
 import {
 	PRESENCE_INTERVAL_MS,
 	SQUAD_SIZE,
@@ -329,8 +329,16 @@ class SquadStore {
 		if (status === 'checking') return;
 		this.loading = false;
 		if (status === 'browser') {
-			this.#disconnect();
-			this.availability = 'unavailable';
+			// No Mini App launch, but a session kept from an earlier Telegram login still signs
+			// the player in: the squad works from any browser then, over the same bot
+			if (!sessionToken()) {
+				this.#disconnect();
+				this.availability = 'unavailable';
+				return;
+			}
+			if (this.#api) return;
+			const url = squadSocketUrl();
+			this.#use(remoteSquadApi, url ? webSocketTransport(url, '') : null, true);
 			return;
 		}
 		if (status !== 'verified') {
