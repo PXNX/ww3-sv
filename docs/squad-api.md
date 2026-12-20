@@ -117,7 +117,7 @@ A WebSocket (the client turns `https://` into `wss://`). Messages are JSON text 
 
 ### Handshake
 
-1. The client opens the socket and sends `{ "type": "hello", "initData": "<raw initData>" }` as its first message.
+1. The client opens the socket and sends `{ "type": "hello", "initData": "<raw initData>" }` as its first message. A client signed in with a kept session instead (opened outside the Mini App) sends `{ "type": "hello", "initData": "", "session": "<session token>" }`; the server accepts either.
 2. The server checks the signature exactly like the `x-telegram-init-data` header. On success it answers `{ "type": "welcome", "you": "<user id>" }`; on failure it closes with code `4001`. The client treats `4001` as final and does not reconnect until the app is reopened.
 3. An open socket counts as presence.
 

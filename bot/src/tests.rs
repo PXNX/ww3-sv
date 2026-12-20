@@ -2637,7 +2637,7 @@ async fn the_squad_socket_welcomes_and_relays() {
     let Some(state) = db_state().await else {
         return;
     };
-    let (_, ia, _, _, ib, _) = squad_pair(&state).await;
+    let (_, ia, ida, _, ib, _) = squad_pair(&state).await;
     let (_, _, body) = call(
         &state,
         "POST",
@@ -2691,6 +2691,29 @@ async fn the_squad_socket_welcomes_and_relays() {
         }
     };
     assert_eq!(relayed["payload"], json!({"kind": "ping-me"}));
+
+    // A browser kept signed in by a session welcomes on the session alone
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/session",
+        Some(json!({"token": ""})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let session = body["result"]["token"].as_str().unwrap().to_string();
+    let (mut c, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    c.send(SocketMessage::Text(
+        json!({"type": "hello", "initData": "", "session": session})
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    let welcome = next_json(&mut c).await;
+    assert_eq!(welcome["type"], json!("welcome"));
+    assert_eq!(welcome["you"], json!(ida.to_string()));
 
     // A ping is answered
     a.send(SocketMessage::Text(
