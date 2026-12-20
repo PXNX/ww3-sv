@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import RaidCanvas from '#lib/components/RaidCanvas.svelte';
 	import RaidItemIcon from '#lib/components/RaidItemIcon.svelte';
@@ -28,6 +28,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { RaidGame } from '#lib/stores/raidGame.svelte.js';
+	import { squad } from '#lib/stores/squad.svelte.js';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconZap from '~icons/lucide/zap';
 	import { tutorialSteps } from './tutorial.js';
@@ -43,6 +44,13 @@
 		if (import.meta.env.DEV) Object.assign(window, { raidGame: game });
 		showTutorial = firstPlay('raid');
 	});
+
+	// Friends see "in raid" while a raid is actually running, not in the lobby
+	$effect(() => {
+		const running = game.status === 'playing' || game.status === 'paused' || game.status === 'down';
+		squad().setInRaid(running);
+	});
+	onDestroy(() => squad().setInRaid(false));
 
 	/** A battlefield was tapped: the tap also lets the phone go full screen and sideways */
 	function start(map: MapId = game.map, mode: RaidMode = game.mode) {
