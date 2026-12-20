@@ -39,6 +39,8 @@ class CloudSaveStore {
 	status = $state<CloudStatus>('off');
 	/** A browser's progress waiting for the player to agree to take it over */
 	pendingImport = $state.raw<Snapshot | null>(null);
+	/** The account's copy, kept when the player decides to keep it instead */
+	pendingAccount = $state.raw<{ data: Snapshot; updatedAt: number } | null>(null);
 	/** The web hint was closed on this device */
 	hintDismissed = $state(false);
 	/** The browser holds progress worth carrying over */
@@ -66,14 +68,22 @@ class CloudSaveStore {
 				if (hasProgress(data)) this.pendingImport = data;
 			}
 			const cloud = await server.load();
-			const plan = planSync(cloud, {
+			const local = {
 				changed: this.#number(CHANGED_KEY),
 				synced: this.#number(SYNCED_KEY),
 				any: hasProgress(takeSnapshot(storage))
-			});
+			};
+			const plan = planSync(cloud, local);
 			if (plan === 'download' && cloud.data && !this.pendingImport) {
-				this.#takeOver(storage, cloud.data, cloud.updatedAt);
-				return;
+				// A device that never synced but played on its own (a browser used before the
+				// first Telegram login) decides itself instead of being silently overwritten
+				if (local.any && local.synced === 0) {
+					this.pendingImport = takeSnapshot(storage);
+					this.pendingAccount = { data: cloud.data, updatedAt: cloud.updatedAt };
+				} else {
+					this.#takeOver(storage, cloud.data, cloud.updatedAt);
+					return;
+				}
 			}
 			if (plan === 'upload') await this.#upload();
 			else this.status = 'saved';
@@ -100,6 +110,7 @@ class CloudSaveStore {
 		const data = this.pendingImport;
 		const storage = browserLocal();
 		if (!data || !storage) return;
+		this.pendingAccount = null;
 		this.pendingImport = null;
 		applySnapshot(storage, data);
 		try {
@@ -112,8 +123,13 @@ class CloudSaveStore {
 		}
 	}
 
+	/** The player kept the account's copy: it replaces the browser's progress, as before */
 	declineImport() {
+		const account = this.pendingAccount;
 		this.pendingImport = null;
+		this.pendingAccount = null;
+		const storage = browserLocal();
+		if (account && storage) this.#takeOver(storage, account.data, account.updatedAt);
 	}
 
 	dismissHint() {
