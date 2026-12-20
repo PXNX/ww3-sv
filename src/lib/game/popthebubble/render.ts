@@ -629,7 +629,7 @@ export function drawArena(
 		ctx.fill();
 		drawBubble(ctx, cell.x, cell.y, cell.radius, BLUE, timeMs, true);
 		// The agent's face inside the bubble, so the player's blob reads as "you"
-		if (extras.look) drawAgentFace(ctx, cell.x, cell.y, cell.radius * 0.42, extras.look);
+		if (extras.look) drawBubbleFace(ctx, cell.x, cell.y, cell.radius, extras.look, timeMs);
 	}
 
 	for (const effect of extras.effects ?? []) drawEffect(ctx, effect);
@@ -657,6 +657,46 @@ function visible(
 		y + radius >= top &&
 		y - radius <= top + height
 	);
+}
+
+/**
+ * The agent's face inside the player's bubble: warped by the same wobble the film has (a bit
+ * stronger, as a lens would), then glossed over so it sits behind the soap film.
+ */
+function drawBubbleFace(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	radius: number,
+	look: AvatarLook,
+	timeMs: number
+): void {
+	const wobble = Math.sin(timeMs / 280 + x * 0.03) * 0.03;
+	const face = radius * 0.42;
+	ctx.save();
+	ctx.translate(x, y);
+	// The film bends what is behind it: the face breathes against the bubble's own wobble
+	ctx.scale(1 + wobble * 2.4, 1 - wobble * 2.4);
+	drawAgentFace(ctx, 0, 0, face, look);
+
+	// The glass in front: a shine at the top left and a darker rim toward the edge
+	ctx.beginPath();
+	ctx.arc(0, 0, face * 1.35, 0, Math.PI * 2);
+	const gloss = ctx.createRadialGradient(-face * 0.45, -face * 0.5, face * 0.1, 0, 0, face * 1.35);
+	gloss.addColorStop(0, 'rgba(255,255,255,0.5)');
+	gloss.addColorStop(0.5, 'rgba(255,255,255,0.1)');
+	gloss.addColorStop(1, 'rgba(255,255,255,0)');
+	ctx.fillStyle = gloss;
+	ctx.fill();
+
+	ctx.beginPath();
+	ctx.arc(0, 0, face * 1.35, 0, Math.PI * 2);
+	const rim = ctx.createRadialGradient(0, 0, face, 0, 0, face * 1.35);
+	rim.addColorStop(0, 'rgba(17,17,17,0)');
+	rim.addColorStop(1, 'rgba(17,17,17,0.22)');
+	ctx.fillStyle = rim;
+	ctx.fill();
+	ctx.restore();
 }
 
 /** A pulsing red edge while a bigger bubble is close enough to eat you */
