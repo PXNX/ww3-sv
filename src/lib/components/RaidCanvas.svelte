@@ -306,13 +306,16 @@
 	const ATTACK_SIZE = 92;
 	const ATTACK_RIGHT = 36;
 	const ATTACK_BOTTOM = 30;
+	/** Full screen puts a notch or the home indicator in the way; margins keep the buttons clear */
+	const SAFE_AREA =
+		'margin-right: env(safe-area-inset-right); margin-bottom: env(safe-area-inset-bottom);';
 	const SKILL_SIZE = 60;
 	const ARC = 106;
 	function arcSpot(degrees: number, size = SKILL_SIZE) {
 		const angle = (degrees * Math.PI) / 180;
 		const right = ATTACK_RIGHT + ATTACK_SIZE / 2;
 		const bottom = ATTACK_BOTTOM + ATTACK_SIZE / 2;
-		return `right: ${right - Math.cos(angle) * ARC - size / 2}px; bottom: ${bottom + Math.sin(angle) * ARC - size / 2}px; width: ${size}px; height: ${size}px;`;
+		return `right: ${right - Math.cos(angle) * ARC - size / 2}px; bottom: ${bottom + Math.sin(angle) * ARC - size / 2}px; width: ${size}px; height: ${size}px; ${SAFE_AREA}`;
 	}
 
 	/** The small map keeps the battlefield's proportions inside a fixed box */
@@ -355,7 +358,7 @@
 				{@const defense = game.defense}
 				<!-- The command post, the wave and the pot -->
 				<div
-					class="w-full rounded-s-lg bg-linear-to-r from-[#0e3a3a]/90 via-[#0e3a3a]/60 to-transparent py-1.5 ps-3 pe-6 text-white"
+					class="w-full rounded-s-lg bg-linear-to-r from-[#0e3a3a]/90 via-[#0e3a3a]/60 to-[#0e3a3a]/25 py-1.5 ps-3 pe-6 text-white"
 				>
 					<span
 						class="block font-display text-[0.7rem] font-bold tracking-wide text-[#7ff0e0] uppercase"
@@ -417,7 +420,7 @@
 			{#if game.campaign}
 				{@const camp = game.campaign}
 				<div
-					class="w-full rounded-s-lg bg-linear-to-r from-[#2a2410]/92 via-[#2a2410]/65 to-transparent py-1.5 ps-3 pe-6 text-white"
+					class="w-full rounded-s-lg bg-linear-to-r from-[#2a2410]/92 via-[#2a2410]/65 to-[#2a2410]/30 py-1.5 ps-3 pe-6 text-white"
 				>
 					<div class="flex items-baseline justify-between gap-3">
 						<span
@@ -470,7 +473,7 @@
 			{/if}
 			{#if (!game.defense || game.boss) && !game.campaign}
 				<div
-					class="w-full rounded-s-lg bg-linear-to-r from-[#1b1036]/85 via-[#1b1036]/60 to-transparent py-1.5 ps-3 pe-6 text-white"
+					class="w-full rounded-s-lg bg-linear-to-r from-[#1b1036]/85 via-[#1b1036]/60 to-[#1b1036]/25 py-1.5 ps-3 pe-6 text-white"
 				>
 					<span
 						class="block font-display text-[0.7rem] font-bold tracking-wide text-[#b9a4ff] uppercase"
@@ -664,7 +667,7 @@
 		<button
 			type="button"
 			class="attack absolute flex touch-none items-center justify-center rounded-full bg-[#1b1036]/45 ring-4 ring-white/35"
-			style="right: {ATTACK_RIGHT}px; bottom: {ATTACK_BOTTOM}px; width: {ATTACK_SIZE}px; height: {ATTACK_SIZE}px; {cooldownStyle(
+			style="right: {ATTACK_RIGHT}px; bottom: {ATTACK_BOTTOM}px; width: {ATTACK_SIZE}px; height: {ATTACK_SIZE}px; {SAFE_AREA} {cooldownStyle(
 				game.fireCooldown
 			)}"
 			aria-label="{m.raid_button_attack()}: {WEAPON_NAMES[game.heldKind]()}"
