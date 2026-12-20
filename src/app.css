@@ -260,19 +260,44 @@ body {
 	opacity: 0.92;
 }
 
-/* Scrollbars follow the night palette instead of leaving a bright strip in a dark card */
-[data-theme='dark'] {
-	scrollbar-color: #3a507b var(--color-sand);
+/*
+ * Scrollbars in the game's own palette: a slim rounded thumb on a quiet track, ink by day and
+ * the night slate after dark, so long lists never show a raw system bar.
+ */
+:root {
 	scrollbar-width: thin;
+	scrollbar-color: rgb(17 17 17 / 0.35) transparent;
 }
-[data-theme='dark'] ::-webkit-scrollbar {
+[data-theme='dark'] {
+	scrollbar-color: #5a739e transparent;
+}
+::-webkit-scrollbar {
 	width: 10px;
 	height: 10px;
 }
-[data-theme='dark'] ::-webkit-scrollbar-thumb {
-	background: #3a507b;
-	border: 2px solid var(--color-sand);
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	background: rgb(17 17 17 / 0.35);
+	border: 2px solid transparent;
 	border-radius: 999px;
+	background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+	background: rgb(17 17 17 / 0.55);
+	background-clip: content-box;
+}
+[data-theme='dark'] ::-webkit-scrollbar-thumb {
+	background: #5a739e;
+	background-clip: content-box;
+}
+[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+	background: #6f8bb8;
+	background-clip: content-box;
+}
+::-webkit-scrollbar-corner {
+	background: transparent;
 }
 
 /*
