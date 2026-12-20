@@ -16,6 +16,7 @@
 	} from '#lib/game/steelarena/config.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { SteelarenaGame } from '#lib/stores/steelarenaGame.svelte.js';
+	import { squad } from '#lib/stores/squad.svelte.js';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
@@ -69,6 +70,11 @@
 	$effect(() => {
 		if (game.statPoints > lastPoints) levelBump += 1;
 		lastPoints = game.statPoints;
+	});
+
+	// A shared squad link opened this page: open the sheet with the join offer
+	$effect(() => {
+		if (squad().joinCode) squadOpen = true;
 	});
 
 	const CLASS_LABELS: Record<ClassId, () => string> = {
@@ -573,7 +579,13 @@
 
 		<RotateHint onportrait={(upright) => upright && game.pause()} />
 
-		<SquadSheet open={squadOpen} onclose={() => (squadOpen = false)} />
+		<SquadSheet
+			open={squadOpen}
+			onclose={() => {
+				squadOpen = false;
+				squad().dismissJoin();
+			}}
+		/>
 
 		<GameOverModal
 			open={game.status === 'over'}

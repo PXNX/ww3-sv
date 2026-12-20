@@ -14,6 +14,7 @@ import {
 	SQUAD_LINK_TTL_MS,
 	squadCodeOf,
 	squadErrorCode,
+	squadLinkOf,
 	squadSocketUrl,
 	squadStartParam,
 	type SquadEvent
@@ -374,6 +375,27 @@ describe('squad links', () => {
 		expect(squadCodeOf('squad_has space')).toBeNull();
 		expect(squadCodeOf('shop')).toBeNull();
 		expect(squadCodeOf(null)).toBeNull();
+	});
+
+	it('carries the game a link was shared from, and only splits off a known one', () => {
+		const games = ['steelarena', 'popthebubble', 'raid'];
+		expect(squadStartParam('AB12CD', 'steelarena')).toBe('squad_steelarena_AB12CD');
+		expect(squadLinkOf(squadStartParam('AB12CD', 'steelarena'), games)).toEqual({
+			game: 'steelarena',
+			code: 'AB12CD'
+		});
+		// A code with an underscore stays one code when no game matches
+		expect(squadLinkOf('squad_ab12-cd_9', games)).toEqual({ game: null, code: 'ab12-cd_9' });
+		// An unknown game is not split off: the whole rest is read as the code
+		expect(squadLinkOf('squad_unknown_AB12CD', games)).toEqual({
+			game: null,
+			code: 'unknown_AB12CD'
+		});
+		expect(squadLinkOf('squad_steelarena_AB12CD')).toEqual({
+			game: null,
+			code: 'steelarena_AB12CD'
+		});
+		expect(squadLinkOf('shop')).toBeNull();
 	});
 
 	it('parses a link reply and refuses malformed ones', () => {
