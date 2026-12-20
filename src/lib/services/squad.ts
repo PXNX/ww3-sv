@@ -4,7 +4,13 @@
  * data between squad mates over a WebSocket. Every reply is validated here before the store sees
  * it. Without a server, a fake backend between browser tabs (squadDev.ts) stands in for it.
  */
-import { call, endpointCode, isTelegramLaunch, loadTelegram } from '#lib/services/telegram.js';
+import {
+	call,
+	endpointCode,
+	isTelegramLaunch,
+	loadTelegram,
+	sessionToken
+} from '#lib/services/telegram.js';
 
 /** Members per squad, the leader included */
 export const SQUAD_SIZE = 3;
@@ -442,7 +448,8 @@ export function webSocketTransport(url: string, initData: string): SquadTranspor
 		const ws = new WebSocket(url);
 		socket = ws;
 		ws.addEventListener('open', () => {
-			ws.send(JSON.stringify({ type: 'hello', initData }));
+			// A Mini App launch signs the hello; a browser that logged in before sends its session
+			ws.send(JSON.stringify({ type: 'hello', initData, session: sessionToken() ?? '' }));
 		});
 		ws.addEventListener('message', (message) => {
 			if (typeof message.data !== 'string') return;
