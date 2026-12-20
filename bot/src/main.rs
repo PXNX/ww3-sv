@@ -3,10 +3,11 @@ use std::net::SocketAddr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow};
+use axum::extract::ws::{CloseFrame, Message as WsMessage, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::options;
+use axum::routing::{get, options};
 use axum::{Json, Router};
 use hmac::{Hmac, Mac};
 use rand::RngCore;
@@ -130,6 +131,53 @@ const ONLINE_WINDOW: i64 = 60;
 /// Stale heartbeats are dropped once this many players have reported one
 const PRESENCE_PRUNE_AT: usize = 1000;
 
+/// Members per squad, the leader included (the client's SQUAD_SIZE)
+const SQUAD_SIZE: i64 = 3;
+/// How long an invite can be answered
+const INVITE_TTL_MS: i64 = 60_000;
+/// How long a shared squad link can be used to join
+const SQUAD_LINK_TTL_MS: i64 = 60 * 60_000;
+/// The largest relay frame a squad mate may send, matching the contract
+const RELAY_MAX_BYTES: usize = 16 * 1024;
+/// Relay frames per sender per second; excess frames are dropped, not the line
+const RELAY_PER_SECOND: u32 = 40;
+
+/// The open squad sockets of every player: user id → one sender per tab. The
+/// endpoints push events here, the socket loop takes them out.
+#[derive(Clone, Default)]
+struct SquadHub {
+    sockets: std::sync::Arc<
+        std::sync::Mutex<HashMap<i64, Vec<tokio::sync::mpsc::UnboundedSender<Value>>>>,
+    >,
+}
+
+impl SquadHub {
+    fn connect(&self, user_id: i64, tx: tokio::sync::mpsc::UnboundedSender<Value>) {
+        let mut map = self.sockets.lock().unwrap_or_else(|e| e.into_inner());
+        map.entry(user_id).or_default().push(tx);
+    }
+
+    fn disconnect(&self, user_id: i64, tx: &tokio::sync::mpsc::UnboundedSender<Value>) {
+        let mut map = self.sockets.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(list) = map.get_mut(&user_id) {
+            list.retain(|entry| !entry.same_channel(tx));
+            if list.is_empty() {
+                map.remove(&user_id);
+            }
+        }
+    }
+
+    /// Delivers to every tab of a player; a closed tab is skipped
+    fn send(&self, user_id: i64, message: &Value) {
+        let map = self.sockets.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(list) = map.get(&user_id) {
+            for tx in list {
+                let _ = tx.send(message.clone());
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 struct AppState {
     cfg: Config,
@@ -137,6 +185,7 @@ struct AppState {
     http: reqwest::Client,
     ads_feed: FeedCache,
     presence: Presence,
+    squad_hub: SquadHub,
 }
 
 /// How long a fetched advert feed is served before it is fetched again
@@ -152,6 +201,7 @@ impl AppState {
             http,
             ads_feed: FeedCache::default(),
             presence: Presence::default(),
+            squad_hub: SquadHub::default(),
         }
     }
 
@@ -495,6 +545,30 @@ CREATE TABLE IF NOT EXISTS grove_presence (
 );
 CREATE INDEX IF NOT EXISTS idx_grove_presence_room_time ON grove_presence (room, updated_at);
 CREATE INDEX IF NOT EXISTS idx_grove_presence_updated ON grove_presence (updated_at);
+CREATE TABLE IF NOT EXISTS squads (
+    id text PRIMARY KEY,
+    leader_id bigint NOT NULL,
+    created_at bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS squad_members (
+    squad_id text NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+    user_id bigint PRIMARY KEY,
+    joined_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_squad_members_squad ON squad_members (squad_id);
+CREATE TABLE IF NOT EXISTS squad_invites (
+    id text PRIMARY KEY,
+    from_id bigint NOT NULL,
+    to_id bigint NOT NULL,
+    expires_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_squad_invites_to ON squad_invites (to_id, expires_at);
+CREATE INDEX IF NOT EXISTS idx_squad_invites_from ON squad_invites (from_id, expires_at);
+CREATE TABLE IF NOT EXISTS squad_links (
+    user_id bigint PRIMARY KEY,
+    code text NOT NULL UNIQUE,
+    expires_at bigint NOT NULL
+);
 CREATE TABLE IF NOT EXISTS hacker_rigs (
     user_id bigint PRIMARY KEY,
     ip text NOT NULL UNIQUE,
@@ -1024,6 +1098,13 @@ async fn endpoint_handler(
         "adevent" => ep_adevent(&state, &data).await,
         "friends" => ep_friends(&state, init_data.as_ref().unwrap()).await,
         "presence" => ep_presence(&state, &data, init_data.as_ref().unwrap()).await,
+        "squad_state" => ep_squad_state(&state, init_data.as_ref().unwrap()).await,
+        "squad_invite" => ep_squad_invite(&state, &data, init_data.as_ref().unwrap()).await,
+        "squad_respond" => ep_squad_respond(&state, &data, init_data.as_ref().unwrap()).await,
+        "squad_leave" => ep_squad_leave(&state, init_data.as_ref().unwrap()).await,
+        "squad_kick" => ep_squad_kick(&state, &data, init_data.as_ref().unwrap()).await,
+        "squad_link" => ep_squad_link(&state, init_data.as_ref().unwrap()).await,
+        "squad_join" => ep_squad_join(&state, &data, init_data.as_ref().unwrap()).await,
         "grove_join" => ep_grove_join(&state, &data, init_data.as_ref().unwrap()).await,
         "grove_move" => ep_grove_move(&state, &data, init_data.as_ref().unwrap()).await,
         "grove_world" => ep_grove_world(&state, &data, init_data.as_ref().unwrap()).await,
@@ -1698,6 +1779,561 @@ async fn ep_presence(state: &AppState, data: &Value, init_data: &Value) -> Resul
         .unwrap_or(false);
     state.report_presence(user_id(init_data), in_raid, now());
     Ok(json!({}))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Squads: up to three friends going into a raid together (docs/squad-api.md)
+
+/// One row of `squads` as the endpoints read it
+struct SquadRow {
+    id: String,
+    leader_id: i64,
+}
+
+/// A random id for a squad, invite or link; the alphabet survives being read out loud
+fn squad_token(prefix: &str, len: usize) -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut out = String::from(prefix);
+    for _ in 0..len {
+        out.push(ALPHABET[rand::random_range(0..ALPHABET.len())] as char);
+    }
+    out
+}
+
+/// A deadline on the wire: milliseconds since the epoch, as the client reads it
+fn expires_in(ttl_ms: i64) -> i64 {
+    now() * 1000 + ttl_ms
+}
+
+/// A player id from a call body, which sends ids as decimal strings
+fn id_of(data: &Value, key: &str) -> Option<i64> {
+    match data.get(key)? {
+        Value::String(s) => s.parse().ok(),
+        Value::Number(n) => n.as_i64(),
+        _ => None,
+    }
+}
+
+async fn are_friends(db: &PgPool, a: i64, b: i64) -> Result<bool> {
+    Ok(
+        sqlx::query("SELECT 1 FROM friendships WHERE user_id=$1 AND friend_id=$2 LIMIT 1")
+            .bind(a)
+            .bind(b)
+            .fetch_optional(db)
+            .await?
+            .is_some(),
+    )
+}
+
+/// The friendship rows are symmetric, so both directions are written
+async fn make_friends(db: &PgPool, a: i64, b: i64) -> Result<()> {
+    for (x, y) in [(a, b), (b, a)] {
+        sqlx::query(
+            "INSERT INTO friendships (user_id, friend_id, created_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+        )
+        .bind(x)
+        .bind(y)
+        .bind(now())
+        .execute(db)
+        .await?;
+    }
+    Ok(())
+}
+
+async fn account_names(db: &PgPool, id: i64) -> Result<(Option<String>, Option<String>)> {
+    let row = sqlx::query("SELECT first_name, username FROM accounts WHERE user_id=$1")
+        .bind(id)
+        .fetch_optional(db)
+        .await?;
+    match row {
+        Some(row) => Ok((row.try_get("first_name")?, row.try_get("username")?)),
+        None => Ok((None, None)),
+    }
+}
+
+/// A player as the client's `Friend` reads them, presence included
+async fn friend_json(state: &AppState, id: i64) -> Result<Value> {
+    let (first, username) = account_names(&state.db, id).await?;
+    let (online, in_raid) = state.presence_of(id, now());
+    Ok(friend_entry(
+        id,
+        first.as_deref(),
+        username.as_deref(),
+        online,
+        in_raid,
+    ))
+}
+
+async fn squad_of(db: &PgPool, user_id: i64) -> Result<Option<SquadRow>> {
+    let row = sqlx::query(
+        "SELECT s.id, s.leader_id FROM squads s JOIN squad_members m ON m.squad_id=s.id WHERE m.user_id=$1 LIMIT 1",
+    )
+    .bind(user_id)
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| SquadRow {
+        id: row.get("id"),
+        leader_id: row.get("leader_id"),
+    }))
+}
+
+/// The members of a squad in joining order, the leader included
+async fn squad_members(db: &PgPool, squad_id: &str) -> Result<Vec<i64>> {
+    let rows = sqlx::query(
+        "SELECT user_id FROM squad_members WHERE squad_id=$1 ORDER BY joined_at, user_id",
+    )
+    .bind(squad_id)
+    .fetch_all(db)
+    .await?;
+    rows.iter().map(|row| Ok(row.try_get("user_id")?)).collect()
+}
+
+async fn squad_json(state: &AppState, squad: &SquadRow) -> Result<Value> {
+    let mut members = Vec::new();
+    for id in squad_members(&state.db, &squad.id).await? {
+        let (first, username) = account_names(&state.db, id).await?;
+        members.push(rivals::player_entry(
+            id,
+            first.as_deref(),
+            username.as_deref(),
+        ));
+    }
+    Ok(json!({
+        "id": squad.id,
+        "leader_id": squad.leader_id.to_string(),
+        "members": members,
+    }))
+}
+
+/// Invites a player sent that are still open, counted against the squad's size
+async fn open_invites(db: &PgPool, from_id: i64) -> Result<i64> {
+    let row = sqlx::query(
+        "SELECT COUNT(*)::bigint AS c FROM squad_invites WHERE from_id=$1 AND expires_at>$2",
+    )
+    .bind(from_id)
+    .bind(now() * 1000)
+    .fetch_one(db)
+    .await?;
+    Ok(row.try_get("c")?)
+}
+
+/// Takes a player out of their squad: the next member leads, a squad of one dissolves.
+/// Returns the squad they were in.
+async fn squad_leave(db: &PgPool, user_id: i64) -> Result<Option<String>> {
+    let Some(squad) = squad_of(db, user_id).await? else {
+        return Ok(None);
+    };
+    sqlx::query("DELETE FROM squad_members WHERE squad_id=$1 AND user_id=$2")
+        .bind(&squad.id)
+        .bind(user_id)
+        .execute(db)
+        .await?;
+    let left = squad_members(db, &squad.id).await?;
+    if left.len() < 2 {
+        sqlx::query("DELETE FROM squads WHERE id=$1")
+            .bind(&squad.id)
+            .execute(db)
+            .await?;
+    } else if squad.leader_id == user_id {
+        sqlx::query("UPDATE squads SET leader_id=$1 WHERE id=$2")
+            .bind(left[0])
+            .bind(&squad.id)
+            .execute(db)
+            .await?;
+    }
+    Ok(Some(squad.id))
+}
+
+/// Creates the squad a link owner or invite sender would lead, unless it exists
+async fn squad_ensure(db: &PgPool, leader_id: i64) -> Result<SquadRow> {
+    if let Some(squad) = squad_of(db, leader_id).await? {
+        return Ok(squad);
+    }
+    let id = squad_token("sq", 10);
+    sqlx::query("INSERT INTO squads (id, leader_id, created_at) VALUES ($1,$2,$3)")
+        .bind(&id)
+        .bind(leader_id)
+        .bind(now())
+        .execute(db)
+        .await?;
+    sqlx::query("INSERT INTO squad_members (squad_id, user_id, joined_at) VALUES ($1,$2,$3)")
+        .bind(&id)
+        .bind(leader_id)
+        .bind(now())
+        .execute(db)
+        .await?;
+    Ok(SquadRow { id, leader_id })
+}
+
+/// Adds a player to a squad, leaving whatever squad they were in first
+async fn squad_join_member(db: &PgPool, squad: &SquadRow, user_id: i64) -> Result<()> {
+    sqlx::query("INSERT INTO squad_members (squad_id, user_id, joined_at) VALUES ($1,$2,$3)")
+        .bind(&squad.id)
+        .bind(user_id)
+        .bind(now())
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+async fn squad_state_json(state: &AppState, user_id: i64) -> Result<Value> {
+    let db = &state.db;
+    let t = now() * 1000;
+    sqlx::query("DELETE FROM squad_invites WHERE expires_at <= $1")
+        .bind(t)
+        .execute(db)
+        .await?;
+    sqlx::query("DELETE FROM squad_links WHERE expires_at <= $1")
+        .bind(t)
+        .execute(db)
+        .await?;
+    let squad = match squad_of(db, user_id).await? {
+        Some(squad) => Some(squad_json(state, &squad).await?),
+        None => None,
+    };
+    let mut invites = Vec::new();
+    for row in sqlx::query(
+        "SELECT id, from_id, expires_at FROM squad_invites WHERE to_id=$1 AND expires_at>$2 ORDER BY expires_at",
+    )
+    .bind(user_id)
+    .bind(t)
+    .fetch_all(db)
+    .await?
+    {
+        invites.push(json!({
+            "id": row.try_get::<String, _>("id")?,
+            "from": friend_json(state, row.try_get("from_id")?).await?,
+            "expires_at": row.try_get::<i64, _>("expires_at")?,
+        }));
+    }
+    let mut outgoing = Vec::new();
+    for row in sqlx::query(
+        "SELECT id, to_id, expires_at FROM squad_invites WHERE from_id=$1 AND expires_at>$2 ORDER BY expires_at",
+    )
+    .bind(user_id)
+    .bind(t)
+    .fetch_all(db)
+    .await?
+    {
+        outgoing.push(json!({
+            "id": row.try_get::<String, _>("id")?,
+            "to_id": row.try_get::<i64, _>("to_id")?.to_string(),
+            "expires_at": row.try_get::<i64, _>("expires_at")?,
+        }));
+    }
+    Ok(json!({
+        "you": user_id.to_string(),
+        "squad": squad,
+        "invites": invites,
+        "outgoing": outgoing,
+    }))
+}
+
+/// Pushes everyone's current squad to them; null for a player who just lost theirs
+async fn push_squad(state: &AppState, user_ids: &[i64]) -> Result<()> {
+    for &id in user_ids {
+        let squad = match squad_of(&state.db, id).await? {
+            Some(squad) => squad_json(state, &squad).await?,
+            None => Value::Null,
+        };
+        state
+            .squad_hub
+            .send(id, &json!({"type": "squad", "squad": squad}));
+    }
+    Ok(())
+}
+
+fn push_invite_gone(state: &AppState, invite_id: &str, from: i64, to: i64, reason: &str) {
+    let message = json!({"type": "invite_gone", "invite_id": invite_id, "reason": reason});
+    state.squad_hub.send(from, &message);
+    state.squad_hub.send(to, &message);
+}
+
+/// Tells a player's friends that they came online or went
+async fn push_presence(state: &AppState, user_id: i64, online: bool) -> Result<()> {
+    let rows = sqlx::query("SELECT friend_id FROM friendships WHERE user_id=$1")
+        .bind(user_id)
+        .fetch_all(&state.db)
+        .await?;
+    let (_, in_raid) = state.presence_of(user_id, now());
+    let message = json!({
+        "type": "presence",
+        "friend_id": user_id.to_string(),
+        "online": online,
+        "in_raid": online && in_raid,
+    });
+    for row in rows {
+        state.squad_hub.send(row.try_get("friend_id")?, &message);
+    }
+    Ok(())
+}
+
+async fn ep_squad_state(state: &AppState, init_data: &Value) -> Result<Value> {
+    squad_state_json(state, user_id(init_data)).await
+}
+
+async fn ep_squad_invite(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let me = user_id(init_data);
+    let friend_id =
+        id_of(data, "friend_id").ok_or_else(|| api_err("NOT_FRIENDS", "Unknown friend"))?;
+    if friend_id == me || !are_friends(&state.db, me, friend_id).await? {
+        return Err(api_err("NOT_FRIENDS", "Not friends"));
+    }
+    if !state.presence_of(friend_id, now()).0 {
+        return Err(api_err("NOT_ONLINE", "Friend is offline"));
+    }
+    let squad = squad_of(&state.db, me).await?;
+    if let Some(squad) = &squad
+        && squad.leader_id != me
+    {
+        return Err(api_err("NOT_LEADER", "Only the leader invites"));
+    }
+    if let Some(squad) = &squad
+        && squad_members(&state.db, &squad.id)
+            .await?
+            .contains(&friend_id)
+    {
+        return Err(api_err("ALREADY_IN_SQUAD", "Already in the squad"));
+    }
+    let expires = expires_in(INVITE_TTL_MS);
+    let existing = sqlx::query("SELECT id FROM squad_invites WHERE from_id=$1 AND to_id=$2")
+        .bind(me)
+        .bind(friend_id)
+        .fetch_optional(&state.db)
+        .await?;
+    let id = match existing {
+        Some(row) => {
+            let id: String = row.get("id");
+            sqlx::query("UPDATE squad_invites SET expires_at=$1 WHERE id=$2")
+                .bind(expires)
+                .bind(&id)
+                .execute(&state.db)
+                .await?;
+            id
+        }
+        None => {
+            let members = match &squad {
+                Some(squad) => squad_members(&state.db, &squad.id).await?.len() as i64,
+                None => 1,
+            };
+            if members + open_invites(&state.db, me).await? >= SQUAD_SIZE {
+                return Err(api_err("SQUAD_FULL", "Squad is full"));
+            }
+            let id = squad_token("inv", 10);
+            sqlx::query(
+                "INSERT INTO squad_invites (id, from_id, to_id, expires_at) VALUES ($1,$2,$3,$4)",
+            )
+            .bind(&id)
+            .bind(me)
+            .bind(friend_id)
+            .bind(expires)
+            .execute(&state.db)
+            .await?;
+            id
+        }
+    };
+    state.squad_hub.send(
+        friend_id,
+        &json!({
+            "type": "invite",
+            "invite": {"id": id, "from": friend_json(state, me).await?, "expires_at": expires},
+        }),
+    );
+    Ok(json!({"id": id, "to_id": friend_id.to_string(), "expires_at": expires}))
+}
+
+async fn ep_squad_respond(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let me = user_id(init_data);
+    let invite_id = data
+        .get("invite_id")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let accept = data.get("accept").and_then(Value::as_bool).unwrap_or(false);
+    let row = sqlx::query("SELECT from_id FROM squad_invites WHERE id=$1 AND to_id=$2")
+        .bind(invite_id)
+        .bind(me)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some(row) = row else {
+        return Err(api_err("INVITE_EXPIRED", "No such invite"));
+    };
+    let from: i64 = row.get("from_id");
+    sqlx::query("DELETE FROM squad_invites WHERE id=$1")
+        .bind(invite_id)
+        .execute(&state.db)
+        .await?;
+    if !accept {
+        push_invite_gone(state, invite_id, from, me, "declined");
+        return Ok(json!({"squad": null}));
+    }
+    if !state.presence_of(from, now()).0 {
+        push_invite_gone(state, invite_id, from, me, "expired");
+        return Err(api_err("INVITE_EXPIRED", "Inviter is offline"));
+    }
+    let mut squad = squad_of(&state.db, from).await?;
+    if let Some(leader) = &squad
+        && leader.leader_id != from
+    {
+        push_invite_gone(state, invite_id, from, me, "expired");
+        return Err(api_err("INVITE_EXPIRED", "Inviter is no longer the leader"));
+    }
+    if let Some(squad) = &squad
+        && squad_members(&state.db, &squad.id).await?.contains(&me)
+    {
+        return Ok(json!({"squad": squad_json(state, squad).await?}));
+    }
+    let members = match &squad {
+        Some(squad) => squad_members(&state.db, &squad.id).await?.len() as i64,
+        None => 1,
+    };
+    if members + open_invites(&state.db, from).await? >= SQUAD_SIZE {
+        return Err(api_err("SQUAD_FULL", "Squad is full"));
+    }
+    let old = squad_leave(&state.db, me).await?;
+    let mut touched: Vec<i64> = vec![from, me];
+    if let Some(squad_id) = old {
+        touched.extend(squad_members(&state.db, &squad_id).await?);
+    }
+    squad = Some(match squad {
+        Some(squad) => squad,
+        None => squad_ensure(&state.db, from).await?,
+    });
+    let squad = squad.unwrap();
+    squad_join_member(&state.db, &squad, me).await?;
+    push_invite_gone(state, invite_id, from, me, "accepted");
+    push_squad(state, &touched).await?;
+    Ok(json!({"squad": squad_json(state, &squad).await?}))
+}
+
+async fn ep_squad_leave(state: &AppState, init_data: &Value) -> Result<Value> {
+    let me = user_id(init_data);
+    let Some(squad) = squad_of(&state.db, me).await? else {
+        return Err(api_err("NOT_IN_SQUAD", "Not in a squad"));
+    };
+    let members = squad_members(&state.db, &squad.id).await?;
+    squad_leave(&state.db, me).await?;
+    push_squad(state, &members).await?;
+    Ok(json!({}))
+}
+
+async fn ep_squad_kick(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let me = user_id(init_data);
+    let member_id =
+        id_of(data, "member_id").ok_or_else(|| api_err("NOT_IN_SQUAD", "Unknown member"))?;
+    let Some(squad) = squad_of(&state.db, me).await? else {
+        return Err(api_err("NOT_IN_SQUAD", "Not in a squad"));
+    };
+    if squad.leader_id != me {
+        return Err(api_err("NOT_LEADER", "Only the leader kicks"));
+    }
+    let members = squad_members(&state.db, &squad.id).await?;
+    if member_id == me || !members.contains(&member_id) {
+        return Err(api_err("NOT_IN_SQUAD", "Not a member"));
+    }
+    squad_leave(&state.db, member_id).await?;
+    push_squad(state, &members).await?;
+    let squad = match squad_of(&state.db, me).await? {
+        Some(squad) => squad_json(state, &squad).await?,
+        None => Value::Null,
+    };
+    Ok(json!({"squad": squad}))
+}
+
+async fn ep_squad_link(state: &AppState, init_data: &Value) -> Result<Value> {
+    let me = user_id(init_data);
+    if let Some(squad) = squad_of(&state.db, me).await?
+        && squad.leader_id != me
+    {
+        return Err(api_err("NOT_LEADER", "Only the leader shares a link"));
+    }
+    let t = now() * 1000;
+    let expires = expires_in(SQUAD_LINK_TTL_MS);
+    let code = match sqlx::query("SELECT code FROM squad_links WHERE user_id=$1 AND expires_at>$2")
+        .bind(me)
+        .bind(t)
+        .fetch_optional(&state.db)
+        .await?
+    {
+        Some(row) => {
+            let code: String = row.get("code");
+            sqlx::query("UPDATE squad_links SET expires_at=$1 WHERE user_id=$2")
+                .bind(expires)
+                .bind(me)
+                .execute(&state.db)
+                .await?;
+            code
+        }
+        None => {
+            let code = squad_token("", 8);
+            sqlx::query(
+                "INSERT INTO squad_links (user_id, code, expires_at) VALUES ($1,$2,$3) ON CONFLICT (user_id) DO UPDATE SET code=$2, expires_at=$3",
+            )
+            .bind(me)
+            .bind(&code)
+            .bind(expires)
+            .execute(&state.db)
+            .await?;
+            code
+        }
+    };
+    Ok(json!({"code": code, "expires_at": expires}))
+}
+
+async fn ep_squad_join(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let me = user_id(init_data);
+    let code = data.get("code").and_then(Value::as_str).unwrap_or_default();
+    let row = sqlx::query("SELECT user_id, expires_at FROM squad_links WHERE code=$1")
+        .bind(code)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some(row) = row else {
+        return Err(api_err("INVITE_EXPIRED", "Unknown link"));
+    };
+    let owner: i64 = row.get("user_id");
+    if row.get::<i64, _>("expires_at") <= now() * 1000 {
+        return Err(api_err("INVITE_EXPIRED", "Link expired"));
+    }
+    if owner == me {
+        return Err(api_err("ALREADY_IN_SQUAD", "This is your own link"));
+    }
+    if !state.presence_of(owner, now()).0 {
+        return Err(api_err("INVITE_EXPIRED", "The host is offline"));
+    }
+    let mut squad = squad_of(&state.db, owner).await?;
+    if let Some(leader) = &squad
+        && leader.leader_id != owner
+    {
+        return Err(api_err(
+            "INVITE_EXPIRED",
+            "The host no longer leads a squad",
+        ));
+    }
+    if let Some(squad) = &squad
+        && squad_members(&state.db, &squad.id).await?.contains(&me)
+    {
+        return Ok(json!({"squad": squad_json(state, squad).await?}));
+    }
+    if let Some(squad) = &squad {
+        let members = squad_members(&state.db, &squad.id).await?.len() as i64;
+        if members + open_invites(&state.db, owner).await? >= SQUAD_SIZE {
+            return Err(api_err("SQUAD_FULL", "Squad is full"));
+        }
+    }
+    let old = squad_leave(&state.db, me).await?;
+    let mut touched: Vec<i64> = vec![owner, me];
+    if let Some(squad_id) = old {
+        touched.extend(squad_members(&state.db, &squad_id).await?);
+    }
+    squad = Some(match squad {
+        Some(squad) => squad,
+        None => squad_ensure(&state.db, owner).await?,
+    });
+    let squad = squad.unwrap();
+    squad_join_member(&state.db, &squad, me).await?;
+    // The two players are friends from now on, so they find each other in the list later
+    make_friends(&state.db, me, owner).await?;
+    push_squad(state, &touched).await?;
+    Ok(json!({"squad": squad_json(state, &squad).await?}))
 }
 
 /// A room code is short and plain, so it can be read out over a call
@@ -2585,9 +3221,127 @@ async fn poll_loop(state: AppState) {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// The squad socket: presence, relay and pushed squad events (docs/squad-api.md)
+
+/// The close code the client treats as final: its hello was refused
+const WS_UNAUTHORIZED: u16 = 4001;
+
+fn ws_text(value: &Value) -> WsMessage {
+    WsMessage::Text(value.to_string().into())
+}
+
+/// Forwards one relay frame to the sender's squad mates, or only to `to`
+async fn relay_frame(state: &AppState, from: i64, value: &Value) {
+    let Ok(Some(squad)) = squad_of(&state.db, from).await else {
+        return;
+    };
+    let Ok(members) = squad_members(&state.db, &squad.id).await else {
+        return;
+    };
+    let to = value
+        .get("to")
+        .and_then(Value::as_str)
+        .and_then(|to| to.parse::<i64>().ok());
+    let frame = json!({
+        "type": "relay",
+        "from": from.to_string(),
+        "payload": value.get("payload").cloned().unwrap_or(Value::Null),
+    });
+    for member in members {
+        if member == from || to.is_some_and(|to| to != member) {
+            continue;
+        }
+        state.squad_hub.send(member, &frame);
+    }
+}
+
+async fn ws_squad(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
+    ws.on_upgrade(move |socket| squad_socket(socket, state))
+}
+
+async fn squad_socket(mut socket: WebSocket, state: AppState) {
+    // The first frame must be the hello with the Mini App's initData
+    let mut you = None;
+    while let Some(incoming) = socket.recv().await {
+        let Ok(WsMessage::Text(text)) = incoming else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
+        if value.get("type").and_then(Value::as_str) != Some("hello") {
+            continue;
+        }
+        let init_data = value.get("initData").and_then(Value::as_str).unwrap_or("");
+        you = verify_init_data(Some(init_data), &state.cfg.token).map(|v| user_id(&v));
+        break;
+    }
+    let Some(you) = you else {
+        let _ = socket
+            .send(WsMessage::Close(Some(CloseFrame {
+                code: WS_UNAUTHORIZED,
+                reason: "unauthorized".into(),
+            })))
+            .await;
+        return;
+    };
+
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+    state.squad_hub.connect(you, tx.clone());
+    let (_, in_raid) = state.presence_of(you, now());
+    state.report_presence(you, in_raid, now());
+    let _ = socket
+        .send(ws_text(&json!({"type": "welcome", "you": you.to_string()})))
+        .await;
+    if let Err(error) = push_presence(&state, you, true).await {
+        tracing::warn!(%error, "squad presence push failed");
+    }
+
+    // Relay frames are capped per second; excess frames are dropped, not the line
+    let mut frame_second = now();
+    let mut frames = 0u32;
+    loop {
+        tokio::select! {
+            incoming = socket.recv() => {
+                let Some(Ok(message)) = incoming else { break };
+                let WsMessage::Text(text) = message else { continue };
+                let Ok(value) = serde_json::from_str::<Value>(&text) else { continue };
+                match value.get("type").and_then(Value::as_str) {
+                    Some("ping") => {
+                        let (_, in_raid) = state.presence_of(you, now());
+                        state.report_presence(you, in_raid, now());
+                        let _ = socket.send(ws_text(&json!({"type": "pong"}))).await;
+                    }
+                    Some("relay") => {
+                        let second = now();
+                        if second != frame_second {
+                            frame_second = second;
+                            frames = 0;
+                        }
+                        frames += 1;
+                        if frames <= RELAY_PER_SECOND && text.len() <= RELAY_MAX_BYTES {
+                            relay_frame(&state, you, &value).await;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            outgoing = rx.recv() => {
+                let Some(message) = outgoing else { break };
+                if socket.send(ws_text(&message)).await.is_err() { break; }
+            }
+        }
+    }
+
+    state.squad_hub.disconnect(you, &tx);
+    let _ = push_presence(&state, you, false).await;
+}
+
 fn app(state: AppState) -> Router {
     Router::new()
         .route("/api/{name}", options(preflight).post(endpoint_handler))
+        .route("/ws/squad", get(ws_squad))
         // No endpoint takes more than a cloud-save snapshot; refuse bigger bodies before reading them
         .layer(axum::extract::DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)

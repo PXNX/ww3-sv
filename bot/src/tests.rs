@@ -814,6 +814,361 @@ async fn friends_start_empty() {
     );
 }
 
+/// Two signed-in players who are friends and online, as the squad endpoints need them
+async fn squad_pair(state: &AppState) -> (Value, String, i64, Value, String, i64) {
+    let (a, b) = (unique_user(), unique_user());
+    let (ia, ib) = (
+        signed_init_data(TEST_TOKEN, &a, now()),
+        signed_init_data(TEST_TOKEN, &b, now()),
+    );
+    let (ida, idb) = (a["id"].as_i64().unwrap(), b["id"].as_i64().unwrap());
+    for user in [&a, &b] {
+        upsert_account(&state.db, user).await.unwrap();
+    }
+    for id in [ida, idb] {
+        state.report_presence(id, false, now());
+    }
+    for (x, y) in [(ida, idb), (idb, ida)] {
+        sqlx::query(
+            "INSERT INTO friendships (user_id, friend_id, created_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+        )
+        .bind(x)
+        .bind(y)
+        .bind(now())
+        .execute(&state.db)
+        .await
+        .unwrap();
+    }
+    (a, ia, ida, b, ib, idb)
+}
+
+#[tokio::test]
+async fn a_squad_invite_is_accepted_into_a_squad() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, ida, _, ib, idb) = squad_pair(&state).await;
+
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_invite",
+        Some(json!({"friend_id": idb.to_string()})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let invite_id = body["result"]["id"].as_str().unwrap().to_string();
+    assert_eq!(body["result"]["to_id"], json!(idb.to_string()));
+
+    // The invitee sees it in their state, from a friend who is online
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_state",
+        Some(json!({})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["you"], json!(idb.to_string()));
+    assert_eq!(body["result"]["invites"][0]["id"], json!(invite_id));
+    assert_eq!(body["result"]["invites"][0]["from"]["online"], json!(true));
+
+    // Accepting puts both in one squad, the inviter leading
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_respond",
+        Some(json!({"invite_id": invite_id, "accept": true})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["squad"]["leader_id"], json!(ida.to_string()));
+    assert_eq!(
+        body["result"]["squad"]["members"].as_array().unwrap().len(),
+        2
+    );
+
+    // The leader sees the same squad, and the invite is gone
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_state",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["result"]["squad"]["members"].as_array().unwrap().len(),
+        2
+    );
+    assert_eq!(body["result"]["outgoing"], json!([]));
+}
+
+#[tokio::test]
+async fn squad_invites_need_friends_who_are_online() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, ida, _, _, _) = squad_pair(&state).await;
+
+    // A stranger cannot be invited
+    let stranger = unique_user();
+    upsert_account(&state.db, &stranger).await.unwrap();
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_invite",
+        Some(json!({"friend_id": stranger["id"].as_i64().unwrap().to_string()})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("NOT_FRIENDS"));
+
+    // A friend who never reported presence counts as offline
+    let offline = unique_user();
+    let ido = offline["id"].as_i64().unwrap();
+    upsert_account(&state.db, &offline).await.unwrap();
+    sqlx::query("INSERT INTO friendships (user_id, friend_id, created_at) VALUES ($1,$2,$3)")
+        .bind(ida)
+        .bind(ido)
+        .bind(now())
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_invite",
+        Some(json!({"friend_id": ido.to_string()})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("NOT_ONLINE"));
+}
+
+#[tokio::test]
+async fn a_squad_link_joins_anyone_and_makes_friends() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, ida, _, _, _) = squad_pair(&state).await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_link",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    assert!(body["result"]["expires_at"].as_i64().unwrap() > now() * 1000);
+
+    // Anyone with the link joins, friend or not
+    let c = unique_user();
+    let ic = signed_init_data(TEST_TOKEN, &c, now());
+    let idc = c["id"].as_i64().unwrap();
+    upsert_account(&state.db, &c).await.unwrap();
+    state.report_presence(idc, false, now());
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_join",
+        Some(json!({"code": code})),
+        Some(&ic),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["squad"]["leader_id"], json!(ida.to_string()));
+    assert!(are_friends(&state.db, ida, idc).await.unwrap());
+    assert!(are_friends(&state.db, idc, ida).await.unwrap());
+
+    // The squad is full at three, counting the leader
+    let d = unique_user();
+    let id_d = signed_init_data(TEST_TOKEN, &d, now());
+    upsert_account(&state.db, &d).await.unwrap();
+    state.report_presence(d["id"].as_i64().unwrap(), false, now());
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/squad_join",
+        Some(json!({"code": code})),
+        Some(&id_d),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // A fourth player no longer fits
+    let e = unique_user();
+    let id_e = signed_init_data(TEST_TOKEN, &e, now());
+    upsert_account(&state.db, &e).await.unwrap();
+    state.report_presence(e["id"].as_i64().unwrap(), false, now());
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_join",
+        Some(json!({"code": code})),
+        Some(&id_e),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("SQUAD_FULL"));
+}
+
+#[tokio::test]
+async fn leaving_hands_the_squad_to_the_next_member() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, _, _, ib, idb) = squad_pair(&state).await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_invite",
+        Some(json!({"friend_id": idb.to_string()})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let invite_id = body["result"]["id"].as_str().unwrap().to_string();
+    call(
+        &state,
+        "POST",
+        "/api/squad_respond",
+        Some(json!({"invite_id": invite_id, "accept": true})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    // A third member through the shared link, so the squad survives a leave
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_link",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    let c = unique_user();
+    let ic = signed_init_data(TEST_TOKEN, &c, now());
+    upsert_account(&state.db, &c).await.unwrap();
+    state.report_presence(c["id"].as_i64().unwrap(), false, now());
+    call(
+        &state,
+        "POST",
+        "/api/squad_join",
+        Some(json!({"code": code})),
+        Some(&ic),
+        None,
+    )
+    .await;
+
+    // The leader leaves: the member who joined first takes over
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/squad_leave",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_state",
+        Some(json!({})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["squad"]["leader_id"], json!(idb.to_string()));
+    assert_eq!(
+        body["result"]["squad"]["members"].as_array().unwrap().len(),
+        2
+    );
+
+    // The last member leaving dissolves what is left
+    call(
+        &state,
+        "POST",
+        "/api/squad_leave",
+        Some(json!({})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_state",
+        Some(json!({})),
+        Some(&ic),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["squad"], json!(null));
+}
+
+#[tokio::test]
+async fn relay_frames_reach_the_squad_but_not_the_sender() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, ida, _, ib, idb) = squad_pair(&state).await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_link",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    call(
+        &state,
+        "POST",
+        "/api/squad_join",
+        Some(json!({"code": code})),
+        Some(&ib),
+        None,
+    )
+    .await;
+
+    let (tx_a, mut rx_a) = tokio::sync::mpsc::unbounded_channel();
+    let (tx_b, mut rx_b) = tokio::sync::mpsc::unbounded_channel();
+    state.squad_hub.connect(ida, tx_a);
+    state.squad_hub.connect(idb, tx_b);
+
+    relay_frame(&state, ida, &json!({"payload": {"kind": "test"}})).await;
+    assert!(rx_a.try_recv().is_err(), "the sender does not hear itself");
+    let frame = rx_b.try_recv().unwrap();
+    assert_eq!(frame["type"], json!("relay"));
+    assert_eq!(frame["from"], json!(ida.to_string()));
+    assert_eq!(frame["payload"], json!({"kind": "test"}));
+
+    // A targeted frame only reaches the named member
+    relay_frame(&state, ida, &json!({"payload": 1, "to": idb.to_string()})).await;
+    assert!(rx_b.try_recv().is_ok());
+}
+
 #[tokio::test]
 async fn streak_returns_a_reminder_before_it_expires() {
     let Some(state) = db_state().await else {
@@ -2243,4 +2598,108 @@ async fn a_grove_move_without_a_join_still_shows_the_player() {
     );
     assert_eq!(player["first_name"], json!("Tester"));
     assert_eq!(player["look"], look);
+}
+
+#[tokio::test]
+async fn the_squad_socket_welcomes_and_relays() {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message as SocketMessage;
+
+    type Socket = tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >;
+
+    /// The next JSON frame, or a panic when none arrives in time
+    async fn next_json(socket: &mut Socket) -> Value {
+        let frame = tokio::time::timeout(std::time::Duration::from_secs(5), socket.next())
+            .await
+            .expect("a frame in time")
+            .expect("an open frame")
+            .expect("a frame");
+        serde_json::from_str(frame.to_text().unwrap()).unwrap()
+    }
+
+    async fn hello(socket: &mut Socket, init: &str) {
+        socket
+            .send(SocketMessage::Text(
+                json!({"type": "hello", "initData": init})
+                    .to_string()
+                    .into(),
+            ))
+            .await
+            .unwrap();
+        let welcome = next_json(socket).await;
+        assert_eq!(welcome["type"], json!("welcome"));
+    }
+
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, _, _, ib, _) = squad_pair(&state).await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_link",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    call(
+        &state,
+        "POST",
+        "/api/squad_join",
+        Some(json!({"code": code})),
+        Some(&ib),
+        None,
+    )
+    .await;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = app(state.clone());
+    tokio::spawn(async move {
+        axum::serve(
+            listener,
+            server.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
+    });
+
+    let url = format!("ws://{addr}/ws/squad");
+    let (mut a, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    let (mut b, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    hello(&mut a, &ia).await;
+    hello(&mut b, &ib).await;
+
+    // A relay frame reaches the squad mate with the sender stamped by the server
+    a.send(SocketMessage::Text(
+        json!({"type": "relay", "payload": {"kind": "ping-me"}})
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    let relayed = loop {
+        let frame = next_json(&mut b).await;
+        if frame["type"] == json!("relay") {
+            break frame;
+        }
+    };
+    assert_eq!(relayed["payload"], json!({"kind": "ping-me"}));
+
+    // A ping is answered
+    a.send(SocketMessage::Text(
+        json!({"type": "ping"}).to_string().into(),
+    ))
+    .await
+    .unwrap();
+    loop {
+        let frame = next_json(&mut a).await;
+        if frame["type"] == json!("pong") {
+            break;
+        }
+    }
 }
