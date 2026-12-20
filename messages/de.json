@@ -2963,7 +2963,7 @@
 	"friends_invite": "In den Raid einladen",
 	"friends_invited": "Eingeladen",
 	"friends_in_squad": "In deinem Trupp",
-	"friends_unavailable": "Öffne das Spiel in Telegram, um mit Freunden zu spielen.",
+	"friends_unavailable": "Melde dich an, um mit Freunden zu spielen.",
 	"friends_signed_out": "Telegram konnte dein Konto nicht bestätigen. Öffne das Spiel erneut über den Bot, um mit Freunden zu spielen.",
 	"friends_dev_note": "Dev-Modus: Andere Tabs dieses Browsers sind deine Freunde.",
 	"friends_loading": "Suche Freunde …",
@@ -2994,7 +2994,6 @@
 	"squad_error_failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
 	"squad_close": "Schließen",
 	"squad_waiting_leader": "Warte darauf, dass der Truppführer den Raid startet",
-
 	"squad_leader_starts": "Nur der Truppführer startet das Spiel",
 	"squad_share": "Trupp-Link teilen",
 	"squad_share_text": "Komm in meinen Raid-Trupp! Tipp auf den Link und wir ziehen zusammen los.",
@@ -5728,5 +5727,9 @@
 	"bordershift_story_tunnel_wrong": "Unter der Straße wird das Singen lauter, dann leiser. Der Schacht ist fertig.",
 	"bordershift_story_end_reputation": "Die Morgenpresse schreibt sich von selbst: „Grenzposten schließt nach einer Nacht voller Fehler.“ Der Minister nennt deinen Namen nicht. Er muss nicht.",
 	"bordershift_story_end_destabilised": "Die Morgenpresse handelt nicht von dir. Sie handelt von Europa und davon, ob es noch an seine eigenen Türen glaubt. Der Minister liest eine Erklärung vor, mit einer Stimme, die nicht ganz seine ist.",
-	"update_fetch_restarting": "Neustart…"
+	"update_fetch_restarting": "Neustart…",
+	"login_title": "Anmelden",
+	"login_body": "Dein Konto ist dein Telegram-Konto. Öffne das Spiel einmal in Telegram, dann bleibt dieses Gerät angemeldet.",
+	"login_signed_in": "Angemeldet als {name}",
+	"login_continue": "Weiter"
 }
