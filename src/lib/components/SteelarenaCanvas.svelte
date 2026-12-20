@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
 	import { cameraFor, drawArena } from '#lib/game/steelarena/render.js';
 	import type { SteelarenaGame } from '#lib/stores/steelarenaGame.svelte.js';
@@ -102,7 +103,8 @@
 			shakeX: shaking ? Math.sin(game.timeMs / 17) * amplitude : 0,
 			shakeY: shaking ? Math.cos(game.timeMs / 23) * amplitude : 0,
 			aim: aimWorld,
-			mates: game.mates
+			mates: game.mates,
+			look: avatar().shown
 		});
 	}
 
