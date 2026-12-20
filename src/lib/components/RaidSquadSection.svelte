@@ -68,13 +68,6 @@
 		{#if store.availability === 'ready'}
 			<div class="flex flex-col items-end gap-1">
 				<SquadShareButton onnotice={say} />
-				{#if !compact}
-					<span
-						dir="auto"
-						class="max-w-52 text-end text-[11px] leading-tight font-semibold opacity-80"
-						>{m.squad_share_hint()}</span
-					>
-				{/if}
 			</div>
 		{:else if !store.loading && !account.inTelegram}
 			<a
