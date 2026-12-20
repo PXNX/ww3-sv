@@ -12,7 +12,7 @@ use axum::{Json, Router};
 use hmac::{Hmac, Mac};
 use rand::RngCore;
 use serde_json::{Value, json};
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgPool, Row};
 use tokio::net::TcpListener;
@@ -130,6 +130,8 @@ type Presence = std::sync::Arc<std::sync::Mutex<HashMap<i64, (i64, bool)>>>;
 const ONLINE_WINDOW: i64 = 60;
 /// Stale heartbeats are dropped once this many players have reported one
 const PRESENCE_PRUNE_AT: usize = 1000;
+/// How long a device stays signed in after a Telegram login, renewed on every call
+const SESSION_TTL: i64 = 180 * 86_400;
 
 /// Members per squad, the leader included (the client's SQUAD_SIZE)
 const SQUAD_SIZE: i64 = 3;
@@ -480,6 +482,15 @@ CREATE TABLE IF NOT EXISTS friendships (
     created_at bigint NOT NULL,
     PRIMARY KEY (user_id, friend_id)
 );
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash text PRIMARY KEY,
+    user_id bigint NOT NULL,
+    created_at bigint NOT NULL,
+    last_seen bigint NOT NULL,
+    expires_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at);
 CREATE TABLE IF NOT EXISTS game_sessions (
     id text PRIMARY KEY,
     user_id bigint NOT NULL,
@@ -1032,7 +1043,9 @@ fn cors_headers(headers: &HeaderMap, origins: &[String]) -> HeaderMap {
         out.insert("access-control-allow-origin", origin.parse().unwrap());
         out.insert(
             "access-control-allow-headers",
-            "content-type, x-telegram-init-data".parse().unwrap(),
+            "content-type, x-telegram-init-data, x-session-token"
+                .parse()
+                .unwrap(),
         );
         out.insert("access-control-allow-methods", "POST".parse().unwrap());
         out.insert("access-control-max-age", "86400".parse().unwrap());
@@ -1072,8 +1085,18 @@ async fn endpoint_handler(
         let raw = headers
             .get("x-telegram-init-data")
             .and_then(|v| v.to_str().ok());
-        let verified = verify_init_data(raw, &state.cfg.token);
-        if verified.is_none() {
+        // A Telegram launch signs every call; a device that logged in once keeps a session token
+        let identity = match verify_init_data(raw, &state.cfg.token) {
+            Some(identity) => Some(identity),
+            None => {
+                let session = headers
+                    .get("x-session-token")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("");
+                session_identity(&state, session).await
+            }
+        };
+        if identity.is_none() {
             return with_cors(
                 api_error(
                     StatusCode::UNAUTHORIZED,
@@ -1084,10 +1107,11 @@ async fn endpoint_handler(
                 cors,
             );
         }
-        verified
+        identity
     };
     let result = match name.as_str() {
         "me" => ep_me(&state, &data, init_data.as_ref().unwrap()).await,
+        "session" => ep_session(&state, &data, init_data.as_ref().unwrap()).await,
         "spend" => ep_spend(&state, &data, init_data.as_ref().unwrap()).await,
         "redeem" => ep_redeem(&state, &data, init_data.as_ref().unwrap()).await,
         "streak" => ep_streak(&state, &data, init_data.as_ref().unwrap()).await,
@@ -1779,6 +1803,91 @@ async fn ep_presence(state: &AppState, data: &Value, init_data: &Value) -> Resul
         .unwrap_or(false);
     state.report_presence(user_id(init_data), in_raid, now());
     Ok(json!({}))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sessions: a device that logged in once with Telegram stays signed in
+
+/// A random opaque session token; the database only keeps its hash
+fn session_token() -> String {
+    let mut bytes = [0u8; 32];
+    rand::rng().fill_bytes(&mut bytes);
+    hex::encode(bytes)
+}
+
+fn token_hash(token: &str) -> String {
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+/// The identity behind a session token, in the shape the endpoints read from initData; the
+/// session is renewed on the way. None when the token is empty, unknown or expired.
+async fn session_identity(state: &AppState, token: &str) -> Option<Value> {
+    if token.is_empty() {
+        return None;
+    }
+    let t = now();
+    let row = sqlx::query(
+        "UPDATE sessions SET last_seen=$1, expires_at=$2 WHERE token_hash=$3 AND expires_at>$1 RETURNING user_id",
+    )
+    .bind(t)
+    .bind(t + SESSION_TTL)
+    .bind(token_hash(token))
+    .fetch_optional(&state.db)
+    .await
+    .ok()??;
+    let id: i64 = row.try_get("user_id").ok()?;
+    let (first, username) = account_names(&state.db, id).await.ok()?;
+    let mut user = json!({"id": id});
+    if let Some(first) = first {
+        user["first_name"] = json!(first);
+    }
+    if let Some(username) = username {
+        user["username"] = json!(username);
+    }
+    Some(json!({ "user": user }))
+}
+
+/// The session of this device: the token it already has is renewed, or a new one is made, so the
+/// app stays signed in when it opens outside the Mini App later.
+async fn ep_session(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let t = now();
+    let expires = t + SESSION_TTL;
+    let existing = data
+        .get("token")
+        .and_then(Value::as_str)
+        .filter(|token| !token.is_empty());
+    if let Some(token) = existing {
+        let renewed = sqlx::query(
+            "UPDATE sessions SET last_seen=$1, expires_at=$2 WHERE token_hash=$3 AND user_id=$4",
+        )
+        .bind(t)
+        .bind(expires)
+        .bind(token_hash(token))
+        .bind(uid)
+        .execute(&state.db)
+        .await?;
+        if renewed.rows_affected() > 0 {
+            return Ok(json!({"token": token, "expires_at": expires * 1000}));
+        }
+    }
+    // A fresh token; this player's dead ones are dropped first
+    sqlx::query("DELETE FROM sessions WHERE user_id=$1 AND expires_at<=$2")
+        .bind(uid)
+        .bind(t)
+        .execute(&state.db)
+        .await?;
+    let token = session_token();
+    sqlx::query(
+        "INSERT INTO sessions (token_hash, user_id, created_at, last_seen, expires_at) VALUES ($1,$2,$3,$3,$4)",
+    )
+    .bind(token_hash(&token))
+    .bind(uid)
+    .bind(t)
+    .bind(expires)
+    .execute(&state.db)
+    .await?;
+    Ok(json!({"token": token, "expires_at": expires * 1000}))
 }
 
 // ---------------------------------------------------------------------------------------------
