@@ -23,6 +23,7 @@
 	import CloudImportDialog from '#lib/components/CloudImportDialog.svelte';
 	import CrossoverToast from '#lib/components/CrossoverToast.svelte';
 	import JuiceLayer from '#lib/components/JuiceLayer.svelte';
+	import SquadInviteToast from '#lib/components/SquadInviteToast.svelte';
 	import { receive } from '#lib/stores/crossover.svelte.js';
 	import { ARCHIVE_COINS } from '#lib/game/crossover/gifts.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
@@ -192,3 +193,6 @@
 <CloudImportDialog />
 <CrossoverToast />
 <JuiceLayer />
+<!-- Keeps the squad line (and with it the player's presence) open for the whole app, and
+     shows a friend's invite wherever the player is -->
+<SquadInviteToast />
