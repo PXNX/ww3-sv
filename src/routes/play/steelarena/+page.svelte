@@ -64,8 +64,15 @@
 		leaveLandscape();
 	});
 
+	/** A squad starts together: only the leader picks the battle, the others join from the relay */
+	let canStart = $state(true);
+	$effect(() => {
+		canStart = !squad().inSquad || squad().isLeader;
+	});
+
 	// The tap that picks a battle is also the gesture full screen needs
 	function start(mode: ArenaMode) {
+		if (!canStart) return;
 		void enterLandscape();
 		game.start(mode);
 	}
@@ -399,7 +406,8 @@
 					<div class="relative grid w-full gap-2">
 						<button
 							type="button"
-							class="btn-chunky flex-col items-start gap-0.5 bg-flag-blue px-3 py-2 text-left"
+							class="btn-chunky flex-col items-start gap-0.5 bg-flag-blue px-3 py-2 text-left disabled:opacity-50 disabled:saturate-50"
+							disabled={!canStart}
 							onclick={() => start('tdm')}
 						>
 							<span class="flex items-center gap-1.5 font-display text-lg leading-tight">
@@ -415,7 +423,8 @@
 						</button>
 						<button
 							type="button"
-							class="btn-chunky flex-col items-start gap-0.5 bg-mustard px-3 py-2 text-left"
+							class="btn-chunky flex-col items-start gap-0.5 bg-mustard px-3 py-2 text-left disabled:opacity-50 disabled:saturate-50"
+							disabled={!canStart}
 							onclick={() => start('ffa')}
 						>
 							<span class="flex items-center gap-1.5 font-display text-lg leading-tight">
@@ -430,6 +439,11 @@
 							</span>
 						</button>
 					</div>
+					{#if !canStart}
+						<p class="relative text-center text-xs leading-snug font-bold" dir="auto">
+							{m.squad_leader_starts()}
+						</p>
+					{/if}
 					{#if showTutorial}
 						<p class="relative hidden text-xs leading-snug sm:block" dir="auto">
 							{m.steelarena_keyboard_hint()}
