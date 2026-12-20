@@ -206,97 +206,74 @@
 		>
 			<div class="relative w-full max-w-xl rotate-[-0.3deg]">
 				<div
-					class="hazard-strip absolute inset-x-0 top-0 z-10 h-1.5 rounded-t-[12px_4px_14px_6px]"
+					class="hazard-strip absolute inset-x-0 top-0 z-10 h-1 rounded-t-[10px_4px_12px_6px]"
 					aria-hidden="true"
 				></div>
 				<div
-					class="steel-console relative overflow-hidden rounded-[14px_6px_16px_8px] border-3 border-ink px-2.5 pt-2.5 pb-1.5 text-paper shadow-[4px_4px_0_var(--color-ink)]"
+					class="steel-console relative flex flex-wrap items-center gap-x-1.5 gap-y-1 overflow-hidden rounded-[10px_4px_12px_6px] border-2 border-ink px-1.5 pt-1.5 pb-1 text-paper shadow-[3px_3px_0_var(--color-ink)]"
 				>
-					<!-- Rivets, so the console reads as bolted-on armor -->
 					<span
-						class="pointer-events-none absolute top-1.5 left-1.5 size-1 rounded-full bg-paper/40"
-						aria-hidden="true"
-					></span>
+						class="rounded-[6px_3px_7px_4px] border border-paper/40 bg-mustard px-1 py-0.5 font-display text-[11px] leading-none font-bold text-ink"
+					>
+						{m.steelarena_level({ level: game.level })}
+					</span>
 					<span
-						class="pointer-events-none absolute top-1.5 right-1.5 size-1 rounded-full bg-paper/40"
-						aria-hidden="true"
-					></span>
+						class="rounded-[6px_3px_7px_4px] border border-paper/25 bg-paper/10 px-1 py-0.5 text-[11px] leading-none font-bold"
+						dir="auto"
+					>
+						{CLASS_LABELS[game.classId]()}
+					</span>
+					{#if game.camouflaged}
+						<span
+							class="flex items-center rounded-[6px_3px_7px_4px] border border-paper/25 bg-khaki px-1 py-0.5 text-ink"
+							title={m.steelarena_camo()}
+						>
+							<IconEyeOff class="size-3" aria-hidden="true" />
+							<span class="sr-only">{m.steelarena_camo()}</span>
+						</span>
+					{/if}
+					{#if game.mode === 'tdm'}
+						<span
+							class="flex items-center gap-0.5 rounded-full border border-paper/25 bg-flag-blue px-1 py-0.5 text-[10px] leading-none font-bold text-ink"
+						>
+							<span class="sr-only">{m.steelarena_team_blue()}</span>
+							<span aria-hidden="true">B</span>
+							{game.teamScores[0]}
+						</span>
+						<span class="text-[10px] font-bold text-paper/50" aria-hidden="true">:</span>
+						<span
+							class="flex items-center gap-0.5 rounded-full border border-paper/25 bg-tie-red px-1 py-0.5 text-[10px] leading-none font-bold text-paper"
+						>
+							{game.teamScores[1]}
+							<span aria-hidden="true">R</span>
+							<span class="sr-only">{m.steelarena_team_red()}</span>
+						</span>
+					{/if}
 					<span
-						class="pointer-events-none absolute bottom-1.5 left-1.5 size-1 rounded-full bg-paper/40"
-						aria-hidden="true"
-					></span>
-					<span
-						class="pointer-events-none absolute right-1.5 bottom-1.5 size-1 rounded-full bg-paper/40"
-						aria-hidden="true"
-					></span>
+						class="flex items-center gap-0.5 rounded-[6px_3px_7px_4px] border border-paper/25 bg-paper/10 px-1 py-0.5 text-[11px] leading-none font-bold"
+					>
+						<IconCrosshair class="size-3" aria-hidden="true" />
+						<span class="sr-only">{m.steelarena_kills_label()}</span>
+						{game.kills}
+					</span>
+					{#if game.statPoints > 0}
+						<button
+							type="button"
+							class="pointer-events-auto flex min-h-6 min-w-6 items-center justify-center gap-0.5 rounded-[6px_3px_7px_4px] border border-ink bg-explosion-yellow px-1 py-0.5 text-[11px] leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
+							aria-label={m.steelarena_stats()}
+							onclick={() => game.togglePanel(true)}
+						>
+							<IconPlus class="size-3" aria-hidden="true" />
+							{game.statPoints}
+						</button>
+					{/if}
 
-					<div class="flex flex-wrap items-center gap-1.5">
-						<span
-							class="rounded-[8px_4px_9px_5px] border-2 border-paper/40 bg-mustard px-1.5 py-0.5 font-display text-sm leading-none font-bold text-ink"
-						>
-							{m.steelarena_level({ level: game.level })}
-						</span>
-						<span
-							class="rounded-[8px_4px_9px_5px] border-2 border-paper/25 bg-paper/10 px-1.5 py-0.5 text-sm leading-none font-bold"
-							dir="auto"
-						>
-							{CLASS_LABELS[game.classId]()}
-						</span>
-						{#if game.camouflaged}
-							<span
-								class="flex items-center gap-1 rounded-[8px_4px_9px_5px] border-2 border-paper/25 bg-khaki px-1.5 py-0.5 text-sm leading-none font-bold text-ink"
-							>
-								<IconEyeOff class="size-3.5" aria-hidden="true" />
-								{m.steelarena_camo()}
-							</span>
-						{/if}
-						{#if game.mode === 'tdm'}
-							<span
-								class="flex items-center gap-1 rounded-full border-2 border-paper/25 bg-flag-blue px-1.5 py-0.5 text-[11px] leading-none font-bold text-ink"
-							>
-								<span class="sr-only">{m.steelarena_team_blue()}</span>
-								<span aria-hidden="true">B</span>
-								{game.teamScores[0]}
-							</span>
-							<span class="text-xs font-bold text-paper/50" aria-hidden="true">:</span>
-							<span
-								class="flex items-center gap-1 rounded-full border-2 border-paper/25 bg-tie-red px-1.5 py-0.5 text-[11px] leading-none font-bold text-paper"
-							>
-								{game.teamScores[1]}
-								<span aria-hidden="true">R</span>
-								<span class="sr-only">{m.steelarena_team_red()}</span>
-							</span>
-						{/if}
-						<span
-							class="ms-auto flex items-center gap-1 rounded-[8px_4px_9px_5px] border-2 border-paper/25 bg-paper/10 px-1.5 py-0.5 text-sm leading-none font-bold"
-						>
-							<IconCrosshair class="size-3.5" aria-hidden="true" />
-							<span class="sr-only">{m.steelarena_kills_label()}</span>
-							{game.kills}
-						</span>
-						{#if game.statPoints > 0}
-							<button
-								type="button"
-								class="pointer-events-auto flex min-h-8 min-w-8 items-center justify-center gap-0.5 rounded-[8px_4px_9px_5px] border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 text-sm leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
-								aria-label={m.steelarena_stats()}
-								onclick={() => game.togglePanel(true)}
-							>
-								<IconPlus class="size-3.5" aria-hidden="true" />
-								{game.statPoints}
-							</button>
-						{/if}
-					</div>
-
-					<!-- Hull and experience, side by side so the strip stays one line tall -->
-					<div class="mt-1.5 flex items-center gap-2">
+					<!-- Hull and experience, thin bars sharing the rest of the row -->
+					<div class="ms-auto flex min-w-0 flex-1 items-center gap-1.5">
 						<div class="flex min-w-0 flex-1 items-center gap-1">
-							<span
-								class="grid size-4 shrink-0 place-items-center rounded-[3px] border border-paper/30 bg-tie-red/25"
-							>
-								<IconHeart class="size-2.5 text-tie-red" aria-hidden="true" />
-							</span>
+							<IconHeart class="size-3 shrink-0 text-tie-red" aria-hidden="true" />
 							<div
-								class="relative h-2.5 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
+								class="relative h-2 min-w-8 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
 								role="progressbar"
 								aria-label={m.steelarena_hp()}
 								aria-valuemin={0}
@@ -317,18 +294,16 @@
 									></span>
 								{/each}
 							</div>
-							<span class="w-12 shrink-0 text-end text-[9px] leading-none font-bold tabular-nums">
+							<span
+								class="w-10 shrink-0 truncate text-end text-[9px] leading-none font-bold tabular-nums"
+							>
 								{Math.ceil(game.hp)}/{game.maxHp}
 							</span>
 						</div>
 						<div class="flex min-w-0 flex-1 items-center gap-1">
-							<span
-								class="grid size-4 shrink-0 place-items-center rounded-[3px] border border-paper/30 bg-explosion-yellow/20"
-							>
-								<IconZap class="size-2.5 text-explosion-yellow" aria-hidden="true" />
-							</span>
+							<IconZap class="size-3 shrink-0 text-explosion-yellow" aria-hidden="true" />
 							<div
-								class="relative h-1.5 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
+								class="relative h-1.5 min-w-8 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
 								role="progressbar"
 								aria-label={m.steelarena_xp()}
 								aria-valuemin={0}
@@ -340,7 +315,9 @@
 									style:width="{xpShare * 100}%"
 								></div>
 							</div>
-							<span class="w-12 shrink-0 text-end text-[9px] leading-none font-bold tabular-nums">
+							<span
+								class="w-10 shrink-0 truncate text-end text-[9px] leading-none font-bold tabular-nums"
+							>
 								{game.xp}/{game.xpNext}
 							</span>
 						</div>
