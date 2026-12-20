@@ -52,12 +52,17 @@
 
 	onMount(() => {
 		showTutorial = firstPlay('steelarena');
+		// A squad mate's match opens the same map, and their vehicle is drawn in it
+		game.online();
 		if (import.meta.env.DEV) {
 			(window as unknown as { __ww3_steelarena?: SteelarenaGame }).__ww3_steelarena = game;
 		}
 	});
 
-	onDestroy(() => leaveLandscape());
+	onDestroy(() => {
+		game.offline();
+		leaveLandscape();
+	});
 
 	// The tap that picks a battle is also the gesture full screen needs
 	function start(mode: ArenaMode) {

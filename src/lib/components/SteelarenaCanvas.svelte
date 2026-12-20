@@ -101,7 +101,8 @@
 			effects: game.effects,
 			shakeX: shaking ? Math.sin(game.timeMs / 17) * amplitude : 0,
 			shakeY: shaking ? Math.cos(game.timeMs / 23) * amplitude : 0,
-			aim: aimWorld
+			aim: aimWorld,
+			mates: game.mates
 		});
 	}
 

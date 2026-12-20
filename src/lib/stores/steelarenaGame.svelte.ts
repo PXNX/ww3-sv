@@ -5,7 +5,14 @@
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { prefersReducedMotion } from '#lib/game/loop.js';
+import {
+	MATE_SEND_MS,
+	MATE_TTL_MS,
+	parseSteelarenaMessage,
+	type SteelMate
+} from '#lib/game/steelarena/online.js';
 import { career } from '#lib/game/career/store.svelte.js';
+import { squad } from '#lib/stores/squad.svelte.js';
 import {
 	CLASSES,
 	FIELD_REWARD_COINS,
@@ -91,11 +98,19 @@ export class SteelarenaGame {
 	timeMs = 0;
 	shakeMs = 0;
 	readonly reducedMotion = prefersReducedMotion();
+	/** Squad mates in this match, from the relay: drawn, but simulated on their own device */
+	mates: SteelMate[] = [];
 
 	#random: Random = createRandom(randomSeed());
 	#move = { x: 0, y: 0 };
 	#aim = { x: 1, y: 0 };
 	#rewardMs = 0;
+	/** The seed of this match, so every squad member builds the same map */
+	#seed = 0;
+	/** The squad relay subscription, while this page listens */
+	#relayOff: (() => void) | null = null;
+	/** Time since the last position went out */
+	#relayMs = 0;
 
 	constructor() {
 		this.bestScore = highscores().get(STEELARENA_BEST);
@@ -107,9 +122,14 @@ export class SteelarenaGame {
 
 	// -- Running --------------------------------------------------------------------------------
 
-	start(mode: ArenaMode = this.mode): void {
+	/**
+	 * Starts a match. A seed makes every squad member build the same map, and the match is
+	 * relayed to the squad unless it came from one (share=false).
+	 */
+	start(mode: ArenaMode = this.mode, seed?: number, share = true): void {
 		this.mode = mode;
-		this.#random = createRandom(randomSeed());
+		this.#seed = seed ?? randomSeed();
+		this.#random = createRandom(this.#seed);
 		this.state = createGame(this.#random, mode, this.#statCapsNow());
 		this.effects = [];
 		this.timeMs = 0;
@@ -120,10 +140,13 @@ export class SteelarenaGame {
 		this.#rewardMs = 0;
 		this.bonus = null;
 		this.bonusMs = 0;
+		this.mates = [];
+		this.#relayMs = 0;
 		this.releaseInputs();
 		this.#sync();
 		this.#refreshStatCaps();
 		this.status = 'playing';
+		if (share) this.#shareMatch();
 	}
 
 	pause(): void {
@@ -255,9 +278,87 @@ export class SteelarenaGame {
 		return true;
 	}
 
+	// -- The squad relay ------------------------------------------------------------------------
+
+	/** Listens to the squad relay while the page is open: a mate's match opens the same map */
+	online(): void {
+		if (this.#relayOff) return;
+		this.#relayOff = squad().onRelay(this.#onRelay);
+	}
+
+	offline(): void {
+		this.#relayOff?.();
+		this.#relayOff = null;
+		this.mates = [];
+	}
+
+	#shareMatch(): void {
+		squad().relay({ kind: 'steelarena', t: 'match', mode: this.mode, seed: this.#seed });
+	}
+
+	#shareState(): void {
+		const player = this.state.player;
+		squad().relay({
+			kind: 'steelarena',
+			t: 'state',
+			x: Math.round(player.x),
+			y: Math.round(player.y),
+			angle: player.angle,
+			turret: player.turret,
+			classId: player.classId,
+			hp: player.hp,
+			maxHp: player.maxHp,
+			level: player.level
+		});
+	}
+
+	#onRelay = (payload: unknown, from: string): void => {
+		const message = parseSteelarenaMessage(payload);
+		if (!message) return;
+		if (message.t === 'match') {
+			// A mate started: on the start screen the same mode and seed open, so the map matches
+			if (this.status === 'ready') this.start(message.mode, message.seed, false);
+			return;
+		}
+		if (message.t === 'bye') {
+			this.mates = this.mates.filter((mate) => mate.id !== from);
+			return;
+		}
+		if (this.status !== 'playing' && this.status !== 'paused') return;
+		const name = squad().members.find((member) => member.id === from)?.name ?? 'Mate';
+		const mate: SteelMate = {
+			id: from,
+			name,
+			x: message.x,
+			y: message.y,
+			angle: message.angle,
+			turret: message.turret,
+			classId: message.classId,
+			hp: message.hp,
+			maxHp: message.maxHp,
+			level: message.level,
+			at: Date.now()
+		};
+		this.mates = [...this.mates.filter((entry) => entry.id !== from), mate];
+	};
+
+	/** Sends this vehicle a few times a second and drops mates that went quiet */
+	#relayStep(dtMs: number): void {
+		if (this.mates.length > 0) {
+			const at = Date.now();
+			this.mates = this.mates.filter((mate) => at - mate.at <= MATE_TTL_MS);
+		}
+		if (this.status !== 'playing' || this.choice || this.panelOpen) return;
+		this.#relayMs += dtMs;
+		if (this.#relayMs < MATE_SEND_MS) return;
+		this.#relayMs = 0;
+		this.#shareState();
+	}
+
 	// -- The loop -------------------------------------------------------------------------------
 
 	update(dtMs: number): void {
+		this.#relayStep(dtMs);
 		if (this.status === 'over') {
 			this.#ageEffects(dtMs);
 			return;
@@ -458,6 +559,8 @@ export class SteelarenaGame {
 
 	#finish(): void {
 		this.#sync();
+		squad().relay({ kind: 'steelarena', t: 'bye' });
+		this.mates = [];
 		const result = highscores().submit(STEELARENA_BEST, this.state.score);
 		this.isNewBest = result.isNewBest;
 		this.bestScore = result.best;

@@ -15,6 +15,7 @@ import {
 } from './config';
 import type { ArenaState, Bullet, Enemy, Mine, Shape } from './step';
 import { isPlayerCamo, playerReloadMs } from './step';
+import type { SteelMate } from './online';
 
 const INK = '#111111';
 const PAPER = '#ffffff';
@@ -58,6 +59,8 @@ export interface RenderExtras {
 	shakeY?: number;
 	/** World point the mouse is over, drawn as a reticle */
 	aim?: { x: number; y: number } | null;
+	/** Squad mates playing the same match on another device */
+	mates?: readonly SteelMate[];
 }
 
 /** Where the camera sits so the player is centered, clamped to the arena edges */
@@ -1235,6 +1238,49 @@ export function drawArena(
 			timeMs
 		);
 		drawHealthBar(ctx, enemy.x, enemy.y, enemy.radius, enemy.hp, enemy.maxHp, false);
+	}
+
+	// Squad mates on another device: their hull, health and name, so they are not taken for enemies
+	for (const mate of extras.mates ?? []) {
+		const cls = CLASSES[mate.classId];
+		if (!visible(mate.x, mate.y, cls.radius + 40, viewLeft, viewTop, viewWidth, viewHeight))
+			continue;
+		drawVehicle(
+			ctx,
+			mate.x,
+			mate.y,
+			mate.angle,
+			mate.turret,
+			{
+				hull: cls.hull,
+				radius: cls.radius,
+				body: '#4f8f57',
+				bodyDark: '#2f5f37',
+				turret: MUSTARD,
+				barrels: cls.barrels,
+				spread: cls.spread,
+				barrelLength: cls.barrelLength,
+				flashMs: 0,
+				friendly: true,
+				muzzle: 0
+			},
+			timeMs
+		);
+		drawHealthBar(ctx, mate.x, mate.y, cls.radius, mate.hp, mate.maxHp, true);
+		ctx.save();
+		ctx.font = '700 11px "Baloo 2", system-ui, sans-serif';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		const label = mate.name.slice(0, 16);
+		const labelWidth = ctx.measureText(label).width + 10;
+		const labelY = mate.y - cls.radius - 26;
+		ctx.fillStyle = 'rgba(17,17,17,0.55)';
+		ctx.beginPath();
+		ctx.roundRect(mate.x - labelWidth / 2, labelY - 8, labelWidth, 16, 5);
+		ctx.fill();
+		ctx.fillStyle = PAPER;
+		ctx.fillText(label, mate.x, labelY);
+		ctx.restore();
 	}
 
 	const player = state.player;
