@@ -3390,8 +3390,15 @@ async fn squad_socket(mut socket: WebSocket, state: AppState) {
         if value.get("type").and_then(Value::as_str) != Some("hello") {
             continue;
         }
+        // A Mini App launch signs the hello; a browser that logged in before sends its session
         let init_data = value.get("initData").and_then(Value::as_str).unwrap_or("");
-        you = verify_init_data(Some(init_data), &state.cfg.token).map(|v| user_id(&v));
+        let session = value.get("session").and_then(Value::as_str).unwrap_or("");
+        you = match verify_init_data(Some(init_data), &state.cfg.token) {
+            Some(identity) => Some(user_id(&identity)),
+            None => session_identity(&state, session)
+                .await
+                .map(|identity| user_id(&identity)),
+        };
         break;
     }
     let Some(you) = you else {
