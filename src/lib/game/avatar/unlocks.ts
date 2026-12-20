@@ -744,6 +744,8 @@ export interface UnlockProgress {
 /**
  * What the player has reached, from the career profile. `tycoon` lists the achievements earned in
  * the Oil Tycoon and `games` what a few other games have recorded; the career tracks neither.
+ * `played` names modes played on this device, which the career does not reward (see
+ * CAREER_MODES), so their looks still open.
  */
 export function unlockProgress(
 	profile: CareerProfile,
@@ -752,12 +754,15 @@ export function unlockProgress(
 	games?: GameProgress,
 	referralCount?: number,
 	owned: readonly string[] = [],
-	giftCodes: readonly string[] = []
+	giftCodes: readonly string[] = [],
+	played: readonly string[] = []
 ): UnlockProgress {
+	const modes: UnlockProgress['modes'] = { ...profile.modes };
+	for (const mode of played) modes[mode as ModeId] ??= {};
 	return {
 		level,
 		bestStreak: profile.bestStreak,
-		modes: profile.modes,
+		modes,
 		tycoon,
 		games,
 		referralCount,

@@ -379,6 +379,25 @@ describe('the wider cosmetic catalogue', () => {
 		}
 	});
 
+	it('opens every game look once that game was played, career reward or not', () => {
+		const profile = newCareer(new Date(2026, 9, 27, 12));
+		for (const mode of MODES) {
+			// The career rewards only some modes; the rest count through what was played locally
+			const progress = unlockProgress(profile, 1, [], undefined, undefined, [], [], [mode.id]);
+			const playBased = LOOK_UNLOCKS.filter(
+				(unlock) =>
+					(unlock.requirement.kind === 'mode' || unlock.requirement.kind === 'game') &&
+					JSON.stringify(unlock.requirement).includes(`"${mode.id}"`)
+			);
+			// A game whose look needs a score or an achievement has its own way in
+			if (playBased.length === 0) continue;
+			expect(
+				playBased.some((unlock) => requirementMet(unlock.requirement, progress)),
+				mode.id
+			).toBe(true);
+		}
+	});
+
 	it('opens the four free gift looks only after their codes are redeemed', () => {
 		expect(GIFT_LOOKS).toHaveLength(4);
 		for (const look of GIFT_LOOKS) {

@@ -17,6 +17,7 @@
 	import { readGameProgress } from '#lib/game/avatar/gameProgress.js';
 	import { SAVE_KEY as TYCOON_SAVE_KEY } from '#lib/game/tycoon/save.js';
 	import { localStore } from '#lib/services/storage.js';
+	import { playStats } from '#lib/services/playStats.js';
 	import {
 		LOOK_PARTS,
 		LOOK_PRESETS,
@@ -105,6 +106,8 @@
 	);
 	const account = telegram();
 	const referralCount = $derived(account.invite?.friends ?? 0);
+	// Every mode played is recorded locally, also the ones the career does not reward
+	const playedModes = playStats.modes().map((entry) => entry.mode);
 	const progress = $derived(
 		unlockProgress(
 			careerState.profile,
@@ -113,7 +116,8 @@
 			gameProgress,
 			referralCount,
 			account.owned,
-			redeemedCodes
+			redeemedCodes,
+			playedModes
 		)
 	);
 
