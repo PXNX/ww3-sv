@@ -92,12 +92,12 @@
 			</div>
 		{/if}
 	{:else}
-		<div class="flex items-stretch gap-1.5" role="group" aria-label={m.squad_title()}>
+		<div class="flex flex-wrap items-stretch gap-1.5" role="group" aria-label={m.squad_title()}>
 			{#each store.members as member (member.id)}
 				{@const self = member.id === store.you}
 				{@const leader = member.id === (store.squad?.leaderId ?? store.you)}
 				<div
-					class="relative flex w-28 min-w-0 items-center gap-1.5 rounded-xl px-1.5 py-1.5 shadow-[0_3px_0_rgb(0_0_0/0.3)] {self
+					class="relative flex min-w-0 max-w-28 flex-1 basis-24 items-center gap-1.5 rounded-xl px-1.5 py-1.5 shadow-[0_3px_0_rgb(0_0_0/0.3)] {self
 						? 'bg-[#2a1a52]/90 ring-2 ring-[#22c3b0]'
 						: 'bg-[#2a1a52]/85'}"
 				>
@@ -127,7 +127,7 @@
 
 			{#each pending as { invite, friend } (invite.id)}
 				<div
-					class="flex w-28 min-w-0 items-center gap-1.5 rounded-xl border-2 border-dashed border-white/40 bg-[#2a1a52]/60 px-1.5 py-1"
+					class="flex min-w-0 max-w-28 flex-1 basis-24 items-center gap-1.5 rounded-xl border-2 border-dashed border-white/40 bg-[#2a1a52]/60 px-1.5 py-1"
 					title={m.squad_slot_pending()}
 				>
 					<SquadAvatar
@@ -152,7 +152,7 @@
 				<div class="relative">
 					<button
 						type="button"
-						class="flex h-full w-28 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-white/50 bg-[#2a1a52]/50 px-1.5 py-1.5 font-display text-[11px] leading-tight font-black uppercase italic hover:bg-[#2a1a52]/75 disabled:opacity-50"
+						class="flex h-full min-w-0 max-w-28 flex-1 basis-24 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-white/50 bg-[#2a1a52]/50 px-1.5 py-1.5 font-display text-[11px] leading-tight font-black uppercase italic hover:bg-[#2a1a52]/75 disabled:opacity-50"
 						aria-haspopup="true"
 						aria-expanded={picking && index === 0}
 						aria-controls={index === 0 ? `${uid}-pick` : undefined}

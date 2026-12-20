@@ -64,10 +64,10 @@
 		<SquadHowTo />
 	{/if}
 
-	<div class="flex flex-wrap items-start {compact ? 'gap-2' : 'gap-2.5'}">
+	<div class="flex flex-wrap items-start {compact ? 'flex-col gap-2' : 'gap-2.5'}">
 		<RaidSquadPanel class="min-w-0 flex-1" />
 		{#if store.availability === 'ready'}
-			<div class="flex flex-col items-end gap-1">
+			<div class="flex flex-col gap-1 {compact ? 'w-full items-stretch' : 'items-end'}">
 				<SquadShareButton onnotice={say} />
 			</div>
 		{:else if !store.loading && account.status !== 'verified'}
