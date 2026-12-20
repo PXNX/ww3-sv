@@ -5,7 +5,7 @@
  * the browser uploads a snapshot without an account, opens the Mini App with `startapp=import_<code>`,
  * and the Mini App takes the snapshot over once the player agrees. See docs/cloud-save-api.md.
  */
-import { apiUrl, call, TelegramCallError } from '#lib/services/telegram.js';
+import { apiUrl, call, SESSION_KEY, TelegramCallError } from '#lib/services/telegram.js';
 import { CLOUD_META, STORAGE_PREFIX, type KeyValueStorage } from '#lib/services/storage.js';
 
 /** The raw stored values by key, without the prefix */
@@ -38,7 +38,8 @@ export function takeSnapshot(
 		const full = storage.key(index);
 		if (!full?.startsWith(STORAGE_PREFIX)) continue;
 		const key = full.slice(STORAGE_PREFIX.length);
-		if (key.startsWith(CLOUD_META) || key === 'probe') continue;
+		// The device's own session is a credential, not progress: it never travels in a snapshot
+		if (key.startsWith(CLOUD_META) || key === SESSION_KEY || key === 'probe') continue;
 		const value = storage.getItem(full);
 		if (value !== null) data[key] = value;
 	}
@@ -54,7 +55,9 @@ export function applySnapshot(
 	for (let index = 0; index < storage.length; index++) {
 		const full = storage.key(index);
 		if (!full?.startsWith(STORAGE_PREFIX)) continue;
-		if (full.slice(STORAGE_PREFIX.length).startsWith(CLOUD_META)) continue;
+		const key = full.slice(STORAGE_PREFIX.length);
+		// The cloud bookkeeping and the device's session stay out of the replacement
+		if (key.startsWith(CLOUD_META) || key === SESSION_KEY) continue;
 		stale.push(full);
 	}
 	for (const full of stale) storage.removeItem(full);
