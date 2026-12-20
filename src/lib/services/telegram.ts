@@ -81,12 +81,13 @@ export function isTelegramLaunch(hash: string): boolean {
 const LAUNCH_KEY = 'ww3:telegram-launch';
 
 /** Where the session of a Telegram login is kept, so the app stays signed in outside the Mini App */
-const SESSION_KEY = 'ww3:telegram-session';
+export const SESSION_KEY = 'telegram-session';
+const SESSION_STORAGE_KEY = `ww3:${SESSION_KEY}`;
 
 /** The session token this device kept from a Telegram login, or null */
 export function sessionToken(): string | null {
 	try {
-		const token = localStorage.getItem(SESSION_KEY);
+		const token = localStorage.getItem(SESSION_STORAGE_KEY);
 		return token ? token : null;
 	} catch {
 		return null;
@@ -96,8 +97,8 @@ export function sessionToken(): string | null {
 /** Keeps (or forgets, with null) the session token of this device */
 export function rememberSession(token: string | null): void {
 	try {
-		if (token) localStorage.setItem(SESSION_KEY, token);
-		else localStorage.removeItem(SESSION_KEY);
+		if (token) localStorage.setItem(SESSION_STORAGE_KEY, token);
+		else localStorage.removeItem(SESSION_STORAGE_KEY);
 	} catch {
 		// No storage: the login lasts as long as this visit
 	}
