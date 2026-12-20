@@ -7,6 +7,7 @@
 	import { modeById } from '#lib/modes/registry.js';
 	import { rankLabel } from '#lib/game/career/rankText.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
+	import { squad } from '#lib/stores/squad.svelte.js';
 	import type { LeaderId } from '#lib/theme/leaders.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import CameoLineup from '#lib/components/CameoLineup.svelte';
@@ -15,11 +16,24 @@
 	import DailyPanel from '#lib/components/DailyPanel.svelte';
 	import InstallPwaHint from '#lib/components/InstallPwaHint.svelte';
 	import ModeSelect from '#lib/components/ModeSelect.svelte';
+	import SquadSheet from '#lib/components/SquadSheet.svelte';
 	import UpdateScreen from '#lib/components/UpdateScreen.svelte';
 	import IconChevronRight from '~icons/lucide/chevron-right';
 	import IconSettings from '~icons/lucide/settings';
+	import IconUsers from '~icons/lucide/users';
 
 	let leader: LeaderId | null = $state(null);
+	let squadOpen = $state(false);
+
+	// A squad link opened this page: show the join offer right away
+	$effect(() => {
+		if (squad().joinCode) squadOpen = true;
+	});
+
+	function closeSquad() {
+		squadOpen = false;
+		squad().dismissJoin();
+	}
 
 	const careerState = career();
 	const account = telegram();
@@ -89,6 +103,15 @@
 				>{m.career_shop()}</a
 			>
 
+			<button
+				type="button"
+				class="btn-chunky rounded-full px-3 py-1 text-sm font-bold"
+				onclick={() => (squadOpen = true)}
+			>
+				<IconUsers class="size-4" aria-hidden="true" />
+				{m.squad_title()}
+			</button>
+
 			<a
 				href={resolve('/settings')}
 				class="btn-chunky rounded-full px-3 py-1 text-sm font-bold"
@@ -120,6 +143,8 @@
 		</div>
 		<ModeSelect bind:leader />
 	</section>
+
+	<SquadSheet open={squadOpen} onclose={closeSquad} />
 </main>
 
 <style>
