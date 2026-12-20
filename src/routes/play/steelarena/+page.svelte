@@ -199,40 +199,18 @@
 	<div class="relative min-h-0 flex-1" data-playfield>
 		<SteelarenaCanvas {game} />
 
-		<!-- The combat console: everything you need while driving, along the bottom edge -->
+		<!-- The combat console: a slim strip under the top bar, so the whole bottom edge stays
+		     free for the arena and the touch sticks -->
 		<div
-			class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+			class="pointer-events-none absolute inset-x-0 top-(--hud-top) z-10 flex flex-col items-center gap-1 px-2"
 		>
-			{#if game.bonus && game.bonusMs > 0}
-				<p
-					class="pop-in rounded-[6px_3px_7px_4px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-[10px] leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
-					dir="auto"
-					role="status"
-				>
-					{game.bonus.coins > 0
-						? m.steelarena_field_bonus({ xp: game.bonus.xp, coins: game.bonus.coins })
-						: m.steelarena_field_bonus_xp({ xp: game.bonus.xp })}
-				</p>
-			{/if}
-			{#if game.inEnemyZone && game.mode === 'tdm'}
-				<p
-					role="status"
-					class="rounded-[6px_3px_7px_4px] border-2 border-ink bg-tie-red px-2 py-0.5 text-[10px] leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
-					dir="auto"
-				>
-					<span class="flex items-center justify-center gap-1">
-						<IconSiren class="size-3" aria-hidden="true" />
-						{m.steelarena_zone_warning()}
-					</span>
-				</p>
-			{/if}
 			<div class="relative w-full max-w-xl rotate-[-0.3deg]">
 				<div
 					class="hazard-strip absolute inset-x-0 top-0 z-10 h-1.5 rounded-t-[12px_4px_14px_6px]"
 					aria-hidden="true"
 				></div>
 				<div
-					class="steel-console relative overflow-hidden rounded-[14px_6px_16px_8px] border-3 border-ink px-3 pt-3 pb-2 text-paper shadow-[4px_4px_0_var(--color-ink)]"
+					class="steel-console relative overflow-hidden rounded-[14px_6px_16px_8px] border-3 border-ink px-2.5 pt-2.5 pb-1.5 text-paper shadow-[4px_4px_0_var(--color-ink)]"
 				>
 					<!-- Rivets, so the console reads as bolted-on armor -->
 					<span
@@ -309,66 +287,89 @@
 						{/if}
 					</div>
 
-					<!-- Hull -->
-					<div class="mt-2 flex items-center gap-2">
-						<span
-							class="grid size-5 shrink-0 place-items-center rounded-[4px] border-2 border-paper/30 bg-tie-red/25"
-						>
-							<IconHeart class="size-3 text-tie-red" aria-hidden="true" />
-						</span>
-						<div
-							class="relative h-3.5 flex-1 overflow-hidden rounded-sm border-2 border-paper/30 bg-paper/10"
-							role="progressbar"
-							aria-label={m.steelarena_hp()}
-							aria-valuemin={0}
-							aria-valuemax={game.maxHp}
-							aria-valuenow={Math.round(game.hp)}
-						>
-							<div
-								class="absolute inset-y-0 left-0 bg-tie-red transition-[width] duration-150"
-								style:width="{healthShare * 100}%"
+					<!-- Hull and experience, side by side so the strip stays one line tall -->
+					<div class="mt-1.5 flex items-center gap-2">
+						<div class="flex min-w-0 flex-1 items-center gap-1">
+							<span
+								class="grid size-4 shrink-0 place-items-center rounded-[3px] border border-paper/30 bg-tie-red/25"
 							>
-								<div class="absolute inset-x-0 top-0 h-1/2 bg-white/20"></div>
-							</div>
-							{#each Array.from({ length: 10 }, (_, index) => index) as index (index)}
-								<span
-									class="absolute inset-y-0 w-px bg-ink/50"
-									style:left="{(index + 1) * 10}%"
-									aria-hidden="true"
-								></span>
-							{/each}
-						</div>
-						<span class="w-16 shrink-0 text-end text-[10px] leading-none font-bold tabular-nums">
-							{Math.ceil(game.hp)}/{game.maxHp}
-						</span>
-					</div>
-
-					<!-- Experience -->
-					<div class="mt-1 flex items-center gap-2">
-						<span
-							class="grid size-5 shrink-0 place-items-center rounded-[4px] border-2 border-paper/30 bg-explosion-yellow/20"
-						>
-							<IconZap class="size-3 text-explosion-yellow" aria-hidden="true" />
-						</span>
-						<div
-							class="relative h-2 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
-							role="progressbar"
-							aria-label={m.steelarena_xp()}
-							aria-valuemin={0}
-							aria-valuemax={game.xpNext}
-							aria-valuenow={game.xp}
-						>
+								<IconHeart class="size-2.5 text-tie-red" aria-hidden="true" />
+							</span>
 							<div
-								class="absolute inset-y-0 left-0 bg-explosion-yellow transition-[width] duration-150"
-								style:width="{xpShare * 100}%"
-							></div>
+								class="relative h-2.5 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
+								role="progressbar"
+								aria-label={m.steelarena_hp()}
+								aria-valuemin={0}
+								aria-valuemax={game.maxHp}
+								aria-valuenow={Math.round(game.hp)}
+							>
+								<div
+									class="absolute inset-y-0 left-0 bg-tie-red transition-[width] duration-150"
+									style:width="{healthShare * 100}%"
+								>
+									<div class="absolute inset-x-0 top-0 h-1/2 bg-white/20"></div>
+								</div>
+								{#each Array.from({ length: 10 }, (_, index) => index) as index (index)}
+									<span
+										class="absolute inset-y-0 w-px bg-ink/50"
+										style:left="{(index + 1) * 10}%"
+										aria-hidden="true"
+									></span>
+								{/each}
+							</div>
+							<span class="w-12 shrink-0 text-end text-[9px] leading-none font-bold tabular-nums">
+								{Math.ceil(game.hp)}/{game.maxHp}
+							</span>
 						</div>
-						<span class="w-16 shrink-0 text-end text-[10px] leading-none font-bold tabular-nums">
-							{game.xp}/{game.xpNext}
-						</span>
+						<div class="flex min-w-0 flex-1 items-center gap-1">
+							<span
+								class="grid size-4 shrink-0 place-items-center rounded-[3px] border border-paper/30 bg-explosion-yellow/20"
+							>
+								<IconZap class="size-2.5 text-explosion-yellow" aria-hidden="true" />
+							</span>
+							<div
+								class="relative h-1.5 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
+								role="progressbar"
+								aria-label={m.steelarena_xp()}
+								aria-valuemin={0}
+								aria-valuemax={game.xpNext}
+								aria-valuenow={game.xp}
+							>
+								<div
+									class="absolute inset-y-0 left-0 bg-explosion-yellow transition-[width] duration-150"
+									style:width="{xpShare * 100}%"
+								></div>
+							</div>
+							<span class="w-12 shrink-0 text-end text-[9px] leading-none font-bold tabular-nums">
+								{game.xp}/{game.xpNext}
+							</span>
+						</div>
 					</div>
 				</div>
 			</div>
+			{#if game.bonus && game.bonusMs > 0}
+				<p
+					class="pop-in rounded-[6px_3px_7px_4px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-[10px] leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
+					dir="auto"
+					role="status"
+				>
+					{game.bonus.coins > 0
+						? m.steelarena_field_bonus({ xp: game.bonus.xp, coins: game.bonus.coins })
+						: m.steelarena_field_bonus_xp({ xp: game.bonus.xp })}
+				</p>
+			{/if}
+			{#if game.inEnemyZone && game.mode === 'tdm'}
+				<p
+					role="status"
+					class="rounded-[6px_3px_7px_4px] border-2 border-ink bg-tie-red px-2 py-0.5 text-[10px] leading-none font-bold text-paper shadow-[2px_2px_0_var(--color-ink)]"
+					dir="auto"
+				>
+					<span class="flex items-center justify-center gap-1">
+						<IconSiren class="size-3" aria-hidden="true" />
+						{m.steelarena_zone_warning()}
+					</span>
+				</p>
+			{/if}
 		</div>
 		{#if game.status === 'ready'}
 			<div
