@@ -5,7 +5,7 @@
  */
 import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { drawAgentFace } from '#lib/game/avatar/face.js';
-import { START_RADIUS, WALL, WORLD_SIZE } from './config';
+import { MAX_RADIUS, START_RADIUS, WALL, WORLD_SIZE } from './config';
 import {
 	canEat,
 	distance,
@@ -101,7 +101,21 @@ export interface RenderExtras {
 
 /** The view widens as the bubble grows, Agar-style; big bubbles may fill most of the screen */
 export function zoomFor(radius: number): number {
-	return Math.max(0.32, Math.min(1.15, 1.15 - (radius - START_RADIUS) * 0.005));
+	return Math.max(0.09, Math.min(1.15, 1.15 - (radius - START_RADIUS) * 0.005));
+}
+
+/** The size shown in the readout, never past the cap */
+export function shownSize(radius: number): number {
+	return Math.min(MAX_RADIUS, radius);
+}
+
+/**
+ * How full the growth ring is: the share of the way to the next point of size, not the share of
+ * the whole cap. It completes with every growth step and is full once the cap is reached.
+ */
+export function growthShare(radius: number): number {
+	const shown = shownSize(radius);
+	return shown >= MAX_RADIUS ? 1 : shown - Math.floor(shown);
 }
 
 /** Where the camera sits so the player is centered, clamped to the world edges */

@@ -5,7 +5,7 @@
  */
 
 /** Side length of the square world, in world units */
-export const WORLD_SIZE = 2200;
+export const WORLD_SIZE = 4000;
 /** The border bubbles cannot cross */
 export const WALL = 40;
 
@@ -14,7 +14,7 @@ export const START_RADIUS = 18;
 /** Nothing shrinks below this, not even a boost */
 export const MIN_RADIUS = 12;
 /** The biggest a bubble can get; the view keeps widening as it grows */
-export const MAX_RADIUS = 320;
+export const MAX_RADIUS = 1000;
 
 /** Speed at MIN_RADIUS; bigger bubbles are slower */
 export const BASE_SPEED = 250;
@@ -26,8 +26,8 @@ export const GPU_AREA = 20;
 export const RAM_RADIUS = 5;
 export const GPU_RADIUS = 8;
 /** How many of each lie on the board */
-export const RAM_COUNT = 130;
-export const GPU_COUNT = 45;
+export const RAM_COUNT = 260;
+export const GPU_COUNT = 90;
 /** Score per chip */
 export const RAM_SCORE = 1;
 export const GPU_SCORE = 3;
