@@ -1,11 +1,8 @@
 <!--
 	The app was opened through a shared squad link: offers joining that squad, or dismissing it.
-	Joining takes the player to the raid lobby, where the squad gathers.
+	Joining keeps the player where they are; the squad is app-wide, so any game can use it.
 -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
 	import { squadResultText } from './squadText';
@@ -34,7 +31,6 @@
 		}
 		const leader = store.squad?.members.find((member) => member.id === store.squad?.leaderId);
 		onnotice?.(m.squad_link_joined({ name: leader?.name ?? '…' }));
-		if (page.url.pathname !== resolve('/play/raid')) await goto(resolve('/play/raid'));
 	}
 </script>
 
