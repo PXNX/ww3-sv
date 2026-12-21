@@ -5,6 +5,7 @@
  * changed or carries relayed game data. The rules follow docs/squad-api.md, so the client can be
  * tested end to end with two tabs open on `?squad=dev`.
  */
+import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { TelegramCallError } from '#lib/services/telegram.js';
 import {
 	EventHub,
@@ -39,6 +40,8 @@ export interface DevIdentity {
 interface DevPlayer extends DevIdentity {
 	lastSeen: number;
 	inRaid: boolean;
+	/** The avatar the tab wears, once it told the fake server */
+	look?: AvatarLook;
 }
 
 interface DevSquad {
@@ -181,6 +184,14 @@ export class LocalSquadBackend implements SquadApi {
 		this.#mutate((db) => this.#touch(db, inRaid));
 	}
 
+	async setLook(look: AvatarLook): Promise<void> {
+		this.#mutate((db) => {
+			this.#touch(db, Boolean(db.players[this.me.id]?.inRaid));
+			const player = db.players[this.me.id];
+			if (player) player.look = look;
+		});
+	}
+
 	async invite(friendId: string): Promise<OutgoingInvite> {
 		return this.#mutate((db) => {
 			const now = this.#now();
@@ -318,7 +329,13 @@ export class LocalSquadBackend implements SquadApi {
 	}
 
 	#touch(db: DevDb, inRaid: boolean): void {
-		db.players[this.me.id] = { ...this.me, lastSeen: this.#now(), inRaid };
+		const look = db.players[this.me.id]?.look;
+		db.players[this.me.id] = {
+			...this.me,
+			lastSeen: this.#now(),
+			inRaid,
+			...(look ? { look } : {})
+		};
 	}
 
 	#online(player: DevPlayer): boolean {
@@ -357,6 +374,7 @@ export class LocalSquadBackend implements SquadApi {
 		return {
 			id,
 			name: player?.name ?? offline?.name ?? id,
+			...(player?.look ? { look: player.look } : {}),
 			online,
 			inRaid: online && Boolean(player?.inRaid)
 		};
@@ -366,7 +384,14 @@ export class LocalSquadBackend implements SquadApi {
 		return {
 			id: squad.id,
 			leaderId: squad.leaderId,
-			members: squad.members.map((id) => ({ id, name: db.players[id]?.name ?? id }))
+			members: squad.members.map((id) => {
+				const player = db.players[id];
+				return {
+					id,
+					name: player?.name ?? id,
+					...(player?.look ? { look: player.look } : {})
+				};
+			})
 		};
 	}
 

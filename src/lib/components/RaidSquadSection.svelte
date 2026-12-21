@@ -107,7 +107,7 @@
 								<SquadAvatar
 									id={friend.id}
 									name={friend.name}
-									photoUrl={friend.photoUrl}
+									look={friend.look}
 									online
 									size={40}
 								/>

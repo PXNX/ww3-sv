@@ -4,6 +4,7 @@
  * data between squad mates over a WebSocket. Every reply is validated here before the store sees
  * it. Without a server, a fake backend between browser tabs (squadDev.ts) stands in for it.
  */
+import { parseLook, type AvatarLook } from '#lib/game/avatar/look.js';
 import {
 	call,
 	endpointCode,
@@ -31,6 +32,8 @@ export interface Friend {
 	id: string;
 	name: string;
 	photoUrl?: string;
+	/** The avatar they wear, as far as the server knows it */
+	look?: AvatarLook;
 	online: boolean;
 	inRaid: boolean;
 }
@@ -39,6 +42,8 @@ export interface SquadMember {
 	id: string;
 	name: string;
 	photoUrl?: string;
+	/** The avatar they wear, as far as the server knows it */
+	look?: AvatarLook;
 }
 
 export interface Squad {
@@ -115,6 +120,12 @@ function withPhoto<T extends object>(entry: T, photo: unknown): T & { photoUrl?:
 		: entry;
 }
 
+/** Attaches the avatar look when the server sent one this version can draw */
+function withLook<T extends object>(entry: T, look: unknown): T & { look?: AvatarLook } {
+	const parsed = parseLook(look);
+	return parsed ? { ...entry, look: parsed } : entry;
+}
+
 /** Parses each entry of a list; null when it is not a list or any entry is malformed */
 function parseList<T>(value: unknown, parse: (entry: unknown) => T | null): T[] | null {
 	if (!Array.isArray(value)) return null;
@@ -128,14 +139,17 @@ export function parseFriend(value: unknown): Friend | null {
 	const name = toName(value.name);
 	if (!isId(id) || name === null || typeof online !== 'boolean') return null;
 	if (inRaid !== undefined && typeof inRaid !== 'boolean') return null;
-	return withPhoto({ id, name, online, inRaid: inRaid ?? false }, value.photo_url);
+	return withLook(
+		withPhoto({ id, name, online, inRaid: inRaid ?? false }, value.photo_url),
+		value.look
+	);
 }
 
 export function parseMember(value: unknown): SquadMember | null {
 	if (!isRecord(value)) return null;
 	const name = toName(value.name);
 	if (!isId(value.id) || name === null) return null;
-	return withPhoto({ id: value.id, name }, value.photo_url);
+	return withLook(withPhoto({ id: value.id, name }, value.photo_url), value.look);
 }
 
 /** A squad, or null when malformed: 1 to 3 distinct members, the leader among them */
@@ -305,6 +319,8 @@ export interface SquadApi {
 	friends(): Promise<Friend[]>;
 	state(): Promise<SquadState>;
 	presence(inRaid: boolean): Promise<void>;
+	/** Tells the server which avatar the player wears, so friends see it in their lists */
+	setLook(look: AvatarLook): Promise<void>;
 	invite(friendId: string): Promise<OutgoingInvite>;
 	/** The joined squad on accept, null on decline */
 	respond(inviteId: string, accept: boolean): Promise<Squad | null>;
@@ -339,6 +355,9 @@ export const remoteSquadApi: SquadApi = {
 	},
 	async presence(inRaid) {
 		await call('presence', { in_raid: inRaid });
+	},
+	async setLook(look) {
+		await call('avatar_set', { look });
 	},
 	async invite(friendId) {
 		return checked(

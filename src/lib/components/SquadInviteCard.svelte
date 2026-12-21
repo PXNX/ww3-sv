@@ -52,7 +52,7 @@
 	<SquadAvatar
 		id={invite.from.id}
 		name={invite.from.name}
-		photoUrl={invite.from.photoUrl}
+		look={invite.from.look}
 		size={compact ? 30 : 40}
 	/>
 	<div class="flex min-w-0 flex-1 flex-col">

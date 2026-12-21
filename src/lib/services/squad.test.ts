@@ -29,6 +29,19 @@ import {
 } from '#lib/services/squadDev.js';
 
 const friend = { id: '42', name: 'Anna', online: true, in_raid: false };
+const look = {
+	version: 1,
+	shirt: 'tee',
+	shirtColor: '#7c8c5c',
+	face: 'round',
+	skin: '#f6c9a0',
+	nose: 'button',
+	eyes: 'dots',
+	hair: 'buzz',
+	hairColor: '#5a3a22',
+	hat: 'cowboy',
+	facial: 'none'
+};
 const squadWire = {
 	id: 's1',
 	leader_id: '1',
@@ -50,6 +63,17 @@ describe('parsers', () => {
 			'https://x/y.jpg'
 		);
 		expect(parseFriend({ id: '42', name: 'Anna', online: true })?.inRaid).toBe(false);
+	});
+
+	it('reads an avatar look and ignores one this version cannot draw', () => {
+		expect(parseFriend({ ...friend, look })?.look).toEqual(look);
+		expect(parseFriend({ ...friend, look: { ...look, hat: 'nope' } })?.look).toBeUndefined();
+		expect(parseFriend({ ...friend, look: 'x' })?.look).toBeUndefined();
+		expect(parseSquad({ ...squadWire, members: [{ id: '1', name: 'Lead', look }] })).toEqual({
+			id: 's1',
+			leaderId: '1',
+			members: [{ id: '1', name: 'Lead', look }]
+		});
 	});
 
 	it('refuses malformed friends', () => {
@@ -211,6 +235,18 @@ describe('local fake backend', () => {
 		]);
 		expect(friends.find((entry) => entry.id === 'b')?.online).toBe(true);
 		expect(friends.filter((entry) => !entry.online)).toHaveLength(2);
+	});
+
+	it('shares the avatar look between tabs and keeps it over heartbeats', async () => {
+		const net = network();
+		const a = net.tab('a');
+		const b = net.tab('b');
+		await a.backend.setLook(look);
+		const seen = async () => (await b.backend.friends()).find((entry) => entry.id === 'a')?.look;
+		expect(await seen()).toEqual(look);
+		await a.backend.presence(true);
+		expect(await seen()).toEqual(look);
+		expect((await b.backend.friends()).find((entry) => entry.id === 'a')?.inRaid).toBe(true);
 	});
 
 	it('runs an invite through to a squad led by the inviter', async () => {
