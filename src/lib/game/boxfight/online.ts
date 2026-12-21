@@ -1,6 +1,6 @@
 /*
- * Boxfight between friends: the squad relay protocol and its parsers. The squad leader is the
- * host and runs the fight simulation; the other member is the guest, sending its controls and
+ * Boxfight between friends: the squad relay protocol and its parsers. Whoever
+ * challenges is the host and runs the fight simulation; the other member is the guest, sending its controls and
  * drawing the host's snapshots. Everything a friend sends is validated before it is used.
  */
 import {
@@ -9,6 +9,7 @@ import {
 	MAX_STAMINA,
 	MAX_SUPER,
 	ROUND_MS,
+	type FightEvent,
 	type FightInput,
 	type FightPhase,
 	type FightState,
@@ -30,14 +31,21 @@ export function boxfightCodeOf(startParam: string | null | undefined): string | 
 	return /^[A-Za-z0-9_-]{4,40}$/.test(code) ? code : null;
 }
 
+/** Everything two players say to each other; `bout` ties a message to one fight */
 export type BoxfightMessage =
-	/** The host starts (or restarts) a bout */
-	| { kind: 'boxfight'; t: 'start'; hostName: string }
+	/** This member is at the ring: free for a fight, or in one */
+	| { kind: 'boxfight'; t: 'here'; busy: boolean }
+	/** The host starts (or restarts) a bout with the member it is sent to */
+	| { kind: 'boxfight'; t: 'start'; bout: number; hostName: string }
 	/** The guest's controls, sequence numbered */
-	| { kind: 'boxfight'; t: 'input'; seq: number; input: FightInput }
-	/** The host's view of the fight */
-	| { kind: 'boxfight'; t: 'snapshot'; state: FightState }
-	| { kind: 'boxfight'; t: 'end' };
+	| { kind: 'boxfight'; t: 'input'; bout: number; seq: number; input: FightInput }
+	/** The host's view of the fight, and what happened since the last one */
+	| { kind: 'boxfight'; t: 'snapshot'; bout: number; state: FightState; fx: FightEvent[] }
+	/** Still there; and whether this side holds the fight */
+	| { kind: 'boxfight'; t: 'beat'; bout: number; paused: boolean }
+	/** The guest asks for another bout */
+	| { kind: 'boxfight'; t: 'again'; bout: number }
+	| { kind: 'boxfight'; t: 'end'; bout: number };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -57,7 +65,7 @@ function parseInput(value: unknown): FightInput | null {
 	return { left, right, block, dodge, moves: moves as MoveId[] };
 }
 
-const PHASES: readonly FightPhase[] = ['fight', 'roundEnd', 'matchEnd'];
+const PHASES: readonly FightPhase[] = ['fight', 'count', 'roundEnd', 'matchEnd'];
 
 function parseFighter(value: unknown): boolean {
 	if (!isRecord(value)) return false;
@@ -74,13 +82,19 @@ function parseFighter(value: unknown): boolean {
 		'combo',
 		'comboTimer',
 		'flashMs',
-		'roundsWon'
+		'roundsWon',
+		'parryMs',
+		'parryCooldownMs',
+		'counterMs',
+		'queuedMs',
+		'rises'
 	]) {
 		if (!isNum(value[key])) return false;
 	}
 	if (value.facing !== 1 && value.facing !== -1) return false;
 	if (value.dodgeDir !== 1 && value.dodgeDir !== -1) return false;
 	if (typeof value.blocking !== 'boolean') return false;
+	if (value.queued !== null && !MOVE_IDS.includes(value.queued as MoveId)) return false;
 	const action = value.action;
 	if (action !== null) {
 		if (!isRecord(action)) return false;
@@ -97,6 +111,9 @@ function parseFighter(value: unknown): boolean {
 function parseState(value: unknown): FightState | null {
 	if (!isRecord(value)) return null;
 	const { fighters, round, roundMs, phase, phaseMs, roundWinner, matchWinner, elapsedMs } = value;
+	const { downSide, rise, freezeMs } = value;
+	if (downSide !== null && !isSide(downSide)) return null;
+	if (!isNum(rise) || rise < 0 || rise > 100 || !isNum(freezeMs)) return null;
 	if (!Array.isArray(fighters) || fighters.length !== 2) return null;
 	if (!fighters.every(parseFighter)) return null;
 	if (!isNum(round) || round < 1) return null;
@@ -108,27 +125,82 @@ function parseState(value: unknown): FightState | null {
 	return value as unknown as FightState;
 }
 
+const EVENT_TYPES: readonly FightEvent['type'][] = [
+	'hit',
+	'block',
+	'guardBreak',
+	'parry',
+	'slip',
+	'knockdown',
+	'count',
+	'rise',
+	'whiff',
+	'super',
+	'ko',
+	'roundEnd',
+	'matchEnd'
+];
+
+/** An event only drives sound and sparks, so its fields are checked once and odd ones dropped */
+function isEvent(value: unknown): value is FightEvent {
+	if (!isRecord(value) || !EVENT_TYPES.includes(value.type as FightEvent['type'])) return false;
+	for (const key of ['by', 'on', 'side'] as const) {
+		if (key in value && !isSide(value[key])) return false;
+	}
+	if ('winner' in value && value.winner !== null && !isSide(value.winner)) return false;
+	if ('move' in value && !MOVE_IDS.includes(value.move as MoveId)) return false;
+	for (const key of ['damage', 'combo', 'number'] as const) {
+		if (key in value && !isNum(value[key])) return false;
+	}
+	const needs: Partial<Record<FightEvent['type'], string[]>> = {
+		hit: ['by', 'on', 'move', 'damage', 'combo'],
+		block: ['by', 'on', 'move'],
+		guardBreak: ['on'],
+		parry: ['on'],
+		slip: ['on'],
+		knockdown: ['on'],
+		count: ['number'],
+		rise: ['side'],
+		super: ['by'],
+		ko: ['on']
+	};
+	return (needs[value.type as FightEvent['type']] ?? []).every((key) => key in value);
+}
+
+/** More than this never happens between two snapshots */
+const MAX_FX = 24;
+
 /** Validates one relay payload from a squad mate; null for anything else on the line */
 export function parseBoxfightMessage(value: unknown): BoxfightMessage | null {
 	if (!isRecord(value) || value.kind !== 'boxfight') return null;
+	if (value.t === 'here') return { kind: 'boxfight', t: 'here', busy: value.busy === true };
+	const bout = value.bout;
+	if (!isNum(bout)) return null;
 	switch (value.t) {
 		case 'start':
 			return {
 				kind: 'boxfight',
 				t: 'start',
+				bout,
 				hostName: typeof value.hostName === 'string' ? value.hostName.slice(0, 32) : ''
 			};
 		case 'input': {
 			const input = parseInput(value.input);
 			if (!input || !isNum(value.seq)) return null;
-			return { kind: 'boxfight', t: 'input', seq: value.seq, input };
+			return { kind: 'boxfight', t: 'input', bout, seq: value.seq, input };
 		}
 		case 'snapshot': {
 			const state = parseState(value.state);
-			return state ? { kind: 'boxfight', t: 'snapshot', state } : null;
+			if (!state) return null;
+			const fx = Array.isArray(value.fx) ? value.fx.slice(0, MAX_FX).filter(isEvent) : [];
+			return { kind: 'boxfight', t: 'snapshot', bout, state, fx };
 		}
+		case 'beat':
+			return { kind: 'boxfight', t: 'beat', bout, paused: value.paused === true };
+		case 'again':
+			return { kind: 'boxfight', t: 'again', bout };
 		case 'end':
-			return { kind: 'boxfight', t: 'end' };
+			return { kind: 'boxfight', t: 'end', bout };
 	}
 	return null;
 }

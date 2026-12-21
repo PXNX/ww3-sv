@@ -1,15 +1,26 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, type Component } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enterLandscape, leaveLandscape } from '#lib/game/landscape.js';
 	import { DIFFICULTIES, type Difficulty } from '#lib/game/boxfight/ai.js';
-	import { SUPER_COST } from '#lib/game/boxfight/moves.js';
+	import {
+		BLUE_LOOK,
+		contenderOf,
+		isUnlocked,
+		LADDER,
+		RED_LOOK,
+		type BoxerLook,
+		type ContenderId
+	} from '#lib/game/boxfight/ladder.js';
+	import { avatar } from '#lib/game/avatar/store.svelte.js';
+	import { SUPER_COST, type MoveId } from '#lib/game/boxfight/moves.js';
 	import { boxfightStartParam } from '#lib/game/boxfight/online.js';
 	import { openTelegramLink, telegramAppLink, telegramShareUrl } from '#lib/services/telegram.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import { BoxfightGame } from '#lib/stores/boxfightGame.svelte.js';
+	import BoxerPortrait from '#lib/components/BoxerPortrait.svelte';
 	import BoxfightCanvas from '#lib/components/BoxfightCanvas.svelte';
 	import BoxfightHud from '#lib/components/BoxfightHud.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
@@ -18,6 +29,17 @@
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import { squadResultText } from '#lib/components/squadText.js';
+	import IconArrowLeft from '~icons/lucide/arrow-left';
+	import IconArrowRight from '~icons/lucide/arrow-right';
+	import IconCheck from '~icons/lucide/check';
+	import IconCrown from '~icons/lucide/crown';
+	import IconDodge from '~icons/lucide/wind';
+	import IconFist from '~icons/lucide/hand-fist';
+	import IconLock from '~icons/lucide/lock';
+	import IconShield from '~icons/lucide/shield';
+	import IconSlam from '~icons/lucide/arrow-down-to-line';
+	import IconSwords from '~icons/lucide/swords';
+	import IconZap from '~icons/lucide/zap';
 	import IconHelp from '~icons/lucide/circle-help';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
@@ -39,6 +61,9 @@
 
 	onMount(() => {
 		game.load();
+		if (import.meta.env.DEV) {
+			(window as unknown as { __ww3_boxfight?: BoxfightGame }).__ww3_boxfight = game;
+		}
 		game.openLobby();
 		showTutorial = firstPlay('boxfight');
 		// A squad link opened on this page offers its squad right here
@@ -58,9 +83,14 @@
 		game.startAi(difficulty);
 	}
 
-	function startFriend() {
+	function startContender(id: ContenderId) {
 		void enterLandscape();
-		game.startFriendFight();
+		game.startContender(id);
+	}
+
+	function challenge(id: string) {
+		void enterLandscape();
+		game.challenge(id);
 	}
 
 	function quitToSelect() {
@@ -70,18 +100,72 @@
 
 	onDestroy(() => leaveLandscape());
 
-	/** The fighter the player controls: the left one against the computer, the right one as guest */
-	const mySide = $derived(game.role === 'guest' ? 1 : 0);
+	const mySide = $derived(game.mySide);
 	const mySuper = $derived(game.superMeter[mySide]);
 	const selfName = $derived(account.user?.firstName ?? m.boxfight_you());
-	const names = $derived<[string, string]>(
-		game.mode !== 'friend'
-			? [selfName, m.boxfight_opponent()]
-			: game.role === 'guest'
-				? [game.peerName || m.boxfight_opponent(), selfName]
-				: [selfName, game.peerName || m.boxfight_opponent()]
+
+	const CONTENDER_NAMES: Record<ContenderId, () => string> = {
+		tiger: m.boxfight_tiger_name,
+		haymaker: m.boxfight_haymaker_name,
+		auditor: m.boxfight_auditor_name,
+		veto: m.boxfight_veto_name,
+		curtain: m.boxfight_curtain_name,
+		champ: m.boxfight_champ_name
+	};
+	const CONTENDER_QUIPS: Record<ContenderId, () => string> = {
+		tiger: m.boxfight_tiger_quip,
+		haymaker: m.boxfight_haymaker_quip,
+		auditor: m.boxfight_auditor_quip,
+		veto: m.boxfight_veto_quip,
+		curtain: m.boxfight_curtain_quip,
+		champ: m.boxfight_champ_quip
+	};
+
+	const rivalName = $derived(
+		game.mode === 'friend'
+			? game.peerName || m.boxfight_opponent()
+			: game.contender
+				? CONTENDER_NAMES[game.contender]()
+				: m.boxfight_opponent()
 	);
-	const squadReady = $derived(squadStore.inSquad && squadStore.members.length >= 2);
+	const names = $derived<[string, string]>(
+		mySide === 1 ? [rivalName, selfName] : [selfName, rivalName]
+	);
+
+	/** The player boxes as their own agent; a friend's skin comes with their shared look */
+	const looks = $derived.by<[BoxerLook, BoxerLook]>(() => {
+		const own = avatar().shown;
+		// Without a look of their own the player keeps the corner's, not the grey silhouette
+		const mine = avatar().anonymous ? {} : { skin: own.skin, hair: own.hairColor };
+		if (game.mode === 'ai') {
+			const rival = game.contender ? contenderOf(game.contender).look : BLUE_LOOK;
+			return [{ ...RED_LOOK, ...mine }, rival];
+		}
+		const other = squadStore.members.find((member) => member.name === game.peerName)?.look;
+		const theirs = other ? { skin: other.skin, hair: other.hairColor } : {};
+		return mySide === 1
+			? [
+					{ ...RED_LOOK, ...theirs },
+					{ ...BLUE_LOOK, ...mine }
+				]
+			: [
+					{ ...RED_LOOK, ...mine },
+					{ ...BLUE_LOOK, ...theirs }
+				];
+	});
+
+	/** Height of the control row over the ring's bottom edge */
+	let controlsHeight = $state(0);
+
+	/** After a won ladder fight: the one who waits next */
+	const nextContender = $derived.by(() => {
+		if (!game.contender || game.matchWinner !== 0) return null;
+		const next = LADDER[LADDER.findIndex((entry) => entry.id === game.contender) + 1];
+		return next && LADDER.indexOf(next) <= game.beaten ? next.id : null;
+	});
+
+	const imDown = $derived(game.phase === 'count' && game.downSide === mySide);
+	const mates = $derived(squadStore.members.filter((member) => member.id !== squadStore.you));
 
 	async function invite(friendId: string) {
 		say(squadResultText(await squadStore.invite(friendId)));
@@ -142,6 +226,55 @@
 	}
 </script>
 
+{#snippet face(label: string, Icon: Component, wide: boolean)}
+	<Icon class="size-5 min-[700px]:size-6" aria-hidden="true" />
+	{#if wide}
+		<span class="block max-w-full truncate text-[10px] leading-none font-bold">{label}</span>
+	{/if}
+{/snippet}
+
+{#snippet hold(
+	control: 'left' | 'right' | 'block',
+	label: string,
+	Icon: Component,
+	tone: string,
+	wide: boolean
+)}
+	<button
+		type="button"
+		class="pad {tone}"
+		aria-label={label}
+		onpointerdown={(event) => {
+			event.currentTarget.setPointerCapture?.(event.pointerId);
+			press(control, true);
+		}}
+		onpointerup={() => press(control, false)}
+		onpointercancel={() => press(control, false)}
+		oncontextmenu={(event) => event.preventDefault()}
+	>
+		{@render face(label, Icon, wide)}
+	</button>
+{/snippet}
+
+<!-- A punch lands on the press, not on the release; a keyboard's click has no pointer before it -->
+{#snippet tap(label: string, Icon: Component, tone: string, act: () => void, disabled = false)}
+	<button
+		type="button"
+		class="pad {tone}"
+		aria-label={label}
+		{disabled}
+		onpointerdown={act}
+		onclick={(event) => event.detail === 0 && act()}
+		oncontextmenu={(event) => event.preventDefault()}
+	>
+		{@render face(label, Icon, true)}
+	</button>
+{/snippet}
+
+{#snippet punch(move: MoveId, label: string, Icon: Component)}
+	{@render tap(label, Icon, 'bg-explosion-yellow', () => game.pressMove(move))}
+{/snippet}
+
 <svelte:head>
 	<title>{m.mode_boxfight_name()}</title>
 </svelte:head>
@@ -173,12 +306,76 @@
 			class="rounded-[14px_8px_16px_10px] border-3 border-ink bg-paper p-4 shadow-[4px_4px_0_var(--color-ink)]"
 			aria-labelledby="boxfight-ai-heading"
 		>
-			<h2 id="boxfight-ai-heading" class="text-xl font-bold">{m.boxfight_vs_computer()}</h2>
-			<div class="mt-3 flex flex-wrap gap-2">
+			<h2 id="boxfight-ai-heading" class="flex items-center gap-2 text-xl font-bold">
+				<IconCrown class="size-5" aria-hidden="true" />
+				{m.boxfight_ladder_title()}
+			</h2>
+			<p class="mt-0.5 text-sm opacity-80">
+				{game.beaten >= LADDER.length ? m.boxfight_ladder_champion() : m.boxfight_ladder_hint()}
+			</p>
+			<ol class="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:grid-cols-3">
+				{#each LADDER as entry, index (entry.id)}
+					{@const open = isUnlocked(index, game.beaten)}
+					{@const next = index === game.beaten}
+					<li>
+						<button
+							type="button"
+							class="rung group relative flex h-full w-full items-center gap-2 overflow-hidden rounded-[12px_6px_13px_8px] border-3 border-ink p-2 text-start shadow-[3px_3px_0_var(--color-ink)] {next
+								? 'bg-explosion-yellow'
+								: open
+									? 'bg-sand'
+									: 'bg-ink/15'}"
+							disabled={!open}
+							title={open ? undefined : m.boxfight_ladder_locked()}
+							onclick={() => startContender(entry.id)}
+						>
+							<span
+								class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[9px_4px_10px_6px] border-2 border-ink"
+								style:background-color={open ? entry.look.kitDark : '#777'}
+								class:dark={!open}
+							>
+								<BoxerPortrait look={entry.look} size={56} />
+							</span>
+							<span class="min-w-0 flex-1">
+								<span class="block leading-tight font-bold" dir="auto"
+									>{index + 1}. {CONTENDER_NAMES[entry.id]()}</span
+								>
+								<span class="mt-0.5 block text-xs leading-snug opacity-80" dir="auto">
+									{open ? CONTENDER_QUIPS[entry.id]() : m.boxfight_ladder_locked()}
+								</span>
+							</span>
+							<span
+								class="absolute end-1 top-1 grid size-5 place-items-center rounded-full border-2 border-ink {index <
+								game.beaten
+									? 'bg-khaki'
+									: 'bg-paper'}"
+								aria-hidden="true"
+							>
+								{#if index < game.beaten}
+									<IconCheck class="size-3" />
+								{:else if open}
+									<IconSwords class="size-3" />
+								{:else}
+									<IconLock class="size-3" />
+								{/if}
+							</span>
+							<span class="sr-only">
+								{index < game.beaten
+									? m.boxfight_ladder_beaten()
+									: next
+										? m.boxfight_ladder_next()
+										: ''}
+							</span>
+						</button>
+					</li>
+				{/each}
+			</ol>
+			<h3 class="mt-4 text-sm font-bold">{m.boxfight_sparring()}</h3>
+			<div class="mt-1.5 flex flex-wrap gap-2">
 				{#each DIFFICULTIES as difficulty (difficulty)}
 					<button
 						type="button"
-						class="btn-chunky px-3 py-2 {difficulty === 'normal' ? 'bg-explosion-yellow' : ''}"
+						class="btn-chunky px-3 py-1.5 text-sm"
 						onclick={() => startAi(difficulty)}
 					>
 						{difficultyLabel(difficulty)}
@@ -271,21 +468,45 @@
 						</span>
 					{/each}
 				</div>
-				{#if squadReady}
-					{#if squadStore.isLeader}
+				{#each mates as mate (mate.id)}
+					{@const presence = game.atRing[mate.id]}
+					<div
+						class="mt-2 flex flex-wrap items-center gap-2 rounded-[10px_5px_11px_6px] border-2 border-ink p-2 {presence ===
+						'free'
+							? 'bg-khaki/40'
+							: 'bg-sand/50'}"
+					>
+						<span
+							class="size-2.5 shrink-0 rounded-full border border-ink {presence === 'free'
+								? 'bg-khaki'
+								: presence === 'busy'
+									? 'bg-explosion-yellow'
+									: 'bg-ink/25'}"
+							aria-hidden="true"
+						></span>
+						<span class="min-w-0 flex-1 text-sm">
+							<strong class="block truncate" dir="auto">{mate.name}</strong>
+							<span class="block text-xs leading-snug opacity-80">
+								{presence === 'free'
+									? m.boxfight_member_ready()
+									: presence === 'busy'
+										? m.boxfight_member_busy()
+										: m.boxfight_member_away()}
+							</span>
+						</span>
 						<button
 							type="button"
-							class="btn-chunky mt-3 bg-explosion-yellow px-4 py-2"
-							onclick={startFriend}
+							class="btn-chunky bg-explosion-yellow px-3 py-2 text-sm"
+							disabled={presence !== 'free'}
+							onclick={() => challenge(mate.id)}
 						>
-							{m.boxfight_friend_enter()}
+							<IconSwords class="size-4" aria-hidden="true" />
+							{m.boxfight_challenge({ name: mate.name })}
 						</button>
-					{:else}
-						<p class="mt-3 text-sm font-bold">{m.boxfight_friend_waiting()}</p>
-					{/if}
+					</div>
 				{:else}
 					<p class="mt-2 text-sm opacity-80">{m.boxfight_friend_need_squad()}</p>
-				{/if}
+				{/each}
 				<div class="mt-3 flex flex-wrap gap-2">
 					<button type="button" class="btn-chunky px-3 py-1.5 text-sm" onclick={shareSquad}>
 						{m.squad_share()}
@@ -317,12 +538,7 @@
 		</section>
 	</main>
 {:else}
-	<GameShell
-		title={m.mode_boxfight_name()}
-		wide
-		compact
-		confirmLeave={game.phase === 'fight' && !game.showResult}
-	>
+	<GameShell title={m.mode_boxfight_name()} immersive landscape confirmLeave={!game.showResult}>
 		{#snippet actions()}
 			<button
 				type="button"
@@ -349,106 +565,83 @@
 			</button>
 		{/snippet}
 
-		<!-- The HUD lies over the top of the ring, so the arena keeps the whole height -->
-		<div class="relative min-h-[120px] flex-1" data-tutorial="ring">
-			<BoxfightCanvas {game} {names} />
-			<div
-				class="pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-ink/70 via-ink/30 to-transparent px-2 pt-1.5 pb-5"
-			>
-				<BoxfightHud {game} {names} />
+		<div class="relative h-full min-h-0 flex-1" data-tutorial="ring" data-playfield>
+			<BoxfightCanvas {game} {names} {looks} bottomInset={controlsHeight} />
+			<div class="hud pointer-events-none absolute z-10">
+				<BoxfightHud {game} {names} kits={[looks[0].kit, looks[1].kit]} />
 			</div>
-			{#if game.combo > 1}
-				<div class="pointer-events-none absolute inset-x-0 top-1/3 flex justify-center">
-					<span
-						class="pop-in inline-block rounded-md border-2 border-ink bg-explosion-yellow px-2 py-0.5 font-display text-sm font-bold"
-					>
-						{m.boxfight_combo({ count: game.combo })}
-					</span>
+
+			{#if game.phase === 'count' && !game.showResult}
+				<div
+					class="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center gap-1.5 px-4 text-center"
+					style:bottom="{controlsHeight + 14}px"
+				>
+					{#if imDown}
+						<button
+							type="button"
+							class="mash btn-chunky pointer-events-auto touch-none bg-tie-red px-8 py-3 text-2xl text-paper"
+							onpointerdown={() => game.pressMove('jab')}
+							onclick={(event) => event.detail === 0 && game.pressMove('jab')}
+						>
+							{m.boxfight_get_up()}
+						</button>
+						<p class="text-xs font-bold text-white drop-shadow-[0_1px_0_#000]">
+							{m.boxfight_get_up_hint()}
+						</p>
+					{:else}
+						<p
+							class="font-display text-xl font-bold text-white drop-shadow-[0_2px_0_#000]"
+							role="status"
+						>
+							{m.boxfight_down({ name: rivalName })}
+						</p>
+					{/if}
+					<div class="h-3.5 w-56 overflow-hidden rounded-full border-2 border-ink bg-ink/70">
+						<div class="h-full bg-explosion-yellow" style:width="{game.rise}%"></div>
+					</div>
 				</div>
 			{/if}
-		</div>
 
-		<!-- Two thumbs: movement and defence on the left, punches and the super on the right -->
-		<div
-			class="mx-auto flex w-full max-w-md flex-wrap items-stretch justify-between gap-1.5 min-[560px]:max-w-2xl"
-			data-tutorial="controls"
-			role="group"
-			aria-label={m.boxfight_controls_label()}
-		>
-			<div class="grid w-full grid-cols-4 gap-1.5 min-[560px]:w-auto min-[560px]:flex-1">
-				<button
-					type="button"
-					class="btn-chunky min-h-12 touch-none bg-paper px-2 py-2 text-lg"
-					aria-label={m.boxfight_left()}
-					onpointerdown={() => press('left', true)}
-					onpointerup={() => press('left', false)}
-					onpointerleave={() => press('left', false)}
-					onpointercancel={() => press('left', false)}
-				>
-					←
-				</button>
-				<button
-					type="button"
-					class="btn-chunky min-h-12 touch-none bg-paper px-2 py-2 text-lg"
-					aria-label={m.boxfight_right()}
-					onpointerdown={() => press('right', true)}
-					onpointerup={() => press('right', false)}
-					onpointerleave={() => press('right', false)}
-					onpointercancel={() => press('right', false)}
-				>
-					→
-				</button>
-				<button
-					type="button"
-					class="btn-chunky min-h-12 touch-none bg-flag-blue/25 px-2 py-2 text-sm"
-					onpointerdown={() => press('block', true)}
-					onpointerup={() => press('block', false)}
-					onpointerleave={() => press('block', false)}
-					onpointercancel={() => press('block', false)}
-				>
-					{m.boxfight_block()}
-				</button>
-				<button
-					type="button"
-					class="btn-chunky min-h-12 bg-flag-blue/25 px-2 py-2 text-sm"
-					onclick={() => game.pressDodge()}
-				>
-					{m.boxfight_dodge()}
-				</button>
+			<!-- Two thumbs: movement and defence on the left, punches and the super on the right -->
+			<div
+				class="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-end justify-between gap-2 px-[max(0.6rem,env(safe-area-inset-left))] pt-1 pb-[max(0.6rem,env(safe-area-inset-bottom))]"
+				bind:clientHeight={controlsHeight}
+				data-tutorial="controls"
+				role="group"
+				aria-label={m.boxfight_controls_label()}
+			>
+				<div class="flex gap-1.5">
+					{@render hold('left', m.boxfight_left(), IconArrowLeft, 'bg-paper', false)}
+					{@render hold('right', m.boxfight_right(), IconArrowRight, 'bg-paper', false)}
+					{@render hold('block', m.boxfight_block(), IconShield, 'bg-sky', true)}
+					{@render tap(m.boxfight_dodge(), IconDodge, 'bg-sky', () => game.pressDodge())}
+				</div>
+				<div class="flex gap-1.5">
+					{@render punch('jab', m.boxfight_jab(), IconFist)}
+					{@render punch('hook', m.boxfight_hook(), IconSwords)}
+					{@render punch('grapple', m.boxfight_grapple(), IconSlam)}
+					{@render tap(
+						m.boxfight_super(),
+						IconZap,
+						mySuper >= SUPER_COST ? 'ready bg-tie-red text-paper' : 'bg-ink/60 text-paper/60',
+						() => game.pressMove('super'),
+						mySuper < SUPER_COST
+					)}
+				</div>
 			</div>
-			<div class="grid w-full grid-cols-4 gap-1.5 min-[560px]:w-auto min-[560px]:flex-1">
-				<button
-					type="button"
-					class="btn-chunky min-h-12 bg-explosion-yellow px-2 py-2 text-sm"
-					onclick={() => game.pressMove('jab')}
-				>
-					{m.boxfight_jab()}
-				</button>
-				<button
-					type="button"
-					class="btn-chunky min-h-12 bg-explosion-yellow px-2 py-2 text-sm"
-					onclick={() => game.pressMove('hook')}
-				>
-					{m.boxfight_hook()}
-				</button>
-				<button
-					type="button"
-					class="btn-chunky min-h-12 bg-explosion-yellow px-2 py-2 text-sm"
-					onclick={() => game.pressMove('grapple')}
-				>
-					{m.boxfight_grapple()}
-				</button>
-				<button
-					type="button"
-					class="btn-chunky min-h-12 px-2 py-2 text-sm {mySuper >= SUPER_COST
-						? 'bg-tie-red text-paper ring-2 ring-explosion-yellow'
-						: 'opacity-50'}"
-					disabled={mySuper < SUPER_COST}
-					onclick={() => game.pressMove('super')}
-				>
-					{m.boxfight_super()}
-				</button>
-			</div>
+
+			{#if game.mode === 'friend' && game.peerPaused && !game.paused && !game.showResult}
+				<div class="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-ink/45">
+					<p
+						class="sticker px-5 py-3 text-lg font-bold"
+						style:--tilt="-1.5deg"
+						role="status"
+						dir="auto"
+					>
+						{m.boxfight_friend_paused({ name: rivalName })}
+					</p>
+				</div>
+			{/if}
 		</div>
 
 		<!-- The ring is played sideways: held upright, the fight waits behind the rotate card -->
@@ -460,13 +653,12 @@
 					<button
 						type="button"
 						class="btn-chunky px-3 py-2"
-						onclick={() => startAi(game.difficulty)}
+						onclick={() => {
+							void enterLandscape();
+							game.retry();
+						}}
 					>
 						{m.boxfight_restart()}
-					</button>
-				{:else if game.role === 'host'}
-					<button type="button" class="btn-chunky px-3 py-2" onclick={() => game.rematchFriend()}>
-						{m.boxfight_rematch()}
 					</button>
 				{/if}
 				<button type="button" class="btn-chunky px-3 py-2" onclick={quitToSelect}>
@@ -488,8 +680,31 @@
 			: game.matchWinner === null
 				? m.boxfight_draw()
 				: m.boxfight_lose()}
-		onRetry={() => startAi(game.difficulty)}
-	/>
+		onRetry={() => game.retry()}
+	>
+		{#if nextContender}
+			{@const id = nextContender}
+			<button
+				type="button"
+				class="btn-chunky w-full justify-center gap-2 bg-explosion-yellow px-3 py-2"
+				onclick={() => startContender(id)}
+			>
+				<BoxerPortrait look={contenderOf(id).look} size={36} />
+				<span dir="auto">{m.boxfight_ladder_fight_next()}: {CONTENDER_NAMES[id]()}</span>
+			</button>
+		{:else if game.contender && game.matchWinner !== 0}
+			<p class="text-center text-sm font-semibold" dir="auto">
+				{CONTENDER_QUIPS[game.contender]()}
+			</p>
+		{/if}
+		<button
+			type="button"
+			class="btn-chunky mt-2 w-full justify-center px-3 py-1.5 text-sm"
+			onclick={quitToSelect}
+		>
+			{m.boxfight_to_lobby()}
+		</button>
+	</GameOverModal>
 
 	{#if game.showResult && game.mode === 'friend'}
 		<div class="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4">
@@ -501,14 +716,19 @@
 				tabindex="-1"
 			>
 				<h2 class="text-2xl font-bold">
-					{game.matchWinner === null
-						? m.boxfight_draw()
-						: game.matchWinner === mySide
-							? m.boxfight_win()
-							: m.boxfight_lose()}
+					{game.friendStatus === 'gone'
+						? m.boxfight_friend_left({ name: rivalName })
+						: game.matchWinner === null
+							? m.boxfight_draw()
+							: game.matchWinner === mySide
+								? m.boxfight_win()
+								: m.boxfight_lose()}
 				</h2>
+				<p class="mt-1 font-display text-lg font-bold" dir="auto">
+					{m.boxfight_tally({ mine: game.tally[0], theirs: game.tally[1], name: rivalName })}
+				</p>
 				<div class="mt-4 flex flex-col gap-2">
-					{#if game.role === 'host'}
+					{#if game.friendStatus !== 'gone'}
 						<button
 							type="button"
 							class="btn-chunky bg-explosion-yellow px-3 py-2"
@@ -536,3 +756,75 @@
 		if (game.paused && game.screen === 'play') game.setPaused(false);
 	}}
 />
+
+<style>
+	/* The health bars share the top row with the shell's buttons */
+	.hud {
+		top: calc(0.45rem + var(--top-inset, 0px));
+		left: calc(var(--hud-left) + 6.4rem);
+		right: calc(var(--hud-right) + 6.6rem);
+	}
+	@media (max-width: 559px) {
+		.hud {
+			top: var(--hud-top);
+			left: 0.6rem;
+			right: 0.6rem;
+		}
+	}
+	.pad {
+		display: flex;
+		width: clamp(3.1rem, 8.2vw, 4.6rem);
+		height: clamp(3.1rem, 15vh, 4rem);
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.15rem;
+		border: 3px solid var(--color-ink);
+		border-radius: 16px 10px 18px 12px;
+		box-shadow: 0 4px 0 var(--color-ink);
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	.pad:active:not(:disabled) {
+		transform: translateY(3px);
+		box-shadow: 0 1px 0 var(--color-ink);
+	}
+	.pad:focus-visible {
+		outline: 3px solid var(--color-paper);
+		outline-offset: 2px;
+	}
+	.ready {
+		animation: ready 420ms ease-in-out infinite alternate;
+	}
+	.mash {
+		animation: mash 160ms ease-in-out infinite alternate;
+	}
+	.rung:not(:disabled) {
+		transition: transform 120ms;
+	}
+	.rung:not(:disabled):hover {
+		transform: translateY(-2px) rotate(-0.6deg);
+	}
+	.rung .dark :global(canvas) {
+		filter: brightness(0) opacity(0.6);
+	}
+	@keyframes ready {
+		to {
+			box-shadow:
+				0 4px 0 var(--color-ink),
+				0 0 16px 4px var(--color-explosion-yellow);
+		}
+	}
+	@keyframes mash {
+		to {
+			transform: scale(1.06) rotate(-1.5deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ready,
+		.mash {
+			animation: none;
+		}
+	}
+</style>

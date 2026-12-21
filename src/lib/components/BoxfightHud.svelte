@@ -8,7 +8,11 @@
 	import { MAX_GUARD, MAX_HEALTH, MAX_STAMINA, MAX_SUPER } from '#lib/game/boxfight/fight.js';
 	import type { BoxfightGame } from '#lib/stores/boxfightGame.svelte.js';
 
-	let { game, names }: { game: BoxfightGame; names: [string, string] } = $props();
+	let {
+		game,
+		names,
+		kits
+	}: { game: BoxfightGame; names: [string, string]; kits: [string, string] } = $props();
 
 	const seconds = $derived(Math.max(0, Math.ceil(game.roundMs / 1000)));
 	const pips = (value: number) => Math.floor((value / MAX_SUPER) * 4);
@@ -19,19 +23,26 @@
 	{@const mirror = side === 1}
 	<div class="min-w-0 flex-1 {mirror ? 'text-right' : ''}">
 		<span
-			class="block truncate font-display text-[11px] leading-tight font-black tracking-wide uppercase italic drop-shadow-[0_1px_0_rgb(0_0_0/0.9)] {side ===
-			0
-				? 'text-[#ffb3b5]'
-				: 'text-[#b8d0ec]'}">{names[side]}</span
+			class="block truncate font-display text-[11px] leading-tight font-black tracking-wide uppercase italic drop-shadow-[0_1px_0_rgb(0_0_0/0.9)] text-white"
+			>{names[side]}</span
 		>
 		<div
-			class="mt-0.5 h-3.5 overflow-hidden rounded-[5px_2px_6px_3px] border-2 border-ink bg-paper/95 shadow-[0_2px_0_rgb(0_0_0/0.35)] sm:h-4"
+			class="relative mt-0.5 h-3.5 overflow-hidden rounded-[5px_2px_6px_3px] border-2 border-ink bg-ink/60 shadow-[0_2px_0_rgb(0_0_0/0.35)] sm:h-4"
 		>
+			<!-- What was just lost stays up for a moment, so every hit shows its size -->
 			<div
-				class="h-full {side === 0 ? 'bg-tie-red' : 'bg-flag-blue'} transition-[width] duration-150"
-				class:ml-auto={mirror}
+				class="lost absolute inset-y-0 bg-explosion-yellow {mirror ? 'right-0' : 'left-0'}"
 				style:width="{percent(game.health[side], MAX_HEALTH)}%"
 			></div>
+			<div
+				class="absolute inset-y-0 {mirror ? 'right-0' : 'left-0'} {game.health[side] <= 25
+					? 'low'
+					: ''} transition-[width] duration-75"
+				style:background-color={kits[side]}
+				style:width="{percent(game.health[side], MAX_HEALTH)}%"
+			>
+				<div class="h-1/3 bg-white/35"></div>
+			</div>
 		</div>
 		<div class="mt-0.5 flex items-center gap-1 {mirror ? 'flex-row-reverse' : ''}">
 			<div class="h-1.5 flex-[2] overflow-hidden rounded-full border border-ink bg-ink/30">
@@ -51,7 +62,7 @@
 				{#each [0, 1, 2, 3] as pip (pip)}
 					<span
 						class="h-1.5 w-2.5 rounded-sm border border-ink {pip < pips(game.superMeter[side])
-							? 'bg-explosion-yellow'
+							? `bg-explosion-yellow ${game.superMeter[side] >= MAX_SUPER ? 'charged' : ''}`
 							: 'bg-ink/25'}"
 					></span>
 				{/each}
@@ -77,10 +88,8 @@
 					{#each [0, 1] as win (win)}
 						<span
 							class="size-1.5 rounded-full border border-ink {win < game.roundWins[side]
-								? side === 0
-									? 'bg-tie-red'
-									: 'bg-flag-blue'
-								: 'bg-paper'}"
+								? 'bg-explosion-yellow'
+								: 'bg-ink/50'}"
 						></span>
 					{/each}
 				</div>
@@ -89,3 +98,32 @@
 	</div>
 	{@render meter(1)}
 </div>
+
+<style>
+	.lost {
+		transition: width 500ms ease-in 320ms;
+	}
+	.low {
+		animation: low 500ms ease-in-out infinite alternate;
+	}
+	.charged {
+		animation: charged 380ms ease-in-out infinite alternate;
+	}
+	@keyframes low {
+		to {
+			filter: brightness(1.5);
+		}
+	}
+	@keyframes charged {
+		to {
+			filter: brightness(1.35);
+			box-shadow: 0 0 6px 2px var(--color-explosion-yellow);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.low,
+		.charged {
+			animation: none;
+		}
+	}
+</style>

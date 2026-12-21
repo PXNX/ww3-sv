@@ -22,6 +22,10 @@ export function tutorialSteps(): TutorialStep[] {
 		},
 		{
 			title,
+			text: m.boxfight_timing_hint()
+		},
+		{
+			title,
 			text: m.boxfight_super_intro(),
 			keys: ['A', 'D', 'S', 'Space', 'J', 'K', 'L', 'U']
 		}
