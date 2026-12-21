@@ -349,89 +349,107 @@
 			</button>
 		{/snippet}
 
-		<BoxfightHud {game} {names} />
-
-		<div class="min-h-[120px] flex-1" data-tutorial="ring">
+		<!-- The HUD lies over the top of the ring, so the arena keeps the whole height -->
+		<div class="relative min-h-[120px] flex-1" data-tutorial="ring">
 			<BoxfightCanvas {game} {names} />
+			<div
+				class="pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-ink/70 via-ink/30 to-transparent px-2 pt-1.5 pb-5"
+			>
+				<BoxfightHud {game} {names} />
+			</div>
+			{#if game.combo > 1}
+				<div class="pointer-events-none absolute inset-x-0 top-1/3 flex justify-center">
+					<span
+						class="pop-in inline-block rounded-md border-2 border-ink bg-explosion-yellow px-2 py-0.5 font-display text-sm font-bold"
+					>
+						{m.boxfight_combo({ count: game.combo })}
+					</span>
+				</div>
+			{/if}
 		</div>
 
+		<!-- Two thumbs: movement and defence on the left, punches and the super on the right -->
 		<div
-			class="mx-auto grid w-full max-w-md grid-cols-4 gap-1.5 min-[560px]:max-w-2xl min-[560px]:grid-cols-8"
+			class="mx-auto flex w-full max-w-md flex-wrap items-stretch justify-between gap-1.5 min-[560px]:max-w-2xl"
 			data-tutorial="controls"
 			role="group"
 			aria-label={m.boxfight_controls_label()}
 		>
-			<button
-				type="button"
-				class="btn-chunky touch-none px-2 py-2 text-lg"
-				aria-label={m.boxfight_left()}
-				onpointerdown={() => press('left', true)}
-				onpointerup={() => press('left', false)}
-				onpointerleave={() => press('left', false)}
-				onpointercancel={() => press('left', false)}
-			>
-				←
-			</button>
-			<button
-				type="button"
-				class="btn-chunky touch-none px-2 py-2 text-lg"
-				aria-label={m.boxfight_right()}
-				onpointerdown={() => press('right', true)}
-				onpointerup={() => press('right', false)}
-				onpointerleave={() => press('right', false)}
-				onpointercancel={() => press('right', false)}
-			>
-				→
-			</button>
-			<button
-				type="button"
-				class="btn-chunky touch-none px-2 py-2 text-sm"
-				onpointerdown={() => press('block', true)}
-				onpointerup={() => press('block', false)}
-				onpointerleave={() => press('block', false)}
-				onpointercancel={() => press('block', false)}
-			>
-				{m.boxfight_block()}
-			</button>
-			<button type="button" class="btn-chunky px-2 py-2 text-sm" onclick={() => game.pressDodge()}>
-				{m.boxfight_dodge()}
-			</button>
-			<button
-				type="button"
-				class="btn-chunky bg-explosion-yellow px-2 py-2 text-sm"
-				onclick={() => game.pressMove('jab')}
-			>
-				{m.boxfight_jab()}
-			</button>
-			<button
-				type="button"
-				class="btn-chunky bg-explosion-yellow px-2 py-2 text-sm"
-				onclick={() => game.pressMove('hook')}
-			>
-				{m.boxfight_hook()}
-			</button>
-			<button
-				type="button"
-				class="btn-chunky bg-explosion-yellow px-2 py-2 text-sm"
-				onclick={() => game.pressMove('grapple')}
-			>
-				{m.boxfight_grapple()}
-			</button>
-			<button
-				type="button"
-				class="btn-chunky px-2 py-2 text-sm {mySuper >= SUPER_COST
-					? 'bg-tie-red text-paper'
-					: 'opacity-50'}"
-				disabled={mySuper < SUPER_COST}
-				onclick={() => game.pressMove('super')}
-			>
-				{m.boxfight_super()}
-			</button>
+			<div class="grid w-full grid-cols-4 gap-1.5 min-[560px]:w-auto min-[560px]:flex-1">
+				<button
+					type="button"
+					class="btn-chunky min-h-12 touch-none bg-paper px-2 py-2 text-lg"
+					aria-label={m.boxfight_left()}
+					onpointerdown={() => press('left', true)}
+					onpointerup={() => press('left', false)}
+					onpointerleave={() => press('left', false)}
+					onpointercancel={() => press('left', false)}
+				>
+					←
+				</button>
+				<button
+					type="button"
+					class="btn-chunky min-h-12 touch-none bg-paper px-2 py-2 text-lg"
+					aria-label={m.boxfight_right()}
+					onpointerdown={() => press('right', true)}
+					onpointerup={() => press('right', false)}
+					onpointerleave={() => press('right', false)}
+					onpointercancel={() => press('right', false)}
+				>
+					→
+				</button>
+				<button
+					type="button"
+					class="btn-chunky min-h-12 touch-none bg-flag-blue/25 px-2 py-2 text-sm"
+					onpointerdown={() => press('block', true)}
+					onpointerup={() => press('block', false)}
+					onpointerleave={() => press('block', false)}
+					onpointercancel={() => press('block', false)}
+				>
+					{m.boxfight_block()}
+				</button>
+				<button
+					type="button"
+					class="btn-chunky min-h-12 bg-flag-blue/25 px-2 py-2 text-sm"
+					onclick={() => game.pressDodge()}
+				>
+					{m.boxfight_dodge()}
+				</button>
+			</div>
+			<div class="grid w-full grid-cols-4 gap-1.5 min-[560px]:w-auto min-[560px]:flex-1">
+				<button
+					type="button"
+					class="btn-chunky min-h-12 bg-explosion-yellow px-2 py-2 text-sm"
+					onclick={() => game.pressMove('jab')}
+				>
+					{m.boxfight_jab()}
+				</button>
+				<button
+					type="button"
+					class="btn-chunky min-h-12 bg-explosion-yellow px-2 py-2 text-sm"
+					onclick={() => game.pressMove('hook')}
+				>
+					{m.boxfight_hook()}
+				</button>
+				<button
+					type="button"
+					class="btn-chunky min-h-12 bg-explosion-yellow px-2 py-2 text-sm"
+					onclick={() => game.pressMove('grapple')}
+				>
+					{m.boxfight_grapple()}
+				</button>
+				<button
+					type="button"
+					class="btn-chunky min-h-12 px-2 py-2 text-sm {mySuper >= SUPER_COST
+						? 'bg-tie-red text-paper ring-2 ring-explosion-yellow'
+						: 'opacity-50'}"
+					disabled={mySuper < SUPER_COST}
+					onclick={() => game.pressMove('super')}
+				>
+					{m.boxfight_super()}
+				</button>
+			</div>
 		</div>
-
-		<p class="text-center text-xs opacity-70 [@media(max-height:420px)]:hidden">
-			{m.boxfight_keyboard_short()}
-		</p>
 
 		<!-- The ring is played sideways: held upright, the fight waits behind the rotate card -->
 		<RotateHint onportrait={(upright) => upright && game.setPaused(true)} />
