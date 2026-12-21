@@ -1,25 +1,21 @@
-<!-- The defeat panel: the troops that fell and two round buttons, nothing to share and no score -->
+<!-- The defeat panel: the troops that fell and two round buttons, nothing to share and no scene -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import BeachheadLostScene from './BeachheadLostScene.svelte';
 	import { TROOP_ICONS } from '#lib/components/beachheadIcons.js';
 	import { troopName } from '#lib/components/beachheadText.js';
 	import type { TroopKind } from '#lib/game/beachhead/config.js';
 	import IconMap from '~icons/lucide/map';
 	import IconRotateCcw from '~icons/lucide/rotate-ccw';
-	import IconTimer from '~icons/lucide/timer';
 
 	let {
 		open,
 		lost,
-		seconds,
 		onRetry,
 		onIslands
 	}: {
 		open: boolean;
 		/** Troops the attack killed, by kind */
 		lost: Partial<Record<TroopKind, number>>;
-		seconds: number;
 		onRetry: () => void;
 		onIslands: () => void;
 	} = $props();
@@ -53,14 +49,6 @@
 		>
 			{m.beachhead_lost_title()}
 		</h2>
-		<BeachheadLostScene class="h-20 w-full" />
-		<p
-			class="flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 py-0.5 font-display text-lg font-bold tabular-nums"
-			title={m.beachhead_win_time()}
-		>
-			<IconTimer class="size-5" aria-hidden="true" />
-			{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-		</p>
 		{#if fallen.length > 0}
 			<ul class="flex flex-wrap justify-center gap-1.5" aria-label={m.beachhead_lost_troops()}>
 				{#each fallen as [kind, count] (kind)}

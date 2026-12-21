@@ -4128,7 +4128,6 @@
 	"beachhead_stat_capacity": "Lager",
 	"beachhead_stat_level_cap": "Höchste Stufe der anderen",
 	"beachhead_stat_income": "Einkommensbonus",
-	"beachhead_win_time": "Dauer des Angriffs",
 	"beachhead_build_time": "Bauzeit",
 	"beachhead_unlocks_at_hq": "Freigeschaltet ab Hauptquartier-Stufe {level}",
 	"beachhead_island_defences_title": "Verteidigung",

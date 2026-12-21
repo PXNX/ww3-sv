@@ -263,8 +263,6 @@ export class BeachheadGame {
 	chest = $state<ChestRewards | null>(null);
 	/** The crystal the last victory dropped, if any */
 	crystalFound = $state<{ type: CrystalType; count: number } | null>(null);
-	/** How many seconds the last attack took */
-	lastSeconds = $state(0);
 	lastCasualties = $state<Partial<Record<TroopKind, number>>>({});
 	/** Loot that has reached the stockpile so far during the win animation */
 	lootCollected = $state<Resources>({ wood: 0, stone: 0, iron: 0, gold: 0 });
@@ -1960,7 +1958,6 @@ export class BeachheadGame {
 
 		if (this.rival) {
 			const won = this.battle.status === 'won';
-			this.lastSeconds = Math.round(this.battle.timeMs / 1000);
 			this.#commit(this.#settleCasualties(this.campaign), { claim: false });
 			this.loot = won ? this.#plannedLoot : { wood: 0, stone: 0, iron: 0, gold: 0 };
 			this.heroCardsFound = 0;
@@ -1977,7 +1974,6 @@ export class BeachheadGame {
 		if (this.battle.status === 'won') {
 			const stars = Math.max(1, battleStars(this.battle));
 			this.stars = stars;
-			this.lastSeconds = Math.round(this.battle.timeMs / 1000);
 			const loot = this.#plannedLoot;
 			let next = controlIsland(this.campaign, this.islandId, stars);
 			next = addResources(next, loot);
@@ -2006,7 +2002,6 @@ export class BeachheadGame {
 		}
 
 		this.#commit(this.#settleCasualties(this.campaign), { claim: false });
-		this.lastSeconds = Math.round(this.battle.timeMs / 1000);
 		this.status = 'over';
 	}
 
