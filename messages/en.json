@@ -5732,7 +5732,14 @@
 	"bordershift_story_end_destabilised": "The morning press conference is not about you. It is about Europe, and whether it still believes in its own doors. The minister reads a statement in a voice that is not quite his.",
 	"update_fetch_restarting": "Restarting…",
 	"login_title": "Sign in",
-	"login_body": "Your account is your Telegram account. Open the game in Telegram once and this device stays signed in.",
+	"login_body": "Your account is your Telegram account. Sign in with Telegram and this device stays signed in, in the browser and in the installed app.",
 	"login_signed_in": "Signed in as {name}",
-	"login_continue": "Continue"
+	"login_continue": "Continue",
+	"login_telegram": "Sign in with Telegram",
+	"login_waiting": "Confirm the sign-in in the chat with the bot, then come back here. This page continues on its own.",
+	"login_open_again": "Open Telegram again",
+	"login_cancel": "Cancel",
+	"login_expired": "The sign-in expired. Start it again.",
+	"login_failed": "Signing in is not available right now. Try again in a moment.",
+	"login_retry": "Try again"
 }
