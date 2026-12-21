@@ -7,6 +7,7 @@
  * before the store or the rules touch it.
  */
 import type { CoopCodec } from '#lib/game/coop/session.svelte.js';
+import { COOP_RENDER_DELAY_MS, Track } from '#lib/game/coop/smooth.js';
 import {
 	BASE_BULLET_HP,
 	BOT_PERSONALITIES,
@@ -436,18 +437,8 @@ export interface Vanished {
 	size: number;
 }
 
-/** How long a mirrored hull keeps gliding on its last motion before it waits for news */
-const EXTRAPOLATE_MS = 250;
 /** How long this player's own fresh mine is kept until the keeper's copy shows up */
 const OWN_MINE_GRACE_MS = 700;
-
-interface Track {
-	tx: number;
-	ty: number;
-	vx: number;
-	vy: number;
-	ageMs: number;
-}
 
 /**
  * A player's copy of the keeper's world. Snapshots replace the world; between them hulls glide
@@ -456,35 +447,37 @@ interface Track {
  */
 export class ArenaMirror {
 	#tracks = new Map<number, Track>();
-	#lastAt: number | null = null;
 
 	reset(): void {
 		this.#tracks.clear();
-		this.#lastAt = null;
 	}
 
-	/** Takes a snapshot in; returns what disappeared since the last one */
-	apply(state: ArenaState, snap: SteelSnap, you: string, nowMs: number): Vanished[] {
+	/**
+	 * Takes a snapshot in, built by the keeper at `at` (this device's clock); returns what
+	 * disappeared since the last one
+	 */
+	apply(state: ArenaState, snap: SteelSnap, you: string, at: number): Vanished[] {
 		const vanished: Vanished[] = [];
-		const since = this.#lastAt === null ? 0 : Math.max(1, nowMs - this.#lastAt);
-		this.#lastAt = nowMs;
 
 		const oldEnemies = new Map(state.enemies.map((enemy) => [enemy.id, enemy]));
 		const tracks = new Map<number, Track>();
 		state.enemies = snap.enemies.map((incoming) => {
 			const known = oldEnemies.get(incoming.id);
 			oldEnemies.delete(incoming.id);
-			const track = this.#tracks.get(incoming.id);
-			if (!known || !track) {
-				tracks.set(incoming.id, { tx: incoming.x, ty: incoming.y, vx: 0, vy: 0, ageMs: 0 });
-				return incoming;
-			}
-			const vx = since > 0 && since < 1000 ? ((incoming.x - track.tx) / since) * 1000 : 0;
-			const vy = since > 0 && since < 1000 ? ((incoming.y - track.ty) / since) * 1000 : 0;
-			tracks.set(incoming.id, { tx: incoming.x, ty: incoming.y, vx, vy, ageMs: 0 });
-			// Keep the drawn position and glide from there; take the rest from the keeper
+			const track = (known && this.#tracks.get(incoming.id)) || new Track();
+			track.push(at, incoming.x, incoming.y, [incoming.angle, incoming.turret]);
+			tracks.set(incoming.id, track);
+			if (!known) return incoming;
+			// Keep the drawn pose, the track moves it; take the rest from the keeper
 			const flashMs = incoming.hp < known.hp ? 90 : known.flashMs;
-			return { ...incoming, x: known.x, y: known.y, flashMs };
+			return {
+				...incoming,
+				x: known.x,
+				y: known.y,
+				angle: known.angle,
+				turret: known.turret,
+				flashMs
+			};
 		});
 		this.#tracks = tracks;
 		for (const gone of oldEnemies.values()) {
@@ -541,13 +534,15 @@ export class ArenaMirror {
 
 	/**
 	 * One frame of the mirrored world: the player's own tank runs for real, the rest flies on
-	 * until the next snapshot. Returns the shells and mine the player just fired, for the keeper.
+	 * until the next snapshot, and hulls are drawn where the keeper had them COOP_RENDER_DELAY_MS
+	 * before `nowMs` (this device's clock). Returns the shells and mine the player just fired.
 	 */
 	step(
 		state: ArenaState,
 		input: ArenaInput,
 		dtMs: number,
-		events: ArenaEvent[]
+		events: ArenaEvent[],
+		nowMs: number
 	): { shots: Bullet[]; mine: Mine | null } {
 		const dt = dtMs / 1000;
 		state.timeMs += dtMs;
@@ -608,19 +603,16 @@ export class ArenaMirror {
 			shape.flashMs = Math.max(0, shape.flashMs - dtMs);
 		}
 
-		const blend = Math.min(1, dt * 12);
+		const drawnAt = nowMs - COOP_RENDER_DELAY_MS;
 		for (const enemy of state.enemies) {
 			enemy.flashMs = Math.max(0, enemy.flashMs - dtMs);
 			enemy.spawnMs = Math.max(0, enemy.spawnMs - dtMs);
-			const track = this.#tracks.get(enemy.id);
-			if (!track) continue;
-			track.ageMs += dtMs;
-			if (track.ageMs < EXTRAPOLATE_MS) {
-				track.tx += track.vx * dt;
-				track.ty += track.vy * dt;
-			}
-			enemy.x += (track.tx - enemy.x) * blend;
-			enemy.y += (track.ty - enemy.y) * blend;
+			const pose = this.#tracks.get(enemy.id)?.sample(drawnAt);
+			if (!pose) continue;
+			enemy.x = pose.x;
+			enemy.y = pose.y;
+			enemy.angle = pose.angles[0] ?? enemy.angle;
+			enemy.turret = pose.angles[1] ?? enemy.turret;
 		}
 
 		for (const entry of state.mines) {

@@ -6,6 +6,7 @@
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { prefersReducedMotion } from '#lib/game/loop.js';
 import { CoopSession, type CoopOffer } from '#lib/game/coop/session.svelte.js';
+import { COOP_RENDER_DELAY_MS, Track } from '#lib/game/coop/smooth.js';
 import {
 	ArenaMirror,
 	encodeMe,
@@ -132,6 +133,8 @@ export class SteelarenaGame {
 	#mirror = new ArenaMirror();
 	/** Damage and XP the keeper owes each mate, sent once per frame instead of per hit */
 	#owed = new Map<string, { hurt: number; xp: number; kills: number }>();
+	/** Where each mate's tank was when, from their frames, so it is drawn gliding instead of jumping */
+	#mateTracks = new Map<string, Track>();
 
 	constructor() {
 		this.bestScore = highscores().get(STEELARENA_BEST);
@@ -195,6 +198,7 @@ export class SteelarenaGame {
 		this.bonusMs = 0;
 		this.#mirror.reset();
 		this.#owed.clear();
+		this.#mateTracks.clear();
 		this.releaseInputs();
 		this.#sync();
 		this.#refreshStatCaps();
@@ -335,14 +339,23 @@ export class SteelarenaGame {
 	/** Listens to the squad while the page is open: mates' matches show up to join */
 	online(): void {
 		this.coop.open({
-			onSnap: (snap) => this.#onSnap(snap),
-			onMe: (me, from) => {
-				if (this.coop.inMatch) reportAlly(this.state, from, this.coop.nameOf(from), me);
+			onSnap: (snap, _from, at) => this.#onSnap(snap, at),
+			onMe: (me, from, at) => {
+				if (!this.coop.inMatch) return;
+				const known = this.state.allies.some((ally) => ally.id === from);
+				reportAlly(this.state, from, this.coop.nameOf(from), me);
+				let track = known ? this.#mateTracks.get(from) : undefined;
+				if (!track) {
+					track = new Track();
+					this.#mateTracks.set(from, track);
+				}
+				track.push(at, me.x, me.y, [me.angle, me.turret]);
 			},
 			onAct: (act, from) => this.#onAct(act, from),
 			onPeerGone: (id) => {
 				removeAlly(this.state, id);
 				this.#owed.delete(id);
+				this.#mateTracks.delete(id);
 			},
 			onKeeper: (keeping) => {
 				if (!keeping) return;
@@ -360,9 +373,9 @@ export class SteelarenaGame {
 		this.state.allies = [];
 	}
 
-	#onSnap(snap: SteelSnap): void {
+	#onSnap(snap: SteelSnap, at: number): void {
 		if (this.coop.keeping) return;
-		const vanished = this.#mirror.apply(this.state, snap, this.coop.you, this.timeMs);
+		const vanished = this.#mirror.apply(this.state, snap, this.coop.you, at);
 		for (const puff of vanished) {
 			if (!this.reducedMotion || puff.size > 40) this.#explode(puff.x, puff.y, puff.size, 420);
 		}
@@ -485,7 +498,7 @@ export class SteelarenaGame {
 			events = stepGame(this.state, input, this.#random, dtMs);
 		} else {
 			events = [];
-			const fired = this.#mirror.step(this.state, input, dtMs, events);
+			const fired = this.#mirror.step(this.state, input, dtMs, events, this.coop.now());
 			if (fired.shots.length > 0 && this.coop.keeper) {
 				this.coop.send({ t: 'fire', b: fired.shots.map(encodeShot) }, this.coop.keeper);
 			}
@@ -494,6 +507,7 @@ export class SteelarenaGame {
 				this.coop.send({ t: 'mine', x, y, damage }, this.coop.keeper);
 			}
 		}
+		this.#placeMates();
 		for (const event of events) this.#handle(event);
 		this.#ageEffects(dtMs);
 		this.shakeMs = Math.max(0, this.shakeMs - dtMs);
@@ -501,6 +515,20 @@ export class SteelarenaGame {
 		this.#sync();
 		this.#coopTick();
 		if (alive && this.state.player.hp <= 0 && this.status !== 'over') this.#finish();
+	}
+
+	/** Puts each mate's tank where their frames had it a moment ago, between two real positions */
+	#placeMates(): void {
+		const drawnAt = this.coop.now() - COOP_RENDER_DELAY_MS;
+		for (const ally of this.state.allies) {
+			const pose = this.#mateTracks.get(ally.id)?.sample(drawnAt);
+			if (!pose) continue;
+			ally.x = ally.tx = pose.x;
+			ally.y = ally.ty = pose.y;
+			ally.vx = ally.vy = 0;
+			ally.angle = pose.angles[0] ?? ally.angle;
+			ally.turret = pose.angles[1] ?? ally.turret;
+		}
 	}
 
 	/** Draws the player's hull onto the shared score card */

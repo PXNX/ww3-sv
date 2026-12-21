@@ -13,6 +13,7 @@
  * player simply keeps their own world, so a game can run through the session all the time.
  */
 import { squad } from '#lib/stores/squad.svelte.js';
+import { PeerClock } from './smooth.js';
 
 /** How often a player sends a frame while in a match */
 export const COOP_FRAME_MS = 80;
@@ -56,10 +57,13 @@ export interface CoopCodec<Info, Me, Snap, Act> {
 }
 
 export interface CoopHandlers<Info, Me, Snap, Act> {
-	/** The keeper sent the world: mirror it */
-	onSnap?(snap: Snap, from: string): void;
-	/** A player's own avatar */
-	onMe?(me: Me, from: string): void;
+	/**
+	 * The keeper sent the world: mirror it. `at` is when the keeper built it, on this device's
+	 * clock (see `now()`), for smoothing what moves in it.
+	 */
+	onSnap?(snap: Snap, from: string, at: number): void;
+	/** A player's own avatar, as it was at `at` (this device's clock) */
+	onMe?(me: Me, from: string, at: number): void;
 	/** An action meant for this player (or for everyone) */
 	onAct?(act: Act, from: string): void;
 	/** A player left or went quiet */
@@ -138,6 +142,8 @@ export class CoopSession<Info, Me, Snap, Act> {
 	#seq = 0;
 	/** The newest snapshot number seen from the keeper, so an old one never rolls the world back */
 	#snapSeq = new Map<string, number>();
+	/** Each peer's clock mapped onto this device's, for the send time of their frames */
+	#clocks = new Map<string, PeerClock>();
 
 	constructor(
 		codec: CoopCodec<Info, Me, Snap, Act>,
@@ -147,6 +153,11 @@ export class CoopSession<Info, Me, Snap, Act> {
 		this.#codec = codec;
 		this.#link = link;
 		this.#now = now;
+	}
+
+	/** This device's clock, the one the `at` of received frames is on */
+	now(): number {
+		return this.#now();
 	}
 
 	get you(): string {
@@ -278,6 +289,7 @@ export class CoopSession<Info, Me, Snap, Act> {
 			m: this.matchId,
 			i: this.info,
 			n: ++this.#seq,
+			ts: Math.round(now),
 			ok: this.#synced
 		};
 		const mine = me();
@@ -324,11 +336,12 @@ export class CoopSession<Info, Me, Snap, Act> {
 		}
 		peer.at = now;
 		peer.synced = payload.ok === true;
+		const at = this.#sentAt(payload, from, now);
 
-		if ('s' in payload) this.#takeSnap(payload, from);
+		if ('s' in payload) this.#takeSnap(payload, from, at);
 		if ('me' in payload) {
 			const me = this.#codec.parseMe(payload.me);
-			if (me !== null) this.#handlers.onMe?.(me, from);
+			if (me !== null) this.#handlers.onMe?.(me, from, at);
 		}
 		if (Array.isArray(payload.a)) {
 			for (const wire of payload.a.slice(0, 64)) {
@@ -340,7 +353,19 @@ export class CoopSession<Info, Me, Snap, Act> {
 		}
 	};
 
-	#takeSnap(payload: Record<string, unknown>, from: string): void {
+	/** When a frame was built, on this device's clock; its arrival when it carries no send time */
+	#sentAt(payload: Record<string, unknown>, from: string, now: number): number {
+		const ts = payload.ts;
+		if (typeof ts !== 'number' || !Number.isFinite(ts)) return now;
+		let clock = this.#clocks.get(from);
+		if (!clock) {
+			clock = new PeerClock();
+			this.#clocks.set(from, clock);
+		}
+		return Math.min(now, clock.observe(ts, now));
+	}
+
+	#takeSnap(payload: Record<string, unknown>, from: string, at: number): void {
 		const seq = typeof payload.n === 'number' ? payload.n : 0;
 		if (seq <= (this.#snapSeq.get(from) ?? -1)) return;
 		// Two keepers: the lower id keeps the world, so everyone settles on the same one
@@ -353,7 +378,7 @@ export class CoopSession<Info, Me, Snap, Act> {
 		this.#setKeeper(from);
 		const first = !this.#synced;
 		this.#synced = true;
-		this.#handlers.onSnap?.(snap, from);
+		this.#handlers.onSnap?.(snap, from, at);
 		if (first && this.info !== null) this.#handlers.onJoined?.(this.info);
 	}
 
@@ -410,6 +435,7 @@ export class CoopSession<Info, Me, Snap, Act> {
 	#drop(id: string): void {
 		if (!this.#peers.delete(id)) return;
 		this.#snapSeq.delete(id);
+		this.#clocks.delete(id);
 		this.peers = [...this.#peers.keys()];
 		this.#handlers.onPeerGone?.(id);
 		if (this.keeper === id) this.#elect();

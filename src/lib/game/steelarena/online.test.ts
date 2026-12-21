@@ -163,7 +163,7 @@ describe('a shared arena', () => {
 		expect(copy.enemies.map((enemy) => enemy.id)).toEqual(keeper.enemies.map((enemy) => enemy.id));
 		expect(copy.teamScores).toEqual(keeper.teamScores);
 		// Mirrored frames move the world on without running its rules
-		const step = mirror.step(copy, { moveX: 0, moveY: 0, aimX: 1, aimY: 0 }, STEP, []);
+		const step = mirror.step(copy, { moveX: 0, moveY: 0, aimX: 1, aimY: 0 }, STEP, [], 0);
 		expect(Array.isArray(step.shots)).toBe(true);
 		// The keeper left: the copy runs the rules from here, ids never collide
 		copy.persist = true;
