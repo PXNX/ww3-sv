@@ -4128,7 +4128,6 @@
 	"beachhead_stat_capacity": "Склад",
 	"beachhead_stat_level_cap": "Найвищий рівень інших",
 	"beachhead_stat_income": "Бонус доходу",
-	"beachhead_win_time": "Тривалість атаки",
 	"beachhead_build_time": "Час будівництва",
 	"beachhead_unlocks_at_hq": "Відкривається на рівні штабу {level}",
 	"beachhead_island_defences_title": "Оборона",

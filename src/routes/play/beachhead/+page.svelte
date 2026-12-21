@@ -366,7 +366,6 @@
 		lost={game.lastCasualties}
 		shards={game.heroCardsFound}
 		crystal={game.crystalFound}
-		seconds={game.lastSeconds}
 		islandName={game.rival?.name ?? islandName(game.islandIndex)}
 		newAchievements={game.newAchievements}
 		story={game.status === 'won' ? chapterFor(game.islandIndex).after() : null}
@@ -378,7 +377,6 @@
 	<BeachheadLostPanel
 		open={game.status === 'over'}
 		lost={game.lastCasualties}
-		seconds={game.lastSeconds}
 		onRetry={() => game.retry()}
 		onIslands={() => game.goMap()}
 	/>

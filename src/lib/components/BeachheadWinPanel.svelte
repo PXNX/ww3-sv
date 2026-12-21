@@ -1,7 +1,7 @@
 <!--
-	Victory panel in the manner of a mobile base raid: a big title, the loot as four icons with
-	numbers, the troops that fell as red icons, new trophies and two round buttons. No stars, no
-	paragraphs.
+	Victory panel in the manner of a mobile base raid: the title, where it happened, the loot as
+	four icons with numbers, the troops that fell as red icons, new trophies and two round buttons.
+	No stars, no paragraphs, no scene.
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
@@ -13,9 +13,6 @@
 	import type { CrystalType } from '#lib/game/beachhead/crystals.js';
 	import CrystalIcon from '#lib/components/CrystalIcon.svelte';
 	import { crystalName } from '#lib/components/beachheadText.js';
-	import Confetti from './Confetti.svelte';
-	import BeachheadWinScene from './BeachheadWinScene.svelte';
-	import IconTimer from '~icons/lucide/timer';
 	import IconGem from '~icons/lucide/gem';
 	import IconMap from '~icons/lucide/map';
 	import IconTrophy from '~icons/lucide/trophy';
@@ -28,7 +25,6 @@
 		lost,
 		shards,
 		crystal,
-		seconds,
 		islandName,
 		newAchievements,
 		story = null,
@@ -45,8 +41,6 @@
 		shards: number;
 		/** The crystal this victory dropped, if any */
 		crystal: { type: CrystalType; count: number } | null;
-		/** How long the attack took */
-		seconds: number;
 		islandName: string;
 		/** Achievements unlocked by this victory */
 		newAchievements: string[];
@@ -82,28 +76,13 @@
 		class="sticker relative modal-box flex max-h-[92dvh] flex-col items-center gap-3 overflow-y-auto border-3 border-ink p-5 text-center"
 		style:--tilt="1deg"
 	>
-		<Confetti />
-
-		<div
-			class="sunburst -mx-5 -mt-5 flex w-[calc(100%+2.5rem)] flex-col items-center gap-1 px-5 pt-5 pb-3"
+		<h2
+			id="beachhead-win-title"
+			class="victory-ribbon -rotate-2 rounded-[10px] border-3 border-ink bg-tie-red px-6 py-1 text-4xl font-bold tracking-wide text-paper uppercase shadow-[3px_3px_0_var(--color-ink)]"
 		>
-			<h2
-				id="beachhead-win-title"
-				class="victory-ribbon -rotate-2 rounded-[10px] border-3 border-ink bg-tie-red px-6 py-1 text-4xl font-bold tracking-wide text-paper uppercase shadow-[3px_3px_0_var(--color-ink)]"
-			>
-				{m.beachhead_win_title()}
-			</h2>
-			<p class="font-display text-sm font-bold">{islandName}</p>
-			<p
-				class="flex items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3 py-0.5 font-display text-lg font-bold tabular-nums"
-				title={m.beachhead_win_time()}
-			>
-				<IconTimer class="size-5" aria-hidden="true" />
-				{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-			</p>
-		</div>
-
-		<BeachheadWinScene class="h-20 w-full" />
+			{m.beachhead_win_title()}
+		</h2>
+		<p class="font-display text-sm font-bold">{islandName}</p>
 
 		<ul class="flex flex-wrap justify-center gap-2" aria-label={m.beachhead_loot_title()}>
 			{#each RESOURCE_KINDS as resource (resource)}
@@ -201,14 +180,6 @@
 </dialog>
 
 <style>
-	.sunburst {
-		background: repeating-conic-gradient(
-			from 0deg at 50% 100%,
-			color-mix(in srgb, var(--color-explosion-yellow) 38%, transparent) 0deg 9deg,
-			transparent 9deg 18deg
-		);
-	}
-
 	.victory-ribbon {
 		animation: ribbon-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1);
 	}
