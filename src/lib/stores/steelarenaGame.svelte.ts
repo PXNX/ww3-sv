@@ -5,14 +5,19 @@
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { prefersReducedMotion } from '#lib/game/loop.js';
+import { CoopSession, type CoopOffer } from '#lib/game/coop/session.svelte.js';
 import {
-	MATE_SEND_MS,
-	MATE_TTL_MS,
-	parseSteelarenaMessage,
-	type SteelMate
+	ArenaMirror,
+	encodeMe,
+	encodeShot,
+	encodeWorld,
+	steelCodec,
+	type SteelAct,
+	type SteelInfo,
+	type SteelMe,
+	type SteelSnap
 } from '#lib/game/steelarena/online.js';
 import { career } from '#lib/game/career/store.svelte.js';
-import { squad } from '#lib/stores/squad.svelte.js';
 import {
 	CLASSES,
 	FIELD_REWARD_COINS,
@@ -31,8 +36,17 @@ import {
 	type Stats
 } from '#lib/game/steelarena/config.js';
 import {
+	addAllyMine,
+	addAllyShots,
 	applyClassChoice,
 	createGame,
+	damagePlayer,
+	playerRamDps,
+	removeAlly,
+	reportAlly,
+	respawnPlayer,
+	spreadFromHome,
+	type Ally,
 	distance,
 	emptyStats,
 	grantXp,
@@ -98,8 +112,15 @@ export class SteelarenaGame {
 	timeMs = 0;
 	shakeMs = 0;
 	readonly reducedMotion = prefersReducedMotion();
-	/** Squad mates in this match, from the relay: drawn, but simulated on their own device */
-	mates: SteelMate[] = [];
+	/**
+	 * The shared match with squad mates. Whoever starts a match keeps its world; mates who join
+	 * mirror it and drive their own tank. Outside a squad it just runs the player's own match.
+	 */
+	readonly coop = new CoopSession<SteelInfo, SteelMe, SteelSnap, SteelAct>(steelCodec);
+	/** Squad mates on the field, for the canvas */
+	get mates(): readonly Ally[] {
+		return this.state.allies.filter((ally) => ally.hp > 0);
+	}
 
 	#random: Random = createRandom(randomSeed());
 	#move = { x: 0, y: 0 };
@@ -107,10 +128,10 @@ export class SteelarenaGame {
 	#rewardMs = 0;
 	/** The seed of this match, so every squad member builds the same map */
 	#seed = 0;
-	/** The squad relay subscription, while this page listens */
-	#relayOff: (() => void) | null = null;
-	/** Time since the last position went out */
-	#relayMs = 0;
+	/** This player's copy of the keeper's world, while a mate keeps it */
+	#mirror = new ArenaMirror();
+	/** Damage and XP the keeper owes each mate, sent once per frame instead of per hit */
+	#owed = new Map<string, { hurt: number; xp: number; kills: number }>();
 
 	constructor() {
 		this.bestScore = highscores().get(STEELARENA_BEST);
@@ -123,12 +144,44 @@ export class SteelarenaGame {
 	// -- Running --------------------------------------------------------------------------------
 
 	/**
-	 * Starts a match. A seed makes every squad member build the same map, and the match is
-	 * relayed to the squad unless it came from one (share=false).
+	 * Starts a new match that this player keeps; squad mates see it and can join. The seed makes
+	 * every device build the same map.
 	 */
-	start(mode: ArenaMode = this.mode, seed?: number, share = true): void {
+	start(mode: ArenaMode = this.mode): void {
+		this.#begin(mode, randomSeed());
+		this.coop.host({ mode, seed: this.#seed });
+	}
+
+	/** Joins a squad mate's running match: same map, and the world follows their snapshots */
+	join(offer: CoopOffer<SteelInfo>): void {
+		this.#begin(offer.info.mode, offer.info.seed);
+		spreadFromHome(this.state, Math.random() * Math.PI * 2);
+		this.coop.join(offer);
+		this.state.persist = true;
+	}
+
+	/**
+	 * Another go after falling: back into the running shared match while mates are in it,
+	 * otherwise a new match of the same kind.
+	 */
+	retry(): void {
+		if (this.coop.inMatch && this.coop.shared && this.status === 'over') {
+			respawnPlayer(this.state, Math.random() * Math.PI * 2);
+			this.isNewBest = false;
+			this.choice = null;
+			this.panelOpen = false;
+			this.#rewardMs = 0;
+			this.releaseInputs();
+			this.#sync();
+			this.status = 'playing';
+			return;
+		}
+		this.start(this.mode);
+	}
+
+	#begin(mode: ArenaMode, seed: number): void {
 		this.mode = mode;
-		this.#seed = seed ?? randomSeed();
+		this.#seed = seed;
 		this.#random = createRandom(this.#seed);
 		this.state = createGame(this.#random, mode, this.#statCapsNow());
 		this.effects = [];
@@ -140,13 +193,12 @@ export class SteelarenaGame {
 		this.#rewardMs = 0;
 		this.bonus = null;
 		this.bonusMs = 0;
-		this.mates = [];
-		this.#relayMs = 0;
+		this.#mirror.reset();
+		this.#owed.clear();
 		this.releaseInputs();
 		this.#sync();
 		this.#refreshStatCaps();
 		this.status = 'playing';
-		if (share) this.#shareMatch();
 	}
 
 	pause(): void {
@@ -278,92 +330,132 @@ export class SteelarenaGame {
 		return true;
 	}
 
-	// -- The squad relay ------------------------------------------------------------------------
+	// -- The shared match ----------------------------------------------------------------------
 
-	/** Listens to the squad relay while the page is open: a mate's match opens the same map */
+	/** Listens to the squad while the page is open: mates' matches show up to join */
 	online(): void {
-		if (this.#relayOff) return;
-		this.#relayOff = squad().onRelay(this.#onRelay);
-	}
-
-	offline(): void {
-		this.#relayOff?.();
-		this.#relayOff = null;
-		this.mates = [];
-	}
-
-	#shareMatch(): void {
-		squad().relay({ kind: 'steelarena', t: 'match', mode: this.mode, seed: this.#seed });
-	}
-
-	#shareState(): void {
-		const player = this.state.player;
-		squad().relay({
-			kind: 'steelarena',
-			t: 'state',
-			x: Math.round(player.x),
-			y: Math.round(player.y),
-			angle: player.angle,
-			turret: player.turret,
-			classId: player.classId,
-			hp: player.hp,
-			maxHp: player.maxHp,
-			level: player.level
+		this.coop.open({
+			onSnap: (snap) => this.#onSnap(snap),
+			onMe: (me, from) => {
+				if (this.coop.inMatch) reportAlly(this.state, from, this.coop.nameOf(from), me);
+			},
+			onAct: (act, from) => this.#onAct(act, from),
+			onPeerGone: (id) => {
+				removeAlly(this.state, id);
+				this.#owed.delete(id);
+			},
+			onKeeper: (keeping) => {
+				if (!keeping) return;
+				// The keeper left: this device runs the world on from its last snapshot
+				this.#mirror.reset();
+				const you = this.coop.you;
+				for (const bullet of this.state.bullets) if (bullet.by === you) delete bullet.by;
+				for (const mine of this.state.mines) if (mine.by === you) delete mine.by;
+			}
 		});
 	}
 
-	#onRelay = (payload: unknown, from: string): void => {
-		const message = parseSteelarenaMessage(payload);
-		if (!message) return;
-		if (message.t === 'match') {
-			// A mate started: on the start screen the same mode and seed open, so the map matches
-			if (this.status === 'ready') this.start(message.mode, message.seed, false);
-			return;
-		}
-		if (message.t === 'bye') {
-			this.mates = this.mates.filter((mate) => mate.id !== from);
-			return;
-		}
-		if (this.status !== 'playing' && this.status !== 'paused') return;
-		const name = squad().members.find((member) => member.id === from)?.name ?? 'Mate';
-		const mate: SteelMate = {
-			id: from,
-			name,
-			x: message.x,
-			y: message.y,
-			angle: message.angle,
-			turret: message.turret,
-			classId: message.classId,
-			hp: message.hp,
-			maxHp: message.maxHp,
-			level: message.level,
-			at: Date.now()
-		};
-		this.mates = [...this.mates.filter((entry) => entry.id !== from), mate];
-	};
+	offline(): void {
+		this.coop.close();
+		this.state.allies = [];
+	}
 
-	/** Sends this vehicle a few times a second and drops mates that went quiet */
-	#relayStep(dtMs: number): void {
-		if (this.mates.length > 0) {
-			const at = Date.now();
-			this.mates = this.mates.filter((mate) => at - mate.at <= MATE_TTL_MS);
+	#onSnap(snap: SteelSnap): void {
+		if (this.coop.keeping) return;
+		const vanished = this.#mirror.apply(this.state, snap, this.coop.you, this.timeMs);
+		for (const puff of vanished) {
+			if (!this.reducedMotion || puff.size > 40) this.#explode(puff.x, puff.y, puff.size, 420);
 		}
-		if (this.status !== 'playing' || this.choice || this.panelOpen) return;
-		this.#relayMs += dtMs;
-		if (this.#relayMs < MATE_SEND_MS) return;
-		this.#relayMs = 0;
-		this.#shareState();
+		this.#sync();
+	}
+
+	#onAct(act: SteelAct, from: string): void {
+		switch (act.t) {
+			case 'fire':
+				if (this.coop.keeping) addAllyShots(this.state, from, act.b);
+				break;
+			case 'mine':
+				if (this.coop.keeping) addAllyMine(this.state, from, act);
+				break;
+			case 'hurt':
+				if (this.status !== 'playing' && this.status !== 'paused') return;
+				for (const event of damagePlayer(this.state, act.d)) this.#handle(event);
+				this.#sync();
+				if (this.state.player.hp <= 0) this.#finish();
+				break;
+			case 'xp':
+				if (this.status !== 'playing' && this.status !== 'paused') return;
+				this.#credit(act.xp, act.kills);
+				break;
+		}
+	}
+
+	/** XP for something this player destroyed in a world the keeper runs */
+	#credit(xp: number, kills: number): void {
+		this.state.kills += kills;
+		for (const event of grantXp(this.state, xp)) this.#handle(event);
+		if (xp > 0) this.#popup(this.state.player.x, this.state.player.y - 22, `+${Math.round(xp)}`);
+		this.#sync();
+	}
+
+	/** The keeper owes a mate damage or XP: summed up and sent with the next frame */
+	#owe(id: string, hurt: number, xp: number, kill: boolean): void {
+		if (id === this.coop.you) {
+			// A shell of this device's own, fired before it took over the world
+			this.#credit(xp, kill ? 1 : 0);
+			return;
+		}
+		const owed = this.#owed.get(id) ?? { hurt: 0, xp: 0, kills: 0 };
+		owed.hurt += hurt;
+		owed.xp += xp;
+		owed.kills += kill ? 1 : 0;
+		this.#owed.set(id, owed);
+	}
+
+	#payOwed(): void {
+		for (const [id, owed] of this.#owed) {
+			if (owed.hurt > 0) this.coop.send({ t: 'hurt', d: Math.round(owed.hurt * 10) / 10 }, id);
+			if (owed.xp > 0 || owed.kills > 0) {
+				this.coop.send({ t: 'xp', xp: owed.xp, kills: owed.kills }, id);
+			}
+		}
+		this.#owed.clear();
+	}
+
+	/** Sends this player's frame: their tank, and the world when they keep it */
+	#coopTick(): void {
+		if (!this.coop.inMatch) return;
+		this.#payOwed();
+		this.coop.tick(
+			() =>
+				encodeMe(
+					this.state,
+					isPlayerCamo(this.state),
+					this.state.player.hp > 0 ? playerRamDps(this.state) : 0
+				),
+			() => encodeWorld(this.state, this.coop.you)
+		);
 	}
 
 	// -- The loop -------------------------------------------------------------------------------
 
 	update(dtMs: number): void {
-		this.#relayStep(dtMs);
-		if (this.status === 'over') {
-			this.#ageEffects(dtMs);
+		// With mates in the match the world never waits: not for a menu, a pick or a fallen player
+		const shared = this.coop.shared;
+		this.state.persist = shared;
+		if (shared && this.status !== 'ready') {
+			this.#updateShared(dtMs);
 			return;
 		}
-		if (this.status !== 'playing' || this.choice || this.panelOpen) return;
+		if (this.status === 'over') {
+			this.#ageEffects(dtMs);
+			this.#coopTick();
+			return;
+		}
+		if (this.status !== 'playing' || this.choice || this.panelOpen) {
+			this.#coopTick();
+			return;
+		}
 		this.timeMs += dtMs;
 		const events = stepGame(
 			this.state,
@@ -372,11 +464,43 @@ export class SteelarenaGame {
 			dtMs
 		);
 		for (const event of events) this.#handle(event);
+		this.#coopTick();
 		this.#ageEffects(dtMs);
 		this.shakeMs = Math.max(0, this.shakeMs - dtMs);
 		this.#reward(dtMs);
 		this.#sync();
 		if (this.state.status === 'over') this.#finish();
+	}
+
+	/** One frame of a match shared with squad mates, kept here or mirrored from the keeper */
+	#updateShared(dtMs: number): void {
+		const active = this.status === 'playing' && !this.panelOpen;
+		const input = active
+			? { moveX: this.#move.x, moveY: this.#move.y, aimX: this.#aim.x, aimY: this.#aim.y }
+			: { moveX: 0, moveY: 0, aimX: this.#aim.x, aimY: this.#aim.y };
+		this.timeMs += dtMs;
+		const alive = this.state.player.hp > 0;
+		let events: ArenaEvent[];
+		if (this.coop.keeping) {
+			events = stepGame(this.state, input, this.#random, dtMs);
+		} else {
+			events = [];
+			const fired = this.#mirror.step(this.state, input, dtMs, events);
+			if (fired.shots.length > 0 && this.coop.keeper) {
+				this.coop.send({ t: 'fire', b: fired.shots.map(encodeShot) }, this.coop.keeper);
+			}
+			if (fired.mine && this.coop.keeper) {
+				const { x, y, damage } = fired.mine;
+				this.coop.send({ t: 'mine', x, y, damage }, this.coop.keeper);
+			}
+		}
+		for (const event of events) this.#handle(event);
+		this.#ageEffects(dtMs);
+		this.shakeMs = Math.max(0, this.shakeMs - dtMs);
+		if (alive && this.status === 'playing') this.#reward(dtMs);
+		this.#sync();
+		this.#coopTick();
+		if (alive && this.state.player.hp <= 0 && this.status !== 'over') this.#finish();
 	}
 
 	/** Draws the player's hull onto the shared score card */
@@ -473,6 +597,12 @@ export class SteelarenaGame {
 				break;
 			case 'spawn':
 				break;
+			case 'ally-hit':
+				this.#owe(event.id, event.damage, 0, false);
+				break;
+			case 'ally-score':
+				this.#owe(event.id, 0, event.xp, event.kill);
+				break;
 		}
 	}
 
@@ -559,8 +689,6 @@ export class SteelarenaGame {
 
 	#finish(): void {
 		this.#sync();
-		squad().relay({ kind: 'steelarena', t: 'bye' });
-		this.mates = [];
 		const result = highscores().submit(STEELARENA_BEST, this.state.score);
 		this.isNewBest = result.isNewBest;
 		this.bestScore = result.best;

@@ -13,9 +13,8 @@ import {
 	type ArenaMode,
 	type HullKind
 } from './config';
-import type { ArenaState, Bullet, Enemy, Mine, Shape } from './step';
+import type { Ally, ArenaState, Bullet, Enemy, Mine, Shape } from './step';
 import { isPlayerCamo, playerReloadMs } from './step';
-import type { SteelMate } from './online';
 import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { drawAgentFace } from '#lib/game/avatar/face.js';
 
@@ -62,7 +61,10 @@ export interface RenderExtras {
 	/** World point the mouse is over, drawn as a reticle */
 	aim?: { x: number; y: number } | null;
 	/** Squad mates playing the same match on another device */
-	mates?: readonly SteelMate[];
+	mates?: readonly Pick<
+		Ally,
+		'x' | 'y' | 'angle' | 'turret' | 'classId' | 'hp' | 'maxHp' | 'name'
+	>[];
 	/** The player's agent, drawn as the driver of their tank */
 	look?: AvatarLook;
 }
@@ -1294,39 +1296,42 @@ export function drawArena(
 		ctx.restore();
 	}
 
-	const player = state.player;
-	const camo = isPlayerCamo(state);
-	ctx.save();
-	if (camo) ctx.globalAlpha = 0.42;
-	drawVehicle(
-		ctx,
-		player.x,
-		player.y,
-		player.angle,
-		player.turret,
-		playerStyle(state, extras.look),
-		timeMs
-	);
-	ctx.restore();
-	if (camo) {
-		// A dashed ghost ring says the hull is hidden, not merely drawn faintly
-		ctx.strokeStyle = 'rgba(124,140,92,0.85)';
+	// A fallen player in a shared match watches the squad play on: no hull of their own
+	if (!(state.persist && state.player.hp <= 0)) {
+		const player = state.player;
+		const camo = isPlayerCamo(state);
+		ctx.save();
+		if (camo) ctx.globalAlpha = 0.42;
+		drawVehicle(
+			ctx,
+			player.x,
+			player.y,
+			player.angle,
+			player.turret,
+			playerStyle(state, extras.look),
+			timeMs
+		);
+		ctx.restore();
+		if (camo) {
+			// A dashed ghost ring says the hull is hidden, not merely drawn faintly
+			ctx.strokeStyle = 'rgba(124,140,92,0.85)';
+			ctx.lineWidth = 2;
+			ctx.setLineDash([4, 6]);
+			ctx.beginPath();
+			ctx.arc(player.x, player.y, player.radius + 12, 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.setLineDash([]);
+		}
+		// The player's ring, so the blue hull reads as "you" at a glance
+		ctx.strokeStyle = `rgba(245,200,58,${0.55 + (reducedMotion ? 0 : Math.sin(timeMs / 300) * 0.2)})`;
 		ctx.lineWidth = 2;
-		ctx.setLineDash([4, 6]);
+		ctx.setLineDash([6, 5]);
 		ctx.beginPath();
-		ctx.arc(player.x, player.y, player.radius + 12, 0, Math.PI * 2);
+		ctx.arc(player.x, player.y, player.radius + 8, 0, Math.PI * 2);
 		ctx.stroke();
 		ctx.setLineDash([]);
+		drawHealthBar(ctx, player.x, player.y, player.radius, player.hp, player.maxHp, true);
 	}
-	// The player's ring, so the blue hull reads as "you" at a glance
-	ctx.strokeStyle = `rgba(245,200,58,${0.55 + (reducedMotion ? 0 : Math.sin(timeMs / 300) * 0.2)})`;
-	ctx.lineWidth = 2;
-	ctx.setLineDash([6, 5]);
-	ctx.beginPath();
-	ctx.arc(player.x, player.y, player.radius + 8, 0, Math.PI * 2);
-	ctx.stroke();
-	ctx.setLineDash([]);
-	drawHealthBar(ctx, player.x, player.y, player.radius, player.hp, player.maxHp, true);
 
 	for (const effect of extras.effects ?? []) drawEffect(ctx, effect);
 
