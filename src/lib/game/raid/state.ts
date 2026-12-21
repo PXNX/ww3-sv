@@ -192,6 +192,7 @@ import {
 	type ArmorSlot,
 	type LiveEvent,
 	type MapId,
+	type Rarity,
 	type SkillId,
 	type Variant,
 	type WeaponKind
@@ -319,6 +320,109 @@ export interface Enemy {
 	burnMs: number;
 	burnDps: number;
 	burnTickMs: number;
+	/** Squad play: who hit it last and who set it alight (a mate's id; null for this device) */
+	lastBy: string | null;
+	burnBy: string | null;
+}
+
+/**
+ * A squad mate's raider in a shared raid. Each player moves and fights with their own raider on
+ * their own device and reports it a dozen times a second; this is the latest report, smoothed.
+ * On the device that keeps the world, enemies hunt mates just like the player.
+ */
+export interface Mate {
+	id: string;
+	name: string;
+	/** Drawn here, gliding towards the reported spot (tx, ty) */
+	x: number;
+	y: number;
+	tx: number;
+	ty: number;
+	aim: number;
+	hp: number;
+	maxHp: number;
+	level: number;
+	kind: WeaponKind;
+	rarity: Rarity;
+	moving: boolean;
+	stepPhase: number;
+	/** Knocked out (waiting for a revive): enemies leave them alone */
+	down: boolean;
+	/** Dashing or just revived: untouchable */
+	safe: boolean;
+	/** Behind a smoke screen */
+	smoke: boolean;
+	/** Keeper only: time until enemies can hurt this mate again */
+	graceMs: number;
+	/** How many shots the mate reported so far, to draw the new ones */
+	shots: number;
+}
+
+/** What the keeper's world owes a mate: a hit taken, a kill credited, a piece of loot picked up */
+export type CoopNote =
+	| { type: 'hurt'; to: string; damage: number; enemy: number }
+	| {
+			type: 'kill';
+			to: string;
+			archetype: Archetype;
+			variant: Variant;
+			xp: number;
+			x: number;
+			y: number;
+	  }
+	| { type: 'loot'; to: string; drop: LootDrop; x: number; y: number };
+
+/** Damage a mirroring player dealt to one enemy, for the keeper to apply */
+export interface HitRecord {
+	damage: number;
+	crit: boolean;
+	burnMs: number;
+	burnDps: number;
+}
+
+/**
+ * Squad play around one shared world. The keeper's device runs the real simulation; everyone else
+ * mirrors it from snapshots (mirror = true) and only simulates their own raider and weapons, whose
+ * damage goes to the keeper as hit records.
+ */
+export interface Coop {
+	mirror: boolean;
+	/** Keeper: what has to go out to mates after this step */
+	notes: CoopNote[];
+	/** Mirror: damage dealt since the last batch went out, by enemy id */
+	hits: Map<number, HitRecord>;
+	/** Mirror: batches sent but not yet confirmed by a snapshot, with their damage by enemy id */
+	pending: { seq: number; damage: Map<number, number> }[];
+	/** Mirror: the number of the last batch sent */
+	seq: number;
+	/** Keeper: the newest batch applied per mate, confirmed in every snapshot */
+	acks: Record<string, number>;
+	/** Mirror: where each enemy is headed, from the last snapshot */
+	glide: Map<number, { x: number; y: number }>;
+	/** Mirror: loot this player walked onto, hidden until the keeper settles it (age by id) */
+	claimed: Map<number, number>;
+	/** Shots of the mates, drawn only: the hits are settled where they were fired */
+	tracers: Bullet[];
+	/** Mirror: shells that already burst here, so a late snapshot does not drop them again */
+	spent: Set<number>;
+	/** Mirror: bosses already announced */
+	bosses: Set<number>;
+}
+
+export function newCoop(mirror: boolean): Coop {
+	return {
+		mirror,
+		notes: [],
+		hits: new Map(),
+		pending: [],
+		seq: 0,
+		acks: {},
+		glide: new Map(),
+		claimed: new Map(),
+		tracers: [],
+		spent: new Set(),
+		bosses: new Set()
+	};
 }
 
 /** One of the player's assault helpers, out of a small wooden crate: frail, quick and short-lived */
@@ -624,6 +728,10 @@ export interface RaidState {
 	allies: Ally[];
 	allySpawnMs: number;
 	nextId: number;
+	/** Squad mates in this raid (empty when playing alone) */
+	mates: Mate[];
+	/** Squad play around a shared world; null for a raid of one */
+	coop: Coop | null;
 }
 
 export type RaidEvent =
@@ -1069,11 +1177,24 @@ export function createRaid(
 		tornadoRiseMs: 0,
 		allies: [],
 		allySpawnMs: 0,
-		nextId: 1
+		nextId: 1,
+		mates: [],
+		coop: null
 	};
 }
 
+/** The player can act: not knocked out, raid not over */
 const active = (state: RaidState) => !state.down && !state.over;
+
+/** Squad mates share this world: it never stands still for one player */
+export const sharedWorld = (state: RaidState) =>
+	state.coop !== null && (state.coop.mirror || state.mates.length > 0);
+
+/** The world moves on: the player can act, or mates keep it going while the player is down */
+const running = (state: RaidState) => !state.over && (!state.down || sharedWorld(state));
+
+/** This device only mirrors a mate's world */
+const mirroring = (state: RaidState) => state.coop?.mirror === true;
 
 // ---------------------------------------------------------------------------------------------
 // Commands
@@ -1480,7 +1601,7 @@ export function giveUp(state: RaidState): RaidEvent[] {
  */
 export function castVote(state: RaidState, voter: string, choice: VoteChoice): RaidEvent[] {
 	const defense = state.defense;
-	if (!defense?.vote || !active(state) || !defense.voters.includes(voter)) return [];
+	if (!defense?.vote || !running(state) || !defense.voters.includes(voter)) return [];
 	defense.vote.votes[voter] = choice;
 	const events: RaidEvent[] = [{ type: 'vote-cast', voter, choice }];
 	if (defense.voters.every((id) => defense.vote!.votes[id])) {
@@ -1501,7 +1622,17 @@ function closeVote(state: RaidState, events: RaidEvent[]) {
 		defense.breakMs = DEFENSE_BREAK_MS;
 		return;
 	}
-	// Cashing out: the pot joins what the raid found, and the raid ends
+	cashOut(state, events);
+}
+
+/**
+ * Cashing out: the pot joins what the raid found, and the raid ends. In a shared defense every
+ * player takes the whole pot home (each device banks its own copy).
+ */
+export function cashOut(state: RaidState, events: RaidEvent[]) {
+	const defense = state.defense;
+	if (!defense || defense.cashedOut) return;
+	defense.vote = null;
 	const { pot } = defense;
 	state.xp += pot.xp;
 	state.gold += pot.gold;
@@ -1666,16 +1797,18 @@ function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
 }
 
 export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEvent[] {
-	if (!active(state)) return [];
+	if (!running(state)) return [];
 	if (state.campaign?.dialog) return [];
 	const events: RaidEvent[] = [];
 	const dt = dtMs / 1000;
+	updateMates(state, dtMs);
 	if (state.won) {
 		stepVictory(state, dtMs, events);
 		return events;
 	}
 	state.timeMs += dtMs;
-	if (state.timeLimitMs > 0 && state.timeMs >= state.timeLimitMs) {
+	// A mirrored world ends when its keeper says so
+	if (state.timeLimitMs > 0 && state.timeMs >= state.timeLimitMs && !mirroring(state)) {
 		// The boss fight's clock ran out
 		state.timeMs = state.timeLimitMs;
 		state.over = true;
@@ -1689,9 +1822,10 @@ export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEv
 		events.push({ type: 'threat', level: threat });
 	}
 
-	movePlayer(state, dtMs);
+	// The player's own raider and weapons, on every device
+	if (!state.down) movePlayer(state, dtMs);
 	tickCooldowns(state, dtMs);
-	firePlayer(state, random, events);
+	if (!state.down) firePlayer(state, random, events);
 	moveBullets(state, dt, events);
 	updateGrenades(state, dtMs, events);
 	updateMines(state, dtMs, events);
@@ -1699,6 +1833,12 @@ export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEv
 	updateTowers(state, dtMs, events);
 	updateDrones(state, dtMs, events);
 	updateFires(state, dtMs, events);
+	if (mirroring(state)) {
+		// The world itself comes from the keeper's snapshots; between them it only glides on
+		glideWorld(state, dtMs, events);
+		updateCampaign(state, dtMs, events);
+		return events;
+	}
 	updateBurning(state, dtMs, events);
 	updateJammer(state, random, events);
 	updateEnemies(state, random, dtMs, events);
@@ -1712,19 +1852,394 @@ export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEv
 	return events;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Squad play
+
+/** Mates glide towards their reported spot; the keeper counts down their grace after a hit */
+function updateMates(state: RaidState, dtMs: number) {
+	const dt = dtMs / 1000;
+	const k = Math.min(1, dt * 12);
+	for (const mate of state.mates) {
+		const far = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 160;
+		mate.x = far ? mate.tx : mate.x + (mate.tx - mate.x) * k;
+		mate.y = far ? mate.ty : mate.y + (mate.ty - mate.y) * k;
+		if (mate.moving) mate.stepPhase += dt * 9;
+		mate.graceMs = Math.max(0, mate.graceMs - dtMs);
+	}
+	const coop = state.coop;
+	if (!coop || coop.tracers.length === 0) return;
+	const kept: Bullet[] = [];
+	for (const tracer of coop.tracers) {
+		tracer.x += tracer.vx * dt;
+		tracer.y += tracer.vy * dt;
+		tracer.rangeLeft -= Math.hypot(tracer.vx, tracer.vy) * dt;
+		if (
+			tracer.rangeLeft > 0 &&
+			lineOfSight(
+				state.map.obstacles,
+				tracer.x - tracer.vx * dt,
+				tracer.y - tracer.vy * dt,
+				tracer.x,
+				tracer.y
+			)
+		)
+			kept.push(tracer);
+	}
+	coop.tracers = kept;
+}
+
+/**
+ * A mirrored world between two snapshots: enemies glide towards where they are headed, enemy
+ * shots fly and shells fall without hurting anyone (the keeper settles hits), burning counts down,
+ * dust devils drift and loot this player stands on is held back until the keeper hands it out.
+ */
+function glideWorld(state: RaidState, dtMs: number, events: RaidEvent[]) {
+	const coop = state.coop!;
+	const dt = dtMs / 1000;
+	const k = Math.min(1, dt * 10);
+	for (const enemy of state.enemies) {
+		enemy.flashMs = Math.max(0, enemy.flashMs - dtMs);
+		enemy.attackMs = Math.max(0, enemy.attackMs - dtMs);
+		if (enemy.slamWindupMs > 0) enemy.slamWindupMs = Math.max(0, enemy.slamWindupMs - dtMs);
+		if (enemy.burnMs > 0) enemy.burnMs = Math.max(0, enemy.burnMs - dtMs);
+		const goal = coop.glide.get(enemy.id);
+		if (!goal) continue;
+		goal.x += enemy.vx * dt;
+		goal.y += enemy.vy * dt;
+		enemy.x += (goal.x - enemy.x) * k;
+		enemy.y += (goal.y - enemy.y) * k;
+		enemy.phase += dt * (enemy.flying ? 30 : Math.hypot(enemy.vx, enemy.vy) * 0.06);
+	}
+	const bullets: EnemyBullet[] = [];
+	for (const bullet of state.enemyBullets) {
+		const fromX = bullet.x;
+		const fromY = bullet.y;
+		bullet.x += bullet.vx * dt;
+		bullet.y += bullet.vy * dt;
+		bullet.lifeMs -= dtMs;
+		if (bullet.lifeMs <= 0) continue;
+		if (!lineOfSight(state.map.obstacles, fromX, fromY, bullet.x, bullet.y)) continue;
+		bullets.push(bullet);
+	}
+	state.enemyBullets = bullets;
+	const shells: Shell[] = [];
+	for (const shell of state.shells) {
+		shell.ageMs += dtMs;
+		if (shell.ageMs < shell.flightMs) {
+			shells.push(shell);
+			continue;
+		}
+		events.push({ type: 'shell-burst', x: shell.x, y: shell.y, radius: shell.radius });
+		coop.spent.add(shell.id);
+		if (coop.spent.size > 64) coop.spent.delete(coop.spent.values().next().value!);
+	}
+	state.shells = shells;
+	for (const tornado of state.tornadoes) {
+		tornado.x += tornado.vx * dt;
+		tornado.y += tornado.vy * dt;
+		tornado.ageMs += dtMs;
+	}
+	// Loot under the player's feet waits for the keeper's word: whoever got there first takes it
+	const { player } = state;
+	for (const [id, ms] of coop.claimed) {
+		if (ms + dtMs > CLAIM_HOLD_MS) coop.claimed.delete(id);
+		else coop.claimed.set(id, ms + dtMs);
+	}
+	const kept: Loot[] = [];
+	for (const loot of state.loot) {
+		loot.ageMs += dtMs;
+		const reach = loot.drop.type === 'gear' ? GEAR_PICKUP_RADIUS : PICKUP_RADIUS;
+		if (
+			!state.down &&
+			!coop.claimed.has(loot.id) &&
+			Math.hypot(player.x - loot.x, player.y - loot.y) < reach + PLAYER_RADIUS
+		) {
+			coop.claimed.set(loot.id, 0);
+		}
+		if (!coop.claimed.has(loot.id)) kept.push(loot);
+	}
+	state.loot = kept;
+}
+
+/** How long a mirroring player's own pickup hides a piece of loot while the keeper decides */
+const CLAIM_HOLD_MS = 900;
+
+/** Notes a mirroring player's damage to an enemy for the keeper; one record per enemy and batch */
+function recordHit(coop: Coop, id: number, damage: number, crit: boolean, burnMs = 0, burnDps = 0) {
+	const record = coop.hits.get(id);
+	if (!record) {
+		coop.hits.set(id, { damage, crit, burnMs, burnDps });
+		return;
+	}
+	record.damage += damage;
+	record.crit ||= crit;
+	record.burnMs = Math.max(record.burnMs, burnMs);
+	record.burnDps = Math.max(record.burnDps, burnDps);
+}
+
+/**
+ * Mirror: takes the hits since the last batch, numbered, and keeps their damage until a snapshot
+ * confirms the keeper applied them (so enemies do not heal back up in between)
+ */
+export function takeHits(state: RaidState): { seq: number; hits: [number, HitRecord][] } | null {
+	const coop = state.coop;
+	if (!coop?.mirror || coop.hits.size === 0) return null;
+	const hits = [...coop.hits];
+	coop.hits = new Map();
+	coop.seq += 1;
+	coop.pending.push({
+		seq: coop.seq,
+		damage: new Map(hits.map(([id, record]) => [id, record.damage]))
+	});
+	// A keeper that never confirms (it left) must not hide damage forever
+	if (coop.pending.length > 40) coop.pending.shift();
+	return { seq: coop.seq, hits };
+}
+
+/** Mirror: damage of this player's that the world in the last snapshot does not show yet */
+export function unconfirmedDamage(state: RaidState, id: number): number {
+	const coop = state.coop;
+	if (!coop) return 0;
+	let damage = coop.hits.get(id)?.damage ?? 0;
+	for (const batch of coop.pending) damage += batch.damage.get(id) ?? 0;
+	return damage;
+}
+
+/** Keeper: a mate's batch of hits lands on the enemies (each one once, in order) */
+export function applyMateHits(
+	state: RaidState,
+	from: string,
+	seq: number,
+	hits: readonly (readonly [number, HitRecord])[]
+): RaidEvent[] {
+	const coop = state.coop;
+	if (!coop || coop.mirror || seq <= (coop.acks[from] ?? 0) || state.over) return [];
+	coop.acks[from] = seq;
+	const events: RaidEvent[] = [];
+	for (const [id, hit] of hits) {
+		const enemy = state.enemies.find((candidate) => candidate.id === id && candidate.hp > 0);
+		if (!enemy) continue;
+		if (hit.burnMs > 0) igniteBy(state, enemy, hit.burnMs, hit.burnDps, from);
+		if (hit.damage > 0) damageEnemy(state, enemy, hit.damage, hit.crit, events, false, from);
+	}
+	state.enemies = state.enemies.filter((enemy) => enemy.hp > 0);
+	return events;
+}
+
+/**
+ * The keeper left and this device takes over the world from the last snapshot: from now on it
+ * runs the enemies. Enemies this player had already brought down (only waiting for the old
+ * keeper's word) fall now, credited here.
+ */
+export function takeOver(state: RaidState): RaidEvent[] {
+	const coop = state.coop;
+	if (!coop?.mirror) return [];
+	coop.mirror = false;
+	coop.hits = new Map();
+	coop.pending = [];
+	coop.glide = new Map();
+	coop.claimed = new Map();
+	coop.spent = new Set();
+	coop.acks = {};
+	coop.notes = [];
+	const events: RaidEvent[] = [];
+	for (const enemy of state.enemies) {
+		enemy.lastBy = null;
+		enemy.burnBy = null;
+		if (enemy.hp <= 0 && !state.over) defeat(state, enemy, events);
+	}
+	state.enemies = state.enemies.filter((enemy) => enemy.hp > 0);
+	const ids = [
+		...state.enemies,
+		...state.loot,
+		...state.shells,
+		...state.fires,
+		...state.tornadoes
+	];
+	for (const thing of ids) state.nextId = Math.max(state.nextId, thing.id + 1);
+	return events;
+}
+
+/** Another device keeps the world now: this one goes back to mirroring it */
+export function handBack(state: RaidState) {
+	const coop = state.coop;
+	if (!coop || coop.mirror) return;
+	coop.mirror = true;
+	coop.notes = [];
+	coop.acks = {};
+	for (const enemy of state.enemies) coop.glide.set(enemy.id, { x: enemy.x, y: enemy.y });
+}
+
+/** Mirror: the keeper credits a kill of this player's: XP and the kill counts */
+export function creditKill(
+	state: RaidState,
+	kill: { archetype: Archetype; variant: Variant; xp: number; x: number; y: number }
+): RaidEvent[] {
+	state.xp += kill.xp;
+	state.kills += 1;
+	state.killsBy[kill.archetype] += 1;
+	if (kill.archetype === 'boss') state.bossKills += 1;
+	if (kill.variant === 'super') state.superKills += 1;
+	if (kill.variant === 'mega') state.megaKills += 1;
+	return [{ type: 'kill', ...kill }];
+}
+
+/** A piece of loot the keeper handed this player: picked up as if walked over */
+export function collectDrop(state: RaidState, drop: LootDrop, x: number, y: number): RaidEvent[] {
+	if (state.over) return [];
+	const events: RaidEvent[] = [];
+	collect(state, { id: 0, x, y, drop, ageMs: 0 }, events);
+	return events;
+}
+
+/**
+ * Mirror: an enemy in the keeper's world hit this player. The keeper sends the enemy's plain
+ * damage; the threat, the map and this player's own armour, war cry and perks apply here.
+ */
+export function takeHit(
+	state: RaidState,
+	raw: number,
+	enemyId: number,
+	events: RaidEvent[]
+): number {
+	const dealt = hurtPlayer(state, raw, events);
+	const perk = perkOf(state.loadout.vest);
+	const enemy = state.enemies.find((candidate) => candidate.id === enemyId);
+	if (dealt <= 0 || !enemy || (perk !== 'spikes' && perk !== 'reflect')) return dealt;
+	events.push({ type: 'spikes', x: enemy.x, y: enemy.y });
+	const factor = perk === 'spikes' ? SPIKES_REFLECT : REFLECT_FACTOR;
+	damageEnemy(
+		state,
+		enemy,
+		raw * factor * threatDamage(minutesOf(state)) * state.map.difficulty,
+		false,
+		events
+	);
+	state.enemies = state.enemies.filter((candidate) => candidate.hp > 0);
+	return dealt;
+}
+
+/** Everyone enemies can go for: the player (unless down) and every mate who is up */
+interface Raider {
+	x: number;
+	y: number;
+	/** A mate's id, or null for the player */
+	who: string | null;
+	smoke: boolean;
+}
+
+function raiders(state: RaidState): Raider[] {
+	const list: Raider[] = [];
+	if (active(state)) {
+		const { player } = state;
+		list.push({ x: player.x, y: player.y, who: null, smoke: player.smokeMs > 0 });
+	}
+	for (const mate of state.mates) {
+		if (!mate.down) list.push({ x: mate.x, y: mate.y, who: mate.id, smoke: mate.smoke });
+	}
+	return list;
+}
+
+/**
+ * The raider an enemy goes for: the nearest one it can see (a smoke screen hides a raider unless
+ * the enemy is close), else the nearest one at all, else the player
+ */
+function nearestRaider(state: RaidState, x: number, y: number): Raider {
+	let best: Raider | null = null;
+	let bestDistance = Infinity;
+	let fallback: Raider | null = null;
+	let fallbackDistance = Infinity;
+	for (const raider of raiders(state)) {
+		const distance = Math.hypot(raider.x - x, raider.y - y);
+		if (distance < fallbackDistance) {
+			fallback = raider;
+			fallbackDistance = distance;
+		}
+		if (raider.smoke && distance > SMOKE_SIGHT) continue;
+		if (distance < bestDistance) {
+			best = raider;
+			bestDistance = distance;
+		}
+	}
+	const { player } = state;
+	return best ?? fallback ?? { x: player.x, y: player.y, who: null, smoke: player.smokeMs > 0 };
+}
+
+/** Hurts whoever stands within reach of a blast at (x, y) */
+function hurtAround(
+	state: RaidState,
+	x: number,
+	y: number,
+	reach: number,
+	raw: number,
+	enemy: number,
+	events: RaidEvent[]
+) {
+	for (const raider of raiders(state)) {
+		if (Math.hypot(raider.x - x, raider.y - y) < reach)
+			hurtRaider(state, raider.who, raw, enemy, events);
+	}
+}
+
+/**
+ * Hurts the player, or (keeper) notes the hit for a mate, whose own device applies it; returns
+ * whether it got through
+ */
+function hurtRaider(
+	state: RaidState,
+	who: string | null,
+	raw: number,
+	enemy: number,
+	events: RaidEvent[]
+): number {
+	if (who === null) return hurtPlayer(state, raw, events);
+	const mate = state.mates.find((candidate) => candidate.id === who);
+	if (!mate || mate.down || mate.safe || mate.graceMs > 0 || !state.coop) return 0;
+	mate.graceMs = HIT_GRACE_MS;
+	state.coop.notes.push({ type: 'hurt', to: who, damage: raw, enemy });
+	return raw;
+}
+
 /**
  * After a boss fight is won the clock stands still, the player can still walk, and every piece of
  * loot on the field flies to them; then the raid ends with whatever was not reached collected too
  */
 function stepVictory(state: RaidState, dtMs: number, events: RaidEvent[]) {
-	movePlayer(state, dtMs);
+	if (!state.down) movePlayer(state, dtMs);
+	if (mirroring(state)) {
+		// The keeper flies the loot in and hands it out, and ends the raid for everyone
+		glideWorld(state, dtMs, events);
+		state.victoryMs = Math.max(0, state.victoryMs - dtMs);
+		return;
+	}
 	updateLoot(state, dtMs, events);
+	const before = state.victoryMs;
 	state.victoryMs -= dtMs;
+	// Shortly before the end whatever is left goes to whoever is nearest, so the hand-out reaches
+	// mates before the raid closes
+	const handOut = state.mates.length > 0 ? VICTORY_HAND_OUT_MS : 0;
+	if (before > handOut && state.victoryMs <= handOut) {
+		for (const loot of state.loot) {
+			const raider = nearestRaider(state, loot.x, loot.y);
+			pickUp(state, raider.who, loot, events);
+		}
+		state.loot = [];
+	}
 	if (state.victoryMs > 0) return;
-	for (const loot of state.loot) collect(state, loot, events);
-	state.loot = [];
 	state.over = true;
 	events.push({ type: 'over' });
+}
+
+/** With mates in the raid, the last of a won boss fight's loot is handed out this early */
+const VICTORY_HAND_OUT_MS = 400;
+
+/** Loot goes to the player, or (keeper) to a mate as a note their device collects */
+function pickUp(state: RaidState, who: string | null, loot: Loot, events: RaidEvent[]) {
+	if (who === null || !state.coop) {
+		collect(state, loot, events);
+		return;
+	}
+	state.coop.notes.push({ type: 'loot', to: who, drop: loot.drop, x: loot.x, y: loot.y });
 }
 
 /**
@@ -2087,6 +2602,7 @@ function updateTowers(state: RaidState, dtMs: number, events: RaidEvent[]) {
 		if (tower.ageMs >= TOWER_LIFETIME_MS) continue;
 		kept.push(tower);
 		tower.healMs = Math.max(0, tower.healMs - dtMs);
+		// A tower only heals its own builder
 		const near = Math.hypot(player.x - tower.x, player.y - tower.y) <= TOWER_RADIUS + PLAYER_RADIUS;
 		if (!near || tower.healMs > 0 || player.hp >= player.maxHp || !active(state)) continue;
 		tower.healMs = TOWER_HEAL_MS;
@@ -2172,7 +2688,7 @@ function moveBullets(state: RaidState, dt: number, events: RaidEvent[]) {
 				break;
 			}
 			damageEnemy(state, enemy, bullet.damage, bullet.crit, events);
-			if (bullet.burnMs > 0) ignite(enemy, bullet.burnMs, bullet.burnDps);
+			if (bullet.burnMs > 0) igniteBy(state, enemy, bullet.burnMs, bullet.burnDps);
 			if (bullet.kind === 'energy') {
 				// Energy ball flips toward nearest other enemy instead of piercing
 				let bestDist = Infinity;
@@ -2285,21 +2801,47 @@ export function ignite(enemy: Enemy, ms: number, dps: number) {
 	enemy.burnDps = Math.max(enemy.burnDps, dps);
 }
 
+/**
+ * Sets an enemy alight on behalf of someone (null: this device's player). A mirroring player only
+ * notes it for the keeper, whose world does the burning.
+ */
+function igniteBy(
+	state: RaidState,
+	enemy: Enemy,
+	ms: number,
+	dps: number,
+	by: string | null = null
+) {
+	if (enemy.hp <= 0 || ms <= 0) return;
+	const coop = state.coop;
+	if (coop?.mirror) {
+		const record = coop.hits.get(enemy.id);
+		// Fire pools re-light every step: note it again only when it adds something
+		if (record && record.burnMs >= ms && record.burnDps >= dps) return;
+		if (!record && enemy.burnMs >= ms * 0.5 && enemy.burnDps >= dps) return;
+		recordHit(coop, enemy.id, 0, false, ms, dps);
+		enemy.burnMs = Math.max(enemy.burnMs, ms);
+		enemy.burnDps = Math.max(enemy.burnDps, dps);
+		return;
+	}
+	ignite(enemy, ms, dps);
+	enemy.burnBy = by;
+}
+
 /** Napalm and fire trails set every walking enemy in them alight; hostile fire burns the player */
 function updateFires(state: RaidState, dtMs: number, events: RaidEvent[]) {
-	const { player } = state;
 	const kept: FirePool[] = [];
 	for (const fire of state.fires) {
 		fire.ageMs += dtMs;
 		if (fire.ageMs > fire.lifeMs) continue;
 		kept.push(fire);
 		if (fire.hostile) {
+			// A mirrored world's burning ground hurts no one here: the keeper settles it
+			if (mirroring(state)) continue;
 			fire.tickMs -= dtMs;
-			if (fire.tickMs > 0 || !active(state)) continue;
+			if (fire.tickMs > 0 || !running(state)) continue;
 			fire.tickMs += PION_FIRE_TICK_MS;
-			if (Math.hypot(player.x - fire.x, player.y - fire.y) < fire.radius + PLAYER_RADIUS * 0.4) {
-				hurtPlayer(state, fire.damage, events);
-			}
+			hurtAround(state, fire.x, fire.y, fire.radius + PLAYER_RADIUS * 0.4, fire.damage, 0, events);
 			if (nearObjective(state, fire.x, fire.y, fire.radius * 0.5)) {
 				hurtObjective(state, fire.damage, events);
 			}
@@ -2309,7 +2851,7 @@ function updateFires(state: RaidState, dtMs: number, events: RaidEvent[]) {
 			if (enemy.flying) continue;
 			if (Math.hypot(enemy.x - fire.x, enemy.y - fire.y) > fire.radius + enemy.radius * 0.6)
 				continue;
-			ignite(enemy, fire.burnMs, fire.burnDps);
+			igniteBy(state, enemy, fire.burnMs, fire.burnDps);
 		}
 	}
 	// A long walk in fire boots leaves only its newest patches burning (hostile fire always stays)
@@ -2328,7 +2870,8 @@ function updateBurning(state: RaidState, dtMs: number, events: RaidEvent[]) {
 		enemy.burnTickMs -= dtMs;
 		if (enemy.burnTickMs <= 0) {
 			enemy.burnTickMs += BURN_TICK_MS;
-			damageEnemy(state, enemy, (enemy.burnDps * BURN_TICK_MS) / 1000, false, events, true);
+			const damage = (enemy.burnDps * BURN_TICK_MS) / 1000;
+			damageEnemy(state, enemy, damage, false, events, true, enemy.burnBy);
 		}
 		if (enemy.burnMs <= 0) {
 			enemy.burnMs = 0;
@@ -2341,20 +2884,33 @@ function updateBurning(state: RaidState, dtMs: number, events: RaidEvent[]) {
 // ---------------------------------------------------------------------------------------------
 // Damage and defeat
 
+/**
+ * Damage to an enemy, dealt by the player (by = null) or, on the keeper's device, by a mate. A
+ * mirroring player's damage shows at once but is only noted for the keeper, who settles defeats.
+ */
 function damageEnemy(
 	state: RaidState,
 	enemy: Enemy,
 	damage: number,
 	crit: boolean,
 	events: RaidEvent[],
-	burn = false
+	burn = false,
+	by: string | null = null
 ) {
 	if (enemy.hp <= 0) return;
-	state.damageDealt += Math.min(enemy.hp, damage);
-	if (!burn) state.biggestHit = Math.max(state.biggestHit, damage);
+	const own = by === null;
+	if (own) {
+		state.damageDealt += Math.min(enemy.hp, damage);
+		if (!burn) state.biggestHit = Math.max(state.biggestHit, damage);
+		events.push({ type: 'hit', x: enemy.x, y: enemy.y - enemy.radius, damage, crit, burn });
+	}
 	enemy.hp -= damage;
 	enemy.flashMs = 90;
-	events.push({ type: 'hit', x: enemy.x, y: enemy.y - enemy.radius, damage, crit, burn });
+	if (state.coop?.mirror) {
+		if (own && !burn) recordHit(state.coop, enemy.id, damage, crit);
+		return;
+	}
+	enemy.lastBy = by;
 	if (enemy.hp <= 0) defeat(state, enemy, events);
 }
 
@@ -2364,9 +2920,34 @@ function defeat(state: RaidState, enemy: Enemy, events: RaidEvent[]) {
 	const minutes = minutesOf(state);
 	const reward = rewardMultiplier(minutes) * state.map.reward * variant.reward;
 	const xp = spec.xp * reward * (state.liveEvent === 'double-xp' ? 2 : 1);
-	state.xp += xp;
-	state.kills += 1;
-	state.killsBy[enemy.archetype] += 1;
+	const mate = enemy.lastBy;
+	if (mate !== null && state.coop) {
+		// A mate's kill: the XP and the count go to their own device
+		state.coop.notes.push({
+			type: 'kill',
+			to: mate,
+			archetype: enemy.archetype,
+			variant: enemy.variant,
+			xp,
+			x: enemy.x,
+			y: enemy.y
+		});
+	} else {
+		state.xp += xp;
+		state.kills += 1;
+		state.killsBy[enemy.archetype] += 1;
+		if (enemy.archetype === 'boss') state.bossKills += 1;
+		if (enemy.variant === 'super') state.superKills += 1;
+		if (enemy.variant === 'mega') state.megaKills += 1;
+		events.push({
+			type: 'kill',
+			x: enemy.x,
+			y: enemy.y,
+			archetype: enemy.archetype,
+			variant: enemy.variant,
+			xp
+		});
+	}
 	if (state.campaign && !state.campaign.complete) {
 		const mission = state.campaign.missions[state.campaign.index];
 		if (mission) {
@@ -2381,17 +2962,6 @@ function defeat(state: RaidState, enemy: Enemy, events: RaidEvent[]) {
 			}
 		}
 	}
-	if (enemy.archetype === 'boss') state.bossKills += 1;
-	if (enemy.variant === 'super') state.superKills += 1;
-	if (enemy.variant === 'mega') state.megaKills += 1;
-	events.push({
-		type: 'kill',
-		x: enemy.x,
-		y: enemy.y,
-		archetype: enemy.archetype,
-		variant: enemy.variant,
-		xp
-	});
 
 	const boss = enemy.archetype === 'boss';
 	const elite = isElite(enemy.archetype);
@@ -2526,28 +3096,45 @@ function updateJammer(state: RaidState, random: Random, events: RaidEvent[]) {
 	events.push({ type: 'jammed', x: drone.x, y: drone.y });
 }
 
-/** A kamikaze drone blows up; a jammed one takes the enemies around it along */
-/** Where an enemy is headed: the player, or in a defense the command post unless the player is close */
-function goalOf(
-	state: RaidState,
-	enemy: Enemy
-): { x: number; y: number; radius: number; post: boolean } {
-	const { player, defense } = state;
+interface Goal {
+	x: number;
+	y: number;
+	radius: number;
+	post: boolean;
+	/** The mate it goes for, or null for the player (or the post) */
+	who: string | null;
+	smoke: boolean;
+}
+
+/**
+ * Where an enemy is headed: the nearest raider (the player or a mate), or in a defense the command
+ * post unless a raider is close
+ */
+function goalOf(state: RaidState, enemy: Enemy): Goal {
+	const { defense } = state;
+	const raider = nearestRaider(state, enemy.x, enemy.y);
 	if (defense) {
 		const near =
-			Math.hypot(player.x - enemy.x, player.y - enemy.y) < OBJECTIVE_AGGRO + enemy.radius;
+			Math.hypot(raider.x - enemy.x, raider.y - enemy.y) < OBJECTIVE_AGGRO + enemy.radius;
 		if (!near) {
 			const { objective } = defense;
-			return { x: objective.x, y: objective.y, radius: OBJECTIVE_RADIUS, post: true };
+			return {
+				x: objective.x,
+				y: objective.y,
+				radius: OBJECTIVE_RADIUS,
+				post: true,
+				who: null,
+				smoke: false
+			};
 		}
 	}
-	return { x: player.x, y: player.y, radius: PLAYER_RADIUS, post: false };
+	return { ...raider, radius: PLAYER_RADIUS, post: false };
 }
 
 /** Damage to the command post; when it falls the defense is lost */
 function hurtObjective(state: RaidState, raw: number, events: RaidEvent[]) {
 	const defense = state.defense;
-	if (!defense || !active(state)) return;
+	if (!defense || !running(state)) return;
 	const damage = Math.max(
 		1,
 		Math.round(raw * threatDamage(minutesOf(state)) * state.map.difficulty)
@@ -2565,8 +3152,8 @@ function nearObjective(state: RaidState, x: number, y: number, radius: number): 
 	return !!objective && Math.hypot(objective.x - x, objective.y - y) < radius + OBJECTIVE_RADIUS;
 }
 
+/** A kamikaze drone blows up; a jammed one takes the enemies around it along */
 function crashDrone(state: RaidState, drone: Enemy, events: RaidEvent[]) {
-	const { player } = state;
 	events.push({ type: 'drone-crash', x: drone.x, y: drone.y });
 	if (drone.jammed) {
 		// Counts as the player's kill: the jammer brought it down
@@ -2580,9 +3167,15 @@ function crashDrone(state: RaidState, drone: Enemy, events: RaidEvent[]) {
 		return;
 	}
 	drone.hp = 0;
-	if (Math.hypot(player.x - drone.x, player.y - drone.y) < DRONE_BLAST_RADIUS + PLAYER_RADIUS) {
-		hurtPlayer(state, drone.damage, events);
-	}
+	hurtAround(
+		state,
+		drone.x,
+		drone.y,
+		DRONE_BLAST_RADIUS + PLAYER_RADIUS,
+		drone.damage,
+		drone.id,
+		events
+	);
 	if (nearObjective(state, drone.x, drone.y, DRONE_BLAST_RADIUS)) {
 		hurtObjective(state, drone.damage, events);
 	}
@@ -2619,17 +3212,13 @@ function updateEnemies(state: RaidState, random: Random, dtMs: number, events: R
 	const { map } = state;
 	const dt = dtMs / 1000;
 	for (const enemy of state.enemies) {
-		if (!active(state)) break;
+		if (!running(state)) break;
 		if (enemy.hp <= 0) continue;
 		enemy.attackMs = Math.max(0, enemy.attackMs - dtMs);
 		enemy.flashMs = Math.max(0, enemy.flashMs - dtMs);
 		const goal = goalOf(state, enemy);
-		// Behind a smoke screen the player is out of sight unless an enemy is already close
-		if (
-			state.player.smokeMs > 0 &&
-			!goal.post &&
-			Math.hypot(state.player.x - enemy.x, state.player.y - enemy.y) > SMOKE_SIGHT
-		) {
+		// Behind a smoke screen a raider is out of sight unless an enemy is already close
+		if (goal.smoke && !goal.post && Math.hypot(goal.x - enemy.x, goal.y - enemy.y) > SMOKE_SIGHT) {
 			continue;
 		}
 		const dx = goal.x - enemy.x;
@@ -2682,7 +3271,7 @@ function updateEnemies(state: RaidState, random: Random, dtMs: number, events: R
 		}
 
 		if (enemy.archetype === 'boss') {
-			speed = updateBoss(state, enemy, dtMs, events) ? 0 : speed;
+			speed = updateBoss(state, enemy, goal, dtMs, events) ? 0 : speed;
 		}
 
 		const direction =
@@ -2707,7 +3296,9 @@ function updateEnemies(state: RaidState, random: Random, dtMs: number, events: R
 				hurtObjective(state, enemy.damage, events);
 				continue;
 			}
-			const dealt = hurtPlayer(state, enemy.damage, events);
+			const dealt = hurtRaider(state, goal.who, enemy.damage, enemy.id, events);
+			// A mate's own device answers with their spikes
+			if (goal.who !== null) continue;
 			if (dealt > 0 && perkOf(state.loadout.vest) === 'spikes') {
 				events.push({ type: 'spikes', x: enemy.x, y: enemy.y });
 				const reflect =
@@ -2783,6 +3374,8 @@ function updateAllies(state: RaidState, random: Random, dtMs: number, events: Ra
 /** A little wooden crate lands near the player and one helper climbs out of it */
 function spawnAlly(state: RaidState, random: Random, dtMs: number) {
 	if (state.allies.length >= ALLY_MAX || state.timeMs < ALLY_FIRST_MS) return;
+	// Real squad mates replace the crates
+	if (state.mates.length > 0) return;
 	state.allySpawnMs -= dtMs;
 	if (state.allySpawnMs > 0) return;
 	state.allySpawnMs = ALLY_SPAWN_MS * (0.75 + random() * 0.5);
@@ -2939,10 +3532,9 @@ function lobShell(
 }
 
 function updateShells(state: RaidState, dtMs: number, events: RaidEvent[]) {
-	const { player } = state;
 	const kept: Shell[] = [];
 	for (const shell of state.shells) {
-		if (!active(state)) {
+		if (!running(state)) {
 			kept.push(shell);
 			continue;
 		}
@@ -2952,9 +3544,8 @@ function updateShells(state: RaidState, dtMs: number, events: RaidEvent[]) {
 			continue;
 		}
 		events.push({ type: 'shell-burst', x: shell.x, y: shell.y, radius: shell.radius });
-		if (Math.hypot(player.x - shell.x, player.y - shell.y) < shell.radius + PLAYER_RADIUS * 0.5) {
-			hurtPlayer(state, shell.damage, events);
-		}
+		const reach = shell.radius + PLAYER_RADIUS * 0.5;
+		hurtAround(state, shell.x, shell.y, reach, shell.damage, 0, events);
 		if (nearObjective(state, shell.x, shell.y, shell.radius * 0.6)) {
 			hurtObjective(state, shell.damage, events);
 		}
@@ -2979,22 +3570,26 @@ function updateShells(state: RaidState, dtMs: number, events: RaidEvent[]) {
 }
 
 /** Runs the boss's slam and volley; true while it stands still winding up */
-function updateBoss(state: RaidState, boss: Enemy, dtMs: number, events: RaidEvent[]): boolean {
-	const { player } = state;
+function updateBoss(
+	state: RaidState,
+	boss: Enemy,
+	goal: { x: number; y: number },
+	dtMs: number,
+	events: RaidEvent[]
+): boolean {
 	if (boss.slamWindupMs > 0) {
 		boss.slamWindupMs -= dtMs;
 		if (boss.slamWindupMs <= 0) {
 			boss.slamWindupMs = 0;
 			events.push({ type: 'boss-slam', x: boss.x, y: boss.y });
-			if (Math.hypot(player.x - boss.x, player.y - boss.y) < BOSS_SLAM_RADIUS + PLAYER_RADIUS) {
-				hurtPlayer(state, boss.damage * 1.4, events);
-			}
+			const reach = BOSS_SLAM_RADIUS + PLAYER_RADIUS;
+			hurtAround(state, boss.x, boss.y, reach, boss.damage * 1.4, boss.id, events);
 		}
 		return true;
 	}
 	boss.slamMs -= dtMs;
 	boss.volleyMs -= dtMs;
-	const distance = Math.hypot(player.x - boss.x, player.y - boss.y);
+	const distance = Math.hypot(goal.x - boss.x, goal.y - boss.y);
 	if (boss.slamMs <= 0 && distance < BOSS_SLAM_RADIUS * 1.6) {
 		boss.slamMs = BOSS_SLAM_EVERY_MS;
 		boss.slamWindupMs = BOSS_SLAM_WINDUP_MS;
@@ -3003,7 +3598,7 @@ function updateBoss(state: RaidState, boss: Enemy, dtMs: number, events: RaidEve
 	}
 	if (boss.volleyMs <= 0) {
 		boss.volleyMs = BOSS_VOLLEY_EVERY_MS;
-		const start = Math.atan2(player.y - boss.y, player.x - boss.x);
+		const start = Math.atan2(goal.y - boss.y, goal.x - boss.x);
 		for (let i = 0; i < BOSS_VOLLEY_BULLETS; i++) {
 			const angle = start + (i / BOSS_VOLLEY_BULLETS) * Math.PI * 2;
 			state.enemyBullets.push({
@@ -3050,7 +3645,7 @@ function separate(state: RaidState) {
 }
 
 function moveEnemyBullets(state: RaidState, dtMs: number, events: RaidEvent[]) {
-	const { player, map } = state;
+	const { map } = state;
 	const dt = dtMs / 1000;
 	const kept: EnemyBullet[] = [];
 	for (const bullet of state.enemyBullets) {
@@ -3062,9 +3657,12 @@ function moveEnemyBullets(state: RaidState, dtMs: number, events: RaidEvent[]) {
 		if (bullet.lifeMs <= 0) continue;
 		if (!lineOfSight(map.obstacles, fromX, fromY, bullet.x, bullet.y)) continue;
 		const reach = PLAYER_RADIUS + (bullet.big ? 9 : 6);
-		if (segmentDistance(fromX, fromY, bullet.x, bullet.y, player.x, player.y) < reach) {
-			hurtPlayer(state, bullet.damage, events);
-			if (!active(state)) return;
+		const struck = raiders(state).find(
+			(raider) => segmentDistance(fromX, fromY, bullet.x, bullet.y, raider.x, raider.y) < reach
+		);
+		if (struck) {
+			hurtRaider(state, struck.who, bullet.damage, 0, events);
+			if (!running(state)) return;
 			continue;
 		}
 		const objective = state.defense?.objective;
@@ -3073,7 +3671,7 @@ function moveEnemyBullets(state: RaidState, dtMs: number, events: RaidEvent[]) {
 			segmentDistance(fromX, fromY, bullet.x, bullet.y, objective.x, objective.y) < OBJECTIVE_RADIUS
 		) {
 			hurtObjective(state, bullet.damage, events);
-			if (!active(state)) return;
+			if (!running(state)) return;
 			continue;
 		}
 		kept.push(bullet);
@@ -3084,27 +3682,35 @@ function moveEnemyBullets(state: RaidState, dtMs: number, events: RaidEvent[]) {
 // ---------------------------------------------------------------------------------------------
 // Loot
 
+/**
+ * Loot fades or waits to be picked up; the small stuff flies to whoever comes close. With mates in
+ * the raid the nearest raider gets it: first come, first served.
+ */
 function updateLoot(state: RaidState, dtMs: number, events: RaidEvent[]) {
 	const { player } = state;
 	const dt = dtMs / 1000;
 	const kept: Loot[] = [];
+	const shared = state.mates.length > 0;
 	for (const loot of state.loot) {
 		loot.ageMs += dtMs;
 		const gear = loot.drop.type === 'gear';
 		// Gear and crystals stay until picked up; the small stuff fades after a while
 		const lasting = gear || loot.drop.type === 'crystal';
 		if (!lasting && loot.ageMs > LOOT_LIFETIME_MS) continue;
-		const dx = player.x - loot.x;
-		const dy = player.y - loot.y;
+		// Alone, the player gets it even while knocked out (a won boss fight); with mates, whoever is up
+		const raider = shared ? nearestRaider(state, loot.x, loot.y) : null;
+		const who = raider?.who ?? null;
+		const dx = (raider ?? player).x - loot.x;
+		const dy = (raider ?? player).y - loot.y;
 		const distance = Math.hypot(dx, dy);
 		if (gear && !state.won) {
 			if (distance < GEAR_PICKUP_RADIUS + PLAYER_RADIUS) {
-				collect(state, loot, events);
+				pickUp(state, who, loot, events);
 				continue;
 			}
 		} else {
 			if (distance < PICKUP_RADIUS + PLAYER_RADIUS) {
-				collect(state, loot, events);
+				pickUp(state, who, loot, events);
 				continue;
 			}
 			if (state.won || distance < MAGNET_RADIUS + PLAYER_RADIUS) {
@@ -3346,10 +3952,16 @@ export function spawnEnemy(
 	const radius = spec.radius * variantSpec.radius;
 	const flying = archetype === 'drone';
 	let spot = at ? { ...at } : null;
+	// With mates in the raid, enemies turn up around any of them who is up
+	const up = state.mates.filter((mate) => !mate.down);
+	const around: { x: number; y: number } =
+		up.length > 0 && !spot
+			? ([player, ...up][Math.floor(random() * (up.length + 1))] ?? player)
+			: player;
 	for (let attempt = 0; !spot && attempt < 10; attempt++) {
 		const angle = random() * Math.PI * 2;
 		const distance = SPAWN_DISTANCE_MIN + random() * (SPAWN_DISTANCE_MAX - SPAWN_DISTANCE_MIN);
-		const origin = state.defense?.objective ?? player;
+		const origin = state.defense?.objective ?? around;
 		const x = origin.x + Math.cos(angle) * distance;
 		const y = origin.y + Math.sin(angle) * distance;
 		if (x < radius || y < radius || x > map.width - radius || y > map.height - radius) continue;
@@ -3389,7 +4001,9 @@ export function spawnEnemy(
 		jamMs: 0,
 		burnMs: 0,
 		burnDps: 0,
-		burnTickMs: 0
+		burnTickMs: 0,
+		lastBy: null,
+		burnBy: null
 	};
 	state.enemies.push(enemy);
 	return enemy;
@@ -3398,4 +4012,15 @@ export function spawnEnemy(
 /** The boss currently on the field, for the boss health bar */
 export function currentBoss(state: RaidState): Enemy | null {
 	return state.enemies.find((enemy) => enemy.archetype === 'boss') ?? null;
+}
+
+/** How far from the drop point a joining squad mate lands, so raiders never stack on one spot */
+export const MATE_DROP_SPREAD = 80;
+
+/** Moves the player off the drop point in the given direction (radians), clear of cover */
+export function spreadPlayer(state: RaidState, angle: number): void {
+	const { player, map } = state;
+	player.x += Math.cos(angle) * MATE_DROP_SPREAD;
+	player.y += Math.sin(angle) * MATE_DROP_SPREAD;
+	resolveCircle(player, PLAYER_RADIUS, map.obstacles, map.width, map.height);
 }
