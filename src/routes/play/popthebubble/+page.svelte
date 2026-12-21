@@ -11,6 +11,9 @@
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { PopthebubbleGame } from '#lib/stores/popthebubbleGame.svelte.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
+	import CoopJoinButton from '#lib/components/CoopJoinButton.svelte';
+	import type { CoopOffer } from '#lib/game/coop/session.svelte.js';
+	import type { BubbleInfo } from '#lib/game/popthebubble/online.js';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
@@ -60,19 +63,34 @@
 	const RING = 2 * Math.PI * 18;
 	const sizeShare = $derived(Math.min(1, game.radius / MAX_RADIUS));
 
+	/** Who else is in this world, for the HUD */
+	const mateNames = $derived(
+		game.session.shared ? game.session.peers.map((id) => game.session.nameOf(id)).join(', ') : ''
+	);
+
 	onMount(() => {
 		showTutorial = firstPlay('popthebubble');
+		// Squad mates' worlds show up as a join button; starting a world lets them join this one
+		game.online();
 		if (import.meta.env.DEV) {
 			(window as unknown as { __ww3_popthebubble?: PopthebubbleGame }).__ww3_popthebubble = game;
 		}
 	});
 
-	onDestroy(() => leaveLandscape());
+	onDestroy(() => {
+		game.offline();
+		leaveLandscape();
+	});
 
 	// The tap that starts the run is the gesture full screen needs
 	function start() {
 		void enterLandscape();
 		game.start();
+	}
+
+	function join(offer: CoopOffer<BubbleInfo>) {
+		void enterLandscape();
+		game.join(offer);
 	}
 
 	function splitDown(event: PointerEvent) {
@@ -188,6 +206,15 @@
 					<IconSplit class="size-3.5" aria-hidden="true" />×{game.pieces}
 				</span>
 			{/if}
+			{#if mateNames}
+				<span
+					class="flex max-w-56 sm:max-w-80 items-center gap-1 truncate rounded-[8px_4px_9px_5px] border-3 border-ink bg-khaki px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+					dir="auto"
+				>
+					<IconUsers class="size-3.5 shrink-0" aria-hidden="true" />
+					<span class="truncate">{m.coop_with({ names: mateNames })}</span>
+				</span>
+			{/if}
 			{#if game.combo > 1}
 				<span
 					class="pop-in rounded-[8px_4px_9px_5px] border-3 border-ink bg-explosion-yellow px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
@@ -252,6 +279,7 @@
 						<IconPlay class="size-5" aria-hidden="true" />
 						{m.popthebubble_start()}
 					</button>
+					<CoopJoinButton session={game.session} onjoin={join} class="relative" />
 				</div>
 			</div>
 		{:else if game.status === 'paused'}
@@ -270,7 +298,7 @@
 		{modeName}
 		isNewBest={game.isNewBest}
 		drawBoard={game.drawBoard}
-		onRetry={() => game.start()}
+		onRetry={() => game.retry()}
 		onRevive={() => game.revive()}
 	>
 		<dl class="flex justify-center gap-6 font-display">
@@ -286,6 +314,7 @@
 				</dd>
 			</div>
 		</dl>
+		<CoopJoinButton session={game.session} onjoin={join} class="mt-3" />
 	</GameOverModal>
 </GameShell>
 

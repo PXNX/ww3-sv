@@ -3,6 +3,12 @@
  * a board of RAM and GPU chips, and rival AI bubbles that hunt the smaller and flee the bigger
  * ones. Everything is plain data over a seeded Random, so a run replays exactly in a test.
  * stepGame mutates the state and returns events.
+ *
+ * Squad mates share one world: the player who keeps it runs stepWorld with the mates' bubbles
+ * (sent by their own devices) inside it, and everyone else runs stepMirror, which only moves their
+ * own bubble and glides the rest of the world along until the next snapshot. What a mate eats or
+ * loses on the keeper comes out as mate-* events, which the store turns into actions for that
+ * mate; creditPellet, creditSwallow and loseCell apply them on the mate's side.
  */
 import type { Random } from '#lib/game/random.js';
 import {
@@ -63,6 +69,26 @@ export interface Bubble {
 	x: number;
 	y: number;
 	radius: number;
+	/** Drawing offset that fades out, so a correction from the network glides instead of jumping */
+	ox?: number;
+	oy?: number;
+}
+
+/** A squad mate's bubble in the shared world: moved by the mate's own device, not by the rules */
+export interface MateBubble {
+	/** The mate's squad member id */
+	owner: string;
+	/** Their display name, drawn over the bubble */
+	name: string;
+	/** The main bubble first, then the split half; empty while the mate is out */
+	cells: Bubble[];
+	/** The mate's steering, length 0 to 1, to glide the bubble on between two of their frames */
+	dirX: number;
+	dirY: number;
+	/** After a loss the mate is out of reach until their own device has heard of it */
+	graceMs: number;
+	/** What the grace is for: the whole mate (eaten) or only the split half */
+	lost: 'all' | 'shard' | null;
 }
 
 export interface AiBubble extends Bubble {
@@ -90,6 +116,8 @@ export interface BubbleState {
 	/** Where the last steering pointed, for splitting and feeding */
 	aimAngle: number;
 	ais: AiBubble[];
+	/** Squad mates in the same world; empty when playing alone */
+	mates: MateBubble[];
 	pellets: Pellet[];
 	nextId: number;
 	spawnTimerMs: number;
@@ -122,7 +150,30 @@ export type BubbleEvent =
 	  }
 	| { type: 'merge'; x: number; y: number; radius: number }
 	| { type: 'spawn'; x: number; y: number; radius: number }
-	| { type: 'player-died'; x: number; y: number };
+	| { type: 'player-died'; x: number; y: number }
+	/** A mate's bubble ate a chip in the keeper's world: the area and score go to that mate */
+	| {
+			type: 'mate-eat';
+			owner: string;
+			cell: number;
+			kind: PelletKind;
+			area: number;
+			x: number;
+			y: number;
+	  }
+	/** A mate's bubble swallowed a rival in the keeper's world */
+	| { type: 'mate-swallow'; owner: string; cell: number; radius: number; x: number; y: number }
+	/** A rival swallowed one of a mate's bubbles: cell 0 means the mate is out */
+	| { type: 'mate-lost'; owner: string; cell: number; radius: number; x: number; y: number };
+
+/** The split half of the player: a fixed id that can never collide with the keeper's ids */
+export const PLAYER_SHARD_ID = -1;
+/** How long a mate stays out of reach after a loss, while the news travels to them */
+export const MATE_GRACE_MS = 1200;
+/** A network correction fades out with this time constant, ms */
+export const SMOOTH_MS = 120;
+/** A correction larger than this is a jump (respawn, teleport): no gliding */
+export const SMOOTH_MAX = 220;
 
 // -- Helpers -----------------------------------------------------------------------------------
 
@@ -164,6 +215,30 @@ export function playerCells(state: BubbleState): PlayerBubble[] {
 /** One radius for the whole player, as if the halves were one bubble */
 export function totalRadius(state: BubbleState): number {
 	return Math.sqrt(playerCells(state).reduce((sum, cell) => sum + cell.radius * cell.radius, 0));
+}
+
+/** The live mates' bubbles, each with its owner and index (0 the main bubble, 1 the split half) */
+export function mateCells(state: BubbleState): { mate: MateBubble; cell: Bubble; index: number }[] {
+	const cells: { mate: MateBubble; cell: Bubble; index: number }[] = [];
+	for (const mate of state.mates) {
+		mate.cells.forEach((cell, index) => cells.push({ mate, cell, index }));
+	}
+	return cells;
+}
+
+/**
+ * The size new rivals are scaled to: the mean size of everyone playing, so a squad of a big and a
+ * small player meets rivals in between. A fresh bubble's size when nobody is in.
+ */
+export function referenceRadius(state: BubbleState): number {
+	const sizes: number[] = [];
+	if (state.status === 'playing') sizes.push(totalRadius(state));
+	for (const mate of state.mates) {
+		if (mate.cells.length === 0) continue;
+		sizes.push(Math.sqrt(mate.cells.reduce((sum, cell) => sum + cell.radius * cell.radius, 0)));
+	}
+	if (sizes.length === 0) return START_RADIUS;
+	return sizes.reduce((sum, size) => sum + size, 0) / sizes.length;
 }
 
 /** Where the camera should sit: the middle of the player, weighted by area */
@@ -219,7 +294,7 @@ function spawnPellet(state: BubbleState, kind: PelletKind, random: Random): void
 function spawnAi(state: BubbleState, random: Random): BubbleEvent {
 	const [low, high] = AI_SIZE;
 	const radius = clamp(
-		state.player.radius * (low + random() * (high - low)),
+		referenceRadius(state) * (low + random() * (high - low)),
 		MIN_RADIUS,
 		MAX_RADIUS
 	);
@@ -253,6 +328,7 @@ export function createGame(random: Random): BubbleState {
 		shard: null,
 		aimAngle: 0,
 		ais: [],
+		mates: [],
 		pellets: [],
 		nextId: 1,
 		spawnTimerMs: AI_SPAWN_MS,
@@ -282,15 +358,20 @@ export function splitPlayer(state: BubbleState): boolean {
 		player.y + Math.sin(state.aimAngle) * radius * 1.5,
 		radius
 	);
-	state.shard = { id: state.nextId++, x: ahead.x, y: ahead.y, radius, mergeMs: MERGE_MS };
+	state.shard = { id: PLAYER_SHARD_ID, x: ahead.x, y: ahead.y, radius, mergeMs: MERGE_MS };
 	return true;
 }
 
 /** Throws a chip ahead, shrinking the thrower; false when it is too small */
 export function feedPlayer(state: BubbleState): boolean {
+	return throwChip(state) !== null;
+}
+
+/** Throws a chip ahead and returns it; null when the bubble is too small */
+export function throwChip(state: BubbleState): Pellet | null {
 	const source =
 		state.shard && state.shard.radius > state.player.radius ? state.shard : state.player;
-	if (source.radius < FEED_MIN_RADIUS) return false;
+	if (source.radius < FEED_MIN_RADIUS) return null;
 	const lost = source.radius * source.radius * FEED_SHARE;
 	source.radius = Math.sqrt(source.radius * source.radius - lost);
 	const angle = state.aimAngle;
@@ -299,7 +380,7 @@ export function feedPlayer(state: BubbleState): boolean {
 		source.y + Math.sin(angle) * (source.radius + 10),
 		6
 	);
-	state.pellets.push({
+	const chip: Pellet = {
 		id: state.nextId++,
 		kind: 'gpu',
 		x: start.x,
@@ -307,8 +388,28 @@ export function feedPlayer(state: BubbleState): boolean {
 		vx: Math.cos(angle) * EJECT_SPEED,
 		vy: Math.sin(angle) * EJECT_SPEED,
 		area: lost * FEED_KEEP
-	});
-	return true;
+	};
+	state.pellets.push(chip);
+	return chip;
+}
+
+/** A chip a mate threw, landing in the keeper's world */
+export function addThrownChip(
+	state: BubbleState,
+	chip: { x: number; y: number; vx: number; vy: number; area: number }
+): Pellet {
+	const start = clampPoint(chip.x, chip.y, 6);
+	const pellet: Pellet = {
+		id: state.nextId++,
+		kind: 'gpu',
+		x: start.x,
+		y: start.y,
+		vx: chip.vx,
+		vy: chip.vy,
+		area: chip.area
+	};
+	state.pellets.push(pellet);
+	return pellet;
 }
 
 function mergeShard(state: BubbleState, events: BubbleEvent[]): void {
@@ -419,7 +520,8 @@ function moveCell(
 	cell.y = next.y;
 }
 
-function stepPlayer(
+/** Moves the player's own bubbles and merges the halves; no eating (that is the world's call) */
+function moveOwn(
 	state: BubbleState,
 	input: BubbleInput,
 	dtMs: number,
@@ -443,7 +545,15 @@ function stepPlayer(
 			mergeShard(state, events);
 		}
 	}
+}
 
+function stepPlayer(
+	state: BubbleState,
+	input: BubbleInput,
+	dtMs: number,
+	events: BubbleEvent[]
+): void {
+	moveOwn(state, input, dtMs, events);
 	for (const cell of playerCells(state)) {
 		magnetPellets(state, cell, dtMs);
 		eatPellets(state, cell, true, events);
@@ -457,6 +567,238 @@ function stepPlayer(
 	}
 }
 
+// -- Squad mates -------------------------------------------------------------------------------
+
+/** Mates are in reach of the rules unless a loss of theirs is still on its way to them */
+function reachableMates(state: BubbleState): { mate: MateBubble; cell: Bubble; index: number }[] {
+	return mateCells(state).filter(({ mate }) => mate.graceMs <= 0);
+}
+
+/**
+ * The keeper's side of a mate: their bubbles glide on along their steering between frames, sweep
+ * up chips and swallow smaller rivals. Nothing is scored here: the events carry the credit to
+ * the mate, whose own device keeps their score.
+ */
+function stepMates(state: BubbleState, dtMs: number, events: BubbleEvent[]): void {
+	glideMates(state, dtMs);
+	for (const { mate, cell, index } of reachableMates(state)) {
+		magnetPellets(state, cell, dtMs);
+		for (let at = state.pellets.length - 1; at >= 0; at--) {
+			const pellet = state.pellets[at];
+			const reach = cell.radius - (pellet.kind === 'ram' ? RAM_RADIUS : GPU_RADIUS) * 0.4;
+			if (distance(cell.x, cell.y, pellet.x, pellet.y) > reach) continue;
+			state.pellets.splice(at, 1);
+			cell.radius = grow(cell.radius, pellet.area);
+			events.push({
+				type: 'mate-eat',
+				owner: mate.owner,
+				cell: index,
+				kind: pellet.kind,
+				area: pellet.area,
+				x: pellet.x,
+				y: pellet.y
+			});
+		}
+		for (let at = state.ais.length - 1; at >= 0; at--) {
+			const ai = state.ais[at];
+			if (!canEat(cell, ai) || !inMouth(cell, ai)) continue;
+			state.ais.splice(at, 1);
+			cell.radius = grow(cell.radius, ai.radius * ai.radius * EAT_GAIN);
+			events.push({
+				type: 'mate-swallow',
+				owner: mate.owner,
+				cell: index,
+				radius: ai.radius,
+				x: ai.x,
+				y: ai.y
+			});
+		}
+	}
+}
+
+/** Mates' bubbles move on along their last steering, and old corrections fade */
+function glideMates(state: BubbleState, dtMs: number): void {
+	const dt = dtMs / 1000;
+	for (const mate of state.mates) {
+		mate.graceMs = Math.max(0, mate.graceMs - dtMs);
+		if (mate.graceMs === 0) mate.lost = null;
+		const length = Math.hypot(mate.dirX, mate.dirY);
+		for (const cell of mate.cells) {
+			if (length > 0.001) {
+				const scale = 1 / Math.max(1, length);
+				const speed = speedFor(cell.radius);
+				const next = clampPoint(
+					cell.x + mate.dirX * scale * speed * dt,
+					cell.y + mate.dirY * scale * speed * dt,
+					cell.radius
+				);
+				cell.x = next.x;
+				cell.y = next.y;
+			}
+			fadeOffset(cell, dtMs);
+		}
+	}
+}
+
+/** Mate cells get ids below the player's own, so no rival or chip ever shares one */
+function mateCellId(slot: number, index: number): number {
+	return -10 - slot * 2 - index;
+}
+
+/**
+ * A mate's own word on their bubble (sent a dozen times a second): their cells as [x, y, radius]
+ * and their steering. An empty list means they are out. The new positions take over at once for
+ * the rules, while the drawing glides there.
+ */
+export function setMate(
+	state: BubbleState,
+	owner: string,
+	name: string,
+	cells: readonly (readonly [number, number, number])[],
+	dirX: number,
+	dirY: number
+): void {
+	let mate = state.mates.find((entry) => entry.owner === owner);
+	if (!mate) {
+		mate = { owner, name, cells: [], dirX: 0, dirY: 0, graceMs: 0, lost: null };
+		state.mates.push(mate);
+	}
+	mate.name = name;
+	mate.dirX = dirX;
+	mate.dirY = dirY;
+	// Eaten on the keeper: their device has not heard yet, so their old bubble stays away
+	if (mate.lost === 'all' && mate.graceMs > 0) {
+		if (cells.length === 0) mate.lost = null;
+		mate.cells = [];
+		return;
+	}
+	const incoming = mate.lost === 'shard' && mate.graceMs > 0 ? cells.slice(0, 1) : cells;
+	const slot = state.mates.indexOf(mate);
+	mate.cells = incoming.slice(0, 2).map(([x, y, radius], index) => {
+		const old = mate.cells[index];
+		const cell: Bubble = { id: mateCellId(slot, index), x, y, radius };
+		if (old) glideFrom(cell, old.x + (old.ox ?? 0), old.y + (old.oy ?? 0));
+		return cell;
+	});
+}
+
+/** A mate left the match */
+export function removeMate(state: BubbleState, owner: string): void {
+	state.mates = state.mates.filter((mate) => mate.owner !== owner);
+}
+
+/** Sets a fading drawing offset so the bubble is still drawn where it was */
+export function glideFrom(bubble: Bubble, drawnX: number, drawnY: number): void {
+	const ox = drawnX - bubble.x;
+	const oy = drawnY - bubble.y;
+	if (Math.hypot(ox, oy) > SMOOTH_MAX) {
+		bubble.ox = 0;
+		bubble.oy = 0;
+	} else {
+		bubble.ox = ox;
+		bubble.oy = oy;
+	}
+}
+
+function fadeOffset(bubble: Bubble, dtMs: number): void {
+	if (!bubble.ox && !bubble.oy) return;
+	const keep = Math.exp(-dtMs / SMOOTH_MS);
+	bubble.ox = (bubble.ox ?? 0) * keep;
+	bubble.oy = (bubble.oy ?? 0) * keep;
+	if (Math.abs(bubble.ox) < 0.05 && Math.abs(bubble.oy) < 0.05) {
+		bubble.ox = 0;
+		bubble.oy = 0;
+	}
+}
+
+// -- Credit from the keeper, on the mate's own device ------------------------------------------
+
+/** The player's own cell by index; the main bubble when the half is gone */
+function ownCell(state: BubbleState, index: number): PlayerBubble {
+	return index === 1 && state.shard ? state.shard : state.player;
+}
+
+/** The keeper saw one of this player's bubbles eat a chip */
+export function creditPellet(
+	state: BubbleState,
+	cell: number,
+	kind: PelletKind,
+	area: number,
+	x: number,
+	y: number
+): BubbleEvent[] {
+	if (state.status !== 'playing') return [];
+	const bubble = ownCell(state, cell);
+	bubble.radius = grow(bubble.radius, area);
+	const score = kind === 'ram' ? RAM_SCORE : GPU_SCORE;
+	state.score += score;
+	return [{ type: 'eat', kind, x, y, score }];
+}
+
+/** The keeper saw one of this player's bubbles swallow a rival */
+export function creditSwallow(
+	state: BubbleState,
+	cell: number,
+	radius: number,
+	x: number,
+	y: number
+): BubbleEvent[] {
+	if (state.status !== 'playing') return [];
+	const events: BubbleEvent[] = [];
+	eatBubble(state, ownCell(state, cell), { id: 0, x, y, radius }, true, events);
+	return events;
+}
+
+/** The keeper saw a rival swallow one of this player's bubbles: the half, or the player */
+export function loseCell(state: BubbleState, cell: number, x: number, y: number): BubbleEvent[] {
+	if (state.status !== 'playing') return [];
+	if (cell === 1 && state.shard) {
+		const shard = state.shard;
+		state.shard = null;
+		return [
+			{
+				type: 'swallow',
+				x: shard.x,
+				y: shard.y,
+				radius: shard.radius,
+				byPlayer: false,
+				combo: 1,
+				score: 0
+			}
+		];
+	}
+	state.status = 'over';
+	return [{ type: 'player-died', x, y }];
+}
+
+/**
+ * A fresh bubble for this player in a running world (a retry or a joined match): somewhere away
+ * from anything that could eat it at once. The world itself stays as it is.
+ */
+export function respawnPlayer(state: BubbleState, random: Random): void {
+	let best = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 };
+	let bestRoom = -1;
+	for (let attempt = 0; attempt < 24; attempt++) {
+		const point = randomPoint(random, START_RADIUS);
+		let room = Number.POSITIVE_INFINITY;
+		for (const ai of state.ais) {
+			room = Math.min(room, distance(ai.x, ai.y, point.x, point.y) - ai.radius);
+		}
+		if (room > bestRoom) {
+			bestRoom = room;
+			best = point;
+		}
+		if (room > 420) break;
+	}
+	state.player = { id: 0, x: best.x, y: best.y, radius: START_RADIUS, mergeMs: 0 };
+	state.shard = null;
+	state.score = 0;
+	state.kills = 0;
+	state.combo = 1;
+	state.comboMs = 0;
+	state.status = 'playing';
+}
+
 function nearestThreat(state: BubbleState, ai: AiBubble, range: number): Bubble | null {
 	let best: Bubble | null = null;
 	let bestDistance = range;
@@ -468,7 +810,8 @@ function nearestThreat(state: BubbleState, ai: AiBubble, range: number): Bubble 
 			best = other;
 		}
 	};
-	for (const cell of playerCells(state)) consider(cell);
+	if (state.status === 'playing') for (const cell of playerCells(state)) consider(cell);
+	for (const { cell } of reachableMates(state)) consider(cell);
 	for (const other of state.ais) consider(other);
 	return best;
 }
@@ -484,7 +827,8 @@ function nearestPrey(state: BubbleState, ai: AiBubble): Bubble | null {
 			best = other;
 		}
 	};
-	for (const cell of playerCells(state)) consider(cell);
+	if (state.status === 'playing') for (const cell of playerCells(state)) consider(cell);
+	for (const { cell } of reachableMates(state)) consider(cell);
 	for (const other of state.ais) consider(other);
 	return best;
 }
@@ -500,6 +844,22 @@ function nearestPellet(state: BubbleState, ai: AiBubble): Pellet | null {
 		}
 	}
 	return best;
+}
+
+/** A rival's top speed, by size and personality */
+export function aiSpeed(ai: AiBubble): number {
+	return speedFor(ai.radius) * AI_SPEED * RIVAL_BEHAVIOR[ai.personality].speed;
+}
+
+function moveAi(ai: AiBubble, dt: number): void {
+	const speed = aiSpeed(ai);
+	const next = clampPoint(
+		ai.x + Math.cos(ai.intentAngle) * speed * dt,
+		ai.y + Math.sin(ai.intentAngle) * speed * dt,
+		ai.radius
+	);
+	ai.x = next.x;
+	ai.y = next.y;
 }
 
 function stepAi(state: BubbleState, random: Random, dtMs: number, events: BubbleEvent[]): void {
@@ -526,28 +886,46 @@ function stepAi(state: BubbleState, random: Random, dtMs: number, events: Bubble
 			else ai.intentAngle = ai.wanderAngle;
 		}
 
-		const speed = speedFor(ai.radius) * AI_SPEED * behavior.speed;
-		const next = clampPoint(
-			ai.x + Math.cos(ai.intentAngle) * speed * dt,
-			ai.y + Math.sin(ai.intentAngle) * speed * dt,
-			ai.radius
-		);
-		ai.x = next.x;
-		ai.y = next.y;
+		moveAi(ai, dt);
+		fadeOffset(ai, dtMs);
 
 		eatPellets(state, ai, false, events);
 
-		// The rival can swallow the player...
-		if (canEat(ai, state.player) && inMouth(ai, state.player)) {
-			state.status = 'over';
-			events.push({ type: 'player-died', x: state.player.x, y: state.player.y });
-			return;
+		if (state.status === 'playing') {
+			// The rival can swallow the player...
+			if (canEat(ai, state.player) && inMouth(ai, state.player)) {
+				state.status = 'over';
+				events.push({ type: 'player-died', x: state.player.x, y: state.player.y });
+				// Alone the run is over; with mates in the world it goes on without this player
+				if (state.mates.length === 0) return;
+			}
+			// ...or the split-off half
+			else if (state.shard && canEat(ai, state.shard) && inMouth(ai, state.shard)) {
+				const shard = state.shard;
+				state.shard = null;
+				eatBubble(state, ai, shard, false, events);
+			}
 		}
-		// ...or the split-off half
-		if (state.shard && canEat(ai, state.shard) && inMouth(ai, state.shard)) {
-			const shard = state.shard;
-			state.shard = null;
-			eatBubble(state, ai, shard, false, events);
+		// ...or a mate's bubble: the mate hears it from the keeper and plays it out on their side
+		for (const { mate, cell, index } of reachableMates(state)) {
+			if (!canEat(ai, cell) || !inMouth(ai, cell)) continue;
+			ai.radius = grow(ai.radius, cell.radius * cell.radius * EAT_GAIN);
+			events.push({
+				type: 'mate-lost',
+				owner: mate.owner,
+				cell: index,
+				radius: cell.radius,
+				x: cell.x,
+				y: cell.y
+			});
+			mate.graceMs = MATE_GRACE_MS;
+			if (index === 0) {
+				mate.lost = 'all';
+				mate.cells = [];
+			} else {
+				mate.lost = 'shard';
+				mate.cells = mate.cells.slice(0, 1);
+			}
 		}
 		// ...and other rivals
 		for (const other of [...state.ais]) {
@@ -594,21 +972,96 @@ export function stepGame(
 	random: Random,
 	dtMs = 1000 / 60
 ): BubbleEvent[] {
-	const events: BubbleEvent[] = [];
-	if (state.status !== 'playing') return events;
-	state.timeMs += dtMs;
-	state.comboMs = Math.max(0, state.comboMs - dtMs);
-	if (state.comboMs === 0) state.combo = 1;
+	if (state.status !== 'playing') return [];
+	return stepWorld(state, input, random, dtMs);
+}
 
-	stepPlayer(state, input, dtMs, events);
-	if (state.status === 'playing') stepAi(state, random, dtMs, events);
+/**
+ * One fixed step of the whole world, as its keeper runs it: the player (while in), the mates'
+ * bubbles, the rivals, the chips and the spawns. With mates in the world it runs on after the
+ * player is out, so their game goes on.
+ */
+export function stepWorld(
+	state: BubbleState,
+	input: BubbleInput,
+	random: Random,
+	dtMs = 1000 / 60
+): BubbleEvent[] {
+	const events: BubbleEvent[] = [];
+	state.timeMs += dtMs;
+	tickCombo(state, dtMs);
+
+	if (state.status === 'playing') stepPlayer(state, input, dtMs, events);
+	stepMates(state, dtMs, events);
+	stepAi(state, random, dtMs, events);
 	stepChips(state, dtMs);
 	refill(state, random);
 
 	state.spawnTimerMs -= dtMs;
 	if (state.spawnTimerMs <= 0) {
-		state.spawnTimerMs = aiSpawnInterval(totalRadius(state));
+		state.spawnTimerMs = aiSpawnInterval(referenceRadius(state));
 		if (state.ais.length < AI_MAX) events.push(spawnAi(state, random));
 	}
 	return events;
+}
+
+function tickCombo(state: BubbleState, dtMs: number): void {
+	state.comboMs = Math.max(0, state.comboMs - dtMs);
+	if (state.comboMs === 0) state.combo = 1;
+}
+
+/**
+ * One fixed step on a device that mirrors a mate's world: only this player's own bubble really
+ * moves (no lag on the steering); the rivals, mates and thrown chips glide on from the last
+ * snapshot until the next one. Eating is the keeper's call, so nothing is scored here. Returns
+ * the ids of chips the player's bubble now covers: they are hidden until the keeper confirms.
+ */
+export function stepMirror(
+	state: BubbleState,
+	input: BubbleInput,
+	dtMs = 1000 / 60,
+	events: BubbleEvent[] = []
+): number[] {
+	const dt = dtMs / 1000;
+	state.timeMs += dtMs;
+	tickCombo(state, dtMs);
+	const covered: number[] = [];
+	if (state.status === 'playing') {
+		moveOwn(state, input, dtMs, events);
+		for (const cell of playerCells(state)) {
+			for (let at = state.pellets.length - 1; at >= 0; at--) {
+				const pellet = state.pellets[at];
+				if (pellet.vx !== 0 || pellet.vy !== 0) continue;
+				const reach = cell.radius - (pellet.kind === 'ram' ? RAM_RADIUS : GPU_RADIUS) * 0.4;
+				if (distance(cell.x, cell.y, pellet.x, pellet.y) > reach) continue;
+				covered.push(pellet.id);
+				state.pellets.splice(at, 1);
+			}
+		}
+	}
+	for (const ai of state.ais) {
+		moveAi(ai, dt);
+		fadeOffset(ai, dtMs);
+	}
+	glideMates(state, dtMs);
+	stepChips(state, dtMs);
+	return covered;
+}
+
+/**
+ * This device now keeps the world (its keeper left): the mirrored rivals become real ones again,
+ * with fresh looks at the field, and nothing waits on old corrections.
+ */
+export function takeOverWorld(state: BubbleState, random: Random): void {
+	for (const ai of state.ais) {
+		ai.ox = 0;
+		ai.oy = 0;
+		ai.thinkMs = RIVAL_BEHAVIOR[ai.personality].reaction * random();
+		ai.wanderMs = 400 + random() * 900;
+	}
+	if (!Number.isFinite(state.spawnTimerMs) || state.spawnTimerMs <= 0) {
+		state.spawnTimerMs = AI_SPAWN_MS;
+	}
+	for (const pellet of state.pellets) state.nextId = Math.max(state.nextId, pellet.id + 1);
+	for (const ai of state.ais) state.nextId = Math.max(state.nextId, ai.id + 1);
 }
