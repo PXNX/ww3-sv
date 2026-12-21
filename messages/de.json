@@ -3393,7 +3393,7 @@
 	"stars_subscribe": "Für {stars} ⭐ im Monat abonnieren",
 	"stars_pro_renews": "Verlängert sich alle 30 Tage. Jederzeit in Telegram unter Einstellungen › Meine Stars kündbar.",
 	"stars_pro_active": "Pro ist aktiv bis {date}",
-	"stars_consent_hint": "Das deutsche Verbraucherrecht verlangt diese Zustimmung einmal vor deinem ersten Kauf:",
+	"stars_consent_hint": "Mit dem Häkchen stimmst du der sofortigen Lieferung zu und verlierst dein Widerrufsrecht.",
 	"stars_terms": "AGB",
 	"stars_withdrawal": "Widerrufsbelehrung",
 	"stars_done": "Danke! Dein Kauf ist angekommen.",
