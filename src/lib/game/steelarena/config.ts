@@ -120,7 +120,6 @@ export const STAT_CAP_STEPS = [
 	{ cap: 10, price: 1000 }
 ] as const;
 
-/** Every three minutes of play pays a small field bonus */
 // -- Camouflage and mines ----------------------------------------------------------------------
 
 /** Standing still this long turns a camo hull invisible to the AI */
@@ -136,12 +135,84 @@ export const MINE_BLAST_RADIUS = 46;
 export const MINE_TRIGGER_RADIUS = 26;
 export const MAX_MINES = 10;
 
+/** Every three minutes of play pays a small field bonus */
 export const FIELD_REWARD_MS = 180_000;
 export const FIELD_REWARD_COINS = 1;
 
 export function fieldRewardXp(level: number): number {
 	return 20 + level * 5;
 }
+
+// -- Abilities -----------------------------------------------------------------------------------
+
+/** One trick per hull, on its own button and with its own cooldown */
+export type AbilityId = 'dash' | 'shield' | 'barrage' | 'smoke';
+
+export interface Ability {
+	cooldownMs: number;
+	/** How long it lasts; 0 for something that happens at once */
+	durationMs: number;
+}
+
+export const ABILITIES: Record<AbilityId, Ability> = {
+	// A burst of speed that turns the hull into a battering ram
+	dash: { cooldownMs: 5000, durationMs: 420 },
+	// Nothing gets through for a moment
+	shield: { cooldownMs: 14_000, durationMs: 3000 },
+	// A ring of shells in every direction
+	barrage: { cooldownMs: 9000, durationMs: 0 },
+	// Out of the AI's sight, also on the move
+	smoke: { cooldownMs: 12_000, durationMs: 3500 }
+};
+
+export const DASH_SPEED = 3.4;
+/** Multiplier on the ram damage while dashing */
+export const DASH_RAM = 12;
+/** Share of a rammed hull's own grinding damage a dashing player still takes */
+export const DASH_RAM_TAKEN = 0.25;
+export const BARRAGE_SHELLS = 12;
+/** Damage of one barrage shell, as a share of a normal shell's */
+export const BARRAGE_DAMAGE = 0.8;
+
+// -- Supply drops --------------------------------------------------------------------------------
+
+/** Crates that float down by parachute; whoever drives over one first keeps it */
+export const DROP_ORDER = ['repair', 'overdrive', 'shield'] as const;
+export type DropKindId = (typeof DROP_ORDER)[number];
+
+export const DROP_FIRST_MS = 9000;
+export const DROP_EVERY_MS = 16_000;
+export const MAX_DROPS = 4;
+export const DROP_RADIUS = 17;
+/** Time under the parachute, when nobody can take it yet */
+export const DROP_FALL_MS = 1100;
+export const DROP_LIFE_MS = 26_000;
+/** Closest and farthest a crate lands from a tank on the field */
+export const DROP_NEAR = 170;
+export const DROP_FAR = 420;
+
+/** Share of the hull a repair crate mends */
+export const DROP_REPAIR = 0.45;
+export const OVERDRIVE_MS = 8000;
+/** Multiplier on the reload time while overdrive lasts */
+export const OVERDRIVE_RELOAD = 0.5;
+export const DROP_SHIELD_MS = 5000;
+
+// -- Kill streaks --------------------------------------------------------------------------------
+
+/** The next kill has to land within this time to keep a streak going */
+export const STREAK_MS = 5000;
+
+/** What a kill's XP is multiplied with at this streak */
+export function streakMultiplier(streak: number): number {
+	return Math.min(2.5, 1 + Math.max(0, streak - 1) * 0.25);
+}
+
+// -- Fuel ----------------------------------------------------------------------------------------
+
+/** A burst fuel drum takes everything around it along, other drums included */
+export const FUEL_BLAST_RADIUS = 95;
+export const FUEL_BLAST_DAMAGE = 70;
 
 /** The levels at which a hull upgrade is offered */
 export const CLASS_LEVELS = [8, 20] as const;
@@ -178,6 +249,7 @@ export interface ArenaClass {
 	radius: number;
 	/** Barrel length past the hull, in world units */
 	barrelLength: number;
+	ability: AbilityId;
 	/** Multiplier on the ram damage the hull grinds out; 1 when it has no ram focus */
 	ramMul?: number;
 	/** Turns invisible to the enemy AI after standing still for CAMO_STILL_MS */
@@ -204,7 +276,8 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		hpMul: 1,
 		speedMul: 1.12,
 		radius: PLAYER_RADIUS,
-		barrelLength: 20
+		barrelLength: 20,
+		ability: 'dash'
 	},
 	// Tier 1, fast branch: twin autocannon on a tracked IFV
 	bmp: {
@@ -223,7 +296,8 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		hpMul: 0.95,
 		speedMul: 1.25,
 		radius: 16,
-		barrelLength: 18
+		barrelLength: 18,
+		ability: 'dash'
 	},
 	// Tier 1, heavy branch: one big gun and thick armor
 	t72: {
@@ -242,7 +316,8 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		hpMul: 1.35,
 		speedMul: 0.86,
 		radius: 19,
-		barrelLength: 26
+		barrelLength: 26,
+		ability: 'shield'
 	},
 	// Tier 2 from bmp: rapid AA autocannons
 	pantsir: {
@@ -261,7 +336,8 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		hpMul: 1,
 		speedMul: 1.05,
 		radius: 18,
-		barrelLength: 20
+		barrelLength: 20,
+		ability: 'barrage'
 	},
 	// Tier 2 from bmp: a four-rocket volley
 	grad: {
@@ -280,7 +356,8 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		hpMul: 0.9,
 		speedMul: 0.95,
 		radius: 19,
-		barrelLength: 16
+		barrelLength: 16,
+		ability: 'barrage'
 	},
 	// Tier 2 from t72: the armored spearhead
 	t90: {
@@ -299,7 +376,8 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		hpMul: 1.8,
 		speedMul: 0.72,
 		radius: 21,
-		barrelLength: 30
+		barrelLength: 30,
+		ability: 'shield'
 	},
 	// Tier 2 from t72: a long-range howitzer
 	// Tier 1, brawler branch: thick armor and a mine plow, meant to drive into things
@@ -320,6 +398,7 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		speedMul: 0.95,
 		radius: 20,
 		barrelLength: 16,
+		ability: 'dash',
 		ramMul: 2.2
 	},
 	// Tier 2 from ram: an ambush hull that hides while it waits
@@ -340,6 +419,7 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		speedMul: 0.9,
 		radius: 18,
 		barrelLength: 28,
+		ability: 'smoke',
 		camo: true
 	},
 	// Tier 2 from ram: a mine layer with no gun at all
@@ -360,6 +440,7 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		speedMul: 1,
 		radius: 19,
 		barrelLength: 0,
+		ability: 'smoke',
 		laysMines: true
 	},
 	msta: {
@@ -378,7 +459,8 @@ export const CLASSES: Record<ClassId, ArenaClass> = {
 		hpMul: 1.1,
 		speedMul: 0.8,
 		radius: 19,
-		barrelLength: 34
+		barrelLength: 34,
+		ability: 'barrage'
 	}
 };
 
@@ -415,7 +497,8 @@ export type EnemyKindId =
 	| 't90'
 	| 'assault'
 	| 'sniper'
-	| 'mortar';
+	| 'mortar'
+	| 'mammoth';
 
 export interface EnemyKind {
 	id: EnemyKindId;
@@ -440,6 +523,8 @@ export interface EnemyKind {
 	/** Damage per second when it rams the player (non-kamikaze) */
 	ramDamage: number;
 	barrelLength: number;
+	/** Rolls in alone every now and then, announced, and fires rings of shells */
+	boss?: boolean;
 }
 
 export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
@@ -632,6 +717,25 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		kamikaze: false,
 		ramDamage: 12,
 		barrelLength: 18
+	},
+	// The boss: a slow land battleship that takes a whole squad's attention
+	mammoth: {
+		id: 'mammoth',
+		hull: 'tracks',
+		tier: 4,
+		hp: 900,
+		speed: 40,
+		radius: 38,
+		xp: 420,
+		bulletDamage: 8,
+		bulletSpeed: 230,
+		reloadMs: 1250,
+		range: 560,
+		volley: 3,
+		kamikaze: false,
+		ramDamage: 30,
+		barrelLength: 34,
+		boss: true
 	}
 };
 
@@ -672,8 +776,19 @@ export const ENEMY_ORDER: readonly EnemyKindId[] = [
 	'pantsir',
 	'grad',
 	'mortar',
-	't90'
+	't90',
+	// Appended: the wire sends a kind by its place in this list
+	'mammoth'
 ];
+
+/** Time between two boss tanks, and the level the first one waits for */
+export const BOSS_EVERY_MS = 55_000;
+export const BOSS_MIN_LEVEL = 5;
+/** Every how many shots the boss fires a full ring instead of its fan */
+export const BOSS_RING_SHELLS = 16;
+export const BOSS_RING_CHANCE = 0.3;
+/** Supply crates a destroyed boss leaves behind */
+export const BOSS_DROPS = 3;
 
 /** The first and last enemy spawn this often, shrinking as the player levels */
 export const SPAWN_EVERY_MS = [4200, 1200] as const;

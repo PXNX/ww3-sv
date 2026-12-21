@@ -9,8 +9,11 @@
  */
 import type { Random } from '#lib/game/random.js';
 import {
+	ABILITIES,
 	ARENA_SIZE,
 	ARENA_WALL,
+	BARRAGE_DAMAGE,
+	BARRAGE_SHELLS,
 	BASE_BULLET_DAMAGE,
 	BASE_BULLET_HP,
 	BASE_BULLET_LIFE_MS,
@@ -25,6 +28,11 @@ import {
 	BULLET_HEALTH_PER_STAT,
 	BULLET_HIT_COST,
 	BULLET_SPEED_PER_STAT,
+	BOSS_DROPS,
+	BOSS_EVERY_MS,
+	BOSS_MIN_LEVEL,
+	BOSS_RING_CHANCE,
+	BOSS_RING_SHELLS,
 	BOT_BEHAVIOR,
 	BOT_PERSONALITIES,
 	CAMO_SPOT_RADIUS,
@@ -33,15 +41,30 @@ import {
 	CLASS_LEVELS,
 	CLASS_ORDER,
 	DAMAGE_PER_STAT,
+	DASH_RAM,
+	DASH_RAM_TAKEN,
+	DASH_SPEED,
+	DROP_EVERY_MS,
+	DROP_FALL_MS,
+	DROP_FAR,
+	DROP_FIRST_MS,
+	DROP_LIFE_MS,
+	DROP_NEAR,
+	DROP_ORDER,
+	DROP_RADIUS,
+	DROP_REPAIR,
+	DROP_SHIELD_MS,
 	ENEMY_BULLET_HP,
 	ENEMY_KINDS,
 	ENEMY_ORDER,
 	ENEMY_SPAWN_FAR,
 	ENEMY_SPAWN_NEAR,
+	FUEL_BLAST_DAMAGE,
+	FUEL_BLAST_RADIUS,
 	HEALTH_PER_STAT,
 	HULL_UPGRADE_POINTS,
+	MAX_DROPS,
 	MAX_MINES,
-	MAX_STAT,
 	MINE_ARM_MS,
 	MINE_BLAST_RADIUS,
 	MINE_DAMAGE,
@@ -49,6 +72,8 @@ import {
 	MINE_RELOAD_MS,
 	MINE_TRIGGER_RADIUS,
 	MOVE_PER_STAT,
+	OVERDRIVE_MS,
+	OVERDRIVE_RELOAD,
 	PLAYER_TEAM,
 	RAM_EVENT_MS,
 	RAM_PER_STAT,
@@ -62,6 +87,7 @@ import {
 	SHAPE_ORDER,
 	SOLO_TEAM,
 	STAT_IDS,
+	STREAK_MS,
 	defaultStatCaps,
 	ZONE_MARGIN,
 	ZONE_RADIUS,
@@ -73,10 +99,13 @@ import {
 	enemyTierCap,
 	maxEnemies,
 	spawnIntervalMs,
+	streakMultiplier,
 	xpToNext,
+	type AbilityId,
 	type ArenaMode,
 	type BotPersonality,
 	type ClassId,
+	type DropKindId,
 	type EnemyKindId,
 	type HullKind,
 	type ShapeKindId,
@@ -177,6 +206,27 @@ export interface PlayerState {
 	ramEventMs: number;
 	/** Ram damage piled up since the last announcement */
 	ramBuildup: number;
+	/** Countdown until the hull's ability is ready again */
+	abilityMs: number;
+	/** What is running right now, each with the time it has left */
+	dashMs: number;
+	shieldMs: number;
+	smokeMs: number;
+	overdriveMs: number;
+	/** Kills in quick succession, and the time left to add another */
+	streak: number;
+	streakMs: number;
+}
+
+/** A supply crate from the sky */
+export interface Drop {
+	id: number;
+	kind: DropKindId;
+	x: number;
+	y: number;
+	/** Time left under the parachute */
+	fallMs: number;
+	lifeMs: number;
 }
 
 /** A mine the player laid; it explodes when a hostile hull drives over it */
@@ -212,6 +262,8 @@ export interface Ally {
 	classId: ClassId;
 	/** Hidden from the AI while it stands still in a camo hull */
 	camo: boolean;
+	/** Behind a shield right now; their own device blocks the damage, here it is only drawn */
+	shield: boolean;
 	/** Damage per second it grinds into a hull it touches */
 	ramDps: number;
 	/** The last reported position and the motion since, for smoothing */
@@ -258,6 +310,10 @@ export interface ArenaState {
 	bullets: Bullet[];
 	mines: Mine[];
 	shapes: Shape[];
+	drops: Drop[];
+	dropTimerMs: number;
+	/** Countdown to the next boss tank */
+	bossTimerMs: number;
 	nextId: number;
 	spawnTimerMs: number;
 	kills: number;
@@ -275,13 +331,16 @@ export interface ArenaInput {
 	/** Aim direction; a zero vector keeps the turret where it was */
 	aimX: number;
 	aimY: number;
+	/** The hull's ability was asked for this step */
+	ability?: boolean;
 }
 
 export const NO_INPUT: ArenaInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0 };
 
 export type ArenaEvent =
 	| { type: 'shot'; x: number; y: number; angle: number; classId: ClassId; heavy: boolean }
-	| { type: 'hit'; x: number; y: number }
+	/** `damage` is set when it was this player's own shell */
+	| { type: 'hit'; x: number; y: number; damage?: number }
 	| { type: 'shape-destroyed'; kind: ShapeKindId; x: number; y: number; xp: number }
 	| {
 			type: 'enemy-destroyed';
@@ -293,6 +352,12 @@ export type ArenaEvent =
 	  }
 	| { type: 'player-hit'; damage: number; x: number; y: number }
 	| { type: 'player-died'; x: number; y: number }
+	/** A hit the shield swallowed */
+	| { type: 'blocked'; x: number; y: number }
+	| { type: 'ability'; id: AbilityId; x: number; y: number }
+	| { type: 'streak'; count: number }
+	| { type: 'fuel-blast'; x: number; y: number }
+	| { type: 'pickup'; id: number; kind: DropKindId; x: number; y: number }
 	| { type: 'level-up'; level: number }
 	| { type: 'class-choice'; options: ClassId[] }
 	| { type: 'spawn'; kind: EnemyKindId; x: number; y: number }
@@ -382,7 +447,10 @@ export function playerMoveSpeed(state: ArenaState): number {
 export function playerReloadMs(state: ArenaState): number {
 	const c = klass(state);
 	return (
-		BASE_RELOAD_MS * c.reloadMul * Math.max(0.35, 1 - RELOAD_PER_STAT * state.player.stats.reload)
+		BASE_RELOAD_MS *
+		c.reloadMul *
+		Math.max(0.35, 1 - RELOAD_PER_STAT * state.player.stats.reload) *
+		(state.player.overdriveMs > 0 ? OVERDRIVE_RELOAD : 1)
 	);
 }
 
@@ -417,12 +485,14 @@ export function playerBulletHp(state: ArenaState): number {
 export function playerRamDps(state: ArenaState): number {
 	return (
 		(BASE_RAM_DPS + state.player.stats.ram * RAM_PER_STAT) *
-		(CLASSES[state.player.classId].ramMul ?? 1)
+		(CLASSES[state.player.classId].ramMul ?? 1) *
+		(state.player.dashMs > 0 ? DASH_RAM : 1)
 	);
 }
 
-/** True when a camo hull has stood still long enough to disappear from the AI's eyes */
+/** True in a smoke screen, or when a camo hull has stood still long enough: the AI looks past it */
 export function isPlayerCamo(state: ArenaState): boolean {
+	if (state.player.smokeMs > 0) return state.player.hp > 0;
 	return (
 		(CLASSES[state.player.classId].camo ?? false) &&
 		state.player.stillMs >= CAMO_STILL_MS &&
@@ -549,10 +619,18 @@ function pickTeam(state: ArenaState): number {
 /** Adds one enemy of an unlocked kind somewhere off the player's shoulder */
 function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
 	const cap = enemyTierCap(state.player.level);
-	const kinds = ENEMY_ORDER.filter((id) => ENEMY_KINDS[id].tier <= cap);
+	const kinds = ENEMY_ORDER.filter((id) => ENEMY_KINDS[id].tier <= cap && !ENEMY_KINDS[id].boss);
 	if (kinds.length === 0) return null;
-	const kind = kinds[Math.floor(random() * kinds.length)];
-	const team = pickTeam(state);
+	return placeEnemy(state, kinds[Math.floor(random() * kinds.length)], pickTeam(state), random);
+}
+
+/** Rolls one hull of the given kind onto the field */
+function placeEnemy(
+	state: ArenaState,
+	kind: EnemyKindId,
+	team: number,
+	random: Random
+): ArenaEvent {
 	const margin = ARENA_WALL + ENEMY_KINDS[kind].radius + 8;
 	let x: number;
 	let y: number;
@@ -596,7 +674,14 @@ function freshPlayer(x: number, y: number): PlayerState {
 		flashMs: 0,
 		stillMs: 0,
 		ramEventMs: 0,
-		ramBuildup: 0
+		ramBuildup: 0,
+		abilityMs: 0,
+		dashMs: 0,
+		shieldMs: 0,
+		smokeMs: 0,
+		overdriveMs: 0,
+		streak: 0,
+		streakMs: 0
 	};
 }
 
@@ -672,6 +757,9 @@ export function createGame(
 		bullets: [],
 		mines: [],
 		shapes: [],
+		drops: [],
+		dropTimerMs: DROP_FIRST_MS,
+		bossTimerMs: BOSS_EVERY_MS,
 		nextId: 1,
 		spawnTimerMs: 900,
 		kills: 0,
@@ -760,6 +848,42 @@ export function applyClassChoice(state: ArenaState, id: ClassId): boolean {
 
 // -- Damage ------------------------------------------------------------------------------------
 
+/** One more kill of this player's: keeps the streak going and returns the XP it is worth */
+export function countKill(state: ArenaState, xp: number, events: ArenaEvent[]): number {
+	const player = state.player;
+	state.kills += 1;
+	player.streak = player.streakMs > 0 ? player.streak + 1 : 1;
+	player.streakMs = STREAK_MS;
+	if (player.streak > 1) events.push({ type: 'streak', count: player.streak });
+	return Math.round(xp * streakMultiplier(player.streak));
+}
+
+/** A destroyed boss pays everyone in the match, whoever fired the last shell, and leaves crates */
+function bossDown(
+	state: ArenaState,
+	boss: Enemy,
+	by: string | undefined,
+	byPlayer: boolean,
+	events: ArenaEvent[]
+): void {
+	const { xp } = ENEMY_KINDS[boss.kind];
+	for (const ally of state.allies) {
+		if (ally.id !== by && ally.hp > 0) {
+			events.push({ type: 'ally-score', id: ally.id, xp, kill: false });
+		}
+	}
+	if ((by !== undefined || !byPlayer) && state.player.hp > 0) awardXp(state, xp, events);
+	for (let i = 0; i < BOSS_DROPS; i++) {
+		const angle = (i / BOSS_DROPS) * TAU + boss.angle;
+		addDrop(
+			state,
+			DROP_ORDER[i % DROP_ORDER.length],
+			boss.x + Math.cos(angle) * 60,
+			boss.y + Math.sin(angle) * 60
+		);
+	}
+}
+
 function damageEnemy(
 	state: ArenaState,
 	enemy: Enemy,
@@ -769,24 +893,28 @@ function damageEnemy(
 	team: number | null,
 	by?: string
 ): boolean {
+	// Already gone: a chain of blasts can reach the same hull twice
+	if (enemy.hp <= 0) return false;
 	enemy.hp -= damage;
 	enemy.flashMs = 90;
 	if (enemy.hp > 0) return false;
 	const def = ENEMY_KINDS[enemy.kind];
+	let xp = def.xp;
 	state.enemies = state.enemies.filter((other) => other.id !== enemy.id);
 	if (by !== undefined) {
 		events.push({ type: 'ally-score', id: by, xp: def.xp, kill: true });
 	} else if (byPlayer) {
-		state.kills += 1;
-		awardXp(state, def.xp, events);
+		xp = countKill(state, def.xp, events);
+		awardXp(state, xp, events);
 	}
+	if (def.boss) bossDown(state, enemy, by, byPlayer, events);
 	if (state.mode === 'tdm' && (team === 0 || team === 1)) state.teamScores[team] += 1;
 	events.push({
 		type: 'enemy-destroyed',
 		kind: enemy.kind,
 		x: enemy.x,
 		y: enemy.y,
-		xp: def.xp,
+		xp,
 		byPlayer: byPlayer && by === undefined
 	});
 	return true;
@@ -800,6 +928,7 @@ function damageShape(
 	events: ArenaEvent[],
 	by?: string
 ): boolean {
+	if (shape.hp <= 0) return false;
 	shape.hp -= damage;
 	shape.flashMs = 90;
 	if (shape.hp > 0) return false;
@@ -810,6 +939,20 @@ function damageShape(
 	} else if (byPlayer) {
 		awardXp(state, def.xp, events);
 		events.push({ type: 'shape-destroyed', kind: shape.kind, x: shape.x, y: shape.y, xp: def.xp });
+	}
+	if (shape.kind === 'fuel') {
+		events.push({ type: 'fuel-blast', x: shape.x, y: shape.y });
+		explode(
+			state,
+			shape.x,
+			shape.y,
+			FUEL_BLAST_RADIUS,
+			FUEL_BLAST_DAMAGE,
+			events,
+			byPlayer,
+			byPlayer || by !== undefined ? state.playerTeam : null,
+			by
+		);
 	}
 	return true;
 }
@@ -827,6 +970,7 @@ function explode(
 	by?: string
 ): void {
 	for (const enemy of [...state.enemies]) {
+		if (team !== null && enemy.team === team) continue;
 		if (distance(enemy.x, enemy.y, x, y) <= radius + enemy.radius) {
 			damageEnemy(state, enemy, damage, events, byPlayer, team, by);
 		}
@@ -841,6 +985,10 @@ function explode(
 function hurtPlayer(state: ArenaState, damage: number, events: ArenaEvent[]): void {
 	const player = state.player;
 	if (player.hp <= 0) return;
+	if (player.shieldMs > 0) {
+		events.push({ type: 'blocked', x: player.x, y: player.y });
+		return;
+	}
 	player.hp -= damage;
 	player.lastHitMs = state.timeMs;
 	player.flashMs = 110;
@@ -873,6 +1021,133 @@ export function playerAlive(state: ArenaState): boolean {
 
 // -- One fixed step ----------------------------------------------------------------------------
 
+/** Fires the hull's ability; false while it is still cooling down */
+function startAbility(state: ArenaState, events: ArenaEvent[]): boolean {
+	const player = state.player;
+	if (player.abilityMs > 0 || player.hp <= 0) return false;
+	const { ability } = klass(state);
+	const { cooldownMs, durationMs } = ABILITIES[ability];
+	player.abilityMs = cooldownMs;
+	switch (ability) {
+		case 'dash':
+			player.dashMs = durationMs;
+			break;
+		case 'shield':
+			player.shieldMs = Math.max(player.shieldMs, durationMs);
+			break;
+		case 'smoke':
+			player.smokeMs = durationMs;
+			break;
+		case 'barrage':
+			for (let i = 0; i < BARRAGE_SHELLS; i++) {
+				const angle = player.turret + (i / BARRAGE_SHELLS) * TAU;
+				const reach = player.radius + 6;
+				state.bullets.push({
+					id: state.nextId++,
+					owner: 'player',
+					team: state.playerTeam,
+					x: player.x + Math.cos(angle) * reach,
+					y: player.y + Math.sin(angle) * reach,
+					vx: Math.cos(angle) * BASE_BULLET_SPEED,
+					vy: Math.sin(angle) * BASE_BULLET_SPEED,
+					radius: BASE_BULLET_RADIUS,
+					damage: BASE_BULLET_DAMAGE * BARRAGE_DAMAGE * (1 + DAMAGE_PER_STAT * player.stats.damage),
+					hp: playerBulletHp(state),
+					lifeMs: BASE_BULLET_LIFE_MS,
+					splash: 0,
+					rocket: true
+				});
+			}
+			break;
+	}
+	events.push({ type: 'ability', id: ability, x: player.x, y: player.y });
+	return true;
+}
+
+// -- Supply drops --------------------------------------------------------------------------------
+
+function addDrop(state: ArenaState, kind: DropKindId, x: number, y: number): void {
+	const margin = ARENA_WALL + DROP_RADIUS + 6;
+	state.drops.push({
+		id: state.nextId++,
+		kind,
+		x: clamp(x, margin, ARENA_SIZE - margin),
+		y: clamp(y, margin, ARENA_SIZE - margin),
+		fallMs: DROP_FALL_MS,
+		lifeMs: DROP_LIFE_MS
+	});
+}
+
+/** Lets the crates float down and expire */
+export function ageDrops(state: ArenaState, dtMs: number): void {
+	for (const drop of state.drops) {
+		drop.fallMs = Math.max(0, drop.fallMs - dtMs);
+		drop.lifeMs -= dtMs;
+	}
+	state.drops = state.drops.filter((drop) => drop.lifeMs > 0);
+}
+
+/** This player takes every crate their hull touches; each device decides that for its own tank */
+export function takeDrops(state: ArenaState, events: ArenaEvent[]): void {
+	const player = state.player;
+	if (player.hp <= 0) return;
+	for (const drop of [...state.drops]) {
+		if (drop.fallMs > 0) continue;
+		if (!overlaps(drop.x, drop.y, DROP_RADIUS, player.x, player.y, player.radius)) continue;
+		removeDrop(state, drop.id);
+		switch (drop.kind) {
+			case 'repair':
+				player.hp = Math.min(player.maxHp, player.hp + player.maxHp * DROP_REPAIR);
+				break;
+			case 'overdrive':
+				player.overdriveMs = OVERDRIVE_MS;
+				break;
+			case 'shield':
+				player.shieldMs = Math.max(player.shieldMs, DROP_SHIELD_MS);
+				break;
+		}
+		events.push({ type: 'pickup', id: drop.id, kind: drop.kind, x: drop.x, y: drop.y });
+	}
+}
+
+/** A mate took this crate */
+export function removeDrop(state: ArenaState, id: number): void {
+	state.drops = state.drops.filter((drop) => drop.id !== id);
+}
+
+function stepDrops(state: ArenaState, random: Random, dtMs: number, events: ArenaEvent[]): void {
+	ageDrops(state, dtMs);
+	takeDrops(state, events);
+	state.dropTimerMs -= dtMs;
+	if (state.dropTimerMs > 0) return;
+	state.dropTimerMs = DROP_EVERY_MS;
+	if (state.drops.length >= MAX_DROPS) return;
+	const tanks = [state.player, ...state.allies].filter((tank) => tank.hp > 0);
+	if (tanks.length === 0) return;
+	const near = tanks[Math.floor(random() * tanks.length)];
+	const angle = random() * TAU;
+	const reach = DROP_NEAR + random() * (DROP_FAR - DROP_NEAR);
+	addDrop(
+		state,
+		DROP_ORDER[Math.floor(random() * DROP_ORDER.length)],
+		near.x + Math.cos(angle) * reach,
+		near.y + Math.sin(angle) * reach
+	);
+}
+
+/** Sends in the boss tank when its time has come and the last one is gone */
+function stepBoss(state: ArenaState, random: Random, dtMs: number, events: ArenaEvent[]): void {
+	const level = Math.max(state.player.level, ...state.allies.map((ally) => ally.level));
+	if (level < BOSS_MIN_LEVEL) return;
+	if (state.enemies.some((enemy) => ENEMY_KINDS[enemy.kind].boss)) return;
+	state.bossTimerMs -= dtMs;
+	if (state.bossTimerMs > 0) return;
+	state.bossTimerMs = BOSS_EVERY_MS;
+	// Always against the players: red in team deathmatch, its own side otherwise
+	const team = state.mode === 'tdm' ? 1 - PLAYER_TEAM : state.nextTeam++;
+	events.push(placeEnemy(state, 'mammoth', team, random));
+}
+
 export function stepPlayer(
 	state: ArenaState,
 	input: ArenaInput,
@@ -882,14 +1157,30 @@ export function stepPlayer(
 	const player = state.player;
 	if (player.hp <= 0) return;
 	const dt = dtMs / 1000;
-	const length = Math.hypot(input.moveX, input.moveY);
-	const scale = length > 1 ? 1 / length : 1;
-	const speed = playerMoveSpeed(state);
+	player.abilityMs = Math.max(0, player.abilityMs - dtMs);
+	player.dashMs = Math.max(0, player.dashMs - dtMs);
+	player.shieldMs = Math.max(0, player.shieldMs - dtMs);
+	player.smokeMs = Math.max(0, player.smokeMs - dtMs);
+	player.overdriveMs = Math.max(0, player.overdriveMs - dtMs);
+	player.streakMs = Math.max(0, player.streakMs - dtMs);
+	if (player.streakMs === 0) player.streak = 0;
+	if (input.ability) startAbility(state, events);
+
+	let { moveX, moveY } = input;
+	let length = Math.hypot(moveX, moveY);
+	if (player.dashMs > 0 && length < 0.05) {
+		// A dash without a direction goes where the hull points
+		moveX = Math.cos(player.angle);
+		moveY = Math.sin(player.angle);
+		length = 1;
+	}
+	const scale = length > 1 || player.dashMs > 0 ? 1 / length : 1;
+	const speed = playerMoveSpeed(state) * (player.dashMs > 0 ? DASH_SPEED : 1);
 	const margin = ARENA_WALL + player.radius;
-	player.x = clamp(player.x + input.moveX * scale * speed * dt, margin, ARENA_SIZE - margin);
-	player.y = clamp(player.y + input.moveY * scale * speed * dt, margin, ARENA_SIZE - margin);
+	player.x = clamp(player.x + moveX * scale * speed * dt, margin, ARENA_SIZE - margin);
+	player.y = clamp(player.y + moveY * scale * speed * dt, margin, ARENA_SIZE - margin);
 	player.stillMs = length > 0.05 ? 0 : player.stillMs + dtMs;
-	if (length > 0.01) player.angle = Math.atan2(input.moveY, input.moveX);
+	if (length > 0.01) player.angle = Math.atan2(moveY, moveX);
 	if (input.aimX !== 0 || input.aimY !== 0) player.turret = Math.atan2(input.aimY, input.aimX);
 
 	// Regeneration after a quiet spell
@@ -1015,7 +1306,14 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 					break;
 				}
 			}
-			if (hit) events.push({ type: 'hit', x: bullet.x, y: bullet.y });
+			if (hit) {
+				events.push({
+					type: 'hit',
+					x: bullet.x,
+					y: bullet.y,
+					...(mine ? { damage: bullet.damage } : {})
+				});
+			}
 		} else {
 			const player = state.player;
 			if (
@@ -1254,7 +1552,11 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 					damageEnemy(state, target.enemy, def.bulletDamage, events, false, enemy.team);
 				}
 			} else if (target.kind === 'player') {
-				hurtPlayer(state, def.ramDamage * dt, events);
+				hurtPlayer(
+					state,
+					def.ramDamage * dt * (state.player.dashMs > 0 ? DASH_RAM_TAKEN : 1),
+					events
+				);
 				const ram = playerRamDps(state) * dt;
 				damageEnemy(state, enemy, ram, events, true, state.playerTeam);
 				// A rammed hull is pinned briefly, so the attack grinds instead of bouncing off
@@ -1300,8 +1602,11 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 		if (enemy.cooldownMs > 0 || dist > def.range || enemy.spawnMs > 0) continue;
 		const spreadBase = enemy.turret + (random() - 0.5) * 0.1;
 		const power = enemyPower(state.player.level);
-		for (let shot = 0; shot < def.volley; shot++) {
-			const angle = spreadBase + (shot - (def.volley - 1) / 2) * 0.16;
+		const ring = def.boss === true && random() < BOSS_RING_CHANCE;
+		const shells = ring ? BOSS_RING_SHELLS : def.volley;
+		const fan = ring ? TAU / BOSS_RING_SHELLS : 0.16;
+		for (let shot = 0; shot < shells; shot++) {
+			const angle = spreadBase + (shot - (shells - 1) / 2) * fan;
 			state.bullets.push({
 				id: state.nextId++,
 				owner: 'enemy',
@@ -1310,7 +1615,7 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 				y: enemy.y + Math.sin(angle) * (enemy.radius + def.barrelLength),
 				vx: Math.cos(angle) * def.bulletSpeed,
 				vy: Math.sin(angle) * def.bulletSpeed,
-				radius: 4,
+				radius: def.boss ? 6 : 4,
 				damage: def.bulletDamage * power,
 				hp: ENEMY_BULLET_HP,
 				lifeMs: 1600,
@@ -1433,6 +1738,7 @@ export interface AllyReport {
 	level: number;
 	classId: ClassId;
 	camo: boolean;
+	shield: boolean;
 	ramDps: number;
 }
 
@@ -1479,6 +1785,7 @@ export function reportAlly(state: ArenaState, id: string, name: string, report: 
 	known.classId = report.classId;
 	known.radius = CLASSES[report.classId].radius;
 	known.camo = report.camo;
+	known.shield = report.shield;
 	known.ramDps = report.ramDps;
 	return known;
 }
@@ -1565,6 +1872,8 @@ export function stepGame(
 	stepEnemies(state, random, dtMs, events);
 	stepMines(state, dtMs, events);
 	stepZones(state, random, dtMs, events);
+	stepDrops(state, random, dtMs, events);
+	stepBoss(state, random, dtMs, events);
 	refill(state, random);
 
 	state.spawnTimerMs -= dtMs;

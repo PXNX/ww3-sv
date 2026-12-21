@@ -9,6 +9,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
+	import { ENEMY_KINDS } from '#lib/game/steelarena/config.js';
+	import type { Treader } from '#lib/game/steelarena/decals.js';
 	import { cameraFor, drawArena } from '#lib/game/steelarena/render.js';
 	import type { SteelarenaGame } from '#lib/stores/steelarenaGame.svelte.js';
 
@@ -18,6 +20,9 @@
 	let width = $state(0);
 	let height = $state(0);
 	let dpr = 1;
+	/** An invisible box padded by the page's HUD and the safe area, read back in pixels */
+	let clear: HTMLDivElement | undefined = $state();
+	let inset = { top: 60, right: 8 };
 
 	/** How far the thumb has to travel for full speed */
 	const STICK_RADIUS = 52;
@@ -83,6 +88,17 @@
 		}
 	}
 
+	/** Treads for everything that rolls; drones leave none */
+	function* treaders(): Generator<Treader> {
+		const { player, enemies } = game.state;
+		if (player.hp > 0) yield { key: 'you', ...player };
+		for (const enemy of enemies) {
+			const { hull } = ENEMY_KINDS[enemy.kind];
+			if (hull !== 'drone' && hull !== 'quad') yield { key: `e${enemy.id}`, ...enemy };
+		}
+		for (const mate of game.mates) yield { key: mate.id, ...mate };
+	}
+
 	function draw(): void {
 		if (!canvas || width === 0 || height === 0) return;
 		const context = canvas.getContext('2d');
@@ -90,6 +106,7 @@
 		context.setTransform(dpr, 0, 0, dpr, 0, 0);
 		const player = game.state.player;
 		const camera = cameraFor(player.x, player.y, width, height);
+		game.decals.track(treaders(), game.timeMs);
 		const shaking = game.shakeMs > 0 && !game.reducedMotion;
 		const amplitude = shaking ? (game.shakeMs / 260) * 6 : 0;
 		drawArena(context, game.state, {
@@ -104,7 +121,9 @@
 			shakeY: shaking ? Math.cos(game.timeMs / 23) * amplitude : 0,
 			aim: aimWorld,
 			mates: game.mates,
-			look: avatar().shown
+			look: avatar().shown,
+			decals: game.decals,
+			overlay: game.status === 'ready' ? undefined : inset
 		});
 	}
 
@@ -124,6 +143,13 @@
 			height = Math.round(entry.contentRect.height);
 			canvas!.width = Math.round(width * dpr);
 			canvas!.height = Math.round(height * dpr);
+			if (clear) {
+				const style = getComputedStyle(clear);
+				inset = {
+					top: parseFloat(style.paddingTop) || 0,
+					right: parseFloat(style.paddingRight) || 0
+				};
+			}
 			draw();
 		});
 		observer.observe(canvas);
@@ -136,7 +162,8 @@
 	});
 
 	$effect(() => {
-		if (game.status === 'playing') loop.start();
+		// A shared arena keeps running for the mates while this player is paused or out
+		if (game.ticking) loop.start();
 		else loop.pause();
 		draw();
 	});
@@ -162,6 +189,13 @@
 		if (control) {
 			event.preventDefault();
 			keys.add(control);
+			return;
+		}
+		if (event.code === 'Space' || event.code === 'ShiftLeft') {
+			// A focused button keeps its own space bar
+			if (event.repeat || (event.code === 'Space' && target?.closest('button, a'))) return;
+			event.preventDefault();
+			game.useAbility();
 			return;
 		}
 		if (event.code === 'KeyP' || event.code === 'Escape') {
@@ -197,6 +231,7 @@
 		}
 		if (pointerKind === 'mouse') {
 			mouse = { ...point, active: true };
+			if (event.button === 2) game.useAbility();
 			return;
 		}
 		sticks = [
@@ -233,6 +268,11 @@
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={onBlur} />
 
 <div class="relative h-full w-full overflow-hidden">
+	<div
+		bind:this={clear}
+		class="pointer-events-none invisible absolute inset-0 pt-[calc(var(--hud-top)+2.75rem)] pr-[calc(0.5rem+env(safe-area-inset-right))]"
+		aria-hidden="true"
+	></div>
 	<canvas
 		bind:this={canvas}
 		class="block h-full w-full touch-none"

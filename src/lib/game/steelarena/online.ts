@@ -12,9 +12,13 @@ import {
 	BASE_BULLET_HP,
 	BOT_PERSONALITIES,
 	CLASSES,
+	DROP_FALL_MS,
+	DROP_LIFE_MS,
+	DROP_ORDER,
 	ENEMY_BULLET_HP,
 	ENEMY_KINDS,
 	ENEMY_ORDER,
+	FUEL_BLAST_RADIUS,
 	MINE_ARM_MS,
 	MINE_LIFE_MS,
 	ARENA_SIZE,
@@ -25,8 +29,10 @@ import {
 	type ClassId
 } from './config.js';
 import {
+	ageDrops,
 	stepAllies,
 	stepPlayer,
+	takeDrops,
 	NO_INPUT,
 	type AllyReport,
 	type AllyShot,
@@ -34,6 +40,7 @@ import {
 	type ArenaInput,
 	type ArenaState,
 	type Bullet,
+	type Drop,
 	type Enemy,
 	type Mine,
 	type Shape
@@ -90,6 +97,8 @@ export interface WireMe {
 	lv: number;
 	c: ClassId;
 	cm: 0 | 1;
+	/** Behind a shield; missing from older versions */
+	sh?: 0 | 1;
 	rd: number;
 }
 
@@ -106,13 +115,14 @@ export function encodeMe(state: ArenaState, camo: boolean, ramDps: number): Wire
 		lv: player.level,
 		c: player.classId,
 		cm: camo ? 1 : 0,
+		sh: player.shieldMs > 0 ? 1 : 0,
 		rd: Math.round(ramDps * 10) / 10
 	};
 }
 
 function parseMe(value: unknown): SteelMe | null {
 	if (!isRecord(value)) return null;
-	const { x, y, a, tu, hp, mhp, lv, c, cm, rd } = value;
+	const { x, y, a, tu, hp, mhp, lv, c, cm, sh, rd } = value;
 	if (!inArena(x) || !inArena(y) || !isNum(a) || !isNum(tu)) return null;
 	if (!isClass(c)) return null;
 	if (!isNum(mhp) || mhp <= 0 || mhp > 100000) return null;
@@ -129,6 +139,7 @@ function parseMe(value: unknown): SteelMe | null {
 		level: Math.min(999, Math.floor(lv)),
 		classId: c,
 		camo: cm === 1,
+		shield: sh === 1,
 		ramDps: rd
 	};
 }
@@ -140,13 +151,15 @@ export type SteelAct =
 	| { t: 'fire'; b: AllyShot[] }
 	/** A mate laid a mine */
 	| { t: 'mine'; x: number; y: number; damage: number }
+	/** A mate drove over a supply crate */
+	| { t: 'take'; id: number }
 	/** The keeper saw this player's tank take damage */
 	| { t: 'hurt'; d: number }
 	/** The keeper saw this player's shell or mine destroy something */
 	| { t: 'xp'; xp: number; kills: number };
 
 /** A mate's shells are bounded like the player's own: no hull fires more than this at once */
-const MAX_SHOTS = 8;
+export const MAX_SHOTS = 8;
 
 function parseShot(value: unknown): AllyShot | null {
 	if (!isRecord(value)) return null;
@@ -194,6 +207,8 @@ function parseAct(value: unknown): SteelAct | null {
 			}
 			return { t: 'mine', x, y, damage };
 		}
+		case 'take':
+			return isInt(value.id) && value.id >= 0 ? { t: 'take', id: value.id } : null;
 		case 'hurt':
 			if (!isNum(value.d) || value.d <= 0 || value.d > 100000) return null;
 			return { t: 'hurt', d: value.d };
@@ -212,6 +227,7 @@ export const SNAP_MAX_BULLETS = 140;
 const SNAP_MAX_ENEMIES = 48;
 const SNAP_MAX_SHAPES = 96;
 const SNAP_MAX_MINES = 32;
+const SNAP_MAX_DROPS = 16;
 
 /** The world as the keeper sends it */
 export interface SteelSnap {
@@ -225,6 +241,7 @@ export interface SteelSnap {
 	/** Shells, each with the id of the player who fired it (null for the AI) */
 	bullets: (Omit<Bullet, 'id' | 'by'> & { by: string | null })[];
 	mines: (Omit<Mine, 'id' | 'by'> & { by: string | null })[];
+	drops: Drop[];
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
@@ -300,6 +317,16 @@ export function encodeWorld(state: ArenaState, you: string): Record<string, unkn
 				Math.round(mine.lifeMs),
 				round1(mine.damage)
 			]),
+		d: state.drops
+			.slice(-SNAP_MAX_DROPS)
+			.map((drop) => [
+				drop.id,
+				DROP_ORDER.indexOf(drop.kind),
+				Math.round(drop.x),
+				Math.round(drop.y),
+				Math.round(drop.fallMs),
+				Math.round(drop.lifeMs)
+			]),
 		w: who
 	};
 }
@@ -326,7 +353,9 @@ function parseSnap(value: unknown): SteelSnap | null {
 	const s = rows(value.s, 9, SNAP_MAX_SHAPES);
 	const b = rows(value.b, 12, SNAP_MAX_BULLETS);
 	const m = rows(value.m, 7, SNAP_MAX_MINES);
-	if (!e || !s || !b || !m) return null;
+	// Missing from a keeper on an older version
+	const d = value.d === undefined ? [] : rows(value.d, 6, SNAP_MAX_DROPS);
+	if (!e || !s || !b || !m || !d) return null;
 
 	const enemies: Enemy[] = [];
 	for (const [eid, kindIndex, team, x, y, angle, turret, hp, maxHp, pers, spawnMs, slowMs] of e) {
@@ -407,6 +436,19 @@ function parseSnap(value: unknown): SteelSnap | null {
 			damage
 		});
 	}
+	const drops: Drop[] = [];
+	for (const [did, kindIndex, x, y, fallMs, lifeMs] of d) {
+		const kind = DROP_ORDER[kindIndex];
+		if (!kind || !inArena(x) || !inArena(y)) return null;
+		drops.push({
+			id: did,
+			kind,
+			x,
+			y,
+			fallMs: Math.min(Math.max(0, fallMs), DROP_FALL_MS),
+			lifeMs: Math.min(lifeMs, DROP_LIFE_MS)
+		});
+	}
 	return {
 		nextId: id,
 		nextTeam: nt,
@@ -416,7 +458,8 @@ function parseSnap(value: unknown): SteelSnap | null {
 		enemies,
 		shapes,
 		bullets,
-		mines
+		mines,
+		drops
 	};
 }
 
@@ -447,9 +490,12 @@ const OWN_MINE_GRACE_MS = 700;
  */
 export class ArenaMirror {
 	#tracks = new Map<number, Track>();
+	/** Crates this player took: the keeper's next snapshots may still show them */
+	#taken = new Set<number>();
 
 	reset(): void {
 		this.#tracks.clear();
+		this.#taken.clear();
 	}
 
 	/**
@@ -492,7 +538,11 @@ export class ArenaMirror {
 			return { ...incoming, flashMs: incoming.hp < known.hp ? 90 : known.flashMs };
 		});
 		for (const gone of oldShapes.values()) {
-			vanished.push({ x: gone.x, y: gone.y, size: gone.radius + 10 });
+			vanished.push({
+				x: gone.x,
+				y: gone.y,
+				size: gone.kind === 'fuel' ? FUEL_BLAST_RADIUS : gone.radius + 10
+			});
 		}
 
 		// Own shells stay local; everyone else's come from the keeper
@@ -524,6 +574,8 @@ export class ArenaMirror {
 		}
 		state.mines = [...mines, ...freshOwn];
 
+		state.drops = snap.drops.filter((drop) => !this.#taken.has(drop.id));
+
 		state.nextId = Math.max(state.nextId, snap.nextId);
 		state.nextTeam = snap.nextTeam;
 		state.teamScores = [...snap.teamScores];
@@ -554,6 +606,13 @@ export class ArenaMirror {
 		const shots = state.bullets.filter((bullet) => !bulletsBefore.has(bullet));
 		const mine = state.mines.find((entry) => !minesBefore.has(entry)) ?? null;
 
+		ageDrops(state, dtMs);
+		const before = events.length;
+		takeDrops(state, events);
+		for (const event of events.slice(before)) {
+			if (event.type === 'pickup') this.#taken.add(event.id);
+		}
+
 		const player = state.player;
 		const margin = ARENA_WALL;
 		state.bullets = state.bullets.filter((bullet) => {
@@ -582,7 +641,7 @@ export class ArenaMirror {
 							Math.hypot(shape.x - bullet.x, shape.y - bullet.y) <= shape.radius + bullet.radius
 					);
 				if (struck) {
-					events.push({ type: 'hit', x: bullet.x, y: bullet.y });
+					events.push({ type: 'hit', x: bullet.x, y: bullet.y, damage: bullet.damage });
 					return false;
 				}
 			} else if (
