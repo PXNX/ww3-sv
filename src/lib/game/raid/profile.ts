@@ -516,7 +516,7 @@ const isLevel = (value: unknown, max: number): value is number =>
 const isCount = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
-function isCrystal(value: unknown): value is Crystal {
+export function isCrystal(value: unknown): value is Crystal {
 	return (
 		isRecord(value) &&
 		(CRYSTAL_KINDS as readonly unknown[]).includes(value.kind) &&
@@ -554,7 +554,7 @@ function isArmor(value: unknown): value is ArmorItem {
 const isWorn = (value: unknown, slot: ArmorSlot) =>
 	value === null || (isArmor(value) && value.slot === slot);
 
-const isGear = (value: unknown): value is GearItem => isWeapon(value) || isArmor(value);
+export const isGear = (value: unknown): value is GearItem => isWeapon(value) || isArmor(value);
 
 function isCrystalStock(value: unknown): value is CrystalStock {
 	return (

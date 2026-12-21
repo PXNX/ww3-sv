@@ -53,6 +53,7 @@
 	import IconZap from '~icons/lucide/zap';
 	import IconRepeat from '~icons/lucide/repeat';
 	import IconSkull from '~icons/lucide/skull';
+	import IconUsers from '~icons/lucide/users';
 
 	let { game }: { game: RaidGame } = $props();
 
@@ -128,12 +129,12 @@
 	});
 
 	$effect(() => {
-		// The map covers the whole fight, so the raid stands still while it is open
-		if (game.status === 'playing' && !mapOpen) loop.start();
-		else {
-			loop.pause();
-			releaseAll();
-		}
+		// The map covers the whole fight, so the raid stands still while it is open; a raid shared
+		// with squad mates never does, it goes on while this player looks at the map, pauses or is down
+		const live = game.worldLive;
+		if ((game.status === 'playing' && !mapOpen) || live) loop.start();
+		else loop.pause();
+		if (game.status !== 'playing' || mapOpen) releaseAll();
 		void game.status;
 		draw();
 	});
@@ -535,6 +536,18 @@
 					<span>{m.raid_event_live({ event: EVENT_NAMES[game.liveEvent.kind]() })}</span>
 					<span class="tabular-nums opacity-80"
 						>{m.raid_event_seconds({ seconds: game.liveEventSeconds })}</span
+					>
+				</div>
+			{/if}
+
+			{#if game.worldLive}
+				<!-- Squad mates in this raid -->
+				<div
+					class="flex w-fit max-w-full items-center gap-1 rounded-md bg-[#3d8bff]/85 px-2 py-0.5 font-display text-xs font-bold text-white"
+				>
+					<IconUsers class="size-3.5 shrink-0" aria-hidden="true" />
+					<span dir="auto" class="truncate"
+						>{m.coop_with({ names: game.mateNames.join(', ') })}</span
 					>
 				</div>
 			{/if}

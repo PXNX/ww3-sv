@@ -15,6 +15,7 @@
 		WEAPON_NAMES,
 		WEAPON_TRAITS
 	} from '#lib/components/raidText.js';
+	import type { CoopOffer } from '#lib/game/coop/session.svelte.js';
 	import { enterLandscape } from '#lib/game/landscape.js';
 	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import {
@@ -24,6 +25,7 @@
 		type MapId,
 		type RaidMode
 	} from '#lib/game/raid/config.js';
+	import type { RaidInfo } from '#lib/game/raid/online.js';
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
@@ -40,6 +42,8 @@
 
 	onMount(() => {
 		game.load();
+		// Squad mates' raids show up in the lobby to join; a raid started here is open to them
+		game.openSquad();
 		// Development only: lets a browser console (or a screenshot script) poke at the raid
 		if (import.meta.env.DEV) Object.assign(window, { raidGame: game });
 		showTutorial = firstPlay('raid');
@@ -50,12 +54,21 @@
 		const running = game.status === 'playing' || game.status === 'paused' || game.status === 'down';
 		squad().setInRaid(running);
 	});
-	onDestroy(() => squad().setInRaid(false));
+	onDestroy(() => {
+		squad().setInRaid(false);
+		game.closeSquad();
+	});
 
 	/** A battlefield was tapped: the tap also lets the phone go full screen and sideways */
 	function start(map: MapId = game.map, mode: RaidMode = game.mode) {
 		void enterLandscape();
 		game.start(map, mode);
+	}
+
+	/** Joins a squad mate's running raid, sideways and full screen like a start */
+	function join(offer: CoopOffer<RaidInfo>) {
+		void enterLandscape();
+		game.join(offer);
 	}
 
 	/** The lobby is played sideways too; the first tap in it asks for full screen and landscape */
@@ -123,7 +136,7 @@
 			data-tutorial="playfield"
 			class="absolute inset-0 overflow-y-auto bg-[radial-gradient(ellipse_at_30%_15%,#6a4bf0,#3b23a8_50%,#1c0f5e)] ps-[calc(0.75rem+env(safe-area-inset-left))] pe-[calc(0.75rem+env(safe-area-inset-right))] pt-[calc(var(--hud-top)+0.5rem)] pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
 		>
-			<RaidLobby {game} onStart={start} />
+			<RaidLobby {game} onStart={start} onJoin={join} />
 		</div>
 	{/if}
 	<!-- The raid, its lobby and its results are only shown sideways; upright, the game is paused -->

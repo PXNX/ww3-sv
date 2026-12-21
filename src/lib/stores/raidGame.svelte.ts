@@ -4,7 +4,8 @@
  * also sockets and combines crystals and claims season and quest rewards, and the clock switches
  * the live events on and off during a raid. The
  * simulation state is a plain object read by the canvas every frame; only what the page chrome
- * shows is reactive, synced after each step.
+ * shows is reactive, synced after each step. Squad mates can share a raid over the co-op session:
+ * whoever deploys keeps the world, the others join it from the lobby (see game/raid/online.ts).
  */
 import {
 	ARMOR_NAMES,
@@ -16,6 +17,7 @@ import {
 	WEAPON_NAMES
 } from '#lib/components/raidText.js';
 import { career } from '#lib/game/career/store.svelte.js';
+import { CoopSession, type CoopLink, type CoopOffer } from '#lib/game/coop/session.svelte.js';
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import {
 	BLAST_ANGLE,
@@ -80,6 +82,22 @@ import {
 } from '#lib/game/raid/profile.js';
 import { liveEventAt, type ActiveEvent } from '#lib/game/raid/events.js';
 import {
+	applyMe,
+	applySnapshot,
+	hitRecords,
+	hitsAct,
+	isCoopMode,
+	meOf,
+	raidCodec,
+	removeMate,
+	snapshotOf,
+	worldEnd,
+	type RaidAct,
+	type RaidInfo,
+	type RaidMe,
+	type RaidSnap
+} from '#lib/game/raid/online.js';
+import {
 	addRaidToQuests,
 	questKillTargets,
 	type Quest,
@@ -88,15 +106,20 @@ import {
 import { dateAt, type SeasonReward } from '#lib/game/raid/season.js';
 import { drawRaidPreview, type Effect, type SceneExtras } from '#lib/game/raid/render.js';
 import {
+	applyMateHits,
 	castVote,
+	collectDrop,
+	creditKill,
 	createRaid,
 	currentBoss,
 	dismissCampaignDialog,
 	SELF,
 	equipFromHaul,
 	giveUp,
+	handBack,
 	heldSkills,
 	leaveRaid,
+	newCoop,
 	revive,
 	scoreOf,
 	setFiring,
@@ -105,7 +128,12 @@ import {
 	sprint,
 	stepRaid,
 	swapWeapon,
+	takeHit,
+	takeHits,
+	takeOver,
 	useSkill,
+	spreadPlayer,
+	type CoopNote,
 	type RaidEvent,
 	type RaidState,
 	type VoteChoice
@@ -245,7 +273,23 @@ export interface RaidOptions {
 	now?: () => number;
 	/** The raider's level, which is the career level; injected for tests */
 	level?: () => number;
+	/** The squad line for shared raids; injected for tests */
+	link?: CoopLink;
 }
+
+/** How often a mirroring player's hits go to the keeper (with the session's frames) */
+const HITS_EVERY_MS = 80;
+/**
+ * What the world owes mates goes out at most this many acts per frame interval, so a burst (a
+ * boss's loot handed out, a wave wiped at once) never makes a frame too big for the relay
+ */
+const ACTS_PER_FRAME = 10;
+/** A keeper whose world just ended keeps sending this long, so the end reaches every mate */
+const LINGER_MS = 500;
+/** ...and at most this long, even with acts still waiting */
+const LINGER_MAX_MS = 3000;
+/** Joined but no world arrived and nobody is there: the raid goes on alone after this long */
+const JOIN_WAIT_MS = 5000;
 
 export class RaidGame {
 	status = $state<RaidStatus>('lobby');
@@ -303,6 +347,9 @@ export class RaidGame {
 	/** Season rewards just claimed in the lobby, shown until dismissed */
 	claimed = $state.raw<SeasonReward[] | null>(null);
 
+	/** Squad play: one shared raid with mates (who keeps it, who is in it, raids to join) */
+	readonly coop: CoopSession<RaidInfo, RaidMe, RaidSnap, RaidAct>;
+
 	/** Simulation state, deliberately not reactive */
 	state: RaidState;
 	effects: Effect[] = [];
@@ -320,15 +367,26 @@ export class RaidGame {
 	/** When each sound last played, on the raid clock */
 	#soundAt: Partial<Record<SoundId, number>> = {};
 	#clockMs = 0;
+	/** Shots this player fired this raid, reported so mates can draw them */
+	#shots = 0;
+	#hitsMs = 0;
+	/** Time spent waiting for a joined raid's world */
+	#joinMs = 0;
+	#linger: ReturnType<typeof setTimeout> | null = null;
+	/** Acts for mates waiting for room in a frame */
+	#outbox: { act: RaidAct; to: string }[] = [];
+	#outboxMs = 0;
 
 	constructor({
 		reducedMotion = false,
 		store = localStore,
 		seed = randomSeed,
 		now = Date.now,
-		level = () => career().level
+		level = () => career().level,
+		link
 	}: RaidOptions = {}) {
 		this.reducedMotion = reducedMotion;
+		this.coop = new CoopSession(raidCodec, link, now);
 		this.#store = store;
 		this.#seed = seed;
 		this.#now = now;
@@ -445,6 +503,8 @@ export class RaidGame {
 	backToLobby() {
 		// A new day (or season) may have started during the raid
 		this.#setProfile(withToday(this.profile, dateAt(this.#now())));
+		this.#stopLinger();
+		this.coop.leave();
 		this.status = 'lobby';
 		this.result = null;
 		this.found = null;
@@ -459,11 +519,69 @@ export class RaidGame {
 	// -------------------------------------------------------------------------------------------
 	// Raid
 
+	/**
+	 * Deploys. A hunt, boss fight or defense is opened to the squad at once: mates see it in their
+	 * lobby and can join, and this device keeps the world until it leaves.
+	 */
 	start(map: MapId = this.map, mode: RaidMode = this.mode) {
+		const seed = this.#seed() >>> 0;
+		this.#begin(map, mode, seed);
+		if (isCoopMode(mode)) {
+			this.state.coop = newCoop(false);
+			this.coop.host({ map, mode, seed });
+		}
+	}
+
+	/** Joins a squad mate's running raid: the world arrives with the keeper's next frame */
+	join(offer: CoopOffer<RaidInfo>) {
+		if (this.status !== 'lobby' && this.status !== 'over') return;
+		const { map, mode, seed } = offer.info;
+		this.#begin(map, mode, seed);
+		spreadPlayer(this.state, Math.random() * Math.PI * 2);
+		this.state.coop = newCoop(true);
+		this.coop.join(offer);
+	}
+
+	/** Starts listening to the squad (raids to join, mates in this one); call on page mount */
+	openSquad() {
+		this.coop.open({
+			onSnap: (snap) => this.#takeSnap(snap),
+			onMe: (me, from) => {
+				if (this.#inSharedRaid()) applyMe(this.state, me, from, this.coop.nameOf(from));
+			},
+			onAct: (act, from) => this.#takeAct(act, from),
+			onPeerGone: (id) => removeMate(this.state, id),
+			onKeeper: (keeping) => this.#keeperChanged(keeping)
+		});
+	}
+
+	/** Stops listening and leaves any shared raid; call on page destroy */
+	closeSquad() {
+		this.#stopLinger();
+		this.coop.close();
+	}
+
+	/** Mates share this raid's world right now: it goes on while this player pauses or is down */
+	get worldLive(): boolean {
+		return this.#inSharedRaid() && this.coop.shared && this.status !== 'over';
+	}
+
+	/** The names of the mates in this raid */
+	get mateNames(): string[] {
+		return this.coop.peers.map((id) => this.coop.nameOf(id));
+	}
+
+	#begin(map: MapId, mode: RaidMode, seed: number) {
+		this.#stopLinger();
+		this.coop.leave();
 		this.map = map;
 		this.mode = mode;
-		const seed = this.#seed();
 		this.#random = createRandom(seed);
+		this.#shots = 0;
+		this.#hitsMs = 0;
+		this.#joinMs = 0;
+		this.#outbox = [];
+		this.#outboxMs = 0;
 		this.state = createRaid(map, this.profile.loadout, this.level, { mode });
 		this.effects = [];
 		this.found = null;
@@ -482,6 +600,7 @@ export class RaidGame {
 		this.status = 'playing';
 	}
 
+	/** Pauses; in a shared raid only this player's input stops, the world goes on */
 	pause() {
 		if (this.status === 'playing') {
 			setFiring(this.state, false);
@@ -565,7 +684,14 @@ export class RaidGame {
 
 	/** The player's vote at a defense checkpoint: leave with the pot, or keep holding */
 	vote(choice: VoteChoice) {
-		if (this.status === 'playing') this.#apply(castVote(this.state, SELF, choice));
+		if (this.status !== 'playing') return;
+		const events = castVote(this.state, SELF, choice);
+		this.#apply(events);
+		// A mirrored world's vote is counted by its keeper
+		const keeper = this.coop.keeper;
+		if (events.length > 0 && this.state.coop?.mirror && keeper !== null) {
+			this.coop.send({ t: 'v', c: choice }, keeper);
+		}
 	}
 
 	dismissCampaignDialog() {
@@ -582,9 +708,16 @@ export class RaidGame {
 		this.found = null;
 	}
 
-	/** One fixed step: called by the canvas game loop */
+	/**
+	 * One fixed step: called by the canvas game loop. A raid shared with mates also steps while this
+	 * player is paused or down, and talks to the mates every step.
+	 */
 	update(dtMs: number) {
-		if (this.status !== 'playing') return;
+		const live = this.status === 'playing' || (this.worldLive && this.status !== 'lobby');
+		if (!live) {
+			if (this.status !== 'lobby' && this.#inSharedRaid()) this.#tickSquad(dtMs);
+			return;
+		}
 		this.#clockMs += dtMs;
 		for (const effect of this.effects) effect.ageMs += dtMs;
 		this.effects = this.effects.filter((effect) => effect.ageMs < effect.durationMs);
@@ -598,6 +731,190 @@ export class RaidGame {
 		}
 		this.#followClock();
 		this.#apply(stepRaid(this.state, this.#random, dtMs));
+		if (this.#inSharedRaid()) this.#tickSquad(dtMs);
+	}
+
+	// -------------------------------------------------------------------------------------------
+	// Squad play
+
+	/** This raid is played over the session (kept here or mirrored) */
+	#inSharedRaid(): boolean {
+		return this.state.coop !== null && this.coop.inMatch;
+	}
+
+	/** Sends what the world owes mates, this player's hits, and the frame when it is due */
+	#tickSquad(dtMs: number) {
+		const state = this.state;
+		const coop = state.coop;
+		if (!coop) return;
+		this.#queueNotes(coop.notes);
+		coop.notes = [];
+		this.#flushOutbox(dtMs);
+		this.#hitsMs += dtMs;
+		const keeper = this.coop.keeper;
+		if (
+			coop.mirror &&
+			keeper !== null &&
+			keeper !== this.coop.you &&
+			this.#hitsMs >= HITS_EVERY_MS
+		) {
+			this.#hitsMs = 0;
+			const batch = takeHits(state);
+			if (batch) this.coop.send(hitsAct(batch.seq, batch.hits), keeper);
+		}
+		// Joined, but the raid's keeper is gone and nobody else is there: carry on alone
+		if (coop.mirror && !this.coop.synced && this.coop.peers.length === 0) {
+			this.#joinMs += dtMs;
+			if (this.#joinMs >= JOIN_WAIT_MS) this.#goSolo();
+		} else {
+			this.#joinMs = 0;
+		}
+		const you = this.coop.you;
+		this.coop.tick(
+			() => meOf(state, this.#shots),
+			() => snapshotOf(state, you)
+		);
+	}
+
+	/** Keeper: hits, kills and loot of the mates go to their own devices */
+	#queueNotes(notes: readonly CoopNote[]) {
+		for (const note of notes) {
+			const to = note.to;
+			switch (note.type) {
+				case 'hurt':
+					// A hit is urgent and tiny: it goes with the very next frame
+					this.coop.send({ t: 'd', e: note.enemy, v: Math.round(note.damage * 10) / 10 }, to);
+					break;
+				case 'kill':
+					this.#outbox.push({
+						act: {
+							t: 'k',
+							a: note.archetype,
+							v: note.variant,
+							p: Math.round(note.xp * 10) / 10,
+							x: Math.round(note.x),
+							y: Math.round(note.y)
+						},
+						to
+					});
+					break;
+				case 'loot':
+					this.#outbox.push({
+						act: { t: 'l', d: note.drop, x: Math.round(note.x), y: Math.round(note.y) },
+						to
+					});
+					break;
+			}
+		}
+	}
+
+	/** Hands the session a few waiting acts per frame interval */
+	#flushOutbox(dtMs: number) {
+		this.#outboxMs += dtMs;
+		if (this.#outbox.length === 0 || this.#outboxMs < HITS_EVERY_MS) return;
+		this.#outboxMs = 0;
+		for (const { act, to } of this.#outbox.splice(0, ACTS_PER_FRAME)) {
+			// Mates who left get nothing
+			if (this.coop.peers.includes(to)) this.coop.send(act, to);
+		}
+	}
+
+	#takeSnap(snap: RaidSnap) {
+		if (!this.#inSharedRaid() || this.coop.keeping || this.status === 'lobby') return;
+		if (this.state.over) return;
+		if (!this.state.coop!.mirror) handBack(this.state);
+		this.#apply(applySnapshot(this.state, snap, this.coop.you));
+	}
+
+	#takeAct(act: RaidAct, from: string) {
+		if (!this.#inSharedRaid() || this.status === 'lobby' || this.state.over) return;
+		const state = this.state;
+		const keeping = state.coop?.mirror === false;
+		switch (act.t) {
+			case 'h':
+				if (keeping) this.#apply(applyMateHits(state, from, act.n, hitRecords(act)));
+				break;
+			case 'd': {
+				const events: RaidEvent[] = [];
+				takeHit(state, act.v, act.e, events);
+				this.#apply(events);
+				break;
+			}
+			case 'k':
+				this.#apply(
+					creditKill(state, { archetype: act.a, variant: act.v, xp: act.p, x: act.x, y: act.y })
+				);
+				break;
+			case 'l':
+				this.#apply(collectDrop(state, act.d, act.x, act.y));
+				break;
+			case 'v':
+				if (keeping) this.#apply(castVote(state, from, act.c));
+				break;
+		}
+	}
+
+	/** The keeper left and this device carries the world on, or another device took it over */
+	#keeperChanged(keeping: boolean) {
+		if (!this.#inSharedRaid() || this.status === 'lobby' || this.state.over) return;
+		const state = this.state;
+		if (keeping && state.coop!.mirror) {
+			this.#apply(takeOver(state));
+			if (state.defense) state.defense.voters = [SELF, ...state.mates.map((mate) => mate.id)];
+		} else if (!keeping && !state.coop!.mirror && this.coop.keeper !== null) {
+			handBack(state);
+		}
+	}
+
+	/** Nobody is left to share the joined raid with: it becomes this player's own */
+	#goSolo() {
+		const info = this.coop.info;
+		this.#apply(takeOver(this.state));
+		if (info) this.coop.host(info);
+	}
+
+	/**
+	 * This player's raid ended. A keeper whose world ended for everyone (a defense lost or cashed
+	 * out, a boss fight over) keeps sending a moment longer so the end reaches the mates; otherwise
+	 * the player just leaves and the mates play on (one of them keeps the world from now on).
+	 */
+	#leaveShared() {
+		if (!this.#inSharedRaid()) return;
+		const coop = this.state.coop!;
+		if (coop.mirror || worldEnd(this.state) === 0 || !this.coop.shared) {
+			this.coop.leave();
+			return;
+		}
+		const state = this.state;
+		const you = this.coop.you;
+		let ticks = 0;
+		const tick = () => {
+			if (this.state !== state || !this.coop.inMatch) {
+				this.#stopLinger();
+				return;
+			}
+			this.#queueNotes(coop.notes);
+			coop.notes = [];
+			this.#flushOutbox(HITS_EVERY_MS);
+			this.coop.tick(
+				() => meOf(state, this.#shots),
+				() => snapshotOf(state, you)
+			);
+			ticks += 1;
+			const done = ticks * HITS_EVERY_MS >= LINGER_MS && this.#outbox.length === 0;
+			if (done || ticks * HITS_EVERY_MS >= LINGER_MAX_MS) {
+				this.#stopLinger();
+				this.coop.leave();
+				return;
+			}
+			this.#linger = setTimeout(tick, HITS_EVERY_MS);
+		};
+		this.#linger = setTimeout(tick, 0);
+	}
+
+	#stopLinger() {
+		if (this.#linger !== null) clearTimeout(this.#linger);
+		this.#linger = null;
 	}
 
 	/** Switches the live event on and off with the wall clock, with a popup each time */
@@ -672,6 +989,7 @@ export class RaidGame {
 		const { player } = this.state;
 		switch (event.type) {
 			case 'shot':
+				this.#shots += 1;
 				if (event.kind === 'flamethrower') this.#play('whoosh', 0.25);
 				else
 					this.#play(
@@ -1299,5 +1617,6 @@ export class RaidGame {
 		};
 		this.found = null;
 		this.status = 'over';
+		this.#leaveShared();
 	}
 }

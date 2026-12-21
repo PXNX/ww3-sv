@@ -52,6 +52,7 @@ import type {
 	FirePool,
 	FriendlyDrone,
 	Loot,
+	Mate,
 	Mine,
 	Nest,
 	RaidState,
@@ -287,6 +288,9 @@ function drawWorld(
 	for (const ally of state.allies)
 		ellipse(context, ally.x + 3, ally.y + ALLY_RADIUS * 0.7, ALLY_RADIUS, ALLY_RADIUS * 0.4);
 	ellipse(context, state.player.x + 3, state.player.y + 15, 20, 8);
+	for (const mate of state.mates) {
+		if (visible(camera, mate.x, mate.y, 40)) ellipse(context, mate.x + 3, mate.y + 15, 20, 8);
+	}
 
 	for (const enemy of state.enemies) {
 		if (!enemy.flying && visible(camera, enemy.x, enemy.y, enemy.radius + 30))
@@ -297,6 +301,9 @@ function drawWorld(
 	}
 	if (state.player.warcryMs > 0) drawWarcry(context, state, time);
 	if (state.player.smokeMs > 0) drawSmoke(context, state, time);
+	for (const mate of state.mates) {
+		if (visible(camera, mate.x, mate.y, 60)) drawMate(context, mate, time);
+	}
 	drawPlayer(context, state, time, extras.look);
 	for (const obstacle of map.obstacles) {
 		if (visible(camera, obstacle.x, obstacle.y, obstacle.r + 20)) drawObstacle(context, obstacle);
@@ -308,6 +315,7 @@ function drawWorld(
 	}
 	for (const drone of state.drones) drawFriendlyDrone(context, drone, time);
 	for (const bullet of state.bullets) drawBullet(context, bullet, time);
+	for (const tracer of state.coop?.tracers ?? []) drawBullet(context, tracer, time);
 	for (const bullet of state.enemyBullets) {
 		circle(context, bullet.x, bullet.y, bullet.big ? 8 : 6, '#ff6a2b', 2.5);
 		circle(context, bullet.x - 1.5, bullet.y - 1.5, 2, YELLOW, 0);
@@ -323,6 +331,9 @@ function drawWorld(
 		if (visible(camera, enemy.x, enemy.y, enemy.radius + 40)) drawEnemyBar(context, enemy);
 	}
 	if (state.defense) drawPostBar(context, state.defense.objective);
+	for (const mate of state.mates) {
+		if (visible(camera, mate.x, mate.y, 80)) drawMateTag(context, mate);
+	}
 	drawPlayerTag(context, state);
 	if (state.player.stunMs > 0) drawStun(context, state, time);
 	for (const effect of extras.effects) drawEffect(context, effect);
@@ -1111,6 +1122,68 @@ function drawPlayer(
 		const progress = Math.min(1, player.iceMs / ICE_FREEZE_MS);
 		drawFreezeIndicator(context, x, y, progress);
 	}
+}
+
+/** Squad mates wear the squad's blue, so they never pass for the player */
+const MATE_BLUE = '#3d8bff';
+
+/**
+ * A squad mate's raider: the same soldier as the player's, in squad blue, holding their weapon;
+ * knocked out, they lie faded on the ground until they get back up
+ */
+function drawMate(context: CanvasRenderingContext2D, mate: Mate, time: number) {
+	const bob = mate.moving && !mate.down ? Math.sin(mate.stepPhase) * 2 : 0;
+	const x = mate.x;
+	const y = mate.y + bob;
+	context.globalAlpha = mate.down ? 0.45 : mate.safe && Math.floor(time / 90) % 2 === 0 ? 0.55 : 1;
+	const swing = mate.moving && !mate.down ? Math.sin(mate.stepPhase) * 6 : 0;
+	circle(context, x - 7, y + 14 + swing, 5, '#3b2a1a', 2);
+	circle(context, x + 7, y + 14 - swing, 5, '#3b2a1a', 2);
+	const look = WEAPON_LOOK[mate.kind];
+	facingFrame(context, x, y, mate.aim, () => {
+		roundRect(context, 4, -look.width / 2 + 6, look.length, look.width, 2, look.color, 2.5);
+		if (mate.rarity !== 'common') {
+			context.fillStyle = RARITY_COLOR[mate.rarity];
+			context.fillRect(8, 6 - look.width / 2 + 1, 6, look.width - 2);
+		}
+	});
+	circle(context, x, y, PLAYER_RADIUS, MATE_BLUE);
+	circle(context, x + Math.cos(mate.aim) * 3, y - 4 + Math.sin(mate.aim) * 2, 11, '#f6c9a0', 2.5);
+	context.beginPath();
+	context.arc(x, y - 7, 13, Math.PI * 1.05, Math.PI * 1.95);
+	context.closePath();
+	context.fillStyle = '#1f4f9e';
+	context.fill();
+	context.lineWidth = 2.5;
+	context.strokeStyle = INK;
+	context.stroke();
+	eyes(context, x, y - 4, mate.aim, 4, 2.6, false);
+	if (mate.smoke) {
+		context.globalAlpha = 0.3;
+		circle(context, x, y, PLAYER_RADIUS + 14, '#9aa3ab', 0);
+	}
+	context.globalAlpha = 1;
+}
+
+/** A mate's name over their head, with their health and level */
+function drawMateTag(context: CanvasRenderingContext2D, mate: Mate) {
+	const width = 56;
+	const left = mate.x - width / 2;
+	const top = mate.y - 46;
+	const share = Math.max(0, Math.min(1, mate.hp / mate.maxHp));
+	roundRect(context, left, top, width, 9, 3, INK, 0);
+	context.fillStyle = mate.down ? '#8a8a8a' : share > 0.3 ? '#3ddc5a' : RED;
+	context.fillRect(left + 1.5, top + 1.5, (width - 3) * share, 6);
+	const name = mate.name.length > 14 ? `${mate.name.slice(0, 13)}…` : mate.name;
+	context.font = '800 12px "Baloo 2", system-ui, sans-serif';
+	context.textAlign = 'center';
+	context.textBaseline = 'bottom';
+	context.lineWidth = 3;
+	context.strokeStyle = INK;
+	const label = `${name} · ${mate.level}`;
+	context.strokeText(label, mate.x, top - 2);
+	context.fillStyle = PAPER;
+	context.fillText(label, mate.x, top - 2);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2702,6 +2775,7 @@ export function drawMinimap(
 	for (const nest of state.nests) mark('ally', nest.x, nest.y);
 	for (const drone of state.drones) mark('ally', drone.x, drone.y);
 	for (const ally of state.allies) mark('ally', ally.x, ally.y);
+	for (const mate of state.mates) mark('squad', mate.x, mate.y);
 	// Regular enemies first, then elites, then bosses, so the crowd never hides them
 	const rank = (enemy: Enemy) =>
 		enemy.archetype === 'boss' ? 2 : ENEMY_MARK[enemy.archetype] === 'elite' ? 1 : 0;

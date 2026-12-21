@@ -61,6 +61,9 @@
 	import RaidQuestCard from './RaidQuestCard.svelte';
 	import RaidSeasonScreen from './RaidSeasonScreen.svelte';
 	import RaidSquadSection from './RaidSquadSection.svelte';
+	import CoopJoinButton from './CoopJoinButton.svelte';
+	import type { CoopOffer } from '#lib/game/coop/session.svelte.js';
+	import type { RaidInfo } from '#lib/game/raid/online.js';
 	import {
 		BOSS_NAMES,
 		crystalEffect,
@@ -90,8 +93,16 @@
 	import IconWrench from '~icons/lucide/wrench';
 	import IconZap from '~icons/lucide/zap';
 
-	let { game, onStart }: { game: RaidGame; onStart: (map: MapId, mode: RaidMode) => void } =
-		$props();
+	let {
+		game,
+		onStart,
+		onJoin
+	}: {
+		game: RaidGame;
+		onStart: (map: MapId, mode: RaidMode) => void;
+		/** Joins a squad mate's running raid */
+		onJoin: (offer: CoopOffer<RaidInfo>) => void;
+	} = $props();
 
 	const profile = $derived(game.profile);
 	let selectedId = $state<string | null>(null);
@@ -344,6 +355,9 @@
 							>{m.raid_lobby_rotation_hint()}</span
 						>
 					</div>
+
+					<!-- A squad mate's raid running right now: join it instead of deploying alone -->
+					<CoopJoinButton session={game.coop} onjoin={onJoin} class="mt-2" />
 
 					<!-- The ways to play the open battlefield, right on its card -->
 					<div

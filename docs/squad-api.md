@@ -149,15 +149,16 @@ The server must not interpret `payload`. It should cap a frame at 16 KiB and a s
 
 ## In-raid relay (game data inside `payload`)
 
-The raid integration defines and validates its own messages; the server only forwards them. The intended protocol, for orientation:
+The games define and validate their own messages; the server only forwards them. Raid Zone (like the other shared games) runs over the co-op session in `src/lib/game/coop/session.svelte.ts`, with its messages in `src/lib/game/raid/online.ts`. For orientation:
 
-- The **leader runs the simulation**; members are thin clients.
-- Leader to all: `{ kind: "raid-start", map, mode, seed, members }` when the leader starts a raid from the lobby. Members switch to the raid screen on receipt.
-- Member to leader (with `to: leader_id`): `{ kind: "input", ... }` with the member's joystick, aim and button state, sent on change and at least a few times per second.
-- Leader to all: `{ kind: "snapshot", ... }` about **15 times per second**, with the world state the members render.
-- Leader to all: `{ kind: "raid-end", results: { [memberId]: ... } }` with each member's results (XP, loot, quests). Each client applies its own share to its local profile.
+- **Nobody hosts.** Deploying into a hunt, boss fight or defense opens the raid to the squad at once: every client sends a frame about 12 times per second (`{ kind: "raid", t: "f", m: matchId, i: { map, mode, seed }, n, ok, me?, s?, a? }`). Squad mates in the lobby hear the frames and get a "Join" button; joining puts them into the same raid. At most 3 players share one raid. The campaign stays single-player.
+- **One device keeps the world**: the one that deployed, and after it leaves the synced player whose id sorts first. It runs the real simulation (enemies, bosses, enemy fire, loot, waves, the vote, timers) and adds the world snapshot `s` to its frames. Everyone else mirrors the snapshot and smooths the enemies between frames.
+- **Each player owns their raider.** `me` carries position, aim, health, level, held weapon and a shot counter; the keeper lets enemies hunt every raider who is up, the others draw mates with their names.
+- **Acts** (`a`, optionally addressed with `to`): a mirroring player's damage goes to the keeper as numbered hit batches (each applied once; the snapshot confirms the newest per player); the keeper sends a mate the hits they took, the kills credited to them and the loot they picked up first; defense votes go to the keeper.
+- A player dying, leaving or pausing does not end the raid for the others; the world never stands still while mates are in it. When the keeper leaves (a `{ t: "bye" }` frame or silence for about 2.6 s), the next player takes the world over from the last snapshot. A defense lost or cashed out, or a boss fight won or out of time, ends the raid for everyone; each player banks a cashed-out pot.
+- Progress (profile, loadout, stash, gold, quests, season, XP) stays on each player's own device.
 
-If the leader disconnects mid-raid, members end the raid locally without rewards; there is no host migration.
+Snapshots stay well under the frame cap (about 9 KB in a crowded raid); mates' acts are paced so a burst of loot never makes a frame too big.
 
 ## Dev mode (no server)
 
