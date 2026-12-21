@@ -250,6 +250,21 @@ describe('local fake backend', () => {
 		expect((await b.backend.friends()).find((entry) => entry.id === 'a')?.inRaid).toBe(true);
 	});
 
+	it("joins a friend's squad, creating it when they have none", async () => {
+		const net = network();
+		const a = net.tab('a');
+		const b = net.tab('b');
+		const joined = await b.backend.joinFriend('a');
+		expect(joined.leaderId).toBe('a');
+		expect(joined.members.map((member) => member.id)).toEqual(['a', 'b']);
+		expect((await a.backend.state()).squad?.id).toBe(joined.id);
+
+		// A third tab fits, a fourth is refused
+		const c = net.tab('c');
+		await c.backend.joinFriend('a');
+		expect(await refusal(net.tab('d').backend.joinFriend('a'))).toBe('SQUAD_FULL');
+	});
+
 	it('runs an invite through to a squad led by the inviter', async () => {
 		const net = network();
 		const a = net.tab('a');

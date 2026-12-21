@@ -8,12 +8,14 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { inviteShareUrl, openTelegramLink } from '#lib/services/telegram.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import SquadAvatar from './SquadAvatar.svelte';
+	import { squadResultText } from './squadText';
 	import IconSend from '~icons/lucide/send';
 	import IconSwords from '~icons/lucide/swords';
 	import IconUsers from '~icons/lucide/users';
@@ -21,10 +23,38 @@
 	const store = squad();
 	const account = telegram();
 
+	let notice = $state<string | null>(null);
+	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function say(text: string | null) {
+		clearTimeout(noticeTimer);
+		notice = text;
+		if (text) noticeTimer = setTimeout(() => (notice = null), 4000);
+	}
+
+	/** Joins a friend's squad; one already in a raid then leads into the raid lobby */
+	async function join(friendId: string, inRaid: boolean) {
+		const name = store.friends.find((entry) => entry.id === friendId)?.name ?? '';
+		const result = await store.joinFriend(friendId);
+		const text = squadResultText(result);
+		if (text) {
+			say(text);
+			return;
+		}
+		if (inRaid) {
+			await goto(resolve('/play/raid'));
+			return;
+		}
+		say(m.squad_link_joined({ name }));
+	}
+
 	// The squad line is what tells the player who is online, so it is kept open while the panel is
 	onMount(() => {
 		store.start();
-		return () => store.stop();
+		return () => {
+			clearTimeout(noticeTimer);
+			store.stop();
+		};
 	});
 </script>
 
@@ -121,9 +151,24 @@
 								</span>
 							{/if}
 						</span>
+						{#if friend.online}
+							<button
+								type="button"
+								class="btn-chunky shrink-0 px-2.5 py-1.5 text-xs"
+								aria-label="{m.squad_invite_accept()}: {friend.name}"
+								disabled={store.busy !== null}
+								onclick={() => join(friend.id, friend.inRaid)}
+							>
+								<IconSwords class="size-3.5" aria-hidden="true" />
+								{m.squad_invite_accept()}
+							</button>
+						{/if}
 					</li>
 				{/each}
 			</ul>
+			{#if notice}
+				<p role="status" dir="auto" class="text-xs font-bold">{notice}</p>
+			{/if}
 		{/if}
 
 		<!-- Adding a friend: share the invite link, whoever joins through it becomes a friend -->

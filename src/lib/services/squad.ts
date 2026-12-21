@@ -330,6 +330,8 @@ export interface SquadApi {
 	link(): Promise<SquadLink>;
 	/** Joins the squad behind a shared link */
 	join(code: string): Promise<Squad>;
+	/** Joins a friend's squad, creating one led by them when they have none */
+	joinFriend(friendId: string): Promise<Squad>;
 }
 
 /** Thrown when a reply does not have the expected shape */
@@ -382,6 +384,10 @@ export const remoteSquadApi: SquadApi = {
 	async join(code) {
 		const reply = parseSquadReply(await call('squad_join', { code }));
 		return checked('squad_join', reply?.squad ?? null);
+	},
+	async joinFriend(friendId) {
+		const reply = parseSquadReply(await call('squad_join_friend', { friend_id: friendId }));
+		return checked('squad_join_friend', reply?.squad ?? null);
 	}
 };
 

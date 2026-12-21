@@ -253,6 +253,15 @@ class SquadStore {
 		});
 	}
 
+	/** Joins a friend's squad (or the squad they lead), so their lobby and game can be entered */
+	async joinFriend(friendId: string): Promise<SquadActionResult> {
+		const friend = this.friends.find((entry) => entry.id === friendId);
+		if (friend && !friend.online) return 'NOT_ONLINE';
+		return this.#act(friendId, async (api) => {
+			this.squad = await api.joinFriend(friendId);
+		});
+	}
+
 	/** Tells friends whether the player is in a raid right now (shown as a tag in their list) */
 	setInRaid(inRaid: boolean): void {
 		if (inRaid === this.#inRaid) return;

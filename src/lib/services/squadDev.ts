@@ -311,6 +311,26 @@ export class LocalSquadBackend implements SquadApi {
 		});
 	}
 
+	async joinFriend(friendId: string): Promise<Squad> {
+		return this.#mutate((db) => {
+			if (friendId === this.me.id) throw refuse('NOT_FRIENDS');
+			const friend = db.players[friendId];
+			if (!friend) throw refuse('NOT_FRIENDS');
+			if (!this.#online(friend)) throw refuse('NOT_ONLINE');
+			let squad = this.#squadOf(db, friendId);
+			if (squad?.members.includes(this.me.id)) return this.#toSquad(db, squad);
+			if (squad && squad.members.length >= SQUAD_SIZE) throw refuse('SQUAD_FULL');
+
+			this.#leave(db, this.me.id);
+			if (!squad) {
+				squad = { id: randomId('sq'), leaderId: friendId, members: [friendId] };
+				db.squads.push(squad);
+			}
+			squad.members.push(this.me.id);
+			return this.#toSquad(db, squad);
+		});
+	}
+
 	// -- The database -------------------------------------------------------------------------------
 
 	#read(): DevDb {
