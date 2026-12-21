@@ -80,7 +80,7 @@
 	<!-- The HUD and the playfield share one width, as wide as the height allows -->
 	<section
 		data-tutorial="playfield"
-		class="run-stage relative isolate mx-auto flex w-full flex-col items-center gap-2"
+		class="run-stage relative isolate mx-auto flex w-full flex-col items-center gap-2 pt-(--hud-top)"
 		style:max-width="max(17rem, min(100%, calc((100dvh - 14rem) * 0.643)))"
 	>
 		<div

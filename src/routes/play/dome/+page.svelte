@@ -93,7 +93,7 @@
 
 	<section
 		data-tutorial="playfield"
-		class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col items-center gap-2"
+		class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col items-center gap-2 pt-(--hud-top)"
 	>
 		<div
 			class="dome-hud flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px_6px_14px_8px] border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
