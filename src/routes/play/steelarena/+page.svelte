@@ -15,8 +15,11 @@
 		type StatId
 	} from '#lib/game/steelarena/config.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
+	import type { CoopOffer } from '#lib/game/coop/session.svelte.js';
+	import type { SteelInfo } from '#lib/game/steelarena/online.js';
 	import { SteelarenaGame } from '#lib/stores/steelarenaGame.svelte.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
+	import CoopJoinButton from '#lib/components/CoopJoinButton.svelte';
 	import GameOverModal from '#lib/components/GameOverModal.svelte';
 	import GameShell from '#lib/components/GameShell.svelte';
 	import PauseOverlay from '#lib/components/PauseOverlay.svelte';
@@ -52,7 +55,7 @@
 
 	onMount(() => {
 		showTutorial = firstPlay('steelarena');
-		// A squad mate's match opens the same map, and their vehicle is drawn in it
+		// Squad mates' matches show up to join, and a match started here is open to them
 		game.online();
 		if (import.meta.env.DEV) {
 			(window as unknown as { __ww3_steelarena?: SteelarenaGame }).__ww3_steelarena = game;
@@ -64,18 +67,20 @@
 		leaveLandscape();
 	});
 
-	/** A squad starts together: only the leader picks the battle, the others join from the relay */
-	let canStart = $state(true);
-	$effect(() => {
-		canStart = !squad().inSquad || squad().isLeader;
-	});
-
 	// The tap that picks a battle is also the gesture full screen needs
 	function start(mode: ArenaMode) {
-		if (!canStart) return;
 		void enterLandscape();
 		game.start(mode);
 	}
+
+	/** Into a squad mate's running match, from the start or the result screen */
+	function join(offer: CoopOffer<SteelInfo>) {
+		void enterLandscape();
+		game.join(offer);
+	}
+
+	/** Who else is in this match, for the HUD and the result sheet */
+	const mateNames = $derived(game.coop.peers.map((id) => game.coop.nameOf(id)).join(', '));
 
 	// A little pulse on the upgrade button when a point is waiting
 	let lastPoints = 0;
@@ -363,6 +368,15 @@
 					</div>
 				</div>
 			</div>
+			{#if game.coop.shared && game.status !== 'ready'}
+				<p
+					class="flex max-w-full items-center gap-1 truncate rounded-[6px_3px_7px_4px] border-2 border-ink bg-khaki px-2 py-0.5 text-[10px] leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
+					dir="auto"
+				>
+					<IconUsers class="size-3 shrink-0" aria-hidden="true" />
+					<span class="truncate">{m.coop_with({ names: mateNames })}</span>
+				</p>
+			{/if}
 			{#if game.bonus && game.bonusMs > 0}
 				<p
 					class="pop-in rounded-[6px_3px_7px_4px] border-2 border-ink bg-explosion-yellow px-2 py-0.5 text-[10px] leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
@@ -404,10 +418,10 @@
 						{m.steelarena_how_to()}
 					</p>
 					<div class="relative grid w-full gap-2">
+						<CoopJoinButton session={game.coop} onjoin={join} />
 						<button
 							type="button"
-							class="btn-chunky flex-col items-start gap-0.5 bg-flag-blue px-3 py-2 text-left disabled:opacity-50 disabled:saturate-50"
-							disabled={!canStart}
+							class="btn-chunky flex-col items-start gap-0.5 bg-flag-blue px-3 py-2 text-left"
 							onclick={() => start('tdm')}
 						>
 							<span class="flex items-center gap-1.5 font-display text-lg leading-tight">
@@ -423,8 +437,7 @@
 						</button>
 						<button
 							type="button"
-							class="btn-chunky flex-col items-start gap-0.5 bg-mustard px-3 py-2 text-left disabled:opacity-50 disabled:saturate-50"
-							disabled={!canStart}
+							class="btn-chunky flex-col items-start gap-0.5 bg-mustard px-3 py-2 text-left"
 							onclick={() => start('ffa')}
 						>
 							<span class="flex items-center gap-1.5 font-display text-lg leading-tight">
@@ -439,11 +452,6 @@
 							</span>
 						</button>
 					</div>
-					{#if !canStart}
-						<p class="relative text-center text-xs leading-snug font-bold" dir="auto">
-							{m.squad_leader_starts()}
-						</p>
-					{/if}
 					{#if showTutorial}
 						<p class="relative hidden text-xs leading-snug sm:block" dir="auto">
 							{m.steelarena_keyboard_hint()}
@@ -628,9 +636,16 @@
 			{modeName}
 			isNewBest={game.isNewBest}
 			drawBoard={game.drawBoard}
-			onRetry={() => game.start()}
+			onRetry={() => game.retry()}
 			onRevive={() => game.revive()}
 		>
+			{#if game.coop.shared}
+				<p class="mb-2 text-center text-sm leading-snug font-bold" dir="auto">
+					{m.coop_with({ names: mateNames })}
+				</p>
+			{:else}
+				<CoopJoinButton session={game.coop} onjoin={join} class="mb-2" />
+			{/if}
 			<dl class="flex justify-center gap-6 font-display">
 				<div class="flex flex-col items-center">
 					<dt class="text-xs font-bold uppercase">{m.steelarena_level_reached()}</dt>

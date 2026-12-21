@@ -105,6 +105,8 @@ export interface Bullet {
 	splash: number;
 	/** Drawn as a rocket with a smoke trail */
 	rocket: boolean;
+	/** The squad mate who fired it, in a shared match; unset for this device's own player */
+	by?: string;
 }
 
 export interface Shape {
@@ -187,6 +189,38 @@ export interface Mine {
 	armMs: number;
 	lifeMs: number;
 	damage: number;
+	/** The squad mate who laid it, in a shared match; unset for this device's own player */
+	by?: string;
+}
+
+/**
+ * A squad mate's tank in a shared match. Each player drives their own tank on their own device;
+ * here it is a target for the AI, a friend for everyone else, and its shells and mines are real.
+ * Positions arrive a dozen times a second and are smoothed toward (tx, ty).
+ */
+export interface Ally {
+	id: string;
+	name: string;
+	x: number;
+	y: number;
+	angle: number;
+	turret: number;
+	radius: number;
+	hp: number;
+	maxHp: number;
+	level: number;
+	classId: ClassId;
+	/** Hidden from the AI while it stands still in a camo hull */
+	camo: boolean;
+	/** Damage per second it grinds into a hull it touches */
+	ramDps: number;
+	/** The last reported position and the motion since, for smoothing */
+	tx: number;
+	ty: number;
+	vx: number;
+	vy: number;
+	/** When the last report arrived, in arena time */
+	atMs: number;
 }
 
 /** A team's home ground in team deathmatch, guarded by its own missiles */
@@ -213,6 +247,13 @@ export interface ArenaState {
 	/** Countdown to the next strike of each zone's guard */
 	zoneStrikeMs: [number, number];
 	player: PlayerState;
+	/** Squad mates in a shared match */
+	allies: Ally[];
+	/**
+	 * A shared match: the world keeps running when this player falls or picks a hull, because
+	 * squad mates are still in it
+	 */
+	persist: boolean;
 	enemies: Enemy[];
 	bullets: Bullet[];
 	mines: Mine[];
@@ -259,7 +300,11 @@ export type ArenaEvent =
 	| { type: 'zone-strike'; zone: number; x: number; y: number; angle: number; onPlayer: boolean }
 	| { type: 'ram'; x: number; y: number; damage: number }
 	| { type: 'mine-laid'; x: number; y: number }
-	| { type: 'mine-exploded'; x: number; y: number };
+	| { type: 'mine-exploded'; x: number; y: number }
+	/** A squad mate's tank was hit; their own device applies it */
+	| { type: 'ally-hit'; id: string; damage: number; x: number; y: number }
+	/** A squad mate's shell or mine destroyed something; the XP is theirs */
+	| { type: 'ally-score'; id: string; xp: number; kill: boolean };
 
 // -- Small helpers -----------------------------------------------------------------------------
 
@@ -529,6 +574,64 @@ function spawnEnemy(state: ArenaState, random: Random): ArenaEvent | null {
 	return { type: 'spawn', kind, x, y };
 }
 
+/** A new start hull at (x, y) */
+function freshPlayer(x: number, y: number): PlayerState {
+	return {
+		x,
+		y,
+		angle: -Math.PI / 2,
+		turret: -Math.PI / 2,
+		hp: BASE_MAX_HP,
+		maxHp: BASE_MAX_HP,
+		radius: CLASSES.scout.radius,
+		level: 1,
+		xp: 0,
+		xpNext: xpToNext(1),
+		statPoints: 0,
+		stats: emptyStats(),
+		classId: 'scout',
+		classTier: 0,
+		cooldownMs: 0,
+		lastHitMs: -REGEN_DELAY_MS,
+		flashMs: 0,
+		stillMs: 0,
+		ramEventMs: 0,
+		ramBuildup: 0
+	};
+}
+
+/** Where a player rolls in: their team's home zone in team deathmatch, else the middle */
+export function homeOf(state: ArenaState): { x: number; y: number } {
+	const zone = state.zones.find((candidate) => candidate.team === state.playerTeam);
+	return zone ?? { x: ARENA_SIZE / 2, y: ARENA_SIZE / 2 };
+}
+
+/** How far from home a squad mate's hull starts, so hulls never spawn on top of each other */
+export const MATE_SPAWN_SPREAD = 110;
+
+/** Moves the player's hull off the home spot in the given direction (radians) */
+export function spreadFromHome(state: ArenaState, angle: number): void {
+	const home = homeOf(state);
+	const margin = state.player.radius + 10;
+	const clamp = (value: number) => Math.min(ARENA_SIZE - margin, Math.max(margin, value));
+	state.player.x = clamp(home.x + Math.cos(angle) * MATE_SPAWN_SPREAD);
+	state.player.y = clamp(home.y + Math.sin(angle) * MATE_SPAWN_SPREAD);
+}
+
+/**
+ * Puts a fresh start hull back into a shared match after the player fell: the world, the mates
+ * and the score tally stay, the player starts over at home.
+ */
+export function respawnPlayer(state: ArenaState, angle?: number): void {
+	const home = homeOf(state);
+	state.player = freshPlayer(home.x, home.y);
+	if (angle !== undefined) spreadFromHome(state, angle);
+	state.choice = null;
+	state.kills = 0;
+	state.score = 0;
+	state.status = 'playing';
+}
+
 export function createGame(
 	random: Random,
 	mode: ArenaMode = 'ffa',
@@ -562,28 +665,9 @@ export function createGame(
 		statCaps,
 		zones,
 		zoneStrikeMs: [ZONE_STRIKE_MS, ZONE_STRIKE_MS],
-		player: {
-			x: home.x,
-			y: home.y,
-			angle: -Math.PI / 2,
-			turret: -Math.PI / 2,
-			hp: BASE_MAX_HP,
-			maxHp: BASE_MAX_HP,
-			radius: CLASSES.scout.radius,
-			level: 1,
-			xp: 0,
-			xpNext: xpToNext(1),
-			statPoints: 0,
-			stats: emptyStats(),
-			classId: 'scout',
-			classTier: 0,
-			cooldownMs: 0,
-			lastHitMs: -REGEN_DELAY_MS,
-			flashMs: 0,
-			stillMs: 0,
-			ramEventMs: 0,
-			ramBuildup: 0
-		},
+		player: freshPlayer(home.x, home.y),
+		allies: [],
+		persist: false,
 		enemies: [],
 		bullets: [],
 		mines: [],
@@ -682,14 +766,17 @@ function damageEnemy(
 	damage: number,
 	events: ArenaEvent[],
 	byPlayer: boolean,
-	team: number | null
+	team: number | null,
+	by?: string
 ): boolean {
 	enemy.hp -= damage;
 	enemy.flashMs = 90;
 	if (enemy.hp > 0) return false;
 	const def = ENEMY_KINDS[enemy.kind];
 	state.enemies = state.enemies.filter((other) => other.id !== enemy.id);
-	if (byPlayer) {
+	if (by !== undefined) {
+		events.push({ type: 'ally-score', id: by, xp: def.xp, kill: true });
+	} else if (byPlayer) {
 		state.kills += 1;
 		awardXp(state, def.xp, events);
 	}
@@ -700,7 +787,7 @@ function damageEnemy(
 		x: enemy.x,
 		y: enemy.y,
 		xp: def.xp,
-		byPlayer
+		byPlayer: byPlayer && by === undefined
 	});
 	return true;
 }
@@ -710,14 +797,17 @@ function damageShape(
 	shape: Shape,
 	damage: number,
 	byPlayer: boolean,
-	events: ArenaEvent[]
+	events: ArenaEvent[],
+	by?: string
 ): boolean {
 	shape.hp -= damage;
 	shape.flashMs = 90;
 	if (shape.hp > 0) return false;
 	state.shapes = state.shapes.filter((other) => other.id !== shape.id);
 	const def = SHAPE_KINDS[shape.kind];
-	if (byPlayer) {
+	if (by !== undefined) {
+		events.push({ type: 'ally-score', id: by, xp: def.xp, kill: false });
+	} else if (byPlayer) {
 		awardXp(state, def.xp, events);
 		events.push({ type: 'shape-destroyed', kind: shape.kind, x: shape.x, y: shape.y, xp: def.xp });
 	}
@@ -733,16 +823,17 @@ function explode(
 	damage: number,
 	events: ArenaEvent[],
 	byPlayer: boolean,
-	team: number | null
+	team: number | null,
+	by?: string
 ): void {
 	for (const enemy of [...state.enemies]) {
 		if (distance(enemy.x, enemy.y, x, y) <= radius + enemy.radius) {
-			damageEnemy(state, enemy, damage, events, byPlayer, team);
+			damageEnemy(state, enemy, damage, events, byPlayer, team, by);
 		}
 	}
 	for (const shape of [...state.shapes]) {
 		if (distance(shape.x, shape.y, x, y) <= radius + shape.radius) {
-			damageShape(state, shape, damage * 0.5, byPlayer, events);
+			damageShape(state, shape, damage * 0.5, byPlayer, events, by);
 		}
 	}
 }
@@ -757,20 +848,39 @@ function hurtPlayer(state: ArenaState, damage: number, events: ArenaEvent[]): vo
 	events.push({ type: 'player-hit', damage, x: player.x, y: player.y });
 	if (player.hp <= 0) {
 		player.hp = 0;
-		state.status = 'over';
+		// In a shared match the world goes on for the squad; the store ends this player's run
+		if (!state.persist) state.status = 'over';
 		events.push({ type: 'player-died', x: player.x, y: player.y });
 	}
 }
 
+/** Damage from outside the local rules: a hit the match's keeper saw on this player's tank */
+export function damagePlayer(state: ArenaState, damage: number): ArenaEvent[] {
+	const events: ArenaEvent[] = [];
+	if (damage > 0) hurtPlayer(state, damage, events);
+	return events;
+}
+
+function hurtAlly(state: ArenaState, ally: Ally, damage: number, events: ArenaEvent[]): void {
+	if (ally.hp <= 0 || damage <= 0) return;
+	events.push({ type: 'ally-hit', id: ally.id, damage, x: ally.x, y: ally.y });
+}
+
+/** True while this player's tank is on the field (a shared match goes on after it falls) */
+export function playerAlive(state: ArenaState): boolean {
+	return state.player.hp > 0;
+}
+
 // -- One fixed step ----------------------------------------------------------------------------
 
-function stepPlayer(
+export function stepPlayer(
 	state: ArenaState,
 	input: ArenaInput,
 	dtMs: number,
 	events: ArenaEvent[]
 ): void {
 	const player = state.player;
+	if (player.hp <= 0) return;
 	const dt = dtMs / 1000;
 	const length = Math.hypot(input.moveX, input.moveY);
 	const scale = length > 1 ? 1 / length : 1;
@@ -853,6 +963,7 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 
 	for (const bullet of state.bullets) {
 		if (bullet.owner === 'player') {
+			const mine = bullet.by === undefined;
 			let hit = false;
 			for (let index = 0; index < state.enemies.length; index++) {
 				const enemy = state.enemies[index];
@@ -867,11 +978,12 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 						bullet.splash,
 						bullet.damage,
 						events,
-						true,
-						bullet.team
+						mine,
+						bullet.team,
+						bullet.by
 					);
 				} else {
-					damageEnemy(state, enemy, bullet.damage, events, true, bullet.team);
+					damageEnemy(state, enemy, bullet.damage, events, mine, bullet.team, bullet.by);
 				}
 				bullet.hp -= BULLET_HIT_COST;
 				if (bullet.hp <= 0 || bullet.splash > 0) bullet.lifeMs = 0;
@@ -891,11 +1003,12 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 							bullet.splash,
 							bullet.damage,
 							events,
-							true,
-							bullet.team
+							mine,
+							bullet.team,
+							bullet.by
 						);
 					} else {
-						damageShape(state, shape, bullet.damage, true, events);
+						damageShape(state, shape, bullet.damage, mine, events, bullet.by);
 					}
 					bullet.hp -= BULLET_HIT_COST;
 					if (bullet.hp <= 0 || bullet.splash > 0) bullet.lifeMs = 0;
@@ -907,11 +1020,23 @@ function stepBullets(state: ArenaState, dtMs: number, events: ArenaEvent[]): voi
 			const player = state.player;
 			if (
 				bullet.team !== state.playerTeam &&
+				player.hp > 0 &&
 				overlaps(bullet.x, bullet.y, bullet.radius, player.x, player.y, player.radius)
 			) {
 				bullet.lifeMs = 0;
 				hurtPlayer(state, bullet.damage, events);
 				continue;
+			}
+			if (bullet.team !== state.playerTeam) {
+				const ally = state.allies.find(
+					(mate) =>
+						mate.hp > 0 && overlaps(bullet.x, bullet.y, bullet.radius, mate.x, mate.y, mate.radius)
+				);
+				if (ally) {
+					bullet.lifeMs = 0;
+					hurtAlly(state, ally, bullet.damage, events);
+					continue;
+				}
 			}
 			// In a free-for-all the computer hulls are enemies to each other as well
 			for (let index = 0; index < state.enemies.length; index++) {
@@ -959,7 +1084,8 @@ function dropMine(state: ArenaState, events: ArenaEvent[]): void {
 		lifeMs: MINE_LIFE_MS,
 		damage: MINE_DAMAGE * klass(state).damageMul * (1 + DAMAGE_PER_STAT * player.stats.damage)
 	};
-	if (state.mines.length >= MAX_MINES) state.mines.shift();
+	const own = state.mines.filter((entry) => entry.by === undefined);
+	if (own.length >= MAX_MINES) state.mines = state.mines.filter((entry) => entry !== own[0]);
 	state.mines.push(mine);
 	events.push({ type: 'mine-laid', x: mine.x, y: mine.y });
 }
@@ -978,7 +1104,17 @@ function stepMines(state: ArenaState, dtMs: number, events: ArenaEvent[]): void 
 		if (!victim) continue;
 		mine.lifeMs = 0;
 		events.push({ type: 'mine-exploded', x: mine.x, y: mine.y });
-		explode(state, mine.x, mine.y, MINE_BLAST_RADIUS, mine.damage, events, true, mine.team);
+		explode(
+			state,
+			mine.x,
+			mine.y,
+			MINE_BLAST_RADIUS,
+			mine.damage,
+			events,
+			mine.by === undefined,
+			mine.team,
+			mine.by
+		);
 	}
 	state.mines = state.mines.filter((mine) => mine.lifeMs > 0);
 }
@@ -1004,11 +1140,12 @@ function stepShapes(state: ArenaState, dtMs: number): void {
 }
 
 interface Target {
-	kind: 'player' | 'enemy';
+	kind: 'player' | 'enemy' | 'ally';
 	x: number;
 	y: number;
 	radius: number;
 	enemy?: Enemy;
+	ally?: Ally;
 }
 
 function nearestTarget(state: ArenaState, from: Enemy): Target | null {
@@ -1023,8 +1160,9 @@ function nearestTarget(state: ArenaState, from: Enemy): Target | null {
 	};
 	if (state.playerTeam !== from.team) {
 		const hidden =
-			isPlayerCamo(state) &&
-			distance(state.player.x, state.player.y, from.x, from.y) > CAMO_SPOT_RADIUS;
+			state.player.hp <= 0 ||
+			(isPlayerCamo(state) &&
+				distance(state.player.x, state.player.y, from.x, from.y) > CAMO_SPOT_RADIUS);
 		if (!hidden) {
 			consider({
 				kind: 'player',
@@ -1032,6 +1170,13 @@ function nearestTarget(state: ArenaState, from: Enemy): Target | null {
 				y: state.player.y,
 				radius: state.player.radius
 			});
+		}
+	}
+	if (state.playerTeam !== from.team) {
+		for (const ally of state.allies) {
+			if (ally.hp <= 0) continue;
+			if (ally.camo && distance(ally.x, ally.y, from.x, from.y) > CAMO_SPOT_RADIUS) continue;
+			consider({ kind: 'ally', x: ally.x, y: ally.y, radius: ally.radius, ally });
 		}
 	}
 	for (const other of state.enemies) {
@@ -1104,6 +1249,7 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 				state.enemies = state.enemies.filter((other) => other.id !== enemy.id);
 				events.push({ type: 'kamikaze', x: enemy.x, y: enemy.y, damage: def.bulletDamage });
 				if (target.kind === 'player') hurtPlayer(state, def.bulletDamage, events);
+				else if (target.ally) hurtAlly(state, target.ally, def.bulletDamage, events);
 				else if (target.enemy) {
 					damageEnemy(state, target.enemy, def.bulletDamage, events, false, enemy.team);
 				}
@@ -1127,6 +1273,19 @@ function stepEnemies(state: ArenaState, random: Random, dtMs: number, events: Ar
 					state.player.ramBuildup = 0;
 					state.player.ramEventMs = RAM_EVENT_MS;
 				}
+			} else if (target.ally) {
+				// A squad mate's hull grinds just like the player's, and the kill is theirs
+				hurtAlly(state, target.ally, def.ramDamage * dt, events);
+				damageEnemy(
+					state,
+					enemy,
+					target.ally.ramDps * dt,
+					events,
+					false,
+					state.playerTeam,
+					target.ally.id
+				);
+				enemy.slowMs = RAM_SLOW_MS;
 			} else if (target.enemy) {
 				// Two AI hulls grinding: slow damage, nobody's score
 				damageEnemy(state, target.enemy, def.ramDamage * dt, events, false, enemy.team);
@@ -1193,6 +1352,7 @@ function stepZones(state: ArenaState, random: Random, dtMs: number, events: Aren
 		const intruders: Target[] = [];
 		if (
 			state.playerTeam !== zone.team &&
+			state.player.hp > 0 &&
 			distance(state.player.x, state.player.y, zone.x, zone.y) <=
 				zone.radius + state.player.radius * 0.5
 		) {
@@ -1202,6 +1362,14 @@ function stepZones(state: ArenaState, random: Random, dtMs: number, events: Aren
 				y: state.player.y,
 				radius: state.player.radius
 			});
+		}
+		if (state.playerTeam !== zone.team) {
+			for (const ally of state.allies) {
+				if (ally.hp <= 0) continue;
+				if (distance(ally.x, ally.y, zone.x, zone.y) <= zone.radius + ally.radius * 0.5) {
+					intruders.push({ kind: 'ally', x: ally.x, y: ally.y, radius: ally.radius, ally });
+				}
+			}
 		}
 		for (const enemy of state.enemies) {
 			if (enemy.team === zone.team) continue;
@@ -1227,10 +1395,143 @@ function stepZones(state: ArenaState, random: Random, dtMs: number, events: Aren
 		});
 		if (target.kind === 'player') {
 			hurtPlayer(state, ZONE_STRIKE_DAMAGE, events);
+		} else if (target.ally) {
+			hurtAlly(state, target.ally, ZONE_STRIKE_DAMAGE, events);
 		} else if (target.enemy) {
 			damageEnemy(state, target.enemy, ZONE_STRIKE_ENEMY_DAMAGE, events, false, zone.team);
 		}
 	}
+}
+
+// -- Squad mates ------------------------------------------------------------------------------
+
+/** How long a mate's last reported motion is carried forward before it waits for news */
+const ALLY_EXTRAPOLATE_MS = 220;
+
+/** Glides every mate toward where they were last reported, carried forward by their motion */
+export function stepAllies(state: ArenaState, dtMs: number): void {
+	const dt = dtMs / 1000;
+	const blend = Math.min(1, dt * 14);
+	for (const ally of state.allies) {
+		if (state.timeMs - ally.atMs < ALLY_EXTRAPOLATE_MS) {
+			ally.tx += ally.vx * dt;
+			ally.ty += ally.vy * dt;
+		}
+		ally.x += (ally.tx - ally.x) * blend;
+		ally.y += (ally.ty - ally.y) * blend;
+	}
+}
+
+/** What a mate's device reports about its own tank */
+export interface AllyReport {
+	x: number;
+	y: number;
+	angle: number;
+	turret: number;
+	hp: number;
+	maxHp: number;
+	level: number;
+	classId: ClassId;
+	camo: boolean;
+	ramDps: number;
+}
+
+/** Adds a mate or updates them from their latest report */
+export function reportAlly(state: ArenaState, id: string, name: string, report: AllyReport): Ally {
+	const known = state.allies.find((ally) => ally.id === id);
+	if (!known) {
+		const ally: Ally = {
+			id,
+			name,
+			...report,
+			radius: CLASSES[report.classId].radius,
+			tx: report.x,
+			ty: report.y,
+			vx: 0,
+			vy: 0,
+			atMs: state.timeMs
+		};
+		state.allies.push(ally);
+		return ally;
+	}
+	const since = Math.max(1, state.timeMs - known.atMs);
+	if (since < 1000) {
+		known.vx = ((report.x - known.tx) / since) * 1000;
+		known.vy = ((report.y - known.ty) / since) * 1000;
+	} else {
+		known.vx = 0;
+		known.vy = 0;
+	}
+	// A big jump (a respawn) is taken at once instead of slid across the map
+	if (distance(report.x, report.y, known.x, known.y) > 300) {
+		known.x = report.x;
+		known.y = report.y;
+	}
+	known.tx = report.x;
+	known.ty = report.y;
+	known.atMs = state.timeMs;
+	known.name = name;
+	known.angle = report.angle;
+	known.turret = report.turret;
+	known.hp = report.hp;
+	known.maxHp = report.maxHp;
+	known.level = report.level;
+	known.classId = report.classId;
+	known.radius = CLASSES[report.classId].radius;
+	known.camo = report.camo;
+	known.ramDps = report.ramDps;
+	return known;
+}
+
+export function removeAlly(state: ArenaState, id: string): void {
+	state.allies = state.allies.filter((ally) => ally.id !== id);
+}
+
+/** A shell as a mate's device fired it */
+export interface AllyShot {
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	radius: number;
+	damage: number;
+	hp: number;
+	lifeMs: number;
+	splash: number;
+	rocket: boolean;
+}
+
+/** Puts a mate's shells into the world: they hit for real, and what they destroy is theirs */
+export function addAllyShots(state: ArenaState, id: string, shots: readonly AllyShot[]): void {
+	for (const shot of shots) {
+		state.bullets.push({
+			id: state.nextId++,
+			owner: 'player',
+			team: state.playerTeam,
+			...shot,
+			by: id
+		});
+	}
+}
+
+/** Puts a mate's mine into the world */
+export function addAllyMine(
+	state: ArenaState,
+	id: string,
+	mine: { x: number; y: number; damage: number }
+): void {
+	const theirs = state.mines.filter((entry) => entry.by === id);
+	if (theirs.length >= MAX_MINES) state.mines = state.mines.filter((m) => m !== theirs[0]);
+	state.mines.push({
+		id: state.nextId++,
+		team: state.playerTeam,
+		x: mine.x,
+		y: mine.y,
+		armMs: MINE_ARM_MS,
+		lifeMs: MINE_LIFE_MS,
+		damage: mine.damage,
+		by: id
+	});
 }
 
 function refill(state: ArenaState, random: Random): void {
@@ -1252,10 +1553,13 @@ export function stepGame(
 	dtMs = 1000 / 60
 ): ArenaEvent[] {
 	const events: ArenaEvent[] = [];
-	if (state.status !== 'playing' || state.choice) return events;
+	if (state.status !== 'playing') return events;
+	// Alone, a hull choice holds the arena still; in a shared match the squad plays on
+	if (state.choice && !state.persist) return events;
 	state.timeMs += dtMs;
 
-	stepPlayer(state, input, dtMs, events);
+	stepAllies(state, dtMs);
+	stepPlayer(state, state.choice ? NO_INPUT : input, dtMs, events);
 	stepBullets(state, dtMs, events);
 	stepShapes(state, dtMs);
 	stepEnemies(state, random, dtMs, events);
@@ -1266,7 +1570,9 @@ export function stepGame(
 	state.spawnTimerMs -= dtMs;
 	if (state.spawnTimerMs <= 0) {
 		state.spawnTimerMs = spawnIntervalMs(state.player.level);
-		if (state.enemies.length < maxEnemies(state.player.level)) {
+		// Every squad mate brings a couple more hulls to the party
+		const crowd = maxEnemies(state.player.level) + 2 * state.allies.length;
+		if (state.enemies.length < crowd) {
 			const spawn = spawnEnemy(state, random);
 			if (spawn) events.push(spawn);
 		}
