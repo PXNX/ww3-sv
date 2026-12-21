@@ -584,15 +584,26 @@ async fn presence_records_a_heartbeat() {
 
 #[test]
 fn friends_have_string_ids_and_a_name() {
-    let friend = friend_entry(42, Some(" "), Some("mo"), true, false);
+    let friend = friend_entry(42, Some(" "), Some("mo"), None, true, false);
     assert_eq!(
         friend,
         json!({"id": "42", "name": "mo", "online": true, "in_raid": false,
             "photo_url": "https://t.me/i/userpic/320/mo.jpg"})
     );
     assert_eq!(
-        friend_entry(42, None, None, false, false)["name"],
+        friend_entry(42, None, None, None, false, false)["name"],
         json!("Player")
+    );
+    // A shared avatar look rides along; without one the field is left out
+    let dressed = json!({"version": 1, "hat": "cowboy"});
+    assert_eq!(
+        friend_entry(42, None, None, Some(&dressed), false, false)["look"],
+        dressed
+    );
+    assert!(
+        friend_entry(42, None, None, None, false, false)
+            .get("look")
+            .is_none()
     );
 }
 
@@ -814,6 +825,88 @@ async fn friends_start_empty() {
         json!([{"id": fid.to_string(), "name": "Tester", "online": true, "in_raid": false,
             "photo_url": "https://t.me/i/userpic/320/tester.jpg"}])
     );
+}
+
+#[tokio::test]
+async fn a_shared_avatar_shows_on_friends_and_squad_members() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, _, _, ib, idb) = squad_pair(&state).await;
+    let look = json!({"version": 1, "shirt": "tee", "hat": "cowboy"});
+
+    // The second player shares their avatar
+    let (status, _, _) = call(
+        &state,
+        "POST",
+        "/api/avatar_set",
+        Some(json!({"look": look})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // The friend list of the first carries it
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/friends",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["friends"][0]["look"], look);
+
+    // A malformed look is refused and keeps the stored one
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/avatar_set",
+        Some(json!({"look": "x"})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("BAD_LOOK"));
+
+    // And a squad member carries it too
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_invite",
+        Some(json!({"friend_id": idb.to_string()})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let invite_id = body["result"]["id"].as_str().unwrap().to_string();
+    call(
+        &state,
+        "POST",
+        "/api/squad_respond",
+        Some(json!({"invite_id": invite_id, "accept": true})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_state",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    let members = body["result"]["squad"]["members"].as_array().unwrap();
+    let mate = members
+        .iter()
+        .find(|member| member["id"] == json!(idb.to_string()))
+        .unwrap();
+    assert_eq!(mate["look"], look);
 }
 
 /// Two signed-in players who are friends and online, as the squad endpoints need them
