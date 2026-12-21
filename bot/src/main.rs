@@ -1140,6 +1140,9 @@ async fn endpoint_handler(
         "squad_kick" => ep_squad_kick(&state, &data, init_data.as_ref().unwrap()).await,
         "squad_link" => ep_squad_link(&state, init_data.as_ref().unwrap()).await,
         "squad_join" => ep_squad_join(&state, &data, init_data.as_ref().unwrap()).await,
+        "squad_join_friend" => {
+            ep_squad_join_friend(&state, &data, init_data.as_ref().unwrap()).await
+        }
         "grove_join" => ep_grove_join(&state, &data, init_data.as_ref().unwrap()).await,
         "grove_move" => ep_grove_move(&state, &data, init_data.as_ref().unwrap()).await,
         "grove_world" => ep_grove_world(&state, &data, init_data.as_ref().unwrap()).await,
@@ -2679,6 +2682,43 @@ async fn ep_squad_join(state: &AppState, data: &Value, init_data: &Value) -> Res
     squad_join_member(&state.db, &squad, me).await?;
     // The two players are friends from now on, so they find each other in the list later
     make_friends(&state.db, me, owner).await?;
+    push_squad(state, &touched).await?;
+    Ok(json!({"squad": squad_json(state, &squad).await?}))
+}
+
+/// Joins a friend's squad from the friends list, creating one they lead when they have none:
+/// the way into their lobby and game without an invite
+async fn ep_squad_join_friend(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let me = user_id(init_data);
+    let friend_id =
+        id_of(data, "friend_id").ok_or_else(|| api_err("NOT_FRIENDS", "Unknown friend"))?;
+    if friend_id == me || !are_friends(&state.db, me, friend_id).await? {
+        return Err(api_err("NOT_FRIENDS", "Not friends"));
+    }
+    if !state.presence_of(friend_id, now()).0 {
+        return Err(api_err("NOT_ONLINE", "Friend is offline"));
+    }
+    let mut squad = squad_of(&state.db, friend_id).await?;
+    if let Some(squad) = &squad {
+        if squad_members(&state.db, &squad.id).await?.contains(&me) {
+            return Ok(json!({"squad": squad_json(state, squad).await?}));
+        }
+        let members = squad_members(&state.db, &squad.id).await?.len() as i64;
+        if members + open_invites(&state.db, squad.leader_id).await? >= SQUAD_SIZE {
+            return Err(api_err("SQUAD_FULL", "Squad is full"));
+        }
+    }
+    let old = squad_leave(&state.db, me).await?;
+    let mut touched: Vec<i64> = vec![friend_id, me];
+    if let Some(squad_id) = old {
+        touched.extend(squad_members(&state.db, &squad_id).await?);
+    }
+    squad = Some(match squad {
+        Some(squad) => squad,
+        None => squad_ensure(&state.db, friend_id).await?,
+    });
+    let squad = squad.unwrap();
+    squad_join_member(&state.db, &squad, me).await?;
     push_squad(state, &touched).await?;
     Ok(json!({"squad": squad_json(state, &squad).await?}))
 }

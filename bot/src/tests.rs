@@ -909,6 +909,79 @@ async fn a_shared_avatar_shows_on_friends_and_squad_members() {
     assert_eq!(mate["look"], look);
 }
 
+#[tokio::test]
+async fn a_friend_squad_is_joined_from_the_list() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let (_, ia, ida, _, ib, idb) = squad_pair(&state).await;
+
+    // The second player joins the first: no squad exists yet, so one led by them is created
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_join_friend",
+        Some(json!({"friend_id": ida.to_string()})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["squad"]["leader_id"], json!(ida.to_string()));
+    let squad_id = body["result"]["squad"]["id"].clone();
+    assert_eq!(
+        body["result"]["squad"]["members"].as_array().unwrap().len(),
+        2
+    );
+
+    // The friend sees the joiner in their squad
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_state",
+        Some(json!({})),
+        Some(&ia),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["squad"]["id"], squad_id);
+    assert!(
+        body["result"]["squad"]["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|member| member["id"] == json!(idb.to_string()))
+    );
+
+    // Joining again changes nothing
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_join_friend",
+        Some(json!({"friend_id": ida.to_string()})),
+        Some(&ib),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["squad"]["id"], squad_id);
+
+    // Someone who is not a friend is refused
+    let stranger = unique_user();
+    upsert_account(&state.db, &stranger).await.unwrap();
+    let stranger_init = signed_init_data(TEST_TOKEN, &stranger, now());
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/squad_join_friend",
+        Some(json!({"friend_id": ida.to_string()})),
+        Some(&stranger_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("NOT_FRIENDS"));
+}
+
 /// Two signed-in players who are friends and online, as the squad endpoints need them
 async fn squad_pair(state: &AppState) -> (Value, String, i64, Value, String, i64) {
     let (a, b) = (unique_user(), unique_user());
