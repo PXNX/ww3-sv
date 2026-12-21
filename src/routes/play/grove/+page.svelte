@@ -13,6 +13,9 @@
 	import GroveSiliconScene from '#lib/components/GroveSiliconScene.svelte';
 	import TutorialModal from '#lib/components/TutorialModal.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
+	import CoopJoinButton from '#lib/components/CoopJoinButton.svelte';
+	import SquadSheet from '#lib/components/SquadSheet.svelte';
+	import { squad } from '#lib/stores/squad.svelte.js';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import {
 		CARDS,
@@ -105,6 +108,7 @@
 	import IconSunrise from '~icons/lucide/sunrise';
 	import IconSunset from '~icons/lucide/sunset';
 	import IconUsers from '~icons/lucide/users';
+	import IconUsersRound from '~icons/lucide/users-round';
 	import IconX from '~icons/lucide/x';
 	import IconScroll from '~icons/lucide/scroll-text';
 	import IconLock from '~icons/lucide/lock';
@@ -343,6 +347,30 @@
 		bannerTimer = setTimeout(() => (regionBanner = null), entered.opened ? 3200 : 2200);
 	});
 
+	// A mate was first to the card being cut: one line over the map, then gone
+	let takenBanner = $state(false);
+	let takenTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		if (!game.coopNotice) return;
+		takenBanner = true;
+		clearTimeout(takenTimer);
+		takenTimer = setTimeout(() => (takenBanner = false), 2600);
+	});
+
+	// The squad: the sheet to form one, and the mates sharing this world right now
+	let squadOpen = $state(false);
+	const mateNames = $derived(game.coop.peers.map((id) => game.coop.nameOf(id)).join(', '));
+
+	// A shared squad link opened this page: open the sheet with the join offer
+	$effect(() => {
+		if (squad().joinCode) squadOpen = true;
+	});
+
+	function closeSquad() {
+		squadOpen = false;
+		squad().dismissJoin();
+	}
+
 	// A cave entered or left: one line over the map, then gone
 	$effect(() => {
 		const layer = game.layer;
@@ -545,7 +573,7 @@
 			return { shirt: look.shirtColor, skin: look.skin, hair: look.hairColor };
 		},
 		get friends() {
-			return game.markers;
+			return game.mates.length ? [...game.markers, ...game.mates] : game.markers;
 		},
 		get lightRadius() {
 			return lightRadius(save.upgrades);
@@ -655,6 +683,8 @@
 			if (room !== game.room) void joinRoom(room);
 		};
 		window.addEventListener(GROVE_INVITE_EVENT, onInvite);
+		// The squad shares this world: mates see the player, and can join, without anyone hosting
+		game.coopOpen();
 		context = canvas?.getContext('2d') ?? null;
 		jacket = new Image();
 		jacket.src = '/assets/cameos/leather-jacket.svg';
@@ -678,10 +708,13 @@
 			cancelAnimationFrame(frame);
 			clearTimeout(bannerTimer);
 			clearTimeout(caveTimer);
+			clearTimeout(takenTimer);
 			observer.disconnect();
 			window.removeEventListener(GROVE_INVITE_EVENT, onInvite);
 			// Friends stop seeing the player at once; the room is joined again on the next visit
 			game.disconnect();
+			// Mates play on in the shared world; one of them keeps it now
+			game.coopClose();
 		};
 	});
 
@@ -756,7 +789,7 @@
 
 	function onKeyDown(event: KeyboardEvent) {
 		if (event.key === 'e' || event.key === 'E') {
-			if (!showIndex && !panel) useNearby();
+			if (!showIndex && !panel && !squadOpen) useNearby();
 			return;
 		}
 		if (event.key === 'Escape') {
@@ -867,6 +900,21 @@
 		</button>
 		<button
 			type="button"
+			class="btn-chunky relative min-h-8 px-2 py-1 text-sm"
+			aria-label={m.squad_title()}
+			title={m.squad_title()}
+			onclick={() => (squadOpen = true)}
+		>
+			<IconUsersRound class="size-4" aria-hidden="true" />
+			{#if game.coop.shared}
+				<span
+					class="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-[#22c3b0] text-[10px] leading-none font-bold tabular-nums"
+					>{game.coop.peers.length}</span
+				>
+			{/if}
+		</button>
+		<button
+			type="button"
 			class="btn-chunky min-h-8 px-2 py-1 text-sm"
 			aria-label={m.grove_friends()}
 			onclick={() => openPanel('friends')}
@@ -925,6 +973,14 @@
 						{m.grove_jacket_here()}
 					</span>
 				{/if}
+				{#if game.coop.shared}
+					<span
+						class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border-2 border-ink bg-[#22c3b0] px-2 py-0.5"
+					>
+						<IconUsersRound class="size-3.5 shrink-0" aria-hidden="true" />
+						<span class="truncate" dir="auto">{m.coop_with({ names: mateNames })}</span>
+					</span>
+				{/if}
 				{#each activeBoosters as booster (booster.id)}
 					{@const BoosterIcon = BOOSTER_TEXT[booster.id].icon}
 					<span
@@ -939,6 +995,12 @@
 			<p class="truncate text-[0.7rem] leading-snug font-bold opacity-60">
 				{game.phase === 'night' ? m.grove_weather_night_effect() : weatherEffect(game.weather)}
 			</p>
+			<!-- A squad mate's grove is running: one tap and this player walks in it too -->
+			<CoopJoinButton
+				session={game.coop}
+				onjoin={(offer) => game.joinMatch(offer)}
+				class="pointer-events-auto max-w-xs"
+			/>
 		</div>
 
 		<div
@@ -968,6 +1030,15 @@
 				>
 					<IconMountain class="size-4 shrink-0" aria-hidden="true" />
 					{caveBanner === 'entered' ? m.grove_cave_entered() : m.grove_cave_left()}
+				</span>
+			{/if}
+			{#if takenBanner}
+				<span
+					class="region-banner pointer-events-none absolute inset-x-0 top-[calc(var(--hud-top)+11.5rem)] z-10 mx-auto flex w-fit max-w-[92%] items-center gap-1 rounded-lg border-3 border-ink bg-paper/90 px-3 py-1 text-center font-display text-sm font-bold shadow-[3px_3px_0_var(--color-ink)]"
+					role="status"
+				>
+					<IconUsersRound class="size-4 shrink-0" aria-hidden="true" />
+					{m.grove_coop_taken()}
 				</span>
 			{/if}
 			{#if game.blocked}
@@ -1060,6 +1131,9 @@
 
 	<!-- Only ever played sideways: upright on a phone, a card asks to turn it -->
 	<RotateHint />
+
+	<!-- Forming a squad from the grove: mates then share this world -->
+	<SquadSheet open={squadOpen} onclose={closeSquad} />
 
 	<!-- The cutting minigame -->
 	{#if harvest && harvestCard}

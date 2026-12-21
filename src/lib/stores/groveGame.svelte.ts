@@ -3,6 +3,10 @@
  * world and the cutting minigame, and persists everything to this device after each change.
  * The page owns the frame loop and calls step(); the world itself is plain data, and only what
  * the HUD shows is mirrored into reactive state.
+ *
+ * With a squad the open map is shared over a co-op session (see #lib/game/grove/online.ts):
+ * whoever keeps the match grows the cards and sends the world, the others mirror it, and a card
+ * is only cut after the keeper granted it. The save stays this device's own.
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { vramAt, type DayPhase, type RegionId, type Weather } from '#lib/game/grove/cards.js';
@@ -49,6 +53,8 @@ import {
 } from '#lib/game/grove/state.js';
 import {
 	createWorld,
+	inLake,
+	leaveCave,
 	nearNpc,
 	nearPortal,
 	nearSite,
@@ -60,6 +66,9 @@ import {
 	movePlayer,
 	stepWorld,
 	takeSpawn,
+	JACKET_BUFF_MS,
+	WORLD_HEIGHT,
+	WORLD_WIDTH,
 	type NpcSpot,
 	type Portal,
 	type Site,
@@ -79,6 +88,32 @@ import {
 } from '#lib/services/groveWorld.js';
 import type { GroveFriendMarker } from '#lib/game/grove/render.js';
 import { clampPlayerLevel, isRegionOpen } from '#lib/game/grove/worlds.js';
+import {
+	CLAIM_TTL_MS,
+	FIELD_EVERY_MS,
+	GONE_MS,
+	GROVE_COOP_VERSION,
+	applySnap,
+	claimSpawn,
+	expireClaims,
+	fieldSignature,
+	groveCodec,
+	meOf,
+	releaseClaimsOf,
+	releaseSpawn,
+	resolveAct,
+	snapOf,
+	type GroveAct,
+	type GroveMatchInfo,
+	type GroveMe,
+	type GroveSnap
+} from '#lib/game/grove/online.js';
+import {
+	CoopSession,
+	squadLink,
+	type CoopLink,
+	type CoopOffer
+} from '#lib/game/coop/session.svelte.js';
 import { GROVE_SAVE_KEY } from '#lib/game/grove/storage.js';
 import { localStore, type Store } from '#lib/services/storage.js';
 import { soundManager } from '#lib/sound/soundManager.svelte.js';
@@ -91,12 +126,38 @@ const HEARTBEAT_MS = 6000;
 const POLL_MS = 1500;
 /** A friend further than this from where they were drawn is moved there at once */
 const SNAP_DISTANCE = 480;
+/** A claim the keeper did not answer is sent again after this, and given up after the next */
+const CLAIM_RETRY_MS = 1200;
+const CLAIM_GIVE_UP_MS = 6000;
+/** A joined match whose world never arrived is left for a world of the player's own */
+const JOIN_TIMEOUT_MS = 6000;
+/** Reaching the jacket is reported to the keeper at most this often */
+const JACKET_ASK_MS = 1000;
+
+const MATCH_INFO: GroveMatchInfo = { v: GROVE_COOP_VERSION };
+
+export type GroveCoop = CoopSession<GroveMatchInfo, GroveMe, GroveSnap, GroveAct>;
+
+/** The shared card being cut, and whether the keeper granted it yet */
+interface Claim {
+	id: number;
+	/** The match it was asked in; a claim from another match means nothing */
+	match: string | null;
+	granted: boolean;
+	/** When it was asked, and last sent, by the store's clock */
+	at: number;
+	sentAt: number;
+}
 
 export interface GroveOptions {
 	storage?: Store;
 	seed?: () => number;
 	/** The career level at the start, so the first world already has its gates right */
 	playerLevel?: number;
+	/** The line to the squad; the squad relay by default, a fake in tests */
+	coop?: CoopLink;
+	/** The wall clock, for the co-op frames */
+	now?: () => number;
 }
 
 export class GroveGame {
@@ -137,6 +198,12 @@ export class GroveGame {
 	friends = $state.raw<GroveFriend[]>([]);
 	/** Where each friend is drawn: walks smoothly to the last reported spot between two polls */
 	markers: GroveFriendMarker[] = [];
+	/** Squad mates in the shared world, drawn like friends and walked between their frames */
+	mates: GroveFriendMarker[] = [];
+	/** The shared world with the squad; outside a squad it simply runs solo */
+	readonly coop: GroveCoop;
+	/** A mate was first to the card being cut; the page shows it for a moment */
+	coopNotice = $state.raw<{ kind: 'taken'; at: number } | null>(null);
 
 	/** The walking world; plain data the page draws every frame */
 	world: WorldState;
@@ -157,13 +224,37 @@ export class GroveGame {
 	#boosterSaveMs = 0;
 	/** The position last published, so standing still only sends a heartbeat */
 	#sent = { x: -1, y: -1 };
+	#now: () => number;
+	#coopOpen = false;
+	/** The shared card being cut, while one is */
+	#claim: Claim | null = null;
+	/** The find waits for the keeper's grant before it goes into the rack */
+	#collectWhenGranted = false;
+	/** Cards collected here a moment ago, kept out of snapshots until the keeper has heard */
+	#gone = new Map<number, number>();
+	/** Each mate's career level: the keeper grows cards in every world someone can walk */
+	#mateLevels = new Map<string, number>();
+	#fieldSig = '';
+	#fieldAt = Number.NEGATIVE_INFINITY;
+	#jacketAskedAt = Number.NEGATIVE_INFINITY;
+	#joinedAt = 0;
+	/** Just joined: the player is put next to the keeper once their avatar is heard */
+	#placeNear = false;
 
-	constructor({ storage = localStore(), seed = randomSeed, playerLevel = 1 }: GroveOptions = {}) {
+	constructor({
+		storage = localStore(),
+		seed = randomSeed,
+		playerLevel = 1,
+		coop,
+		now = () => Date.now()
+	}: GroveOptions = {}) {
 		this.#storage = storage;
 		this.#random = createRandom(seed());
+		this.#now = now;
 		this.playerLevel = clampPlayerLevel(playerLevel);
 		this.load();
 		this.world = createWorld(this.#random, this.playerLevel);
+		this.coop = new CoopSession(groveCodec, coop ?? squadLink(), now);
 		this.#sync();
 	}
 
@@ -188,19 +279,31 @@ export class GroveGame {
 		this.#move = { x, y };
 	}
 
-	/** One frame: the cutting marker while a harvest is open, the world otherwise */
+	/**
+	 * One frame: the cutting marker while a harvest is open, the world otherwise. Alone the world
+	 * waits while a card is cut; shared with mates it runs on, with the player standing still.
+	 */
 	step(dtMs: number) {
 		this.#updateRoom(dtMs);
 		this.#walkFriends(dtMs);
 		this.#stepBoosters(dtMs);
-		if (this.harvest) {
-			this.harvest = stepHarvest(this.harvest, dtMs);
-			return;
-		}
-		if (this.found) return;
-		const blocked = movePlayer(this.world, this.#move.x, this.#move.y, dtMs, this.playerLevel);
-		if (blocked !== this.blocked) this.blocked = blocked;
-		const sky = this.room ? { room: this.room, nowMs: Date.now() } : null;
+		const busy = this.harvest !== null || this.found !== null;
+		if (this.harvest) this.harvest = stepHarvest(this.harvest, dtMs);
+		if (!busy || this.coop.shared) this.#stepWorld(dtMs, busy);
+		this.#stepCoop();
+	}
+
+	#stepWorld(dtMs: number, busy: boolean) {
+		const blocked = movePlayer(
+			this.world,
+			busy ? 0 : this.#move.x,
+			busy ? 0 : this.#move.y,
+			dtMs,
+			this.playerLevel
+		);
+		if (!busy && blocked !== this.blocked) this.blocked = blocked;
+		const keeping = this.#keeping;
+		const sky = keeping && this.room ? { room: this.room, nowMs: Date.now() } : null;
 		for (const event of stepWorld(
 			this.world,
 			dtMs,
@@ -208,11 +311,31 @@ export class GroveGame {
 			this.save.upgrades,
 			sky,
 			this.save.boosters,
-			this.playerLevel
+			keeping ? this.#spawnLevel() : this.playerLevel,
+			!keeping
 		)) {
 			this.#react(event);
 		}
+		if (keeping) expireClaims(this.world, CLAIM_TTL_MS, this.#claim ? this.coop.you : undefined);
 		this.#sync();
+	}
+
+	/** This device runs the world: alone, outside a match, or as the match's keeper */
+	get #keeping(): boolean {
+		return !this.coop.inMatch || this.coop.keeping;
+	}
+
+	/** Whether the open map is shared through a match right now (even before mates arrive) */
+	get #matched(): boolean {
+		return this.coop.inMatch;
+	}
+
+	/** The highest level in the match: the keeper grows cards in every world someone can walk */
+	#spawnLevel(): number {
+		let level = this.playerLevel;
+		if (!this.coop.shared) return level;
+		for (const other of this.#mateLevels.values()) level = Math.max(level, other);
+		return level;
 	}
 
 	/**
@@ -242,8 +365,33 @@ export class GroveGame {
 	/** Starts the harvest of the closest card in reach */
 	harvestNearby() {
 		if (this.harvest || this.found || this.backpackFull) return;
-		const spawn = nearSpawn(this.world);
+		const spawn = nearSpawn(this.world, this.coop.you);
 		if (!spawn) return;
+		if (!spawn.underground && !isRegionOpen(spawn.region, this.playerLevel)) return;
+		// A card on the shared map is the keeper's to give: the cutting starts at once, and a
+		// mate who was first turns it down before the find can go into the rack
+		this.#claim = null;
+		this.#collectWhenGranted = false;
+		if (!spawn.underground && this.#matched) {
+			const now = this.#now();
+			const claim: Claim = {
+				id: spawn.id,
+				match: this.coop.matchId,
+				granted: false,
+				at: now,
+				sentAt: now
+			};
+			this.#claim = claim;
+			if (this.coop.keeping) {
+				if (!claimSpawn(this.world, spawn.id, this.coop.you)) {
+					this.#claim = null;
+					return;
+				}
+				claim.granted = true;
+			} else {
+				this.#sendToKeeper({ t: 'claim', id: spawn.id });
+			}
+		}
 		this.#spawnId = spawn.id;
 		this.#harvestWhere = { region: spawn.region, night: this.phase === 'night' };
 		this.#move = { x: 0, y: 0 };
@@ -298,10 +446,28 @@ export class GroveGame {
 	collectFound() {
 		const found = this.found;
 		if (!found) return;
+		const claim = this.#claim;
+		const current = claim !== null && claim.match === this.coop.matchId;
+		// The keeper has not answered yet: the find goes in the moment it grants the card
+		if (current && !claim.granted) {
+			this.#collectWhenGranted = true;
+			return;
+		}
 		if (!carryFind(this.save, found)) return;
 		this.foundIsNew = recordFind(this.save, found);
 		noteHarvest(this.save, found, this.#harvestWhere);
-		if (this.#spawnId !== null) takeSpawn(this.world, this.#spawnId);
+		if (this.#spawnId !== null) {
+			if (current && !this.coop.keeping) {
+				this.#sendToKeeper({ t: 'take', id: this.#spawnId });
+				this.#gone.set(this.#spawnId, this.#now());
+				takeSpawn(this.world, this.#spawnId);
+			} else if (claim === null || current) {
+				// A claim from a match left since means the card is not in this world
+				takeSpawn(this.world, this.#spawnId);
+			}
+		}
+		this.#claim = null;
+		this.#collectWhenGranted = false;
 		this.#spawnId = null;
 		this.found = null;
 		this.persist();
@@ -421,7 +587,7 @@ export class GroveGame {
 	/** Walks every drawn friend towards where they were last seen, a little faster than walking */
 	#walkFriends(dtMs: number) {
 		const step = (PLAYER_SPEED * 1.25 * Math.min(dtMs, 50)) / 1000;
-		for (const marker of this.markers) {
+		for (const marker of this.mates.length ? [...this.markers, ...this.mates] : this.markers) {
 			const dx = marker.targetX - marker.x;
 			const dy = marker.targetY - marker.y;
 			const distance = Math.hypot(dx, dy);
@@ -431,6 +597,250 @@ export class GroveGame {
 			marker.x += dx * share;
 			marker.y += dy * share;
 		}
+	}
+
+	// -- The squad's shared world -----------------------------------------------------------------
+
+	/**
+	 * Starts sharing the world with the squad: the player keeps a match of their own right away,
+	 * so mates can join it, and a mate's running match shows up in `coop.offers` to join instead.
+	 * Nobody has to host: whoever is in the grove first simply keeps the world.
+	 */
+	coopOpen() {
+		this.#coopOpen = true;
+		this.coop.open({
+			onSnap: (snap) => this.#onSnap(snap),
+			onMe: (me, from) => this.#onMe(me, from),
+			onAct: (act, from) => this.#onAct(act, from),
+			onPeerGone: (id) => this.#onPeerGone(id),
+			onKeeper: (keeping) => this.#onKeeper(keeping)
+		});
+		if (!this.coop.inMatch) this.coop.host(MATCH_INFO);
+	}
+
+	/** Leaves the shared world (the page closes); mates play on without this player */
+	coopClose() {
+		this.#coopOpen = false;
+		this.#giveUpHarvest();
+		this.coop.close();
+		this.mates = [];
+		this.#mateLevels.clear();
+	}
+
+	/** Joins a mate's running match: their world replaces this one, the save stays */
+	joinMatch(offer: CoopOffer<GroveMatchInfo>) {
+		if (this.coop.matchId === offer.matchId) return;
+		this.#giveUpHarvest();
+		this.coop.join(offer);
+		this.#joinedAt = this.#now();
+		this.#placeNear = true;
+		this.#gone.clear();
+		this.#fieldSig = '';
+		// The mate's field arrives with their next frame; until then the open map stays empty
+		this.world.spawns = this.world.spawns.filter((spawn) => spawn.underground);
+		this.world.jacket = null;
+		this.#sync();
+	}
+
+	/** Gives up a cut in progress, so the card is free for the others again */
+	#giveUpHarvest() {
+		const claim = this.#claim;
+		if (this.harvest) {
+			this.harvest = null;
+			this.#spawnId = null;
+			if (claim && claim.match === this.coop.matchId) this.#release(claim.id);
+			this.#claim = null;
+		} else if (this.found && claim && !claim.granted) {
+			// Finished, but never granted: it may well be a mate's
+			this.found = null;
+			this.#spawnId = null;
+			this.#release(claim.id);
+			this.#claim = null;
+		}
+		this.#collectWhenGranted = false;
+	}
+
+	#release(id: number) {
+		if (this.coop.keeping) releaseSpawn(this.world, id, this.coop.you);
+		else this.#sendToKeeper({ t: 'drop', id });
+	}
+
+	#sendToKeeper(act: GroveAct) {
+		const keeper = this.coop.keeper;
+		if (keeper === null || keeper === this.coop.you) return;
+		this.coop.send(act, keeper);
+	}
+
+	/** The co-op part of a frame: retries, timeouts, and the frame to the squad */
+	#stepCoop() {
+		if (!this.#coopOpen) return;
+		const now = this.#now();
+		for (const [id, at] of this.#gone) if (now - at > GONE_MS) this.#gone.delete(id);
+		const claim = this.#claim;
+		if (claim && !claim.granted) {
+			if (claim.match !== this.coop.matchId) this.#denied(claim.id);
+			else if (this.coop.keeping) {
+				// The keeper went quiet and this player took over: settle it here
+				if (claimSpawn(this.world, claim.id, this.coop.you)) this.#granted(claim.id);
+				else this.#denied(claim.id);
+			} else if (now - claim.at > CLAIM_GIVE_UP_MS) this.#denied(claim.id);
+			else if (now - claim.sentAt > CLAIM_RETRY_MS) {
+				claim.sentAt = now;
+				this.#sendToKeeper({ t: 'claim', id: claim.id });
+			}
+		}
+		// A joined match whose world never came: back to a world of the player's own
+		if (this.coop.inMatch && !this.coop.synced && now - this.#joinedAt > JOIN_TIMEOUT_MS) {
+			this.#placeNear = false;
+			this.coop.host(MATCH_INFO);
+		} else if (!this.coop.inMatch) {
+			this.coop.host(MATCH_INFO);
+		}
+		this.coop.tick(
+			() => this.#me(),
+			() => this.#snap()
+		);
+	}
+
+	#me(): GroveMe {
+		return meOf(this.world, surfaceSpot(this.world), this.playerLevel, this.#look);
+	}
+
+	/** The world for the mates; the whole field only when it changed or a second has passed */
+	#snap(): GroveSnap {
+		const now = this.#now();
+		const signature = fieldSignature(this.world);
+		const withField = signature !== this.#fieldSig || now - this.#fieldAt >= FIELD_EVERY_MS;
+		if (withField) {
+			this.#fieldSig = signature;
+			this.#fieldAt = now;
+		}
+		return snapOf(this.world, withField);
+	}
+
+	#onSnap(snap: GroveSnap) {
+		if (this.coop.keeping) return;
+		applySnap(this.world, snap, new Set(this.#gone.keys()));
+		this.#sync();
+	}
+
+	#onMe(me: GroveMe, from: string) {
+		this.#mateLevels.set(from, me.lv);
+		const name = this.coop.nameOf(from);
+		const [shirt, skin, hair] = me.c;
+		const index = this.mates.findIndex((mate) => mate.id === from);
+		const mate = this.mates[index];
+		if (!mate || Math.hypot(me.x - mate.x, me.y - mate.y) > SNAP_DISTANCE) {
+			const fresh: GroveFriendMarker = {
+				id: from,
+				name,
+				x: me.x,
+				y: me.y,
+				targetX: me.x,
+				targetY: me.y,
+				moving: false,
+				shirt,
+				skin,
+				hair
+			};
+			this.mates = mate
+				? this.mates.map((entry, i) => (i === index ? fresh : entry))
+				: [...this.mates, fresh];
+		} else {
+			mate.targetX = me.x;
+			mate.targetY = me.y;
+			mate.name = name;
+			mate.shirt = shirt;
+			mate.skin = skin;
+			mate.hair = hair;
+		}
+		if (this.#placeNear && from === this.coop.keeper) {
+			this.#placeNear = false;
+			this.#stepNextTo(me);
+		}
+	}
+
+	/** Just joined: steps out next to the keeper, when they walk somewhere this player may go */
+	#stepNextTo(me: GroveMe) {
+		if (me.u === 1) return;
+		const region = regionAt(me.x, me.y);
+		if (region && !isRegionOpen(region, this.playerLevel)) return;
+		if (this.world.layer === 'underground') leaveCave(this.world);
+		const x = Math.min(WORLD_WIDTH - 40, Math.max(40, me.x + 44));
+		const y = Math.min(WORLD_HEIGHT - 40, Math.max(40, me.y + 24));
+		const free = !inLake(x, y);
+		this.world.player.x = free ? x : me.x;
+		this.world.player.y = free ? y : me.y;
+		this.world.player.moving = false;
+		this.#sent = { x: -1, y: -1 };
+		this.#sync();
+	}
+
+	#onAct(act: GroveAct, from: string) {
+		const fromKeeper = from === this.coop.keeper;
+		if (act.t === 'grant' || act.t === 'deny') {
+			if (!fromKeeper || this.#claim?.id !== act.id || this.#claim.granted) return;
+			if (act.t === 'grant') this.#granted(act.id);
+			else this.#denied(act.id);
+			return;
+		}
+		if (act.t === 'buff') {
+			if (!fromKeeper) return;
+			this.world.buffMs = JACKET_BUFF_MS;
+			this.world.jacket = null;
+			soundManager().play('chime-big');
+			haptic().play(0.3);
+			this.#sync();
+			return;
+		}
+		if (!this.coop.keeping) return;
+		const sky = this.room ? { room: this.room, nowMs: Date.now() } : null;
+		const outcome = resolveAct(this.world, act, from, sky);
+		for (const reply of outcome.replies) this.coop.send(reply.act, reply.to);
+		if (outcome.jacket) {
+			// A mate reached the jacket: the keeper's own buff is set, the others get theirs
+			soundManager().play('chime-big');
+			haptic().play(0.3);
+		}
+		this.#sync();
+	}
+
+	#granted(id: number) {
+		const claim = this.#claim;
+		if (!claim || claim.id !== id) return;
+		claim.granted = true;
+		if (this.#collectWhenGranted) this.collectFound();
+	}
+
+	/** A mate was first: the cut stops, and the card is theirs */
+	#denied(id: number) {
+		if (this.#claim?.id !== id) return;
+		this.#claim = null;
+		this.#collectWhenGranted = false;
+		if (this.#spawnId === id) {
+			this.harvest = null;
+			this.found = null;
+			this.#spawnId = null;
+		}
+		this.coopNotice = { kind: 'taken', at: this.#now() };
+		soundManager().play('pickup', 0.4);
+	}
+
+	#onPeerGone(id: string) {
+		this.mates = this.mates.filter((mate) => mate.id !== id);
+		this.#mateLevels.delete(id);
+		// Whatever they were cutting is free again (matters once this player keeps the world)
+		releaseClaimsOf(this.world, id);
+	}
+
+	#onKeeper(keeping: boolean) {
+		if (!keeping) return;
+		// Taking over from the last snapshot: the field is new to this clock, so every claim
+		// starts its time again, and the full field goes out with the first frame
+		for (const spawn of this.world.spawns) {
+			if (spawn.claimedBy !== undefined) spawn.claimedAt = this.world.elapsedMs;
+		}
+		this.#fieldSig = '';
 	}
 
 	/** Travels through the portal in reach to an opened town's portal */
@@ -523,6 +933,14 @@ export class GroveGame {
 		else if (event === 'jacket-claimed') {
 			soundManager().play('chime-big');
 			haptic().play(0.3);
+			// One touch buffs the whole match
+			if (this.coop.shared) this.coop.send({ t: 'buff' });
+		} else if (event === 'jacket-reached') {
+			const now = this.#now();
+			if (now - this.#jacketAskedAt >= JACKET_ASK_MS) {
+				this.#jacketAskedAt = now;
+				this.#sendToKeeper({ t: 'jacket' });
+			}
 		} else if (event === 'cave-entered') {
 			soundManager().play('blocks-place', 0.5);
 			haptic().play(0.2);
@@ -539,7 +957,10 @@ export class GroveGame {
 		this.layer = this.world.layer;
 		const { x, y } = this.world.player;
 		const underground = this.world.layer === 'underground';
-		this.near = nearSpawn(this.world);
+		// A mate's higher level can grow cards in a world this player cannot walk yet
+		const near = nearSpawn(this.world, this.coop.you);
+		this.near =
+			near && (near.underground || isRegionOpen(near.region, this.playerLevel)) ? near : null;
 		this.site = underground ? null : nearSite(x, y);
 		this.portal = underground ? null : nearPortal(x, y);
 		this.npc = underground ? null : nearNpc(x, y);
