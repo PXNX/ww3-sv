@@ -7,7 +7,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enterLandscape, leaveLandscape } from '#lib/game/landscape.js';
-	import { MAX_RADIUS } from '#lib/game/popthebubble/config.js';
+	import { growthShare, shownSize } from '#lib/game/popthebubble/render.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { PopthebubbleGame } from '#lib/stores/popthebubbleGame.svelte.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
@@ -61,7 +61,9 @@
 
 	/** Circumference of the growth ring (r = 18 in a 44 viewBox) */
 	const RING = 2 * Math.PI * 18;
-	const sizeShare = $derived(Math.min(1, game.radius / MAX_RADIUS));
+	/** The size in the readout, capped, and how far the next growth step is */
+	const size = $derived(Math.floor(shownSize(game.radius)));
+	const sizeShare = $derived(growthShare(game.radius));
 
 	/** Who else is in this world, for the HUD */
 	const mateNames = $derived(
@@ -182,9 +184,9 @@
 				</svg>
 				<span
 					class="relative font-display text-xs leading-none font-bold"
-					aria-label={m.popthebubble_size({ size: Math.round(game.radius) })}
+					aria-label={m.popthebubble_size({ size })}
 				>
-					{Math.round(game.radius)}
+					{size}
 				</span>
 			</div>
 			<span
