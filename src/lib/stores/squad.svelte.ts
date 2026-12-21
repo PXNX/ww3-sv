@@ -6,6 +6,8 @@
  * while anyone holds it, the app reports its presence every 30 seconds.
  */
 import { untrack } from 'svelte';
+import { avatar } from '#lib/game/avatar/store.svelte.js';
+import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { telegram, type TelegramStatus } from '#lib/stores/telegram.svelte.js';
 import { sessionToken, toCallError } from '#lib/services/telegram.js';
 import {
@@ -105,6 +107,8 @@ class SquadStore {
 	#ownsTransport = false;
 	#effects: (() => void) | null = null;
 	#inRaid = false;
+	/** The look last sent to the backend, so an unchanged avatar is not sent again */
+	#sharedLook = '';
 
 	/** Invites the player received that can still be answered, newest first */
 	get pendingInvites(): SquadInvite[] {
@@ -256,6 +260,20 @@ class SquadStore {
 		void this.#api?.presence(inRaid).catch(() => undefined);
 	}
 
+	/**
+	 * Tells the backend which avatar the player wears, so friends and squad mates see the
+	 * cosmetics instead of a Telegram picture. Only sent when it changed since the last send.
+	 */
+	shareLook(look: AvatarLook = avatar().look): void {
+		const api = this.#api;
+		if (!api) return;
+		const key = JSON.stringify(look);
+		if (key === this.#sharedLook) return;
+		this.#sharedLook = key;
+		// A failed send is retried on the next heartbeat or change
+		void api.setLook(look).catch(() => (this.#sharedLook = ''));
+	}
+
 	// -- The relay for game data ------------------------------------------------------------------
 
 	/**
@@ -300,7 +318,23 @@ class SquadStore {
 	async #boot(generation: number): Promise<void> {
 		this.now = Date.now();
 		this.#clock = setInterval(() => (this.now = Date.now()), 1000);
-		if (useLocalSquad()) {
+		const local = useLocalSquad();
+		this.#effects = $effect.root(() => {
+			// The avatar the player wears is sent whenever it changes
+			$effect(() => {
+				const look = avatar().look;
+				untrack(() => this.shareLook(look));
+			});
+			if (local) return;
+			// Inside Telegram: follow the account, which may still be being checked
+			$effect(() => {
+				const status = telegram().status;
+				const name = telegram().user?.firstName ?? '';
+				this.selfName = name;
+				untrack(() => void this.#follow(status, generation));
+			});
+		});
+		if (local) {
 			if (!this.#local) {
 				const { localSquad, devIdentity } = await import('#lib/services/squadDev.js');
 				if (generation !== this.#generation) return;
@@ -311,18 +345,8 @@ class SquadStore {
 			this.#use(this.#local.api, this.#local.transport, false);
 			return;
 		}
-
-		// Inside Telegram: follow the account, which may still be being checked
 		this.mode = 'remote';
 		void telegram().start();
-		this.#effects = $effect.root(() => {
-			$effect(() => {
-				const status = telegram().status;
-				const name = telegram().user?.firstName ?? '';
-				this.selfName = name;
-				untrack(() => void this.#follow(status, generation));
-			});
-		});
 	}
 
 	async #follow(status: TelegramStatus, generation: number): Promise<void> {
@@ -373,8 +397,10 @@ class SquadStore {
 		}
 		void this.refresh();
 		void api.presence(this.#inRaid).catch(() => undefined);
+		this.shareLook();
 		this.#every(PRESENCE_INTERVAL_MS, () => {
 			void api.presence(this.#inRaid).catch(() => undefined);
+			this.shareLook();
 			void this.#loadFriends();
 		});
 	}

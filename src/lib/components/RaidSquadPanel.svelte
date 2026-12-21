@@ -101,13 +101,7 @@
 						? 'bg-[#2a1a52]/90 ring-2 ring-[#22c3b0]'
 						: 'bg-[#2a1a52]/85'}"
 				>
-					<SquadAvatar
-						id={member.id}
-						name={member.name}
-						photoUrl={member.photoUrl}
-						{self}
-						size={32}
-					/>
+					<SquadAvatar id={member.id} name={member.name} look={member.look} {self} size={32} />
 					<span
 						dir="auto"
 						class="min-w-0 flex-1 truncate font-display text-xs leading-tight font-bold"
@@ -130,12 +124,7 @@
 					class="flex min-w-0 max-w-28 flex-1 basis-24 items-center gap-1.5 rounded-xl border-2 border-dashed border-white/40 bg-[#2a1a52]/60 px-1.5 py-1"
 					title={m.squad_slot_pending()}
 				>
-					<SquadAvatar
-						id={invite.toId}
-						name={friend?.name ?? '?'}
-						photoUrl={friend?.photoUrl}
-						size={28}
-					/>
+					<SquadAvatar id={invite.toId} name={friend?.name ?? '?'} look={friend?.look} size={28} />
 					<span class="flex min-w-0 flex-1 flex-col">
 						<span dir="auto" class="truncate font-display text-xs leading-tight font-bold"
 							>{friend?.name ?? '…'}</span
@@ -199,13 +188,7 @@
 					>
 					{#each store.onlineFriends.filter((friend) => !store.isMember(friend.id)) as friend (friend.id)}
 						<div class="flex items-center gap-2 rounded-lg bg-white/5 px-1.5 py-1">
-							<SquadAvatar
-								id={friend.id}
-								name={friend.name}
-								photoUrl={friend.photoUrl}
-								online
-								size={28}
-							/>
+							<SquadAvatar id={friend.id} name={friend.name} look={friend.look} online size={28} />
 							<span class="flex min-w-0 flex-1 flex-col">
 								<span dir="auto" class="truncate text-sm leading-tight font-bold"
 									>{friend.name}</span
