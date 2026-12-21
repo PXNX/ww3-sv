@@ -404,7 +404,18 @@ export function classChoices(level: number, current: ClassId): ClassId[] {
 
 // -- Enemies -----------------------------------------------------------------------------------
 
-export type EnemyKindId = 'fpv' | 'bmp' | 'bradley' | 'shahed' | 't72' | 'pantsir' | 'grad' | 't90';
+export type EnemyKindId =
+	| 'fpv'
+	| 'bmp'
+	| 'bradley'
+	| 'shahed'
+	| 't72'
+	| 'pantsir'
+	| 'grad'
+	| 't90'
+	| 'assault'
+	| 'sniper'
+	| 'mortar';
 
 export interface EnemyKind {
 	id: EnemyKindId;
@@ -567,6 +578,60 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		kamikaze: false,
 		ramDamage: 18,
 		barrelLength: 26
+	},
+	// A fast wheeled raider: closes in and grinds, its gun only a nudge
+	assault: {
+		id: 'assault',
+		hull: 'wheels',
+		tier: 1,
+		hp: 48,
+		speed: 140,
+		radius: 13,
+		xp: 22,
+		bulletDamage: 4,
+		bulletSpeed: 288,
+		reloadMs: 620,
+		range: 240,
+		volley: 1,
+		kamikaze: false,
+		ramDamage: 18,
+		barrelLength: 12
+	},
+	// A glass cannon: one hard, fast shell from far away, slow to line up the next
+	sniper: {
+		id: 'sniper',
+		hull: 'truck',
+		tier: 2,
+		hp: 44,
+		speed: 58,
+		radius: 16,
+		xp: 40,
+		bulletDamage: 16,
+		bulletSpeed: 468,
+		reloadMs: 2200,
+		range: 620,
+		volley: 1,
+		kamikaze: false,
+		ramDamage: 8,
+		barrelLength: 26
+	},
+	// A rocket truck: a wide fan of slow shells that has to be sidestepped
+	mortar: {
+		id: 'mortar',
+		hull: 'truck',
+		tier: 3,
+		hp: 110,
+		speed: 62,
+		radius: 19,
+		xp: 68,
+		bulletDamage: 5,
+		bulletSpeed: 216,
+		reloadMs: 2100,
+		range: 520,
+		volley: 5,
+		kamikaze: false,
+		ramDamage: 12,
+		barrelLength: 18
 	}
 };
 
@@ -599,11 +664,14 @@ export const BOT_BEHAVIOR: Record<BotPersonality, BotBehavior> = {
 export const ENEMY_ORDER: readonly EnemyKindId[] = [
 	'fpv',
 	'bmp',
+	'assault',
 	'bradley',
 	'shahed',
 	't72',
+	'sniper',
 	'pantsir',
 	'grad',
+	'mortar',
 	't90'
 ];
 
