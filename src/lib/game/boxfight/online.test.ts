@@ -18,18 +18,22 @@ describe('boxfight links', () => {
 
 describe('relay messages', () => {
 	it('reads a start', () => {
-		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'start', hostName: 'Nyx' })).toEqual({
+		expect(
+			parseBoxfightMessage({ kind: 'boxfight', t: 'start', bout: 4, hostName: 'Nyx' })
+		).toEqual({
 			kind: 'boxfight',
 			t: 'start',
+			bout: 4,
 			hostName: 'Nyx'
 		});
 	});
 
 	it('reads a guest input and drops a malformed one', () => {
 		const input = { ...NO_INPUT, moves: ['jab'] };
-		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'input', seq: 3, input })).toEqual({
+		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'input', bout: 4, seq: 3, input })).toEqual({
 			kind: 'boxfight',
 			t: 'input',
+			bout: 4,
 			seq: 3,
 			input
 		});
@@ -37,6 +41,7 @@ describe('relay messages', () => {
 			parseBoxfightMessage({
 				kind: 'boxfight',
 				t: 'input',
+				bout: 4,
 				seq: 3,
 				input: { ...input, moves: ['flying'] }
 			})
@@ -45,6 +50,7 @@ describe('relay messages', () => {
 			parseBoxfightMessage({
 				kind: 'boxfight',
 				t: 'input',
+				bout: 4,
 				seq: 3,
 				input: { ...input, block: 'yes' }
 			})
@@ -57,11 +63,14 @@ describe('relay messages', () => {
 		state.fighters[0].action = { move: 'hook', elapsed: 100, hit: false };
 		stepFight(state, [NO_INPUT, NO_INPUT]);
 		const wire = JSON.parse(JSON.stringify(state));
-		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'snapshot', state: wire })).not.toBeNull();
+		expect(
+			parseBoxfightMessage({ kind: 'boxfight', t: 'snapshot', bout: 4, state: wire })
+		).not.toBeNull();
 		expect(
 			parseBoxfightMessage({
 				kind: 'boxfight',
 				t: 'snapshot',
+				bout: 4,
 				state: { ...wire, phase: 'teleporting' }
 			})
 		).toBeNull();
@@ -69,6 +78,7 @@ describe('relay messages', () => {
 			parseBoxfightMessage({
 				kind: 'boxfight',
 				t: 'snapshot',
+				bout: 4,
 				state: { ...wire, fighters: [{ ...wire.fighters[0], health: 'lots' }, wire.fighters[1]] }
 			})
 		).toBeNull();
@@ -81,9 +91,25 @@ describe('relay messages', () => {
 	});
 
 	it('reads an end', () => {
-		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'end' })).toEqual({
+		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'end', bout: 4 })).toEqual({
 			kind: 'boxfight',
-			t: 'end'
+			t: 'end',
+			bout: 4
 		});
+	});
+
+	it('keeps the well-formed effects of a snapshot and drops the rest', () => {
+		const state = JSON.parse(JSON.stringify(createFight()));
+		const good = { type: 'hit', by: 0, on: 1, move: 'jab', damage: 5, combo: 1, counter: false };
+		const fx = [good, { type: 'hit', by: 7 }, { type: 'nuke' }, 'x'];
+		const message = parseBoxfightMessage({ kind: 'boxfight', t: 'snapshot', bout: 4, state, fx });
+		expect(message).toMatchObject({ t: 'snapshot', fx: [good] });
+	});
+
+	it('needs a bout on everything but the ring presence', () => {
+		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'here', busy: true })).toMatchObject({
+			busy: true
+		});
+		expect(parseBoxfightMessage({ kind: 'boxfight', t: 'end' })).toBeNull();
 	});
 });

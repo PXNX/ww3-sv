@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	COUNTER_DAMAGE,
+	COUNTER_MS,
 	createFight,
 	FIGHTER_HALF,
 	GUARD_BREAK_MS,
@@ -7,11 +9,14 @@ import {
 	MAX_HEALTH,
 	MAX_SUPER,
 	NO_INPUT,
+	PARRY_WINDOW_MS,
 	RING_WIDTH,
+	RISE_HEALTH,
 	ROUND_MS,
 	ROUNDS_TO_WIN,
 	ringDistance,
 	stepFight,
+	TICK_MS,
 	type FightEvent,
 	type FightInput,
 	type FightState
@@ -142,6 +147,7 @@ describe('a boxfight bout', () => {
 
 	it('ends the round on a knockout and the match after enough rounds', () => {
 		const state = createFight();
+		state.fighters[1].rises = 0;
 		place(state, 40);
 		state.fighters[1].health = 1;
 		stepUntil(state, [press('jab'), NO_INPUT], (event) => event.type === 'roundEnd');
@@ -204,6 +210,7 @@ describe('a boxfight bout', () => {
 
 	it('keeps the super meter between rounds', () => {
 		const state = createFight();
+		state.fighters[1].rises = 0;
 		state.fighters[1].health = 1;
 		state.fighters[0].super = 55;
 		place(state, 40);
@@ -214,5 +221,62 @@ describe('a boxfight bout', () => {
 		expect(state.fighters[0].health).toBe(MAX_HEALTH);
 		expect(state.round).toBe(2);
 		expect(state.roundMs).toBe(ROUND_MS);
+	});
+
+	it('parries a hit when the guard goes up just before it, and stuns the attacker', () => {
+		const state = createFight();
+		place(state, 40);
+		const seen: FightEvent[] = [];
+		for (let i = 0; i < 40; i++) {
+			// The guard goes up late in the hook's windup
+			const block = i * TICK_MS > MOVES.hook.windup - PARRY_WINDOW_MS / 2;
+			seen.push(...stepFight(state, [i === 0 ? press('hook') : NO_INPUT, { ...NO_INPUT, block }]));
+			if (seen.some((event) => event.type === 'parry')) break;
+		}
+		expect(seen.some((event) => event.type === 'parry')).toBe(true);
+		expect(state.fighters[1].health).toBe(MAX_HEALTH);
+		expect(state.fighters[0].stunMs).toBeGreaterThan(0);
+		expect(state.fighters[1].counterMs).toBeGreaterThan(0);
+	});
+
+	it('hits harder on a counter', () => {
+		const state = createFight();
+		place(state, 40);
+		state.fighters[0].counterMs = COUNTER_MS;
+		const events = stepUntil(state, [press('jab'), NO_INPUT], (event) => event.type === 'hit');
+		expect(events.find((event) => event.type === 'hit')).toMatchObject({
+			counter: true,
+			damage: MOVES.jab.damage * COUNTER_DAMAGE
+		});
+	});
+
+	it('chains a landed jab into a hook before the jab has recovered', () => {
+		const state = createFight();
+		place(state, 40);
+		stepUntil(state, [press('jab'), NO_INPUT], (event) => event.type === 'hit');
+		const events = stepUntil(state, [press('hook'), NO_INPUT], (event) => event.type === 'hit');
+		expect(events.find((event) => event.type === 'hit')).toMatchObject({ move: 'hook', combo: 2 });
+	});
+
+	it('counts a floored fighter out unless they fight their way up', () => {
+		const floor = () => {
+			const state = createFight();
+			place(state, 40);
+			state.fighters[1].health = 1;
+			stepUntil(state, [press('jab'), NO_INPUT], (event) => event.type === 'knockdown');
+			expect(state.phase).toBe('count');
+			return state;
+		};
+		const out = floor();
+		stepUntil(out, [NO_INPUT, NO_INPUT], (event) => event.type === 'ko', 1000);
+		expect(out.roundWinner).toBe(0);
+
+		const up = floor();
+		for (let i = 0; i < 300 && up.phase === 'count'; i++) {
+			stepFight(up, [NO_INPUT, i % 8 === 0 ? press('jab') : NO_INPUT]);
+		}
+		expect(up.phase).toBe('fight');
+		expect(up.fighters[1].health).toBe(RISE_HEALTH);
+		expect(up.fighters[1].rises).toBe(0);
 	});
 });

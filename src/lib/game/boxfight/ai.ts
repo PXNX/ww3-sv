@@ -4,7 +4,14 @@
  * simulation itself stays free of randomness.
  */
 import { MOVES, SUPER_COST, type MoveId } from './moves';
-import { ringDistance, TICK_MS, type FightInput, type FightState, type Side } from './fight';
+import {
+	NO_INPUT,
+	ringDistance,
+	TICK_MS,
+	type FightInput,
+	type FightState,
+	type Side
+} from './fight';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -23,6 +30,12 @@ export interface AiProfile {
 	superChance: number;
 	/** Below this stamina the AI backs off and guards */
 	tiredAt: number;
+	/** Chance to parry a punch it sees coming */
+	parryChance: number;
+	/** Chance to beat the count after going down */
+	riseChance: number;
+	/** How it likes to mix its punches, as weights */
+	taste: { jab: number; hook: number; grapple: number };
 }
 
 export const AI_PROFILES: Record<Difficulty, AiProfile> = {
@@ -32,7 +45,10 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
 		dodgeChance: 0.08,
 		attackChance: 0.45,
 		superChance: 0.35,
-		tiredAt: 22
+		tiredAt: 22,
+		parryChance: 0,
+		riseChance: 0.1,
+		taste: { jab: 6, hook: 3, grapple: 1 }
 	},
 	normal: {
 		reactionMs: 260,
@@ -40,7 +56,10 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
 		dodgeChance: 0.16,
 		attackChance: 0.65,
 		superChance: 0.6,
-		tiredAt: 34
+		tiredAt: 34,
+		parryChance: 0.08,
+		riseChance: 0.35,
+		taste: { jab: 5, hook: 4, grapple: 1 }
 	},
 	hard: {
 		reactionMs: 150,
@@ -48,7 +67,10 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
 		dodgeChance: 0.26,
 		attackChance: 0.82,
 		superChance: 0.85,
-		tiredAt: 45
+		tiredAt: 45,
+		parryChance: 0.2,
+		riseChance: 0.6,
+		taste: { jab: 4, hook: 4, grapple: 2 }
 	}
 };
 
@@ -57,26 +79,48 @@ export interface AiState {
 	decisionMs: number;
 	/** What the AI holds between decisions; moves only last the decision tick */
 	held: FightInput;
+	/** The opponent's swing was already judged for a parry */
+	judged: boolean;
+	/** Milliseconds a parry guard is still held */
+	parryMs: number;
+	/** Whether it means to beat the running count; null before it decided */
+	rising: boolean | null;
 }
 
 export function createAi(): AiState {
 	return {
 		decisionMs: 0,
-		held: { left: false, right: false, block: false, dodge: false, moves: [] }
+		held: { left: false, right: false, block: false, dodge: false, moves: [] },
+		judged: false,
+		parryMs: 0,
+		rising: null
 	};
+}
+
+/** A punch by taste; the slam only when it can reach */
+function pick(taste: AiProfile['taste'], close: boolean, roll: number): MoveId {
+	const grapple = close ? taste.grapple : 0;
+	const at = roll * (taste.jab + taste.hook + grapple);
+	return at < taste.jab ? 'jab' : at < taste.jab + taste.hook ? 'hook' : 'grapple';
 }
 
 function decide(
 	state: FightState,
 	side: Side,
-	difficulty: Difficulty,
+	profile: AiProfile,
 	random: () => number
 ): FightInput {
-	const profile = AI_PROFILES[difficulty];
 	const me = state.fighters[side];
 	const them = state.fighters[side === 0 ? 1 : 0];
 	const distance = ringDistance(state);
-	const input: FightInput = { left: false, right: false, block: false, dodge: false, moves: [] };
+	const input: FightInput = {
+		left: false,
+		right: false,
+		block: false,
+		dodge: false,
+		moves: [],
+		soft: true
+	};
 	const towards: -1 | 1 = them.x >= me.x ? 1 : -1;
 
 	// A full meter is worth spending when the super can reach
@@ -112,14 +156,13 @@ function decide(
 	if (distance <= MOVES.hook.range) {
 		if (random() < profile.attackChance) {
 			// A guard calls for a hook (guard damage) or a grapple up close
+			const close = distance <= MOVES.grapple.range;
 			const move: MoveId =
-				them.blocking && distance <= MOVES.grapple.range
+				them.blocking && close
 					? random() < 0.5
 						? 'grapple'
 						: 'hook'
-					: random() < 0.65
-						? 'jab'
-						: 'hook';
+					: pick(profile.taste, close, random());
 			input.moves = [move];
 			return input;
 		}
@@ -141,14 +184,35 @@ export function aiInput(
 	state: FightState,
 	side: Side,
 	ai: AiState,
-	difficulty: Difficulty,
+	style: Difficulty | AiProfile,
 	random: () => number
 ): FightInput {
-	const profile = AI_PROFILES[difficulty];
+	const profile = typeof style === 'string' ? AI_PROFILES[style] : style;
+
+	// On the mat: either it fights its way up, or it stays down
+	if (state.phase === 'count') {
+		if (state.downSide !== side) return { ...NO_INPUT };
+		ai.rising ??= random() < profile.riseChance;
+		return { ...NO_INPUT, moves: ai.rising && random() < 0.085 ? ['jab'] : [] };
+	}
+	ai.rising = null;
+
+	// A parry is a reflex, not a decision: judged once, late in the opponent's windup
+	const swing = state.fighters[side === 0 ? 1 : 0].action;
+	if (!swing) ai.judged = false;
+	else if (!ai.judged && swing.elapsed >= MOVES[swing.move].windup - 110) {
+		ai.judged = true;
+		if (random() < profile.parryChance) ai.parryMs = 200;
+	}
+	if (ai.parryMs > 0) {
+		ai.parryMs -= TICK_MS;
+		return { ...NO_INPUT, block: true };
+	}
+
 	ai.decisionMs -= TICK_MS;
 	if (ai.decisionMs <= 0) {
 		ai.decisionMs = profile.reactionMs * (0.7 + random() * 0.6);
-		ai.held = decide(state, side, difficulty, random);
+		ai.held = decide(state, side, profile, random);
 	}
 	const input: FightInput = { ...ai.held };
 	ai.held = { ...ai.held, moves: [] };
