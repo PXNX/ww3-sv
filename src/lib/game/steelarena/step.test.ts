@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '#lib/game/random.js';
 import {
+	ABILITIES,
 	ARENA_SIZE,
+	BARRAGE_SHELLS,
+	BOSS_DROPS,
+	BOSS_MIN_LEVEL,
+	DROP_LIFE_MS,
+	DROP_REPAIR,
+	OVERDRIVE_RELOAD,
+	streakMultiplier,
 	ARENA_WALL,
 	BOT_PERSONALITIES,
 	CAMO_STILL_MS,
@@ -25,11 +33,14 @@ import {
 import {
 	NO_INPUT,
 	applyClassChoice,
+	countKill,
 	createGame,
+	damagePlayer,
 	playerMaxHp,
 	playerMoveSpeed,
 	playerReloadMs,
 	grantXp,
+	reportAlly,
 	spendStat,
 	stepGame,
 	type ArenaEvent,
@@ -762,5 +773,122 @@ describe('enemies', () => {
 		const time = state.timeMs;
 		expect(stepGame(state, RIGHT, createRandom(1), STEP)).toEqual([]);
 		expect(state.timeMs).toBe(time);
+	});
+});
+
+describe('abilities, crates and streaks', () => {
+	const USE: ArenaInput = { ...NO_INPUT, ability: true };
+
+	it('dashes farther than a plain drive, then has to cool down', () => {
+		const plain = quietGame();
+		const dashing = quietGame();
+		const right = { ...NO_INPUT, moveX: 1 };
+		run(plain, 300, right);
+		stepGame(dashing, { ...right, ability: true }, createRandom(1), STEP);
+		run(dashing, 300 - STEP, right);
+		expect(dashing.player.x - plain.player.x).toBeGreaterThan(60);
+		expect(ofType(run(dashing, 500, USE), 'ability')).toHaveLength(0);
+		const later = run(dashing, ABILITIES.dash.cooldownMs, USE);
+		expect(ofType(later, 'ability')).toHaveLength(1);
+	});
+
+	it('blocks every hit behind a shield', () => {
+		const state = quietGame();
+		state.player.classId = 't72';
+		stepGame(state, USE, createRandom(1), STEP);
+		const { hp } = state.player;
+		const events = damagePlayer(state, 50);
+		expect(state.player.hp).toBe(hp);
+		expect(ofType(events, 'blocked')).toHaveLength(1);
+	});
+
+	it('fires a full ring of shells', () => {
+		const state = quietGame();
+		state.player.classId = 'grad';
+		state.player.cooldownMs = 5000;
+		stepGame(state, USE, createRandom(1), STEP);
+		expect(state.bullets).toHaveLength(BARRAGE_SHELLS);
+	});
+
+	it('takes a crate that has landed, not one under its parachute', () => {
+		const state = quietGame();
+		const { player } = state;
+		player.hp = player.maxHp * 0.2;
+		player.lastHitMs = Number.POSITIVE_INFINITY;
+		const crate = { id: 900, kind: 'repair' as const, x: player.x, y: player.y };
+		state.drops = [{ ...crate, fallMs: 200, lifeMs: DROP_LIFE_MS }];
+		expect(ofType(run(state, 100), 'pickup')).toHaveLength(0);
+		expect(ofType(run(state, 200), 'pickup')).toHaveLength(1);
+		expect(state.drops).toHaveLength(0);
+		expect(player.hp / player.maxHp).toBeCloseTo(0.2 + DROP_REPAIR, 2);
+	});
+
+	it('reloads faster in overdrive', () => {
+		const state = quietGame();
+		const normal = playerReloadMs(state);
+		state.player.overdriveMs = 1000;
+		expect(playerReloadMs(state)).toBeCloseTo(normal * OVERDRIVE_RELOAD);
+	});
+
+	it('pays more for kills in quick succession', () => {
+		const state = quietGame();
+		const events: ArenaEvent[] = [];
+		expect(countKill(state, 100, events)).toBe(100);
+		expect(countKill(state, 100, events)).toBe(100 * streakMultiplier(2));
+		expect(ofType(events, 'streak')).toEqual([{ type: 'streak', count: 2 }]);
+	});
+
+	it('sets off neighbouring fuel drums once each', () => {
+		const state = quietGame();
+		const drums = state.shapes.filter((shape) => shape.kind === 'fuel').slice(0, 3);
+		state.shapes = drums;
+		for (const [index, drum] of drums.entries()) {
+			Object.assign(drum, { x: 500 + index * 60, y: 400, vx: 0, vy: 0, hp: 1 });
+		}
+		state.bullets = [];
+		state.player.x = 500 - 70;
+		state.player.y = 400;
+		const blasts = ofType(run(state, 400, RIGHT), 'fuel-blast');
+		expect(blasts).toHaveLength(3);
+	});
+
+	it('sends a boss to a strong enough player and pays the whole squad for it', () => {
+		const state = quietGame();
+		state.player.level = BOSS_MIN_LEVEL;
+		state.bossTimerMs = 1;
+		run(state, 50);
+		const boss = state.enemies.find((enemy) => ENEMY_KINDS[enemy.kind].boss)!;
+		expect(boss).toBeDefined();
+		reportAlly(state, 'mate', 'Mate', {
+			x: 200,
+			y: 200,
+			angle: 0,
+			turret: 0,
+			hp: 100,
+			maxHp: 100,
+			level: 1,
+			classId: 'scout',
+			camo: false,
+			shield: false,
+			ramDps: 0
+		});
+		boss.hp = 1;
+		boss.spawnMs = 0;
+		// A clear line of fire: nothing between the two
+		state.shapes = [];
+		state.bullets = [];
+		state.player.x = 900;
+		state.player.y = 900;
+		boss.x = 1000;
+		boss.y = 900;
+		state.player.shieldMs = 5000;
+		const drops = state.drops.length;
+		state.player.cooldownMs = 0;
+		const events = run(state, 500, RIGHT);
+		expect(ofType(events, 'enemy-destroyed')[0]).toMatchObject({ kind: 'mammoth' });
+		expect(ofType(events, 'ally-score')).toContainEqual(
+			expect.objectContaining({ id: 'mate', xp: ENEMY_KINDS.mammoth.xp })
+		);
+		expect(state.drops.length + ofType(events, 'pickup').length).toBe(drops + BOSS_DROPS);
 	});
 });

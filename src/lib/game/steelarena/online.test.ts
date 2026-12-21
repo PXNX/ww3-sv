@@ -105,6 +105,7 @@ describe('a shared arena', () => {
 			level: 1,
 			classId: 'scout',
 			camo: false,
+			shield: false,
 			ramDps: 10
 		});
 		const events: ArenaEvent[] = [];
@@ -170,5 +171,29 @@ describe('a shared arena', () => {
 		for (let t = 0; t < 2000; t += STEP) stepGame(copy, NO_INPUT, random, STEP);
 		const ids = [...copy.enemies, ...copy.shapes].map((entry) => entry.id);
 		expect(new Set(ids).size).toBe(ids.length);
+	});
+
+	it('shows the crates of the keeper and does not bring back one this player took', () => {
+		const keeper = busyArena(11);
+		const copy = createGame(createRandom(11), 'tdm');
+		const { x, y } = copy.player;
+		keeper.drops = [{ id: 5000, kind: 'shield', x, y, fallMs: 0, lifeMs: 9000 }];
+		const snap = steelCodec.parseSnap(wire(encodeWorld(keeper, 'keeper')))!;
+		const mirror = new ArenaMirror();
+		mirror.apply(copy, snap, 'me', 0);
+		expect(copy.drops).toHaveLength(1);
+		const events: ArenaEvent[] = [];
+		mirror.step(copy, NO_INPUT, STEP, events, 0);
+		expect(events).toContainEqual(expect.objectContaining({ type: 'pickup', id: 5000 }));
+		expect(steelCodec.parseAct({ t: 'take', id: 5000 })).toEqual({ t: 'take', id: 5000 });
+		// The keeper has not heard of it yet
+		mirror.apply(copy, snap, 'me', 80);
+		expect(copy.drops).toHaveLength(0);
+	});
+
+	it('reads a snapshot from a keeper without crates', () => {
+		const { d, ...old } = wire(encodeWorld(busyArena(), 'keeper'));
+		expect(d).toBeDefined();
+		expect(steelCodec.parseSnap(old)?.drops).toEqual([]);
 	});
 });

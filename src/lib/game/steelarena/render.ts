@@ -7,13 +7,17 @@ import {
 	ARENA_SIZE,
 	ARENA_WALL,
 	CLASSES,
+	DROP_FALL_MS,
+	DROP_RADIUS,
 	ENEMY_KINDS,
 	PLAYER_TEAM,
 	SHAPE_KINDS,
 	type ArenaMode,
 	type HullKind
 } from './config';
-import type { Ally, ArenaState, Bullet, Enemy, Mine, Shape } from './step';
+import type { Ally, ArenaState, Bullet, Drop, Enemy, Mine, Shape } from './step';
+import type { ArenaDecals } from './decals';
+import { DROP_COLORS, drawArenaOverlay } from './overlay';
 import { isPlayerCamo, playerReloadMs } from './step';
 import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { drawAgentFace } from '#lib/game/avatar/face.js';
@@ -29,7 +33,7 @@ const STEEL = '#9aa3a8';
 
 // -- Effects the store keeps -------------------------------------------------------------------
 
-export type EffectKind = 'explosion' | 'smoke' | 'spark' | 'popup' | 'strike';
+export type EffectKind = 'explosion' | 'smoke' | 'ring' | 'spark' | 'popup' | 'strike';
 
 export interface Effect {
 	kind: EffectKind;
@@ -38,8 +42,10 @@ export interface Effect {
 	size: number;
 	ageMs: number;
 	durationMs: number;
-	/** For popups */
+	/** For popups, whose `size` is their scale */
 	text?: string;
+	/** For popups and rings */
+	color?: string;
 	/** For sparks */
 	angle?: number;
 	/** For strikes: the zone that fired, 0 blue or 1 red */
@@ -63,8 +69,12 @@ export interface RenderExtras {
 	/** Squad mates playing the same match on another device */
 	mates?: readonly Pick<
 		Ally,
-		'x' | 'y' | 'angle' | 'turret' | 'classId' | 'hp' | 'maxHp' | 'name'
+		'x' | 'y' | 'angle' | 'turret' | 'classId' | 'hp' | 'maxHp' | 'name' | 'shield' | 'camo'
 	>[];
+	/** Tread and scorch marks */
+	decals?: ArenaDecals;
+	/** Draws the map and the arrows, clear of the page's HUD */
+	overlay?: { top: number; right: number };
 	/** The player's agent, drawn as the driver of their tank */
 	look?: AvatarLook;
 }
@@ -605,6 +615,8 @@ interface VehicleStyle {
 	barrelLength: number;
 	flashMs: number;
 	friendly: boolean;
+	/** The boss gets war paint and a crown of spikes */
+	boss?: boolean;
 	/** 0 to 1, how bright the muzzle flash is this frame */
 	muzzle: number;
 	/** The agent's look, drawn as the driver in the hatch of a player's tank */
@@ -769,6 +781,26 @@ function drawHull(ctx: CanvasRenderingContext2D, style: VehicleStyle, timeMs: nu
 		return;
 	}
 
+	if (style.boss) {
+		// Spikes all around the plate
+		ctx.fillStyle = '#d9d4c2';
+		ctx.strokeStyle = INK;
+		ctx.lineWidth = 2;
+		for (let i = 0; i < 10; i++) {
+			const angle = (i / 10) * Math.PI * 2;
+			ctx.save();
+			ctx.rotate(angle);
+			ctx.beginPath();
+			ctx.moveTo(radius * 0.8, -radius * 0.14);
+			ctx.lineTo(radius * 1.24, 0);
+			ctx.lineTo(radius * 0.8, radius * 0.14);
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+			ctx.restore();
+		}
+	}
+
 	// Ground vehicles share the hull plate
 	hullPath(ctx, radius);
 	ctx.fillStyle = style.body;
@@ -785,6 +817,23 @@ function drawHull(ctx: CanvasRenderingContext2D, style: VehicleStyle, timeMs: nu
 	ctx.moveTo(radius * 0.3, -radius * 0.5);
 	ctx.lineTo(radius * 0.3, radius * 0.5);
 	ctx.stroke();
+	if (style.boss) {
+		// Hazard paint across the front plate
+		ctx.save();
+		hullPath(ctx, radius * 0.94);
+		ctx.clip();
+		ctx.fillStyle = YELLOW;
+		for (let i = -3; i < 4; i++) {
+			ctx.beginPath();
+			ctx.moveTo(radius * 0.42, i * radius * 0.36);
+			ctx.lineTo(radius * 0.95, i * radius * 0.36 + radius * 0.3);
+			ctx.lineTo(radius * 0.95, i * radius * 0.36 + radius * 0.48);
+			ctx.lineTo(radius * 0.42, i * radius * 0.36 + radius * 0.18);
+			ctx.closePath();
+			ctx.fill();
+		}
+		ctx.restore();
+	}
 	if (hull === 'truck') {
 		// A cab at the front of the chassis
 		ctx.fillStyle = style.bodyDark;
@@ -808,6 +857,8 @@ function drawTurret(ctx: CanvasRenderingContext2D, style: VehicleStyle, muzzle: 
 		const angle = (i - (barrels - 1) / 2) * spread;
 		ctx.save();
 		ctx.rotate(angle);
+		// The gun kicks back when it fires
+		ctx.translate(-muzzle * radius * 0.55, 0);
 		ctx.fillStyle = '#4a4a42';
 		ctx.strokeStyle = INK;
 		ctx.lineWidth = 2;
@@ -827,11 +878,27 @@ function drawTurret(ctx: CanvasRenderingContext2D, style: VehicleStyle, muzzle: 
 			1.5
 		);
 		ctx.fill();
-		if (muzzle > 0.25) {
-			ctx.fillStyle = `rgba(245,200,58,${muzzle})`;
-			ctx.beginPath();
-			ctx.arc(radius * 0.2 + barrelLength + 2, 0, width * (1 + muzzle), 0, Math.PI * 2);
-			ctx.fill();
+		if (muzzle > 0.12) {
+			// A star of fire at the tip
+			const tip = radius * 0.2 + barrelLength + 3;
+			const flare = width * (1.6 + muzzle * 4);
+			for (const [color, scale] of [
+				['#e5682d', 1],
+				[YELLOW, 0.7],
+				[PAPER, 0.36]
+			] as const) {
+				ctx.fillStyle = color;
+				ctx.beginPath();
+				ctx.moveTo(tip - 2, -flare * 0.4 * scale);
+				ctx.lineTo(tip + flare * 0.7 * scale, -flare * 0.62 * scale);
+				ctx.lineTo(tip + flare * 0.8 * scale, -flare * 0.2 * scale);
+				ctx.lineTo(tip + flare * 1.9 * scale, 0);
+				ctx.lineTo(tip + flare * 0.8 * scale, flare * 0.2 * scale);
+				ctx.lineTo(tip + flare * 0.7 * scale, flare * 0.62 * scale);
+				ctx.lineTo(tip - 2, flare * 0.4 * scale);
+				ctx.closePath();
+				ctx.fill();
+			}
 		}
 		ctx.restore();
 	}
@@ -930,6 +997,22 @@ function enemyStyle(enemy: Enemy, mode: ArenaMode): VehicleStyle {
 	// In team deathmatch the player's team reads blue, the other red; in free-for-all everyone
 	// but the player is hostile red.
 	const ally = mode === 'tdm' && enemy.team === PLAYER_TEAM;
+	if (def.boss) {
+		return {
+			hull: def.hull,
+			radius: enemy.radius,
+			body: '#5a2436',
+			bodyDark: '#2e1420',
+			turret: '#8f2f3f',
+			barrels: def.volley,
+			spread: 0.16,
+			barrelLength: def.barrelLength,
+			flashMs: enemy.flashMs,
+			friendly: false,
+			boss: true,
+			muzzle: muzzleStyle(enemy.cooldownMs, def.reloadMs)
+		};
+	}
 	const body = drone ? '#5c5f52' : quad ? '#6b6b63' : ally ? '#3f7fa6' : '#c2413f';
 	const bodyDark = drone ? '#3f4238' : quad ? '#4a4a42' : ally ? '#2b5a78' : '#7e2a2a';
 	return {
@@ -1037,44 +1120,193 @@ function drawBullet(ctx: CanvasRenderingContext2D, bullet: Bullet, mode: ArenaMo
 
 // -- Effects -----------------------------------------------------------------------------------
 
+/** A cartoon blast: a flash, a boiling fireball that turns to smoke, and scrap flying off */
+function drawExplosion(
+	ctx: CanvasRenderingContext2D,
+	effect: Effect,
+	progress: number,
+	fade: number
+): void {
+	const { x, y, size } = effect;
+	const grow = 1 - (1 - progress) ** 3;
+	const seed = x * 0.37 + y * 0.13;
+	ctx.save();
+	ctx.translate(x, y);
+	// Smoke under the fire, drifting apart
+	for (let i = 0; i < 6; i++) {
+		const angle = (i / 6) * Math.PI * 2 + seed;
+		const reach = size * (0.25 + grow * 0.75);
+		ctx.fillStyle = `rgba(52,47,40,${fade * 0.45})`;
+		ctx.beginPath();
+		ctx.arc(
+			Math.cos(angle) * reach,
+			Math.sin(angle) * reach - progress * 10,
+			size * (0.2 + progress * 0.22),
+			0,
+			Math.PI * 2
+		);
+		ctx.fill();
+	}
+	if (progress < 0.6) {
+		const heat = 1 - progress / 0.6;
+		const blobs = [
+			{ color: '#e5682d', scale: 0.92 },
+			{ color: YELLOW, scale: 0.68 },
+			{ color: PAPER, scale: 0.36 }
+		];
+		for (const [index, { color, scale }] of blobs.entries()) {
+			const radius = size * scale * (0.35 + grow * 0.65) * (0.45 + heat * 0.55);
+			ctx.beginPath();
+			for (let i = 0; i <= 18; i++) {
+				const angle = (i / 18) * Math.PI * 2;
+				const bump = 1 + 0.16 * Math.sin(i * 2.1 + seed + index);
+				ctx.lineTo(Math.cos(angle) * radius * bump, Math.sin(angle) * radius * bump);
+			}
+			ctx.closePath();
+			ctx.fillStyle = color;
+			ctx.fill();
+			if (index === 0) {
+				ctx.strokeStyle = INK;
+				ctx.lineWidth = 2.5;
+				ctx.stroke();
+			}
+		}
+	}
+	// Scrap metal
+	const scraps = Math.min(11, 4 + Math.round(size / 8));
+	ctx.fillStyle = INK;
+	ctx.globalAlpha = Math.min(1, fade * 1.8);
+	for (let i = 0; i < scraps; i++) {
+		const angle = (i / scraps) * Math.PI * 2 + seed * 1.7;
+		const reach = size * (0.3 + grow * (0.9 + ((i * 37) % 10) * 0.07));
+		const chunk = 2 + ((i * 13) % 4);
+		ctx.save();
+		ctx.translate(Math.cos(angle) * reach, Math.sin(angle) * reach);
+		ctx.rotate(angle * 3 + progress * 9);
+		ctx.fillRect(-chunk, -chunk * 0.6, chunk * 2, chunk * 1.2);
+		ctx.restore();
+	}
+	ctx.restore();
+}
+
+/** A supply crate: a parachute while it falls, then a glowing box with its sign */
+function drawDrop(ctx: CanvasRenderingContext2D, drop: Drop, timeMs: number, still: boolean): void {
+	const color = DROP_COLORS[drop.kind];
+	const fall = drop.fallMs / DROP_FALL_MS;
+	// About to vanish: it blinks
+	if (drop.lifeMs < 4000 && Math.floor(drop.lifeMs / 220) % 2 === 0) return;
+	const bob = still ? 0 : Math.sin(timeMs / 260 + drop.id) * 2;
+	ctx.save();
+	ctx.translate(drop.x, drop.y);
+	ctx.fillStyle = 'rgba(17,17,17,0.22)';
+	ctx.beginPath();
+	ctx.ellipse(0, 10, 15 * (1 - fall * 0.4), 6 * (1 - fall * 0.4), 0, 0, Math.PI * 2);
+	ctx.fill();
+	if (fall <= 0) {
+		const pulse = still ? 0.5 : (Math.sin(timeMs / 240) + 1) / 2;
+		ctx.strokeStyle = color;
+		ctx.globalAlpha = 0.35 + pulse * 0.5;
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		ctx.arc(0, 0, DROP_RADIUS + 5 + pulse * 5, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.globalAlpha = 1;
+	}
+	ctx.translate(0, -fall * 120 + bob * (1 - fall));
+	ctx.strokeStyle = INK;
+	ctx.lineWidth = 2;
+	if (fall > 0) {
+		ctx.beginPath();
+		ctx.moveTo(-11, -8);
+		ctx.lineTo(-24, -40);
+		ctx.moveTo(11, -8);
+		ctx.lineTo(24, -40);
+		ctx.stroke();
+		ctx.fillStyle = PAPER;
+		ctx.beginPath();
+		ctx.arc(0, -40, 25, Math.PI, 0);
+		ctx.closePath();
+		ctx.fill();
+		ctx.fillStyle = color;
+		ctx.beginPath();
+		ctx.ellipse(0, -40, 9, 25, 0, Math.PI, 0);
+		ctx.fill();
+		ctx.beginPath();
+		ctx.arc(0, -40, 25, Math.PI, 0);
+		ctx.closePath();
+		ctx.stroke();
+	}
+	ctx.fillStyle = color;
+	ctx.lineWidth = 2.5;
+	ctx.beginPath();
+	ctx.roundRect(-13, -13, 26, 26, 5);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = PAPER;
+	ctx.lineWidth = 1.5;
+	ctx.beginPath();
+	if (drop.kind === 'repair') {
+		ctx.rect(-3, -9, 6, 18);
+		ctx.rect(-9, -3, 18, 6);
+		ctx.fill();
+	} else if (drop.kind === 'overdrive') {
+		ctx.moveTo(3, -10);
+		ctx.lineTo(-7, 2);
+		ctx.lineTo(-1, 2);
+		ctx.lineTo(-3, 10);
+		ctx.lineTo(7, -2);
+		ctx.lineTo(1, -2);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	} else {
+		ctx.moveTo(0, -9);
+		ctx.lineTo(8, -6);
+		ctx.quadraticCurveTo(8, 5, 0, 10);
+		ctx.quadraticCurveTo(-8, 5, -8, -6);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** The bubble of an active shield */
+function drawShield(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	radius: number,
+	timeMs: number,
+	/** 0 to 1, fades out at the end */
+	strength: number
+): void {
+	const reach = radius + 11 + Math.sin(timeMs / 90) * 1.2;
+	ctx.save();
+	ctx.globalAlpha = strength;
+	ctx.fillStyle = 'rgba(108,198,240,0.24)';
+	ctx.strokeStyle = '#bfeaff';
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	for (let i = 0; i <= 6; i++) {
+		const angle = (i / 6) * Math.PI * 2 + timeMs / 900;
+		ctx.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
+	}
+	ctx.closePath();
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
+
 function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
 	const progress = Math.min(1, effect.ageMs / effect.durationMs);
 	const fade = 1 - progress;
 	switch (effect.kind) {
-		case 'explosion': {
-			const radius = effect.size * (0.35 + progress * 0.9);
-			ctx.fillStyle = `rgba(245,200,58,${fade * 0.55})`;
-			ctx.beginPath();
-			ctx.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.fillStyle = `rgba(255,255,255,${fade * 0.7})`;
-			ctx.beginPath();
-			ctx.arc(effect.x, effect.y, radius * 0.45, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.strokeStyle = `rgba(17,17,17,${fade * 0.8})`;
-			ctx.lineWidth = 2.5;
-			ctx.beginPath();
-			ctx.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
-			ctx.stroke();
-			for (let i = 0; i < 7; i++) {
-				const angle = (i / 7) * Math.PI * 2 + effect.x * 0.01;
-				ctx.strokeStyle = `rgba(17,17,17,${fade * 0.6})`;
-				ctx.lineWidth = 2;
-				ctx.beginPath();
-				ctx.moveTo(
-					effect.x + Math.cos(angle) * radius * 0.7,
-					effect.y + Math.sin(angle) * radius * 0.7
-				);
-				ctx.lineTo(
-					effect.x + Math.cos(angle) * radius * 1.25,
-					effect.y + Math.sin(angle) * radius * 1.25
-				);
-				ctx.stroke();
-			}
+		case 'explosion':
+			drawExplosion(ctx, effect, progress, fade);
 			break;
-		}
 		case 'smoke': {
-			ctx.fillStyle = `rgba(80,78,66,${fade * 0.32})`;
+			ctx.fillStyle = `rgba(80,78,66,${fade * 0.4})`;
 			ctx.beginPath();
 			ctx.arc(
 				effect.x + progress * 8,
@@ -1086,28 +1318,51 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
 			ctx.fill();
 			break;
 		}
+		case 'ring': {
+			// A shock wave racing outwards
+			ctx.strokeStyle = effect.color ?? YELLOW;
+			ctx.globalAlpha = fade;
+			ctx.lineWidth = 2 + fade * 6;
+			ctx.beginPath();
+			ctx.arc(effect.x, effect.y, effect.size * (1 - (1 - progress) ** 3), 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.globalAlpha = 1;
+			break;
+		}
 		case 'spark': {
 			const angle = effect.angle ?? 0;
-			const length = effect.size * (0.4 + progress);
-			ctx.strokeStyle = `rgba(245,200,58,${fade})`;
-			ctx.lineWidth = 2;
-			ctx.beginPath();
-			ctx.moveTo(effect.x, effect.y);
-			ctx.lineTo(effect.x + Math.cos(angle) * length, effect.y + Math.sin(angle) * length);
-			ctx.stroke();
+			ctx.lineCap = 'round';
+			for (let i = -2; i <= 2; i++) {
+				const spread = angle + i * 0.42;
+				const reach = effect.size * (0.5 + ((i * i * 7) % 5) * 0.16);
+				const from = reach * progress;
+				const to = reach * Math.min(1.2, progress + 0.45);
+				ctx.strokeStyle = i % 2 === 0 ? `rgba(245,200,58,${fade})` : `rgba(255,255,255,${fade})`;
+				ctx.lineWidth = 2.5 * fade + 0.5;
+				ctx.beginPath();
+				ctx.moveTo(effect.x + Math.cos(spread) * from, effect.y + Math.sin(spread) * from);
+				ctx.lineTo(effect.x + Math.cos(spread) * to, effect.y + Math.sin(spread) * to);
+				ctx.stroke();
+			}
+			ctx.lineCap = 'butt';
 			break;
 		}
 		case 'popup': {
 			ctx.save();
-			ctx.globalAlpha = fade;
-			ctx.font = '800 15px system-ui, sans-serif';
+			// Pops in a little too big, settles, then floats off
+			const pop = effect.ageMs < 110 ? 0.6 + (effect.ageMs / 110) * 0.65 : 1;
+			ctx.globalAlpha = Math.min(1, fade * 2.2);
+			ctx.translate(effect.x, effect.y - progress * 30);
+			ctx.scale(pop * effect.size, pop * effect.size);
+			ctx.font = '800 15px "Baloo 2", system-ui, sans-serif';
 			ctx.textAlign = 'center';
-			ctx.lineWidth = 3;
+			ctx.lineJoin = 'round';
+			ctx.lineWidth = 4;
 			ctx.strokeStyle = INK;
-			ctx.fillStyle = MUSTARD;
+			ctx.fillStyle = effect.color ?? YELLOW;
 			const text = effect.text ?? '';
-			ctx.strokeText(text, effect.x, effect.y - progress * 26);
-			ctx.fillText(text, effect.x, effect.y - progress * 26);
+			ctx.strokeText(text, 0, 0);
+			ctx.fillText(text, 0, 0);
 			ctx.restore();
 			break;
 		}
@@ -1225,6 +1480,9 @@ export function drawArena(
 
 	drawWalls(ctx, viewLeft, viewTop, viewWidth);
 	drawZones(ctx, state, timeMs);
+	extras.decals?.draw(ctx, timeMs, (x, y, radius) =>
+		visible(x, y, radius, viewLeft, viewTop, viewWidth, viewHeight)
+	);
 
 	for (const shape of state.shapes) {
 		if (visible(shape.x, shape.y, shape.radius + 16, viewLeft, viewTop, viewWidth, viewHeight))
@@ -1233,6 +1491,10 @@ export function drawArena(
 	for (const mine of state.mines) {
 		if (visible(mine.x, mine.y, 20, viewLeft, viewTop, viewWidth, viewHeight))
 			drawMine(ctx, mine, timeMs);
+	}
+	for (const drop of state.drops) {
+		if (visible(drop.x, drop.y, 170, viewLeft, viewTop, viewWidth, viewHeight))
+			drawDrop(ctx, drop, timeMs, reducedMotion);
 	}
 	for (const bullet of state.bullets) {
 		if (visible(bullet.x, bullet.y, 20, viewLeft, viewTop, viewWidth, viewHeight))
@@ -1279,6 +1541,7 @@ export function drawArena(
 			},
 			timeMs
 		);
+		if (mate.shield) drawShield(ctx, mate.x, mate.y, cls.radius, timeMs, 1);
 		drawHealthBar(ctx, mate.x, mate.y, cls.radius, mate.hp, mate.maxHp, true);
 		ctx.save();
 		ctx.font = '700 11px "Baloo 2", system-ui, sans-serif';
@@ -1322,6 +1585,23 @@ export function drawArena(
 			ctx.stroke();
 			ctx.setLineDash([]);
 		}
+		if (player.dashMs > 0) drawDash(ctx, state);
+		if (player.overdriveMs > 0) {
+			// Sparks licking off an overdriven gun
+			ctx.strokeStyle = DROP_COLORS.overdrive;
+			ctx.lineWidth = 3;
+			const turn = timeMs / 130;
+			for (let i = 0; i < 3; i++) {
+				const from = turn + (i / 3) * Math.PI * 2;
+				ctx.beginPath();
+				ctx.arc(player.x, player.y, player.radius + 5, from, from + 0.9);
+				ctx.stroke();
+			}
+		}
+		if (player.shieldMs > 0) {
+			const strength = Math.min(1, player.shieldMs / 400);
+			drawShield(ctx, player.x, player.y, player.radius, timeMs, strength);
+		}
 		// The player's ring, so the blue hull reads as "you" at a glance
 		ctx.strokeStyle = `rgba(245,200,58,${0.55 + (reducedMotion ? 0 : Math.sin(timeMs / 300) * 0.2)})`;
 		ctx.lineWidth = 2;
@@ -1356,6 +1636,37 @@ export function drawArena(
 
 	// Screen-space finish: vignette and a red edge at low health
 	drawVignette(ctx, width, height, state.player.hp / state.player.maxHp);
+	if (extras.overlay) {
+		drawArenaOverlay(ctx, state, {
+			width,
+			height,
+			cameraX: extras.cameraX,
+			cameraY: extras.cameraY,
+			zoom,
+			timeMs,
+			top: extras.overlay.top,
+			right: extras.overlay.right,
+			mates: extras.mates ?? []
+		});
+	}
+}
+
+/** Speed lines behind a dashing hull */
+function drawDash(ctx: CanvasRenderingContext2D, state: ArenaState): void {
+	const { x, y, angle, radius } = state.player;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(angle);
+	ctx.lineCap = 'round';
+	for (let i = -2; i <= 2; i++) {
+		ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.85)' : 'rgba(245,200,58,0.85)';
+		ctx.lineWidth = 3.5 - Math.abs(i) * 0.6;
+		ctx.beginPath();
+		ctx.moveTo(-radius * 1.3, i * radius * 0.36);
+		ctx.lineTo(-radius * (3.4 - Math.abs(i) * 0.5), i * radius * 0.42);
+		ctx.stroke();
+	}
+	ctx.restore();
 }
 
 function visible(

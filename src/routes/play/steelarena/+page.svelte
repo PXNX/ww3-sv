@@ -10,8 +10,10 @@
 	import {
 		CLASSES,
 		STAT_IDS,
+		type AbilityId,
 		type ArenaMode,
 		type ClassId,
+		type DropKindId,
 		type StatId
 	} from '#lib/game/steelarena/config.js';
 	import { firstPlay } from '#lib/services/tutorial.js';
@@ -26,6 +28,9 @@
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import SquadSheet from '#lib/components/SquadSheet.svelte';
 	import SteelarenaCanvas from '#lib/components/SteelarenaCanvas.svelte';
+	import IconBomb from '~icons/lucide/bomb';
+	import IconChevronsUp from '~icons/lucide/chevrons-up';
+	import IconCloudFog from '~icons/lucide/cloud-fog';
 	import IconCrosshair from '~icons/lucide/crosshair';
 	import IconEyeOff from '~icons/lucide/eye-off';
 	import IconHeart from '~icons/lucide/heart';
@@ -33,12 +38,14 @@
 	import IconPlay from '~icons/lucide/play';
 	import IconCoins from '~icons/lucide/coins';
 	import IconCarFront from '~icons/lucide/car-front';
+	import IconFlame from '~icons/lucide/flame';
 	import IconGauge from '~icons/lucide/gauge';
 	import IconHeartPulse from '~icons/lucide/heart-pulse';
 	import IconPlus from '~icons/lucide/plus';
 	import IconRefreshCw from '~icons/lucide/refresh-cw';
 	import IconRocket from '~icons/lucide/rocket';
 	import IconShield from '~icons/lucide/shield';
+	import IconSkull from '~icons/lucide/skull';
 	import IconSwords from '~icons/lucide/swords';
 	import IconWrench from '~icons/lucide/wrench';
 	import IconSliders from '~icons/lucide/sliders-horizontal';
@@ -173,6 +180,46 @@
 		speed: { tile: 'bg-explosion-yellow', pip: 'bg-explosion-yellow' },
 		ram: { tile: 'bg-banner-slate', pip: 'bg-banner-slate' }
 	};
+
+	const ABILITY_LABELS: Record<AbilityId, () => string> = {
+		dash: m.steelarena_ability_dash,
+		shield: m.steelarena_ability_shield,
+		barrage: m.steelarena_ability_barrage,
+		smoke: m.steelarena_ability_smoke
+	};
+
+	const ABILITY_ICONS: Record<AbilityId, Component> = {
+		dash: IconChevronsUp,
+		shield: IconShield,
+		barrage: IconBomb,
+		smoke: IconCloudFog
+	};
+
+	const DROP_LABELS: Record<DropKindId, () => string> = {
+		repair: m.steelarena_drop_repair,
+		overdrive: m.steelarena_drop_overdrive,
+		shield: m.steelarena_drop_shield
+	};
+
+	/** What the announcer shouts */
+	const shout = $derived.by(() => {
+		const callout = game.callout;
+		if (!callout) return '';
+		switch (callout.kind) {
+			case 'boss':
+				return m.steelarena_boss_incoming();
+			case 'boss-down':
+				return m.steelarena_boss_down();
+			case 'drop':
+				return DROP_LABELS[callout.drop]();
+			case 'streak':
+				if (callout.count === 2) return m.steelarena_streak_double();
+				if (callout.count === 3) return m.steelarena_streak_triple();
+				return m.steelarena_streak_many({ count: callout.count });
+		}
+	});
+
+	const AbilityIcon = $derived(ABILITY_ICONS[game.ability]);
 
 	const healthShare = $derived(game.maxHp > 0 ? Math.max(0, Math.min(1, game.hp / game.maxHp)) : 0);
 	const xpShare = $derived(game.xpNext > 0 ? Math.max(0, Math.min(1, game.xp / game.xpNext)) : 0);
@@ -368,6 +415,54 @@
 					</div>
 				</div>
 			</div>
+			{#if game.boss && game.status !== 'ready'}
+				<div
+					class="pop-in flex w-full max-w-xs items-center gap-1.5 rounded-[6px_3px_7px_4px] border-2 border-ink bg-ink px-1.5 py-1 text-paper shadow-[2px_2px_0_rgb(17_17_17/0.4)]"
+				>
+					<IconSkull class="size-3.5 shrink-0 text-tie-red" aria-hidden="true" />
+					<span class="shrink-0 text-[10px] leading-none font-bold" dir="auto"
+						>{m.steelarena_boss_name()}</span
+					>
+					<div
+						class="relative h-2 flex-1 overflow-hidden rounded-sm border border-paper/30 bg-paper/10"
+						role="progressbar"
+						aria-label={m.steelarena_boss_name()}
+						aria-valuemin={0}
+						aria-valuemax={game.boss.maxHp}
+						aria-valuenow={game.boss.hp}
+					>
+						<div
+							class="absolute inset-y-0 left-0 bg-tie-red transition-[width] duration-150"
+							style:width="{(game.boss.hp / game.boss.maxHp) * 100}%"
+						></div>
+					</div>
+				</div>
+			{/if}
+			{#if game.status === 'playing' && (game.overdriveLeft > 0 || game.shieldLeft > 0 || game.streak > 1)}
+				<div class="flex gap-1 text-[10px] leading-none font-bold text-ink tabular-nums">
+					{#if game.streak > 1}
+						<span
+							class="flex items-center gap-0.5 rounded-full border-2 border-ink bg-tie-red px-1.5 py-0.5 text-paper"
+						>
+							<IconFlame class="size-3" aria-hidden="true" />×{game.streak}
+						</span>
+					{/if}
+					{#if game.overdriveLeft > 0}
+						<span
+							class="flex items-center gap-0.5 rounded-full border-2 border-ink bg-mustard px-1.5 py-0.5"
+						>
+							<IconZap class="size-3" aria-hidden="true" />{game.overdriveLeft}
+						</span>
+					{/if}
+					{#if game.shieldLeft > 0}
+						<span
+							class="flex items-center gap-0.5 rounded-full border-2 border-ink bg-sky px-1.5 py-0.5"
+						>
+							<IconShield class="size-3" aria-hidden="true" />{game.shieldLeft}
+						</span>
+					{/if}
+				</div>
+			{/if}
 			{#if game.coop.shared && game.status !== 'ready'}
 				<p
 					class="flex max-w-full items-center gap-1 truncate rounded-[6px_3px_7px_4px] border-2 border-ink bg-khaki px-2 py-0.5 text-[10px] leading-none font-bold text-ink shadow-[2px_2px_0_var(--color-ink)]"
@@ -401,6 +496,50 @@
 				</p>
 			{/if}
 		</div>
+		{#if game.callout && game.status === 'playing' && !game.choice && !game.panelOpen}
+			{#key game.callout.id}
+				<p
+					class="callout pointer-events-none absolute inset-x-0 top-[30%] z-10 px-4 text-center font-display text-3xl leading-tight font-extrabold sm:text-4xl {game
+						.callout.kind === 'boss'
+						? 'text-tie-red'
+						: game.callout.kind === 'drop'
+							? 'text-sky'
+							: 'text-explosion-yellow'}"
+					role="status"
+					dir="auto"
+				>
+					{shout}
+				</p>
+			{/key}
+		{/if}
+
+		<!-- The hull's own trick: one big button under the right thumb, filling up as it cools -->
+		{#if game.status === 'playing' && !game.choice && !game.panelOpen}
+			{@const ready = game.abilityReady >= 1}
+			<button
+				type="button"
+				class="ability absolute right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 grid size-18 touch-none place-items-center rounded-full border-3 border-ink text-ink shadow-[3px_4px_0_var(--color-ink)] select-none active:translate-y-0.5"
+				class:ready
+				style:--fill="{game.abilityReady * 360}deg"
+				aria-label={ABILITY_LABELS[game.ability]()}
+				aria-disabled={!ready}
+				onpointerdown={(event) => {
+					event.preventDefault();
+					game.useAbility();
+				}}
+				onclick={(event) => {
+					// Keyboard and assistive tools click without a pointer
+					if (event.detail === 0) game.useAbility();
+				}}
+			>
+				<span class="flex flex-col items-center gap-0.5">
+					<AbilityIcon class="size-7" aria-hidden="true" />
+					<span class="max-w-14 truncate text-[10px] leading-none font-bold" dir="auto"
+						>{ABILITY_LABELS[game.ability]()}</span
+					>
+				</span>
+			</button>
+		{/if}
 		{#if game.status === 'ready'}
 			<div
 				class="absolute inset-0 z-20 flex overflow-y-auto bg-ink/35 p-3"
@@ -491,10 +630,19 @@
 									{CLASS_LABELS[id]()}
 								</span>
 								<span class="text-sm leading-snug" dir="auto">{CLASS_BLURBS[id]()}</span>
-								<span class="mt-1 flex items-center gap-1 text-xs font-bold">
-									<IconCrosshair class="size-3" aria-hidden="true" />
-									{CLASSES[id].barrels}×
-								</span>
+								{#if true}
+									{@const Trick = ABILITY_ICONS[CLASSES[id].ability]}
+									<span class="mt-1 flex items-center gap-3 text-xs font-bold">
+										<span class="flex items-center gap-1">
+											<IconCrosshair class="size-3" aria-hidden="true" />
+											{CLASSES[id].barrels}×
+										</span>
+										<span class="flex items-center gap-1">
+											<Trick class="size-3.5" aria-hidden="true" />
+											{ABILITY_LABELS[CLASSES[id].ability]()}
+										</span>
+									</span>
+								{/if}
 							</button>
 						{/each}
 					</div>
@@ -666,6 +814,54 @@
 			linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 38%),
 			repeating-linear-gradient(135deg, transparent 0 7px, rgb(255 255 255 / 0.025) 7px 8px),
 			var(--color-ink);
+	}
+
+	.callout {
+		-webkit-text-stroke: 6px var(--color-ink);
+		paint-order: stroke fill;
+		animation: callout 1.7s both;
+	}
+
+	@keyframes callout {
+		0% {
+			opacity: 0;
+			transform: scale(2) rotate(-6deg);
+		}
+		12% {
+			opacity: 1;
+			transform: scale(0.94) rotate(-2deg);
+		}
+		20%,
+		75% {
+			opacity: 1;
+			transform: scale(1) rotate(-2deg);
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-1.5rem) rotate(-2deg);
+		}
+	}
+
+	.ability {
+		background: conic-gradient(var(--color-mustard) var(--fill), #8d8a7c 0);
+	}
+
+	.ability.ready {
+		background: var(--color-explosion-yellow);
+		animation: ready 0.35s ease-out;
+	}
+
+	@keyframes ready {
+		40% {
+			transform: scale(1.16);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.callout,
+		.ability.ready {
+			animation: none;
+		}
 	}
 
 	.hazard-strip {

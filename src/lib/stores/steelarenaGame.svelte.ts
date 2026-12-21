@@ -7,8 +7,12 @@ import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
 import { prefersReducedMotion } from '#lib/game/loop.js';
 import { CoopSession, type CoopOffer } from '#lib/game/coop/session.svelte.js';
 import { COOP_RENDER_DELAY_MS, Track } from '#lib/game/coop/smooth.js';
+import { squad } from '#lib/stores/squad.svelte.js';
+import { ArenaDecals } from '#lib/game/steelarena/decals.js';
+import { DROP_COLORS } from '#lib/game/steelarena/overlay.js';
 import {
 	ArenaMirror,
+	MAX_SHOTS,
 	encodeMe,
 	encodeShot,
 	encodeWorld,
@@ -20,7 +24,10 @@ import {
 } from '#lib/game/steelarena/online.js';
 import { career } from '#lib/game/career/store.svelte.js';
 import {
+	ABILITIES,
 	CLASSES,
+	ENEMY_KINDS,
+	FUEL_BLAST_RADIUS,
 	FIELD_REWARD_COINS,
 	FIELD_REWARD_MS,
 	HULL_UPGRADE_POINTS,
@@ -30,8 +37,10 @@ import {
 	defaultStatCaps,
 	fieldRewardXp,
 	statCapId,
+	type AbilityId,
 	type ArenaMode,
 	type ClassId,
+	type DropKindId,
 	type StatCaps,
 	type StatId,
 	type Stats
@@ -40,10 +49,12 @@ import {
 	addAllyMine,
 	addAllyShots,
 	applyClassChoice,
+	countKill,
 	createGame,
 	damagePlayer,
 	playerRamDps,
 	removeAlly,
+	removeDrop,
 	reportAlly,
 	respawnPlayer,
 	spreadFromHome,
@@ -56,6 +67,7 @@ import {
 	spendStat,
 	stepGame,
 	type ArenaEvent,
+	type ArenaInput,
 	type ArenaState
 } from '#lib/game/steelarena/step.js';
 import { drawArenaPreview, type Effect } from '#lib/game/steelarena/render.js';
@@ -69,6 +81,14 @@ export const STEELARENA_BEST = ['steelarena', 'score'] as const;
 /** The most effects kept at once; older ones are dropped rather than growing without bound */
 const MAX_EFFECTS = 90;
 const SHAKE_MS = 260;
+const CALLOUT_MS = 1700;
+
+/** Something the announcer shouts over the field */
+export type Callout =
+	| { kind: 'streak'; count: number }
+	| { kind: 'boss' }
+	| { kind: 'boss-down' }
+	| { kind: 'drop'; drop: DropKindId };
 
 export class SteelarenaGame {
 	status = $state<SteelarenaStatus>('ready');
@@ -97,6 +117,18 @@ export class SteelarenaGame {
 	inEnemyZone = $state(false);
 	/** A camo hull is hidden right now */
 	camouflaged = $state(false);
+	/** The hull's ability, and how far it has cooled down (1 is ready) */
+	ability = $state<AbilityId>('dash');
+	abilityReady = $state(1);
+	/** Running boosts, in whole seconds left; 0 when off */
+	overdriveLeft = $state(0);
+	shieldLeft = $state(0);
+	/** Kills in a row that are still warm */
+	streak = $state(0);
+	/** The boss on the field, or null */
+	boss = $state<{ hp: number; maxHp: number } | null>(null);
+	/** What the announcer is shouting; `id` changes with every new shout */
+	callout = $state<(Callout & { id: number }) | null>(null);
 	/** How many points each stat may hold in this run */
 	statCaps = $state<StatCaps>(defaultStatCaps());
 	/** The next cap raise for sale, per stat */
@@ -110,6 +142,8 @@ export class SteelarenaGame {
 	/** Simulation state, deliberately not reactive */
 	state: ArenaState;
 	effects: Effect[] = [];
+	/** Tread and scorch marks, for the canvas */
+	readonly decals = new ArenaDecals();
 	timeMs = 0;
 	shakeMs = 0;
 	readonly reducedMotion = prefersReducedMotion();
@@ -126,6 +160,9 @@ export class SteelarenaGame {
 	#random: Random = createRandom(randomSeed());
 	#move = { x: 0, y: 0 };
 	#aim = { x: 1, y: 0 };
+	#ability = false;
+	#calloutMs = 0;
+	#calloutId = 0;
 	#rewardMs = 0;
 	/** The seed of this match, so every squad member builds the same map */
 	#seed = 0;
@@ -142,6 +179,16 @@ export class SteelarenaGame {
 		this.state = createGame(this.#random, 'ffa', this.#statCapsNow());
 		this.#sync();
 		this.#refreshStatCaps();
+	}
+
+	/**
+	 * Whether the loop should run: while playing, and whenever a squad may be watching. A shared
+	 * world goes on for the mates while this player is paused, picking a hull or out, and a match
+	 * without mates yet keeps telling the squad that it is there to join.
+	 */
+	get ticking(): boolean {
+		if (this.status === 'playing') return true;
+		return this.status !== 'ready' && (this.coop.shared || squad().inSquad);
 	}
 
 	// -- Running --------------------------------------------------------------------------------
@@ -188,6 +235,9 @@ export class SteelarenaGame {
 		this.#random = createRandom(this.#seed);
 		this.state = createGame(this.#random, mode, this.#statCapsNow());
 		this.effects = [];
+		this.decals.reset();
+		this.callout = null;
+		this.boss = null;
 		this.timeMs = 0;
 		this.shakeMs = 0;
 		this.isNewBest = false;
@@ -261,7 +311,31 @@ export class SteelarenaGame {
 		return nearestEnemyAngle(this.state);
 	}
 
+	/** Asks for the hull's ability in the next step; ignored while it cools down */
+	useAbility(): void {
+		if (this.status !== 'playing' || this.panelOpen || this.choice) return;
+		if (this.state.player.abilityMs > 0) {
+			soundManager().play('click', 0.4);
+			return;
+		}
+		this.#ability = true;
+	}
+
+	/** The controls of this step; a press counts once */
+	#takeInput(): ArenaInput {
+		const ability = this.#ability;
+		this.#ability = false;
+		return {
+			moveX: this.#move.x,
+			moveY: this.#move.y,
+			aimX: this.#aim.x,
+			aimY: this.#aim.y,
+			ability
+		};
+	}
+
 	releaseInputs(): void {
+		this.#ability = false;
 		this.#move = { x: 0, y: 0 };
 	}
 
@@ -390,6 +464,9 @@ export class SteelarenaGame {
 			case 'mine':
 				if (this.coop.keeping) addAllyMine(this.state, from, act);
 				break;
+			case 'take':
+				if (this.coop.keeping) removeDrop(this.state, act.id);
+				break;
 			case 'hurt':
 				if (this.status !== 'playing' && this.status !== 'paused') return;
 				for (const event of damagePlayer(this.state, act.d)) this.#handle(event);
@@ -405,9 +482,14 @@ export class SteelarenaGame {
 
 	/** XP for something this player destroyed in a world the keeper runs */
 	#credit(xp: number, kills: number): void {
-		this.state.kills += kills;
-		for (const event of grantXp(this.state, xp)) this.#handle(event);
-		if (xp > 0) this.#popup(this.state.player.x, this.state.player.y - 22, `+${Math.round(xp)}`);
+		const events: ArenaEvent[] = [];
+		// The keeper sends plain XP; the streak is this player's own and pays on top
+		let worth = kills > 0 ? 0 : xp;
+		for (let i = 0; i < kills; i++) worth += countKill(this.state, xp / kills, events);
+		worth = Math.round(worth);
+		events.push(...grantXp(this.state, worth));
+		for (const event of events) this.#handle(event);
+		if (worth > 0) this.#popup(this.state.player.x, this.state.player.y - 22, `+${worth}`);
 		this.#sync();
 	}
 
@@ -470,12 +552,7 @@ export class SteelarenaGame {
 			return;
 		}
 		this.timeMs += dtMs;
-		const events = stepGame(
-			this.state,
-			{ moveX: this.#move.x, moveY: this.#move.y, aimX: this.#aim.x, aimY: this.#aim.y },
-			this.#random,
-			dtMs
-		);
+		const events = stepGame(this.state, this.#takeInput(), this.#random, dtMs);
 		for (const event of events) this.#handle(event);
 		this.#coopTick();
 		this.#ageEffects(dtMs);
@@ -489,7 +566,7 @@ export class SteelarenaGame {
 	#updateShared(dtMs: number): void {
 		const active = this.status === 'playing' && !this.panelOpen;
 		const input = active
-			? { moveX: this.#move.x, moveY: this.#move.y, aimX: this.#aim.x, aimY: this.#aim.y }
+			? this.#takeInput()
 			: { moveX: 0, moveY: 0, aimX: this.#aim.x, aimY: this.#aim.y };
 		this.timeMs += dtMs;
 		const alive = this.state.player.hp > 0;
@@ -499,8 +576,10 @@ export class SteelarenaGame {
 		} else {
 			events = [];
 			const fired = this.#mirror.step(this.state, input, dtMs, events, this.coop.now());
-			if (fired.shots.length > 0 && this.coop.keeper) {
-				this.coop.send({ t: 'fire', b: fired.shots.map(encodeShot) }, this.coop.keeper);
+			// A barrage is more than one act may carry
+			for (let i = 0; i < fired.shots.length && this.coop.keeper; i += MAX_SHOTS) {
+				const shells = fired.shots.slice(i, i + MAX_SHOTS).map(encodeShot);
+				this.coop.send({ t: 'fire', b: shells }, this.coop.keeper);
 			}
 			if (fired.mine && this.coop.keeper) {
 				const { x, y, damage } = fired.mine;
@@ -541,11 +620,25 @@ export class SteelarenaGame {
 	#handle(event: ArenaEvent): void {
 		switch (event.type) {
 			case 'shot':
-				this.#spark(event.x, event.y, event.angle, CLASSES[event.classId].splash > 0);
+				if (CLASSES[event.classId].splash > 0) {
+					const muzzle = CLASSES[event.classId].radius + CLASSES[event.classId].barrelLength;
+					this.effects.push({
+						kind: 'smoke',
+						x: event.x + Math.cos(event.angle) * muzzle,
+						y: event.y + Math.sin(event.angle) * muzzle,
+						size: 9,
+						ageMs: 0,
+						durationMs: 480
+					});
+					this.#trim();
+				}
 				soundManager().play('fire', event.heavy ? 1 : 0.6);
 				break;
 			case 'hit':
 				this.#spark(event.x, event.y, (event.x * 0.37 + event.y * 0.11) % (Math.PI * 2), false);
+				if (event.damage) {
+					this.#popup(event.x, event.y - 8, `${Math.round(event.damage)}`, '#ffffff', 0.72);
+				}
 				soundManager().play('hit', 0.4);
 				break;
 			case 'shape-destroyed':
@@ -554,9 +647,9 @@ export class SteelarenaGame {
 				soundManager().play('explosion-small', 0.7);
 				break;
 			case 'enemy-destroyed':
-				this.#explode(event.x, event.y, 44, 520);
+				this.#wreck(event.x, event.y, ENEMY_KINDS[event.kind].boss ? 120 : 44);
 				if (event.byPlayer) {
-					this.#popup(event.x, event.y - 14, `+${event.xp}`);
+					this.#popup(event.x, event.y - 14, `+${event.xp}`, undefined, 1.15);
 					this.shakeMs = SHAKE_MS;
 					soundManager().play('explosion-big', 0.8);
 				} else {
@@ -608,16 +701,42 @@ export class SteelarenaGame {
 					soundManager().play('explosion-small', 0.6);
 				}
 				break;
+			case 'fuel-blast':
+				this.#wreck(event.x, event.y, FUEL_BLAST_RADIUS * 0.8);
+				this.#ring(event.x, event.y, FUEL_BLAST_RADIUS, '#f5a53a');
+				this.shakeMs = SHAKE_MS;
+				soundManager().play('explosion-big', 0.7);
+				break;
+			case 'blocked':
+				this.#spark(event.x, event.y, (event.x + event.y) % (Math.PI * 2), true);
+				soundManager().play('impact-stone', 0.35);
+				break;
+			case 'ability':
+				this.#abilityFx(event.id, event.x, event.y);
+				break;
+			case 'streak':
+				this.#shout({ kind: 'streak', count: event.count });
+				soundManager().play('combo-up', 0.8);
+				break;
+			case 'pickup':
+				this.#ring(event.x, event.y, 60, DROP_COLORS[event.kind]);
+				this.#shout({ kind: 'drop', drop: event.kind });
+				soundManager().play('pickup', 0.9);
+				if (!this.coop.keeping && this.coop.keeper) {
+					this.coop.send({ t: 'take', id: event.id }, this.coop.keeper);
+				}
+				break;
 			case 'player-hit':
 				this.shakeMs = Math.max(this.shakeMs, 120);
 				soundManager().play('thud', 0.6);
 				break;
 			case 'player-died':
-				this.#explode(event.x, event.y, 70, 800);
+				this.#wreck(event.x, event.y, 70);
 				this.shakeMs = SHAKE_MS;
 				soundManager().play('explosion-big', 1);
 				break;
 			case 'level-up':
+				this.#ring(this.state.player.x, this.state.player.y, 70, '#f5c83a');
 				soundManager().play('chime', 0.8);
 				break;
 			case 'class-choice':
@@ -639,6 +758,55 @@ export class SteelarenaGame {
 		this.#trim();
 	}
 
+	/** Something heavy blew up: the blast, its shock wave and the mark it leaves */
+	#wreck(x: number, y: number, size: number): void {
+		this.#explode(x, y, size, 420 + size * 4);
+		this.#ring(x, y, size * 1.5, 'rgba(255,255,255,0.9)');
+		this.decals.scorch(x, y, size * 0.75, this.timeMs);
+	}
+
+	#ring(x: number, y: number, size: number, color: string): void {
+		this.effects.push({ kind: 'ring', x, y, size, color, ageMs: 0, durationMs: 420 });
+		this.#trim();
+	}
+
+	#abilityFx(id: AbilityId, x: number, y: number): void {
+		switch (id) {
+			case 'dash':
+				soundManager().play('ability-dash', 0.8);
+				break;
+			case 'shield':
+				this.#ring(x, y, 60, DROP_COLORS.shield);
+				soundManager().play('zap', 0.6);
+				break;
+			case 'barrage':
+				this.#ring(x, y, 80, '#f5c83a');
+				this.shakeMs = Math.max(this.shakeMs, 140);
+				soundManager().play('ability-blast', 0.8);
+				break;
+			case 'smoke':
+				for (let i = 0; i < 9; i++) {
+					const angle = (i / 9) * Math.PI * 2;
+					this.effects.push({
+						kind: 'smoke',
+						x: x + Math.cos(angle) * 22,
+						y: y + Math.sin(angle) * 22,
+						size: 24,
+						ageMs: 0,
+						durationMs: 1300
+					});
+				}
+				this.#trim();
+				soundManager().play('whoosh', 0.7);
+				break;
+		}
+	}
+
+	#shout(callout: Callout): void {
+		this.callout = { ...callout, id: ++this.#calloutId };
+		this.#calloutMs = CALLOUT_MS;
+	}
+
 	#spark(x: number, y: number, angle: number, heavy: boolean): void {
 		this.effects.push({
 			kind: 'spark',
@@ -652,13 +820,14 @@ export class SteelarenaGame {
 		this.#trim();
 	}
 
-	#popup(x: number, y: number, text: string): void {
+	#popup(x: number, y: number, text: string, color?: string, size = 1): void {
 		this.effects.push({
 			kind: 'popup',
 			x,
 			y,
-			size: 1,
+			size,
 			text,
+			color,
 			ageMs: 0,
 			durationMs: 700
 		});
@@ -673,6 +842,10 @@ export class SteelarenaGame {
 	#ageEffects(dtMs: number): void {
 		for (const effect of this.effects) effect.ageMs += dtMs;
 		this.effects = this.effects.filter((effect) => effect.ageMs < effect.durationMs);
+		if (this.#calloutMs > 0) {
+			this.#calloutMs -= dtMs;
+			if (this.#calloutMs <= 0) this.callout = null;
+		}
 	}
 
 	/** Every few minutes on the field pays a small bonus: a bit of XP and a Fake News coin */
@@ -708,11 +881,40 @@ export class SteelarenaGame {
 		this.choice = this.state.choice ? [...this.state.choice] : null;
 		this.teamScores = [...this.state.teamScores];
 		this.camouflaged = isPlayerCamo(this.state);
+		this.ability = CLASSES[player.classId].ability;
+		// In coarse steps, so the button does not redraw sixty times a second
+		const cooling = player.abilityMs / ABILITIES[this.ability].cooldownMs;
+		this.abilityReady = Math.round((1 - Math.min(1, cooling)) * 40) / 40;
+		if (player.abilityMs > 0 && this.abilityReady === 1) this.abilityReady = 0.975;
+		this.overdriveLeft = Math.ceil(player.overdriveMs / 1000);
+		this.shieldLeft = Math.ceil(player.shieldMs / 1000);
+		this.streak = player.streak;
+		this.#syncBoss();
 		this.inEnemyZone = this.state.zones.some(
 			(zone) =>
 				zone.team !== this.state.playerTeam &&
 				distance(zone.x, zone.y, player.x, player.y) <= zone.radius
 		);
+	}
+
+	/** The boss bar, and a shout when one rolls in or goes down, for the keeper and mates alike */
+	#syncBoss(): void {
+		const boss = this.state.enemies.find((enemy) => ENEMY_KINDS[enemy.kind].boss);
+		const live = this.status === 'playing' || this.status === 'paused';
+		if (!boss) {
+			if (this.boss && live) {
+				this.#shout({ kind: 'boss-down' });
+				soundManager().play('chime-big', 0.9);
+			}
+			if (this.boss) this.boss = null;
+			return;
+		}
+		if (!this.boss && live) {
+			this.#shout({ kind: 'boss' });
+			soundManager().play('patrol-siren', 0.7);
+		}
+		const hp = Math.max(0, Math.round(boss.hp));
+		if (this.boss?.hp !== hp) this.boss = { hp, maxHp: boss.maxHp };
 	}
 
 	#finish(): void {
