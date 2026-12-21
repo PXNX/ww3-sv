@@ -491,6 +491,15 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at);
+CREATE TABLE IF NOT EXISTS login_requests (
+    code text PRIMARY KEY,
+    secret_hash text NOT NULL,
+    address_key text NOT NULL,
+    user_id bigint,
+    created_at bigint NOT NULL,
+    expires_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_login_requests_expires ON login_requests (expires_at);
 CREATE TABLE IF NOT EXISTS game_sessions (
     id text PRIMARY KEY,
     user_id bigint NOT NULL,
@@ -1077,7 +1086,7 @@ async fn endpoint_handler(
     let data = if data.is_object() { data } else { json!({}) };
     let open = matches!(
         name.as_str(),
-        "gamescore" | "ads" | "adevent" | "progress_transfer"
+        "gamescore" | "ads" | "adevent" | "progress_transfer" | "login_start" | "login_poll"
     );
     let init_data = if open {
         None
@@ -1150,6 +1159,8 @@ async fn endpoint_handler(
         "progress_transfer" => {
             progress::transfer(&state.db, &client_address(&headers, &extensions), &data).await
         }
+        "login_start" => ep_login_start(&state, &client_address(&headers, &extensions)).await,
+        "login_poll" => ep_login_poll(&state, &data).await,
         "gift_look" | "claim_gift" => {
             ep_gift_look(&state, &data, init_data.as_ref().unwrap()).await
         }
@@ -1882,11 +1893,17 @@ async fn ep_session(state: &AppState, data: &Value, init_data: &Value) -> Result
             return Ok(json!({"token": token, "expires_at": expires * 1000}));
         }
     }
-    // A fresh token; this player's dead ones are dropped first
+    mint_session(&state.db, uid).await
+}
+
+/// A fresh session for a player, as `{token, expires_at}`; this player's dead ones are dropped first
+async fn mint_session(db: &PgPool, uid: i64) -> Result<Value> {
+    let t = now();
+    let expires = t + SESSION_TTL;
     sqlx::query("DELETE FROM sessions WHERE user_id=$1 AND expires_at<=$2")
         .bind(uid)
         .bind(t)
-        .execute(&state.db)
+        .execute(db)
         .await?;
     let token = session_token();
     sqlx::query(
@@ -1896,9 +1913,186 @@ async fn ep_session(state: &AppState, data: &Value, init_data: &Value) -> Result
     .bind(uid)
     .bind(t)
     .bind(expires)
-    .execute(&state.db)
+    .execute(db)
     .await?;
     Ok(json!({"token": token, "expires_at": expires * 1000}))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Web sign-in: a browser or installed app outside Telegram signs in through the bot. The app asks
+// for a sign-in code and opens `t.me/<bot>?start=login_<code>`; the player confirms in the chat with
+// the bot, and the app, polling with the secret only it knows, receives a session token.
+
+/// How long a sign-in link stays good, in seconds
+const LOGIN_TTL: i64 = 600;
+/// Sign-in requests one address may start within the window below
+const LOGINS_PER_WINDOW: i64 = 20;
+const LOGIN_WINDOW: i64 = 600;
+/// Sign-in requests waiting at once across all addresses; past it new ones are refused
+const MAX_OPEN_LOGINS: i64 = 5_000;
+/// The start parameter of a sign-in link
+const LOGIN_PREFIX: &str = "login_";
+
+/// `login_start`: a sign-in code with its Telegram link and the secret the app polls with
+async fn ep_login_start(state: &AppState, address: &str) -> Result<Value> {
+    let t = now();
+    let key = progress::address_key(address);
+    let mut tx = state.db.begin().await?;
+    // One start at a time, so parallel requests cannot all pass the limits below
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('login_requests'))")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM login_requests WHERE expires_at <= $1")
+        .bind(t - LOGIN_WINDOW)
+        .execute(&mut *tx)
+        .await?;
+    let row = sqlx::query(
+        "SELECT
+           COUNT(*) FILTER (WHERE address_key = $1 AND created_at > $2)::bigint AS mine,
+           COUNT(*) FILTER (WHERE expires_at > $3)::bigint AS open
+         FROM login_requests",
+    )
+    .bind(&key)
+    .bind(t - LOGIN_WINDOW)
+    .bind(t)
+    .fetch_one(&mut *tx)
+    .await?;
+    let mine: i64 = row.try_get("mine")?;
+    let open: i64 = row.try_get("open")?;
+    if mine >= LOGINS_PER_WINDOW || open >= MAX_OPEN_LOGINS {
+        return Err(api_err(
+            "RATE_LIMITED",
+            "Too many sign-ins, try again later",
+        ));
+    }
+    let code = squad_token("", 24);
+    let secret = session_token();
+    let expires = t + LOGIN_TTL;
+    sqlx::query(
+        "INSERT INTO login_requests (code, secret_hash, address_key, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)",
+    )
+    .bind(&code)
+    .bind(token_hash(&secret))
+    .bind(&key)
+    .bind(t)
+    .bind(expires)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(json!({
+        "code": code,
+        "secret": secret,
+        "link": format!("https://t.me/{}?start={}{}", state.cfg.bot_username, LOGIN_PREFIX, code),
+        "expires_at": expires * 1000,
+    }))
+}
+
+/// `login_poll`: `{pending: true}` while the player has not confirmed yet, then the session once
+/// (the request is used up); LOGIN_EXPIRED for an unknown, expired or cancelled code
+async fn ep_login_poll(state: &AppState, data: &Value) -> Result<Value> {
+    let code = data.get("code").and_then(Value::as_str).unwrap_or("");
+    let secret = data.get("secret").and_then(Value::as_str).unwrap_or("");
+    let expired = || api_err("LOGIN_EXPIRED", "This sign-in has expired");
+    if code.is_empty() || secret.is_empty() {
+        return Err(expired());
+    }
+    let row = sqlx::query(
+        "SELECT secret_hash, user_id FROM login_requests WHERE code=$1 AND expires_at>$2",
+    )
+    .bind(code)
+    .bind(now())
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(row) = row else {
+        return Err(expired());
+    };
+    let stored: String = row.try_get("secret_hash")?;
+    if !constant_time_eq(stored.as_bytes(), token_hash(secret).as_bytes()) {
+        return Err(expired());
+    }
+    let Some(uid) = row.try_get::<Option<i64>, _>("user_id")? else {
+        return Ok(json!({"pending": true}));
+    };
+    // Used up exactly once, even when two polls race
+    let taken = sqlx::query("DELETE FROM login_requests WHERE code=$1 AND user_id IS NOT NULL")
+        .bind(code)
+        .execute(&state.db)
+        .await?;
+    if taken.rows_affected() == 0 {
+        return Err(expired());
+    }
+    mint_session(&state.db, uid).await
+}
+
+/// The sign-in request behind a code from a deep link, if it can still be confirmed
+async fn open_login(db: &PgPool, code: &str) -> Result<bool> {
+    Ok(sqlx::query(
+        "SELECT 1 FROM login_requests WHERE code=$1 AND user_id IS NULL AND expires_at>$2",
+    )
+    .bind(code)
+    .bind(now())
+    .fetch_optional(db)
+    .await?
+    .is_some())
+}
+
+/// `/start login_<code>`: asks the player to confirm the sign-in, so a link someone else sent
+/// cannot sign a stranger's device into this account with a single tap
+async fn start_login(state: &AppState, chat_id: i64, code: &str) {
+    if !open_login(&state.db, code).await.unwrap_or(false) {
+        let _ = tg_send_message(
+            state,
+            chat_id,
+            "This sign-in link has expired. Tap \"Sign in with Telegram\" in the app again.",
+            None,
+        )
+        .await;
+        return;
+    }
+    let markup = json!({"inline_keyboard": [[
+        {"text": "✅ Sign in", "callback_data": format!("login:{code}")},
+        {"text": "Cancel", "callback_data": format!("login_no:{code}")},
+    ]]});
+    let _ = tg_send_message(
+        state,
+        chat_id,
+        "Sign in to World War 3 on your device?\n\nOnly confirm if you just tapped \"Sign in with Telegram\" in the app yourself. Never confirm a link someone sent you.",
+        Some(markup),
+    )
+    .await;
+}
+
+/// Confirms (or cancels) a sign-in from the buttons of `start_login`. Returns the text for the
+/// chat message, or None when the callback is not a sign-in one.
+async fn answer_login(state: &AppState, data: &str, from: &Value) -> Option<&'static str> {
+    if let Some(code) = data.strip_prefix("login_no:") {
+        let _ = sqlx::query("DELETE FROM login_requests WHERE code=$1 AND user_id IS NULL")
+            .bind(code)
+            .execute(&state.db)
+            .await;
+        return Some("Sign-in cancelled.");
+    }
+    let code = data.strip_prefix("login:")?;
+    let uid = from.get("id").and_then(Value::as_i64).unwrap_or(0);
+    if uid <= 0 {
+        return Some("This sign-in has expired.");
+    }
+    let _ = upsert_account(&state.db, from).await;
+    let confirmed = sqlx::query(
+        "UPDATE login_requests SET user_id=$1 WHERE code=$2 AND user_id IS NULL AND expires_at>$3",
+    )
+    .bind(uid)
+    .bind(code)
+    .bind(now())
+    .execute(&state.db)
+    .await
+    .map(|r| r.rows_affected() > 0)
+    .unwrap_or(false);
+    Some(if confirmed {
+        "✅ Signed in. Go back to the app, it continues on its own."
+    } else {
+        "This sign-in has expired. Tap \"Sign in with Telegram\" in the app again."
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2889,6 +3083,10 @@ async fn handle_update(state: &AppState, update: &Value) {
     match cmd {
         "/start" => {
             let arg = text.split_whitespace().nth(1).unwrap_or("");
+            if let Some(code) = arg.strip_prefix(LOGIN_PREFIX) {
+                start_login(state, chat_id, code).await;
+                return;
+            }
             if arg.starts_with("gift_") {
                 let code = arg.strip_prefix("gift_").unwrap_or("");
                 let _ = tg_send_message(
@@ -2924,15 +3122,17 @@ async fn handle_update(state: &AppState, update: &Value) {
             .await;
         }
         "/login" | "/webapp" => {
-            let url = format!("{}/auth/telegram/callback", state.cfg.app_url);
+            let text = format!(
+                "Open World War 3 here, or sign in on the web: open {}/login and tap \"Sign in with Telegram\".",
+                state.cfg.app_url
+            );
             let _ = tg_send_message(
                 state,
                 chat_id,
-                "Open World War 3:",
+                &text,
                 Some(webapp_button("Open World War 3", &state.cfg.app_url)),
             )
             .await;
-            let _ = url; // web login goes through the site; bot just opens webapp
         }
         "/impressum" | "/imprint" => {
             let _ = tg_send_message(state, chat_id, &legal_message("impressum", state), None).await;
@@ -3281,6 +3481,29 @@ async fn handle_callback(state: &AppState, cq: &Value) {
         .await;
         return;
     }
+    let data = cq.get("data").and_then(Value::as_str).unwrap_or("");
+    let from = cq.get("from").cloned().unwrap_or(json!({}));
+    if let Some(text) = answer_login(state, data, &from).await {
+        let _ = tg_call(
+            state,
+            "answerCallbackQuery",
+            &json!({"callback_query_id": id, "text": text}),
+        )
+        .await;
+        // The buttons go away, so the request cannot be confirmed twice from one message
+        let msg = cq.get("message").cloned().unwrap_or(json!({}));
+        let chat_id = msg.get("chat").and_then(|c| c.get("id")).cloned();
+        let message_id = msg.get("message_id").cloned();
+        if let (Some(chat_id), Some(message_id)) = (chat_id, message_id) {
+            let _ = tg_call(
+                state,
+                "editMessageText",
+                &json!({"chat_id": chat_id, "message_id": message_id, "text": text}),
+            )
+            .await;
+        }
+        return;
+    }
     let _ = tg_call(
         state,
         "answerCallbackQuery",
@@ -3292,7 +3515,7 @@ async fn handle_callback(state: &AppState, cq: &Value) {
 async fn apply_profile(state: &AppState, chat: Option<i64>) {
     let public = vec![
         json!({"command":"start","description":"Open World War 3"}),
-        json!({"command":"login","description":"Open World War 3"}),
+        json!({"command":"login","description":"Sign in on the web"}),
         json!({"command":"invite","description":"Invite friends"}),
         json!({"command":"reminders","description":"Toggle streak reminders"}),
         json!({"command":"paysupport","description":"Support and legal"}),

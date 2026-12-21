@@ -2817,3 +2817,106 @@ async fn a_session_keeps_a_player_signed_in() {
     let (status, _) = call_with_session(&state, "/api/me", json!({}), &token).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn a_web_sign_in_is_confirmed_in_telegram() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let uid = user["id"].as_i64().unwrap();
+
+    // The app starts a sign-in without any identity and gets a deep link with the code in it
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/login_start",
+        Some(json!({})),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    let secret = body["result"]["secret"].as_str().unwrap().to_string();
+    assert!(
+        body["result"]["link"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("?start=login_{code}"))
+    );
+
+    // Waiting while nobody confirmed; a wrong secret learns nothing
+    let poll = |secret: String| {
+        let state = state.clone();
+        let code = code.clone();
+        async move {
+            call(
+                &state,
+                "POST",
+                "/api/login_poll",
+                Some(json!({"code": code, "secret": secret})),
+                None,
+                None,
+            )
+            .await
+        }
+    };
+    let (status, _, body) = poll(secret.clone()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["pending"], json!(true));
+    let (status, _, body) = poll("wrong".into()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("LOGIN_EXPIRED"));
+
+    // The player confirms in the chat with the bot
+    assert!(open_login(&state.db, &code).await.unwrap());
+    let text = answer_login(&state, &format!("login:{code}"), &user).await;
+    assert!(text.unwrap().starts_with("✅"));
+    assert!(!open_login(&state.db, &code).await.unwrap());
+
+    // The next poll hands out a session that signs the device in, and only once
+    let (status, _, body) = poll(secret.clone()).await;
+    assert_eq!(status, StatusCode::OK);
+    let token = body["result"]["token"].as_str().unwrap().to_string();
+    let (status, body) = call_with_session(&state, "/api/me", json!({}), &token).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["user"]["id"], json!(uid));
+    let (status, _, _) = poll(secret).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_cancelled_web_sign_in_cannot_be_confirmed() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/login_start",
+        Some(json!({})),
+        None,
+        None,
+    )
+    .await;
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    let secret = body["result"]["secret"].as_str().unwrap().to_string();
+    answer_login(&state, &format!("login_no:{code}"), &user).await;
+    let text = answer_login(&state, &format!("login:{code}"), &user).await;
+    assert!(!text.unwrap().starts_with("✅"));
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/login_poll",
+        Some(json!({"code": code, "secret": secret})),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("LOGIN_EXPIRED"));
+    // Anything that is not a sign-in button is left to the other handlers
+    assert!(answer_login(&state, "other", &user).await.is_none());
+}
