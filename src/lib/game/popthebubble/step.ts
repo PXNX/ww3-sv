@@ -616,6 +616,100 @@ function stepMates(state: BubbleState, dtMs: number, events: BubbleEvent[]): voi
 	}
 }
 
+/** One of a mate's bubbles was swallowed: the mate hears it and is out of reach meanwhile */
+function loseMateCell(mate: MateBubble, cell: Bubble, index: number, events: BubbleEvent[]): void {
+	events.push({
+		type: 'mate-lost',
+		owner: mate.owner,
+		cell: index,
+		radius: cell.radius,
+		x: cell.x,
+		y: cell.y
+	});
+	mate.graceMs = MATE_GRACE_MS;
+	if (index === 0) {
+		mate.lost = 'all';
+		mate.cells = [];
+	} else {
+		mate.lost = 'shard';
+		mate.cells = mate.cells.slice(0, 1);
+	}
+}
+
+/** A bubble in the squad fight: the keeper's own (mate null) or a mate's */
+interface SquadCell {
+	mate: MateBubble | null;
+	cell: Bubble;
+	index: number;
+}
+
+function squadCells(state: BubbleState): SquadCell[] {
+	const cells: SquadCell[] = [];
+	if (state.status === 'playing') {
+		playerCells(state).forEach((cell, index) => cells.push({ mate: null, cell, index }));
+	}
+	for (const { mate, cell, index } of reachableMates(state)) cells.push({ mate, cell, index });
+	return cells;
+}
+
+/**
+ * Squad mates are fair game for each other, as in any bubble arena: a big enough bubble swallows
+ * a mate's (the keeper's own included). The keeper decides; the eater gets the kill and the
+ * score, the eaten player hears it and is out (or loses the split half).
+ */
+function stepSquadEating(state: BubbleState, events: BubbleEvent[]): void {
+	// One swallow at a time: the lists change with every bite
+	for (let bites = 0; bites < 8; bites++) {
+		const cells = squadCells(state);
+		let bite: { eater: SquadCell; prey: SquadCell } | null = null;
+		for (const eater of cells) {
+			for (const prey of cells) {
+				if (eater.mate === prey.mate) continue;
+				if (canEat(eater.cell, prey.cell) && inMouth(eater.cell, prey.cell)) {
+					bite = { eater, prey };
+					break;
+				}
+			}
+			if (bite) break;
+		}
+		if (!bite) return;
+		const { eater, prey } = bite;
+		const victim: Bubble = { id: 0, x: prey.cell.x, y: prey.cell.y, radius: prey.cell.radius };
+
+		if (eater.mate) {
+			eater.cell.radius = grow(eater.cell.radius, victim.radius * victim.radius * EAT_GAIN);
+			events.push({
+				type: 'mate-swallow',
+				owner: eater.mate.owner,
+				cell: eater.index,
+				radius: victim.radius,
+				x: victim.x,
+				y: victim.y
+			});
+		} else {
+			eatBubble(state, eater.cell, victim, true, events);
+		}
+
+		if (prey.mate) {
+			loseMateCell(prey.mate, prey.cell, prey.index, events);
+		} else if (prey.index === 1 && state.shard) {
+			state.shard = null;
+			events.push({
+				type: 'swallow',
+				x: victim.x,
+				y: victim.y,
+				radius: victim.radius,
+				byPlayer: false,
+				combo: 1,
+				score: 0
+			});
+		} else {
+			state.status = 'over';
+			events.push({ type: 'player-died', x: victim.x, y: victim.y });
+		}
+	}
+}
+
 /** Mates' bubbles move on along their last steering, and old corrections fade */
 function glideMates(state: BubbleState, dtMs: number): void {
 	const dt = dtMs / 1000;
@@ -910,22 +1004,7 @@ function stepAi(state: BubbleState, random: Random, dtMs: number, events: Bubble
 		for (const { mate, cell, index } of reachableMates(state)) {
 			if (!canEat(ai, cell) || !inMouth(ai, cell)) continue;
 			ai.radius = grow(ai.radius, cell.radius * cell.radius * EAT_GAIN);
-			events.push({
-				type: 'mate-lost',
-				owner: mate.owner,
-				cell: index,
-				radius: cell.radius,
-				x: cell.x,
-				y: cell.y
-			});
-			mate.graceMs = MATE_GRACE_MS;
-			if (index === 0) {
-				mate.lost = 'all';
-				mate.cells = [];
-			} else {
-				mate.lost = 'shard';
-				mate.cells = mate.cells.slice(0, 1);
-			}
+			loseMateCell(mate, cell, index, events);
 		}
 		// ...and other rivals
 		for (const other of [...state.ais]) {
@@ -993,6 +1072,7 @@ export function stepWorld(
 
 	if (state.status === 'playing') stepPlayer(state, input, dtMs, events);
 	stepMates(state, dtMs, events);
+	stepSquadEating(state, events);
 	stepAi(state, random, dtMs, events);
 	stepChips(state, dtMs);
 	refill(state, random);

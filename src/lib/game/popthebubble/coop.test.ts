@@ -189,18 +189,76 @@ describe('mates in the keeper’s world', () => {
 		expect(state.mates[0].graceMs).toBe(0);
 	});
 
-	it('never lets squad mates or the keeper eat each other', () => {
+	it('lets the keeper swallow a smaller mate, who is out and credited nothing', () => {
 		const state = emptyWorld();
 		state.player.x = 1000;
 		state.player.y = 1000;
 		state.player.radius = 80;
 		setMate(state, 'b', 'Bea', [[1000, 1000, 20]], 0, 0);
-		setMate(state, 'c', 'Cy', [[1000, 1000, 50]], 0, 0);
+		const events = run(state, STEP);
+		expect(ofType(events, 'mate-lost')).toEqual([
+			expect.objectContaining({ owner: 'b', cell: 0, radius: 20 })
+		]);
+		expect(ofType(events, 'swallow')).toEqual([
+			expect.objectContaining({ byPlayer: true, radius: 20 })
+		]);
+		expect(state.kills).toBe(1);
+		expect(state.player.radius).toBeCloseTo(grow(80, 20 * 20 * EAT_GAIN));
+		expect(state.mates[0].cells).toHaveLength(0);
+		expect(state.mates[0].graceMs).toBeGreaterThan(0);
+	});
+
+	it('lets a bigger mate swallow the keeper, and the kill goes to the mate', () => {
+		const state = emptyWorld();
+		state.player.x = 1000;
+		state.player.y = 1000;
+		state.player.radius = 20;
+		setMate(state, 'b', 'Bea', [[1000, 1000, 80]], 0, 0);
+		const events = run(state, STEP);
+		expect(ofType(events, 'player-died')).toHaveLength(1);
+		expect(ofType(events, 'mate-swallow')).toEqual([
+			expect.objectContaining({ owner: 'b', cell: 0, radius: 20 })
+		]);
+		expect(state.status).toBe('over');
+	});
+
+	it('lets mates swallow each other', () => {
+		const state = emptyWorld();
+		state.player.x = 300;
+		state.player.y = 300;
+		setMate(state, 'b', 'Bea', [[1000, 1000, 80]], 0, 0);
+		setMate(state, 'c', 'Cy', [[1000, 1000, 20]], 0, 0);
+		const events = run(state, STEP);
+		expect(ofType(events, 'mate-swallow')).toEqual([
+			expect.objectContaining({ owner: 'b', radius: 20 })
+		]);
+		expect(ofType(events, 'mate-lost')).toEqual([expect.objectContaining({ owner: 'c', cell: 0 })]);
+		expect(state.mates.find((mate) => mate.owner === 'c')?.cells).toHaveLength(0);
+		expect(state.status).toBe('playing');
+	});
+
+	it('takes only the split half when a mate swallows it', () => {
+		const state = emptyWorld();
+		state.player.x = 300;
+		state.player.y = 300;
+		state.player.radius = 60;
+		state.shard = { id: -1, x: 1000, y: 1000, radius: 20, mergeMs: 5000 };
+		setMate(state, 'b', 'Bea', [[1000, 1000, 80]], 0, 0);
+		const events = run(state, STEP);
+		expect(state.shard).toBeNull();
+		expect(state.status).toBe('playing');
+		expect(ofType(events, 'mate-swallow')).toEqual([expect.objectContaining({ owner: 'b' })]);
+	});
+
+	it('leaves bubbles of about the same size alone', () => {
+		const state = emptyWorld();
+		state.player.x = 1000;
+		state.player.y = 1000;
+		state.player.radius = 50;
+		setMate(state, 'b', 'Bea', [[1000, 1000, 48]], 0, 0);
 		const events = run(state, 500);
 		expect(ofType(events, 'mate-lost')).toHaveLength(0);
-		expect(state.mates.every((mate) => mate.cells.length === 1)).toBe(true);
-		expect(state.player.radius).toBe(80);
-		expect(state.status).toBe('playing');
+		expect(ofType(events, 'player-died')).toHaveLength(0);
 	});
 
 	it('makes rivals flee a bigger mate and chase a smaller one', () => {
