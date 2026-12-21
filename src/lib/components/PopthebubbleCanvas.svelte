@@ -2,7 +2,8 @@
 	Pop the Bubble's playfield: a high-DPI canvas driven by the fixed-step loop. Steering is a
 	floating joystick that appears wherever you press (thumb or mouse), with WASD or arrows as the
 	keyboard way; Space splits the bubble and E throws a chip. The world is a circuit board and
-	never mirrors in right-to-left languages.
+	never mirrors in right-to-left languages. With squad mates in the same world the loop keeps
+	running while this player is paused or out.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -150,8 +151,9 @@
 		};
 	});
 
+	// A shared world keeps running for the mates while this player is paused or out
 	$effect(() => {
-		if (game.status === 'playing') loop.start();
+		if (game.ticking) loop.start();
 		else loop.pause();
 		draw();
 	});

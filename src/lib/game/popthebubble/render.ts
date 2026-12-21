@@ -6,7 +6,15 @@
 import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { drawAgentFace } from '#lib/game/avatar/face.js';
 import { START_RADIUS, WALL, WORLD_SIZE } from './config';
-import { canEat, distance, playerCells, type BubbleState, type Pellet } from './step';
+import {
+	canEat,
+	distance,
+	playerCells,
+	type Bubble,
+	type BubbleState,
+	type MateBubble,
+	type Pellet
+} from './step';
 
 const INK = '#111111';
 const PAPER = '#ffffff';
@@ -48,6 +56,9 @@ export function loadBrandSprites(): Promise<void> {
 		)
 	).then(() => undefined);
 }
+
+/** Squad mates' bubbles: friendly colours none of the rivals wear */
+const MATE_COLORS = ['#3fbf7f', '#f08a24'] as const;
 
 const BUBBLE_COLORS = [
 	'#e5484d',
@@ -598,11 +609,13 @@ export function drawArena(
 
 	// Small bubbles under big ones, so the big one is never hidden
 	for (const ai of [...state.ais].sort((a, b) => a.radius - b.radius)) {
-		if (!visible(ai.x, ai.y, ai.radius + 20, viewLeft, viewTop, viewWidth, viewHeight)) continue;
+		const x = drawnX(ai);
+		const y = drawnY(ai);
+		if (!visible(x, y, ai.radius + 20, viewLeft, viewTop, viewWidth, viewHeight)) continue;
 		drawBubble(
 			ctx,
-			ai.x,
-			ai.y,
+			x,
+			y,
 			ai.radius,
 			BUBBLE_COLORS[ai.id % BUBBLE_COLORS.length],
 			timeMs,
@@ -611,7 +624,14 @@ export function drawArena(
 		);
 	}
 
-	const cells = playerCells(state);
+	state.mates.forEach((mate, slot) => {
+		drawMate(ctx, mate, MATE_COLORS[slot % MATE_COLORS.length], timeMs, (x, y, radius) =>
+			visible(x, y, radius, viewLeft, viewTop, viewWidth, viewHeight)
+		);
+	});
+
+	// Out of the run (a mate's world going on), the player's own bubble is gone
+	const cells = state.status === 'playing' ? playerCells(state) : [];
 	for (const cell of cells) {
 		const halo = ctx.createRadialGradient(
 			cell.x,
@@ -640,6 +660,39 @@ export function drawArena(
 		cells.some((cell) => canEat(ai, cell) && distance(ai.x, ai.y, cell.x, cell.y) < 380)
 	);
 	drawThreat(ctx, width, height, timeMs, threat);
+}
+
+const drawnX = (bubble: Bubble) => bubble.x + (bubble.ox ?? 0);
+const drawnY = (bubble: Bubble) => bubble.y + (bubble.oy ?? 0);
+
+/** A squad mate: their bubbles in a friendly colour, with their name over the main one */
+function drawMate(
+	ctx: CanvasRenderingContext2D,
+	mate: MateBubble,
+	color: string,
+	timeMs: number,
+	inView: (x: number, y: number, radius: number) => boolean
+): void {
+	mate.cells.forEach((cell, index) => {
+		const x = drawnX(cell);
+		const y = drawnY(cell);
+		if (!inView(x, y, cell.radius + 40)) return;
+		drawBubble(ctx, x, y, cell.radius, color, timeMs, false);
+		if (index !== 0) return;
+		ctx.save();
+		ctx.font = '800 14px system-ui, sans-serif';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'bottom';
+		ctx.lineWidth = 3.5;
+		ctx.lineJoin = 'round';
+		ctx.strokeStyle = INK;
+		ctx.fillStyle = PAPER;
+		const label = mate.name.length > 16 ? `${mate.name.slice(0, 15)}…` : mate.name;
+		const top = y - cell.radius - 10;
+		ctx.strokeText(label, x, top);
+		ctx.fillText(label, x, top);
+		ctx.restore();
+	});
 }
 
 function visible(
