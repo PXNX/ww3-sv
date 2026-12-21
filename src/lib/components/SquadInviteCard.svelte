@@ -1,10 +1,9 @@
 <!--
 	An incoming squad invite: who sends it, a bar running down until it expires, and Join and
-	Decline. Joining takes the player to the raid lobby, where the squad gathers.
+	Decline. Joining keeps the player where they are; the squad is app-wide, so the game they
+	are in already sees it (and offers to join a running match by itself).
 -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { INVITE_TTL_MS, type SquadInvite } from '#lib/services/squad.js';
 	import { squad } from '#lib/stores/squad.svelte.js';
@@ -30,10 +29,8 @@
 	const busy = $derived(store.busy === invite.id);
 
 	async function join() {
-		const result = await store.accept(invite.id);
-		const text = squadResultText(result);
+		const text = squadResultText(await store.accept(invite.id));
 		if (text) onnotice?.(text);
-		else await goto(resolve('/play/raid'));
 	}
 
 	async function decline() {
