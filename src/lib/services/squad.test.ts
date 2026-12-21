@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { TelegramCallError } from '#lib/services/telegram.js';
 import {
 	INVITE_TTL_MS,
@@ -29,7 +30,7 @@ import {
 } from '#lib/services/squadDev.js';
 
 const friend = { id: '42', name: 'Anna', online: true, in_raid: false };
-const look = {
+const look: AvatarLook = {
 	version: 1,
 	shirt: 'tee',
 	shirtColor: '#7c8c5c',
