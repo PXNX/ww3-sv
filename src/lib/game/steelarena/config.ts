@@ -51,7 +51,7 @@ export const BASE_MAX_HP = 150;
 export const BASE_MOVE_SPEED = 170;
 export const BASE_RELOAD_MS = 460;
 export const BASE_BULLET_DAMAGE = 13;
-export const BASE_BULLET_SPEED = 430;
+export const BASE_BULLET_SPEED = 385;
 export const BASE_BULLET_RADIUS = 5;
 export const BASE_BULLET_LIFE_MS = 950;
 export const BASE_BARREL_LENGTH = 20;
@@ -458,7 +458,7 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		radius: 15,
 		xp: 28,
 		bulletDamage: 5,
-		bulletSpeed: 300,
+		bulletSpeed: 270,
 		reloadMs: 950,
 		range: 380,
 		volley: 1,
@@ -475,7 +475,7 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		radius: 17,
 		xp: 44,
 		bulletDamage: 7,
-		bulletSpeed: 330,
+		bulletSpeed: 297,
 		reloadMs: 820,
 		range: 410,
 		volley: 1,
@@ -509,7 +509,7 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		radius: 18,
 		xp: 60,
 		bulletDamage: 10,
-		bulletSpeed: 300,
+		bulletSpeed: 270,
 		reloadMs: 1300,
 		range: 400,
 		volley: 1,
@@ -526,7 +526,7 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		radius: 18,
 		xp: 70,
 		bulletDamage: 4,
-		bulletSpeed: 420,
+		bulletSpeed: 378,
 		reloadMs: 520,
 		range: 430,
 		volley: 1,
@@ -543,7 +543,7 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		radius: 19,
 		xp: 76,
 		bulletDamage: 5,
-		bulletSpeed: 270,
+		bulletSpeed: 243,
 		reloadMs: 1700,
 		range: 480,
 		volley: 3,
@@ -560,7 +560,7 @@ export const ENEMY_KINDS: Record<EnemyKindId, EnemyKind> = {
 		radius: 21,
 		xp: 132,
 		bulletDamage: 14,
-		bulletSpeed: 290,
+		bulletSpeed: 261,
 		reloadMs: 1500,
 		range: 430,
 		volley: 1,
