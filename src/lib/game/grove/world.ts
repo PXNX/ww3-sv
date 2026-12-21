@@ -615,6 +615,10 @@ export interface WorldSpawn {
 	underground?: boolean;
 	/** When it started growing, for the pop-in */
 	bornMs: number;
+	/** In a squad's shared world: the player cutting it right now, so nobody else can */
+	claimedBy?: string;
+	/** When that claim was made, world milliseconds, so a forgotten one runs out */
+	claimedAt?: number;
 }
 
 export interface Jacket {
@@ -647,7 +651,13 @@ export interface WorldState {
 }
 
 export type WorldEvent =
-	'jacket-appeared' | 'jacket-claimed' | 'jacket-gone' | 'cave-entered' | 'cave-left';
+	| 'jacket-appeared'
+	| 'jacket-claimed'
+	| 'jacket-gone'
+	| 'cave-entered'
+	| 'cave-left'
+	/** Mirroring a squad mate's world: the player stands at the jacket, the keeper decides */
+	| 'jacket-reached';
 
 /** A point inside a region, clear of its edge */
 export function pointInRegion(area: RegionArea, random: Random): { x: number; y: number } {
@@ -797,14 +807,18 @@ export function movePlayer(
 	return null;
 }
 
-/** The closest card within reach, ready to harvest */
-export function nearSpawn(world: WorldState): WorldSpawn | null {
+/**
+ * The closest card within reach, ready to harvest. In a squad's shared world a card a mate is
+ * already cutting is out of reach; `you` names the player asking.
+ */
+export function nearSpawn(world: WorldState, you?: string): WorldSpawn | null {
 	let best: WorldSpawn | null = null;
 	let bestDistance = HARVEST_RADIUS;
 	const underground = world.layer === 'underground';
 	for (const spawn of world.spawns) {
 		// A cave's cards are only in reach while inside it, and the surface's only outside
 		if (!!spawn.underground !== underground) continue;
+		if (spawn.claimedBy !== undefined && spawn.claimedBy !== you) continue;
 		const distance = Math.hypot(spawn.x - world.player.x, spawn.y - world.player.y);
 		if (distance <= bestDistance) {
 			best = spawn;
@@ -828,7 +842,8 @@ function growUndergroundSpawn(world: WorldState, random: Random, upgrades: Upgra
 	const phase = phaseOf(world.clockMs);
 	const boost = world.jacket ? JACKET_MUTATION_BOOST : 1;
 	const spawn: WorldSpawn = {
-		id: world.nextId++,
+		// Negative: a cave is each player's own, so its ids never meet the shared surface's
+		id: -world.nextId++,
 		// The dark and the damp tilt a cave's finds to the rarer kinds and the mutations
 		card: rollCard(
 			cave.region,
@@ -879,6 +894,11 @@ export function leaveCave(world: WorldState): void {
 /**
  * One frame of the world: the clock, the weather, a new card now and then, and the jacket.
  * Mutates the world and returns what happened for the sounds.
+ *
+ * With `mirror` the surface belongs to a squad mate who keeps the shared world: the clock only
+ * runs on between their snapshots, no weather is rolled, no surface card grows and the jacket is
+ * not claimed here (reaching it is reported as 'jacket-reached'). The player's own cave still
+ * works as usual.
  */
 export function stepWorld(
 	world: WorldState,
@@ -887,20 +907,23 @@ export function stepWorld(
 	upgrades: Upgrades,
 	sky: SharedSky | null = null,
 	boosters: ActiveBoosters = {},
-	playerLevel = ALL_WORLDS_OPEN
+	playerLevel = ALL_WORLDS_OPEN,
+	mirror = false
 ): WorldEvent[] {
 	const events: WorldEvent[] = [];
 	const dt = Math.max(0, Math.min(dtMs, 50));
 
 	world.elapsedMs += dt;
-	if (sky) {
+	if (mirror) {
+		world.clockMs = (world.clockMs + dt) % DAY_MS;
+	} else if (sky) {
 		world.clockMs = sharedClock(sky.room, sky.nowMs);
 		world.weather = sharedWeather(sky.room, sky.nowMs);
 	} else {
 		world.clockMs = (world.clockMs + dt) % DAY_MS;
 		world.weatherLeftMs -= dt;
 	}
-	if (!sky && world.weatherLeftMs <= 0) {
+	if (!mirror && !sky && world.weatherLeftMs <= 0) {
 		const options: Weather[] = ['clear', 'rain', 'fog'].filter(
 			(weather) => weather !== world.weather
 		) as Weather[];
@@ -937,6 +960,7 @@ export function stepWorld(
 			}
 			continue;
 		}
+		if (mirror) continue;
 		const room = REGION_AREAS.filter(
 			(area) =>
 				isRegionOpen(area.id, playerLevel) &&
@@ -954,6 +978,18 @@ export function stepWorld(
 
 	// The jacket drifts in now and then, raises mutation odds while it is here, and buffs a
 	// player who reaches it
+	if (mirror) {
+		if (world.jacket) {
+			world.jacket.leftMs = Math.max(0, world.jacket.leftMs - dt);
+			if (
+				world.layer === 'surface' &&
+				Math.hypot(world.jacket.x - world.player.x, world.jacket.y - world.player.y) <= JACKET_REACH
+			) {
+				events.push('jacket-reached');
+			}
+		}
+		return events;
+	}
 	if (sky) {
 		stepSharedJacket(world, sky, events);
 		return events;

@@ -2348,7 +2348,8 @@ export function drawGrove(
 			if (spawn.underground || !onScreen(spawn.x, spawn.y, 48, cam, view)) continue;
 			const lit =
 				!dark || Math.hypot(spawn.x - world.player.x, spawn.y - world.player.y) <= art.lightRadius;
-			drawSpawn(ctx, spawn, timeMs, lit ? 1 : 0.12);
+			// A card a squad mate is cutting fades: it is theirs for now
+			drawSpawn(ctx, spawn, timeMs, (lit ? 1 : 0.12) * (spawn.claimedBy === undefined ? 1 : 0.45));
 		}
 		drawSites(ctx, timeMs, art, cam, view);
 		drawPortals(ctx, timeMs, art, cam, view);
