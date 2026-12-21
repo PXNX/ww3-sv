@@ -35,7 +35,7 @@ The relation is symmetric. The server decides who is a friend; the client only l
 
 ### Privacy
 
-Presence and friend relations are new personal data the bot stores (who is a friend of whom, when someone last had the app open, whether they are in a raid). Keep presence only in memory or with a short TTL, never expose it to non-friends, and the privacy notice (`legal_privacy_telegram_body`) needs a line about it before release.
+Presence and friend relations are new personal data the bot stores (who is a friend of whom, when someone last had the app open, whether they are in a raid, the avatar look they shared). Keep presence only in memory or with a short TTL, never expose it to non-friends, and the privacy notice (`legal_privacy_telegram_body`) needs a line about it before release.
 
 ## Squad rules
 
@@ -57,6 +57,7 @@ Friend = {
   id: string;              // non-empty
   name: string;            // display name, usually the Telegram first name
   photo_url?: string;      // https only; anything else is ignored
+  look?: object;           // the avatar they wear, an AvatarLook (src/lib/game/avatar/look.ts)
   online: boolean;
   in_raid: boolean;
 }
@@ -65,6 +66,7 @@ SquadMember = {
   id: string;
   name: string;
   photo_url?: string;
+  look?: object;           // the avatar they wear, as sent with `avatar_set`
 }
 
 Squad = {
@@ -95,6 +97,7 @@ OutgoingInvite = {
 | `friends`       | `{}`                                     | `{ friends: Friend[] }`                                                                     | none                                                                        |
 | `squad_state`   | `{}`                                     | `{ you: string, squad: Squad \| null, invites: SquadInvite[], outgoing: OutgoingInvite[] }` | none                                                                        |
 | `presence`      | `{ in_raid: boolean }`                   | `{}`                                                                                        | none                                                                        |
+| `avatar_set`    | `{ look: object }`                       | `{}`                                                                                        | `BAD_LOOK`                                                                  |
 | `squad_invite`  | `{ friend_id: string }`                  | `OutgoingInvite`                                                                            | `NOT_FRIENDS`, `NOT_ONLINE`, `SQUAD_FULL`, `NOT_LEADER`, `ALREADY_IN_SQUAD` |
 | `squad_respond` | `{ invite_id: string, accept: boolean }` | `{ squad: Squad \| null }` (the joined squad on accept, `null` on decline)                  | `INVITE_EXPIRED`, `SQUAD_FULL`                                              |
 | `squad_leave`   | `{}`                                     | `{}`                                                                                        | `NOT_IN_SQUAD`                                                              |
@@ -102,6 +105,7 @@ OutgoingInvite = {
 | `squad_link`    | `{}`                                     | `{ code: string, expires_at: number }`                                                      | `NOT_LEADER`                                                                |
 | `squad_join`    | `{ code: string }`                       | `{ squad: Squad }` (the joined squad)                                                       | `INVITE_EXPIRED`, `SQUAD_FULL`, `ALREADY_IN_SQUAD`                          |
 
+- `avatar_set` stores the avatar look the player wears, so friends, squad members and invites carry it as `look`. The server treats it as an opaque object of bounded size (4 KiB) and the client validates it (`parseLook` in `src/lib/game/avatar/look.ts`); an entry with a look the client cannot draw is shown without it. It is optional: a player who never shared one keeps just name and photo.
 - `you` in `squad_state` is the player's own id as the server knows it, so the client can tell itself apart from the other members.
 - `invites` lists only unexpired invites addressed to the player; `outgoing` only unexpired invites the player sent.
 - `INVITE_EXPIRED` covers every invite that can no longer be accepted: expired, cancelled, unknown, or the inviter is no longer a leader.
