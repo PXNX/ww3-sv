@@ -3393,7 +3393,7 @@
 	"stars_subscribe": "Subscribe for {stars} ⭐ a month",
 	"stars_pro_renews": "Renews every 30 days. Cancel any time in Telegram under Settings › My Stars.",
 	"stars_pro_active": "Pro is active until {date}",
-	"stars_consent_hint": "German consumer law asks for this once before your first purchase (in German):",
+	"stars_consent_hint": "By ticking, you agree to immediate delivery and lose your right of withdrawal.",
 	"stars_terms": "Terms",
 	"stars_withdrawal": "Right of withdrawal",
 	"stars_done": "Thanks! Your purchase has arrived.",
