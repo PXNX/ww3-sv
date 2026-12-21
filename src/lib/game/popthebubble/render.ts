@@ -99,9 +99,9 @@ export interface RenderExtras {
 	look?: AvatarLook;
 }
 
-/** The view widens as the bubble grows, Agar-style */
+/** The view widens as the bubble grows, Agar-style; big bubbles may fill most of the screen */
 export function zoomFor(radius: number): number {
-	return Math.max(0.55, Math.min(1.15, 1.15 - (radius - START_RADIUS) * 0.005));
+	return Math.max(0.32, Math.min(1.15, 1.15 - (radius - START_RADIUS) * 0.005));
 }
 
 /** Where the camera sits so the player is centered, clamped to the world edges */

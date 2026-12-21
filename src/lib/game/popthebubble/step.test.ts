@@ -5,6 +5,7 @@ import {
 	COMBO_MS,
 	GPU_COUNT,
 	MERGE_MS,
+	MAX_RADIUS,
 	MIN_RADIUS,
 	RAM_COUNT,
 	RIVAL_PERSONALITIES,
@@ -251,7 +252,7 @@ describe('eating', () => {
 		expect(canEat({ radius: 20 }, { radius: 15 })).toBe(true);
 		expect(canEat({ radius: 20 }, { radius: 18 })).toBe(false);
 		expect(grow(10, 100)).toBeCloseTo(Math.sqrt(200), 5);
-		expect(grow(10, 1e9)).toBe(150);
+		expect(grow(10, 1e9)).toBe(MAX_RADIUS);
 	});
 
 	it('lets a rival swallow the player and end the run', () => {

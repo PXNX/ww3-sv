@@ -13,8 +13,8 @@ export const WALL = 40;
 export const START_RADIUS = 18;
 /** Nothing shrinks below this, not even a boost */
 export const MIN_RADIUS = 12;
-/** The biggest a bubble can get */
-export const MAX_RADIUS = 150;
+/** The biggest a bubble can get; the view keeps widening as it grows */
+export const MAX_RADIUS = 320;
 
 /** Speed at MIN_RADIUS; bigger bubbles are slower */
 export const BASE_SPEED = 250;
