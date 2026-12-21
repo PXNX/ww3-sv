@@ -402,6 +402,16 @@ class TelegramStore {
 		}
 	}
 
+	/**
+	 * Signs this device in with the session a confirmed sign-in from outside Telegram handed out;
+	 * the token is kept, so the browser or installed app stays signed in on later visits.
+	 */
+	async signIn(token: string): Promise<void> {
+		rememberSession(token);
+		this.#started = true;
+		await this.refresh();
+	}
+
 	async refresh(): Promise<void> {
 		const app = await loadTelegram();
 		this.#fromMiniApp = Boolean(app?.initData);

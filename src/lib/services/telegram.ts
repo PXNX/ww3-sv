@@ -366,6 +366,61 @@ export async function postGroupScore(game: GroupGame, score: number): Promise<Gr
 	return { rows: board, overtaken: parseOvertaken(result) };
 }
 
+/** A sign-in from outside Telegram, waiting for the player to confirm it in the chat with the bot */
+export interface WebLogin {
+	code: string;
+	/** Only this device knows it; it is what lets the device collect the session */
+	secret: string;
+	/** `t.me/<bot>?start=login_<code>`: opens the bot with the code already in it */
+	link: string;
+	expiresAt: number;
+}
+
+/** Posts to one of the bot's endpoints that need no identity */
+async function postOpen(name: string, input: unknown): Promise<unknown> {
+	const url = apiUrl();
+	if (!url) throw new TelegramCallError('UNAVAILABLE');
+	let response: Response;
+	try {
+		response = await fetch(`${url}/api/${name}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(input)
+		});
+	} catch (error) {
+		throw toCallError(error);
+	}
+	return fromApiReply(response.status, await response.json().catch(() => null));
+}
+
+/** Reads the bot's answer to `login_start`, or null when it is not one */
+export function parseWebLogin(value: unknown): WebLogin | null {
+	if (!isRecord(value)) return null;
+	const { code, secret, link, expires_at } = value;
+	if (typeof code !== 'string' || !/^[A-Za-z0-9]{8,64}$/.test(code)) return null;
+	if (typeof secret !== 'string' || !secret) return null;
+	if (typeof link !== 'string' || !link.startsWith('https://t.me/')) return null;
+	if (typeof expires_at !== 'number' || !Number.isFinite(expires_at)) return null;
+	return { code, secret, link, expiresAt: expires_at };
+}
+
+/** Starts a sign-in with Telegram for a browser or installed app outside the Mini App */
+export async function startWebLogin(): Promise<WebLogin> {
+	const login = parseWebLogin(await postOpen('login_start', {}));
+	if (!login) throw new TelegramCallError('UNKNOWN', 'Unexpected sign-in');
+	return login;
+}
+
+/**
+ * Asks whether the player confirmed the sign-in yet: the session token once they did, null while
+ * it is still waiting. Rejects with LOGIN_EXPIRED when the code expired or was cancelled.
+ */
+export async function pollWebLogin(login: WebLogin): Promise<string | null> {
+	const result = await postOpen('login_poll', { code: login.code, secret: login.secret });
+	if (isRecord(result) && typeof result.token === 'string' && result.token) return result.token;
+	return null;
+}
+
 /** The start parameter of the current Mini App launch, once Telegram is loaded */
 export async function launchStartParam(): Promise<string | null> {
 	const app = await loadTelegram();

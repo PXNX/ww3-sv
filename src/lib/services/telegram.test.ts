@@ -6,6 +6,7 @@ import {
 	groupGameFromUrl,
 	parseGroupBoard,
 	parseOvertaken,
+	parseWebLogin,
 	inviteShareUrl,
 	isTelegramLaunch,
 	parseMe,
@@ -321,5 +322,31 @@ describe("the leaderboard of a chat's game", () => {
 		]) {
 			expect(parseOvertaken(value)).toBeNull();
 		}
+	});
+});
+
+describe('a sign-in from outside Telegram', () => {
+	const reply = {
+		code: 'ABCDEFGHJKLMNPQRSTUVWXYZ',
+		secret: 'f'.repeat(64),
+		link: 'https://t.me/game_ww3_bot?start=login_ABCDEFGHJKLMNPQRSTUVWXYZ',
+		expires_at: 1_800_000_000_000
+	};
+
+	it('reads the code, the secret and the deep link', () => {
+		expect(parseWebLogin(reply)).toEqual({
+			code: reply.code,
+			secret: reply.secret,
+			link: reply.link,
+			expiresAt: reply.expires_at
+		});
+	});
+
+	it('refuses answers that are not a sign-in', () => {
+		expect(parseWebLogin(null)).toBeNull();
+		expect(parseWebLogin({ ...reply, code: 'no spaces' })).toBeNull();
+		expect(parseWebLogin({ ...reply, secret: '' })).toBeNull();
+		expect(parseWebLogin({ ...reply, link: 'https://evil.example/login' })).toBeNull();
+		expect(parseWebLogin({ ...reply, expires_at: 'soon' })).toBeNull();
 	});
 });

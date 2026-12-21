@@ -5732,7 +5732,14 @@
 	"bordershift_story_end_destabilised": "Die Morgenpresse handelt nicht von dir. Sie handelt von Europa und davon, ob es noch an seine eigenen Türen glaubt. Der Minister liest eine Erklärung vor, mit einer Stimme, die nicht ganz seine ist.",
 	"update_fetch_restarting": "Neustart…",
 	"login_title": "Anmelden",
-	"login_body": "Dein Konto ist dein Telegram-Konto. Öffne das Spiel einmal in Telegram, dann bleibt dieses Gerät angemeldet.",
+	"login_body": "Dein Konto ist dein Telegram-Konto. Melde dich mit Telegram an, dann bleibt dieses Gerät angemeldet, im Browser und in der installierten App.",
 	"login_signed_in": "Angemeldet als {name}",
-	"login_continue": "Weiter"
+	"login_continue": "Weiter",
+	"login_telegram": "Mit Telegram anmelden",
+	"login_waiting": "Bestätige die Anmeldung im Chat mit dem Bot und komm dann hierher zurück. Diese Seite macht von selbst weiter.",
+	"login_open_again": "Telegram erneut öffnen",
+	"login_cancel": "Abbrechen",
+	"login_expired": "Die Anmeldung ist abgelaufen. Starte sie erneut.",
+	"login_failed": "Die Anmeldung ist gerade nicht möglich. Versuch es gleich noch einmal.",
+	"login_retry": "Erneut versuchen"
 }
