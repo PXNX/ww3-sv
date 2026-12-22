@@ -2997,6 +2997,7 @@
 	"coop_join": "Join {names}",
 	"coop_join_hint": "Your squad is in a match: jump into the same battle",
 	"coop_with": "Playing with {names}",
+	"coop_paused_hint": "Your squad plays on: the world keeps moving.",
 	"squad_share": "Share squad link",
 	"squad_share_text": "Join my raid squad! Tap the link and we go in together.",
 	"squad_share_copied": "Squad link copied. Send it to anyone you want in your squad.",
