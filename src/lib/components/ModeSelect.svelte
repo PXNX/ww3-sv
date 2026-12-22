@@ -187,7 +187,7 @@
 				<div class="flex flex-col gap-0.5">
 					<h3
 						id="style-{group.style}"
-						class="flex items-baseline gap-2 font-display text-xl leading-tight font-bold"
+						class="sketch-underline flex items-baseline gap-2 font-display text-xl leading-tight font-bold"
 					>
 						{STYLE_TEXT[group.style].name()}
 					</h3>
