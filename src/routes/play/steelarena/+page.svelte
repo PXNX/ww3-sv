@@ -602,7 +602,10 @@
 				</div>
 			</div>
 		{:else if game.status === 'paused'}
-			<PauseOverlay onResume={() => game.resume()} />
+			<PauseOverlay
+				hint={game.coop.shared ? m.coop_paused_hint() : undefined}
+				onResume={() => game.resume()}
+			/>
 		{/if}
 
 		<!-- Hull choice: the arena is frozen until one is picked -->
@@ -621,6 +624,7 @@
 					</h2>
 					<div class="grid gap-2 sm:grid-cols-2">
 						{#each game.choice as id (id)}
+							{@const Trick = ABILITY_ICONS[CLASSES[id].ability]}
 							<button
 								type="button"
 								class="flex flex-col gap-1 rounded-[12px_6px_13px_8px] border-3 border-ink bg-sand p-3 text-left text-ink shadow-[3px_3px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5 hover:bg-explosion-yellow/40 focus-visible:bg-explosion-yellow/40"
@@ -630,19 +634,16 @@
 									{CLASS_LABELS[id]()}
 								</span>
 								<span class="text-sm leading-snug" dir="auto">{CLASS_BLURBS[id]()}</span>
-								{#if true}
-									{@const Trick = ABILITY_ICONS[CLASSES[id].ability]}
-									<span class="mt-1 flex items-center gap-3 text-xs font-bold">
-										<span class="flex items-center gap-1">
-											<IconCrosshair class="size-3" aria-hidden="true" />
-											{CLASSES[id].barrels}×
-										</span>
-										<span class="flex items-center gap-1">
-											<Trick class="size-3.5" aria-hidden="true" />
-											{ABILITY_LABELS[CLASSES[id].ability]()}
-										</span>
+								<span class="mt-1 flex items-center gap-3 text-xs font-bold">
+									<span class="flex items-center gap-1">
+										<IconCrosshair class="size-3" aria-hidden="true" />
+										{CLASSES[id].barrels}×
 									</span>
-								{/if}
+									<span class="flex items-center gap-1">
+										<Trick class="size-3.5" aria-hidden="true" />
+										{ABILITY_LABELS[CLASSES[id].ability]()}
+									</span>
+								</span>
 							</button>
 						{/each}
 					</div>
