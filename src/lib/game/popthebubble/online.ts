@@ -8,13 +8,24 @@
 import type { CoopCodec } from '#lib/game/coop/session.svelte.js';
 import {
 	AI_SPAWN_MS,
+	FIREWALL_COUNT,
 	GPU_AREA as GPU_AREA_DEFAULT,
 	MAX_RADIUS,
+	POWER_KINDS,
+	POWER_MAX,
 	RAM_AREA as RAM_AREA_DEFAULT,
 	RIVAL_PERSONALITIES,
-	WORLD_SIZE
+	WORLD_SIZE,
+	type PowerKind
 } from './config';
-import { glideFrom, type AiBubble, type BubbleState, type Pellet, type PelletKind } from './step';
+import {
+	glideFrom,
+	playerPace,
+	type AiBubble,
+	type BubbleState,
+	type Pellet,
+	type PelletKind
+} from './step';
 
 /** The relay payload kind of this game */
 export const POPTHEBUBBLE_COOP = 'popthebubble';
@@ -30,6 +41,8 @@ export interface BubbleMe {
 	c: number[];
 	/** Steering, length 0 to 1 */
 	d: [number, number];
+	/** Running power-ups as a sum of RUNNING bits; left out when there are none */
+	b?: number;
 }
 
 /** The world, from its keeper */
@@ -46,13 +59,23 @@ export interface BubbleSnap {
 	p: number[];
 	/** Flying chips: id, x, y, vx, vy, area */
 	f: number[];
+	/** Id of the golden rival, while there is one */
+	g?: number;
+	/** Power-ups: id, x, y, kind index */
+	u?: number[];
+	/** Firewalls: id, x, y */
+	w?: number[];
 }
 
 export type BubbleAct =
 	/** Your bubble (cell 0 main, 1 the half) ate a chip in the keeper's world */
 	| { t: 'eat'; c: number; k: PelletKind; a: number; x: number; y: number }
 	/** Your bubble swallowed a rival of this radius */
-	| { t: 'kill'; c: number; r: number; x: number; y: number }
+	| { t: 'kill'; c: number; r: number; x: number; y: number; g?: 1 }
+	/** You took a power-up */
+	| { t: 'power'; k: PowerKind; x: number; y: number }
+	/** Your bubble burst on a firewall; cell -1 means the shield held */
+	| { t: 'burst'; c: number; x: number; y: number }
 	/** A rival swallowed your bubble; cell 0 means you are out */
 	| { t: 'lost'; c: number; x: number; y: number }
 	/** A chip this player threw, for the keeper's world */
@@ -61,6 +84,11 @@ export type BubbleAct =
 const AI_STRIDE = 6;
 const PELLET_STRIDE = 4;
 const FLYING_STRIDE = 6;
+const POWER_STRIDE = 4;
+const FIREWALL_STRIDE = 3;
+/** What `b` of a player's frame adds up */
+export const RUNNING = { shield: 1, magnet: 2, fast: 4 } as const;
+const RUNNING_ALL = RUNNING.shield | RUNNING.magnet | RUNNING.fast;
 /** More than the board ever holds; a longer list is refused rather than trusted */
 export const SNAP_MAX_AIS = 32;
 export const SNAP_MAX_PELLETS = 420;
@@ -117,7 +145,10 @@ export function parseMe(value: unknown): BubbleMe | null {
 	for (let at = 0; at < cells.length; at += 3) {
 		if (!isCoord(cells[at]) || !isCoord(cells[at + 1]) || !isRadius(cells[at + 2])) return null;
 	}
-	return { c: cells, d: [dx, dy] };
+	const { b } = value;
+	if (b === undefined) return { c: cells, d: [dx, dy] };
+	if (!isInt(b) || b < 0 || b > RUNNING_ALL) return null;
+	return { c: cells, d: [dx, dy], b };
 }
 
 export function parseSnap(value: unknown): BubbleSnap | null {
@@ -147,7 +178,32 @@ export function parseSnap(value: unknown): BubbleSnap | null {
 		if (!isInt(id) || id < 1 || !isCoord(x) || !isCoord(y) || !isArea(area)) return null;
 		if (Math.hypot(vx, vy) > MAX_CHIP_SPEED) return null;
 	}
-	return { t, n, sp, a: ais, p: pellets, f: flying };
+	const { g } = value;
+	if (g !== undefined && !isInt(g)) return null;
+	// Left out by a mate on an older version: the board simply has none
+	const powers = numbers(value.u ?? [], POWER_STRIDE, POWER_MAX * 2);
+	const firewalls = numbers(value.w ?? [], FIREWALL_STRIDE, FIREWALL_COUNT * 2);
+	if (!powers || !firewalls) return null;
+	for (let at = 0; at < powers.length; at += POWER_STRIDE) {
+		const [id, x, y, kind] = powers.slice(at, at + POWER_STRIDE);
+		if (!isInt(id) || id < 1 || !isCoord(x) || !isCoord(y)) return null;
+		if (!isInt(kind) || !POWER_KINDS[kind]) return null;
+	}
+	for (let at = 0; at < firewalls.length; at += FIREWALL_STRIDE) {
+		const [id, x, y] = firewalls.slice(at, at + FIREWALL_STRIDE);
+		if (!isInt(id) || id < 1 || !isCoord(x) || !isCoord(y)) return null;
+	}
+	return {
+		t,
+		n,
+		sp,
+		a: ais,
+		p: pellets,
+		f: flying,
+		...(g === undefined ? {} : { g }),
+		u: powers,
+		w: firewalls
+	};
 }
 
 export function parseAct(value: unknown): BubbleAct | null {
@@ -162,7 +218,18 @@ export function parseAct(value: unknown): BubbleAct | null {
 		case 'kill': {
 			const { c, r, x, y } = value;
 			if (!isCell(c) || !isRadius(r) || !isCoord(x) || !isCoord(y)) return null;
-			return { t: 'kill', c, r, x, y };
+			return value.g === 1 ? { t: 'kill', c, r, x, y, g: 1 } : { t: 'kill', c, r, x, y };
+		}
+		case 'power': {
+			const { x, y } = value;
+			const k = POWER_KINDS.find((kind) => kind === value.k);
+			if (!k || !isCoord(x) || !isCoord(y)) return null;
+			return { t: 'power', k, x, y };
+		}
+		case 'burst': {
+			const { c, x, y } = value;
+			if ((c !== -1 && !isCell(c)) || !isCoord(x) || !isCoord(y)) return null;
+			return { t: 'burst', c, x, y };
 		}
 		case 'lost': {
 			const { c, x, y } = value;
@@ -199,9 +266,15 @@ export function encodeMe(state: BubbleState, dirX: number, dirY: number): Bubble
 	}
 	const length = Math.hypot(dirX, dirY);
 	const scale = length > 1 ? 1 / length : 1;
+	const { shield, magnet } = state.boosts;
+	const running =
+		(shield > 0 ? RUNNING.shield : 0) |
+		(magnet > 0 ? RUNNING.magnet : 0) |
+		(playerPace(state) > 1 ? RUNNING.fast : 0);
 	return {
 		c,
-		d: [Math.round(dirX * scale * 100) / 100, Math.round(dirY * scale * 100) / 100]
+		d: [Math.round(dirX * scale * 100) / 100, Math.round(dirY * scale * 100) / 100],
+		...(running ? { b: running } : {})
 	};
 }
 
@@ -239,13 +312,22 @@ export function encodeSnap(state: BubbleState): BubbleSnap {
 		if (p.length >= SNAP_MAX_PELLETS * PELLET_STRIDE) continue;
 		p.push(pellet.id, Math.round(pellet.x), Math.round(pellet.y), pelletCode(pellet));
 	}
+	const golden = state.ais.find((ai) => ai.golden);
 	return {
 		t: Math.round(state.timeMs),
 		n: state.nextId,
 		sp: Math.max(0, Math.min(AI_SPAWN_MS * 4, Math.round(state.spawnTimerMs))),
 		a,
 		p,
-		f
+		f,
+		...(golden ? { g: golden.id } : {}),
+		u: state.powers.flatMap((power) => [
+			power.id,
+			Math.round(power.x),
+			Math.round(power.y),
+			POWER_KINDS.indexOf(power.kind)
+		]),
+		w: state.firewalls.flatMap((wall) => [wall.id, Math.round(wall.x), Math.round(wall.y)])
 	};
 }
 
@@ -299,6 +381,7 @@ export function applySnap(
 		ai.radius = radius / 10;
 		ai.personality = RIVAL_PERSONALITIES[personality];
 		ai.intentAngle = intentAngle;
+		ai.golden = id === snap.g;
 		ais.push(ai);
 	}
 	state.ais = ais;
@@ -317,5 +400,15 @@ export function applySnap(
 		pellets.push({ id, kind: 'gpu', x, y, vx, vy, area });
 	}
 	state.pellets = pellets;
+
+	const { u = [], w = [] } = snap;
+	state.powers = [];
+	for (let at = 0; at < u.length; at += POWER_STRIDE) {
+		state.powers.push({ id: u[at], x: u[at + 1], y: u[at + 2], kind: POWER_KINDS[u[at + 3]] });
+	}
+	state.firewalls = [];
+	for (let at = 0; at < w.length; at += FIREWALL_STRIDE) {
+		state.firewalls.push({ id: w[at], x: w[at + 1], y: w[at + 2] });
+	}
 	return [...before.values()];
 }

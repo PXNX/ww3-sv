@@ -20,13 +20,19 @@
 	import PopthebubbleCanvas from '#lib/components/PopthebubbleCanvas.svelte';
 	import RotateHint from '#lib/components/RotateHint.svelte';
 	import SquadSheet from '#lib/components/SquadSheet.svelte';
+	import IconChevronsRight from '~icons/lucide/chevrons-right';
 	import IconCrosshair from '~icons/lucide/crosshair';
+	import IconMagnet from '~icons/lucide/magnet';
 	import IconSend from '~icons/lucide/send';
+	import IconShield from '~icons/lucide/shield';
 	import IconSplit from '~icons/lucide/split';
 	import IconUsers from '~icons/lucide/users';
 	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
 	import IconTrophy from '~icons/lucide/trophy';
+	import IconZap from '~icons/lucide/zap';
+	import { POWER_COLORS } from '#lib/game/popthebubble/props.js';
+	import { POWER_KINDS, type PowerKind } from '#lib/game/popthebubble/config.js';
 
 	const game = new PopthebubbleGame();
 	const modeName = m.mode_popthebubble_name();
@@ -93,6 +99,36 @@
 	function join(offer: CoopOffer<BubbleInfo>) {
 		void enterLandscape();
 		game.join(offer);
+	}
+
+	const POWER_LABELS: Record<PowerKind, () => string> = {
+		magnet: m.popthebubble_power_magnet,
+		shield: m.popthebubble_power_shield,
+		turbo: m.popthebubble_power_turbo
+	};
+	const POWER_ICONS = { magnet: IconMagnet, shield: IconShield, turbo: IconZap } as const;
+
+	/** What the board shouts right now */
+	const shout = $derived.by(() => {
+		const callout = game.callout;
+		if (!callout) return '';
+		switch (callout.kind) {
+			case 'power':
+				return POWER_LABELS[callout.power]();
+			case 'golden':
+				return m.popthebubble_golden();
+			case 'jackpot':
+				return m.popthebubble_jackpot();
+			case 'burst':
+				return m.popthebubble_burst();
+			case 'streak':
+				return m.popthebubble_streak({ count: callout.count });
+		}
+	});
+
+	function dashDown(event: PointerEvent) {
+		event.preventDefault();
+		game.dash();
 	}
 
 	function splitDown(event: PointerEvent) {
@@ -219,15 +255,51 @@
 			{/if}
 			{#if game.combo > 1}
 				<span
-					class="pop-in rounded-[8px_4px_9px_5px] border-3 border-ink bg-explosion-yellow px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
+					class="pop-in relative overflow-hidden rounded-[8px_4px_9px_5px] border-3 border-ink bg-explosion-yellow px-1.5 py-0.5 text-sm leading-none font-bold shadow-[2px_2px_0_var(--color-ink)]"
 					aria-label={m.popthebubble_combo({ combo: game.combo })}
 				>
 					×{game.combo}
+					<!-- The time left to swallow the next one -->
+					<span
+						class="absolute bottom-0 left-0 h-0.75 bg-tie-red"
+						style:width="{game.comboLeft * 100}%"
+						aria-hidden="true"
+					></span>
 				</span>
+			{/if}
+			{#if game.status === 'playing'}
+				{#each POWER_KINDS as kind (kind)}
+					{#if game.boosts[kind] > 0}
+						{@const Icon = POWER_ICONS[kind]}
+						<span
+							class="pop-in flex items-center gap-0.5 rounded-full border-3 border-ink px-1.5 py-0.5 text-sm leading-none font-bold text-ink tabular-nums shadow-[2px_2px_0_var(--color-ink)]"
+							style:background={POWER_COLORS[kind]}
+						>
+							<Icon class="size-3.5" aria-hidden="true" />{game.boosts[kind]}
+						</span>
+					{/if}
+				{/each}
 			{/if}
 		</div>
 
-		<!-- Split and feed, under the right thumb -->
+		{#if game.callout && game.status === 'playing'}
+			{#key game.callout.id}
+				<p
+					class="callout pointer-events-none absolute inset-x-0 top-[24%] z-10 px-4 text-center font-display text-3xl leading-tight font-extrabold sm:text-4xl {game
+						.callout.kind === 'burst'
+						? 'text-tie-red'
+						: game.callout.kind === 'power'
+							? 'text-sky'
+							: 'text-explosion-yellow'}"
+					role="status"
+					dir="auto"
+				>
+					{shout}
+				</p>
+			{/key}
+		{/if}
+
+		<!-- Feed, split and dash, under the right thumb -->
 		{#if game.status === 'playing'}
 			<div
 				class="absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 flex items-end gap-2"
@@ -243,12 +315,31 @@
 				</button>
 				<button
 					type="button"
-					class="grid size-16 touch-none place-items-center rounded-full border-3 border-ink bg-explosion-yellow text-ink shadow-[3px_3px_0_var(--color-ink)] active:translate-y-0.5 disabled:opacity-40"
+					class="grid size-12 touch-none place-items-center rounded-full border-3 border-ink bg-flag-blue text-ink shadow-[2px_2px_0_var(--color-ink)] active:translate-y-0.5 disabled:opacity-40"
 					disabled={!game.canSplit}
 					onpointerdown={splitDown}
 				>
-					<IconSplit class="size-7" aria-hidden="true" />
+					<IconSplit class="size-5" aria-hidden="true" />
 					<span class="sr-only">{m.popthebubble_split()}</span>
+				</button>
+				<button
+					type="button"
+					class="dash grid size-18 touch-none place-items-center rounded-full border-3 border-ink text-ink shadow-[3px_4px_0_var(--color-ink)] select-none active:translate-y-0.5"
+					class:ready={game.dashReady >= 1}
+					style:--fill="{game.dashReady * 360}deg"
+					aria-disabled={game.dashReady < 1}
+					onpointerdown={dashDown}
+					onclick={(event) => {
+						// Keyboard and assistive tools click without a pointer
+						if (event.detail === 0) game.dash();
+					}}
+				>
+					<span class="flex flex-col items-center gap-0.5">
+						<IconChevronsRight class="size-7" aria-hidden="true" />
+						<span class="max-w-14 truncate text-[10px] leading-none font-bold" dir="auto"
+							>{m.popthebubble_dash()}</span
+						>
+					</span>
 				</button>
 			</div>
 		{/if}
@@ -306,7 +397,7 @@
 		<dl class="flex justify-center gap-6 font-display">
 			<div class="flex flex-col items-center">
 				<dt class="text-xs font-bold uppercase">{m.popthebubble_size_reached()}</dt>
-				<dd class="text-2xl font-bold tabular-nums">{Math.round(game.radius)}</dd>
+				<dd class="text-2xl font-bold tabular-nums">{Math.round(game.peakRadius)}</dd>
 			</div>
 			<div class="flex flex-col items-center">
 				<dt class="text-xs font-bold uppercase">{m.popthebubble_kills_label()}</dt>
@@ -315,12 +406,66 @@
 					{game.kills}
 				</dd>
 			</div>
+			{#if game.bestCombo > 1}
+				<div class="flex flex-col items-center">
+					<dt class="text-xs font-bold uppercase">{m.popthebubble_best_streak()}</dt>
+					<dd class="text-2xl font-bold tabular-nums">×{game.bestCombo}</dd>
+				</div>
+			{/if}
 		</dl>
 		<CoopJoinButton session={game.session} onjoin={join} class="mt-3" />
 	</GameOverModal>
 </GameShell>
 
 <style>
+	.callout {
+		-webkit-text-stroke: 6px var(--color-ink);
+		paint-order: stroke fill;
+		animation: callout 1.6s both;
+	}
+
+	@keyframes callout {
+		0% {
+			opacity: 0;
+			transform: scale(2) rotate(-6deg);
+		}
+		12% {
+			opacity: 1;
+			transform: scale(0.94) rotate(-2deg);
+		}
+		20%,
+		75% {
+			opacity: 1;
+			transform: scale(1) rotate(-2deg);
+		}
+		100% {
+			opacity: 0;
+			transform: translateY(-1.5rem) rotate(-2deg);
+		}
+	}
+
+	.dash {
+		background: conic-gradient(var(--color-mustard) var(--fill), #8d8a7c 0);
+	}
+
+	.dash.ready {
+		background: var(--color-explosion-yellow);
+		animation: ready 0.35s ease-out;
+	}
+
+	@keyframes ready {
+		40% {
+			transform: scale(1.12);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.callout,
+		.dash.ready {
+			animation: none;
+		}
+	}
+
 	.hazard-strip {
 		background: repeating-linear-gradient(
 			135deg,

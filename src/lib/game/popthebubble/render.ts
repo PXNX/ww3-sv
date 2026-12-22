@@ -5,7 +5,18 @@
  */
 import type { AvatarLook } from '#lib/game/avatar/look.js';
 import { drawAgentFace } from '#lib/game/avatar/face.js';
-import { MAX_RADIUS, START_RADIUS, WALL, WORLD_SIZE } from './config';
+import {
+	FIREWALL_RADIUS,
+	MAGNET_POWER_REACH,
+	MAX_RADIUS,
+	POWER_RADIUS,
+	START_RADIUS,
+	WALL,
+	WORLD_SIZE
+} from './config';
+import { stretchAlong, type BubbleMotion, type Motion } from './motion';
+import { drawOverlay } from './overlay';
+import { drawCrown, drawFirewall, drawLandmarks, drawPower } from './props';
 import {
 	canEat,
 	distance,
@@ -71,7 +82,10 @@ const BUBBLE_COLORS = [
 	'#b45cd6'
 ] as const;
 
-export type EffectKind = 'pop' | 'popup' | 'ring' | 'spark';
+/** The colours a soap film throws back */
+const FILM_TINTS = ['rgba(255,150,220,0.34)', 'rgba(140,255,235,0.34)'] as const;
+
+export type EffectKind = 'pop' | 'popup' | 'ring' | 'spark' | 'trail' | 'shards';
 
 export interface Effect {
 	kind: EffectKind;
@@ -82,6 +96,7 @@ export interface Effect {
 	durationMs: number;
 	text?: string;
 	angle?: number;
+	color?: string;
 }
 
 export interface RenderExtras {
@@ -97,6 +112,10 @@ export interface RenderExtras {
 	shakeY?: number;
 	/** The player's agent, drawn as the face of their bubble */
 	look?: AvatarLook;
+	/** Springs and stretching, tracked over the frames */
+	motion?: BubbleMotion;
+	/** Where the map may sit; left out where nothing floats over the board */
+	overlay?: { top: number; right: number };
 }
 
 /** The view widens as the bubble grows, Agar-style; big bubbles may fill most of the screen */
@@ -310,6 +329,7 @@ function drawPellet(ctx: CanvasRenderingContext2D, pellet: Pellet, timeMs: numbe
 	const bob = Math.sin(timeMs / 600 + pellet.x * 0.05) * 1.5;
 	ctx.save();
 	ctx.translate(pellet.x, pellet.y + bob);
+	ctx.scale(1.35, 1.35);
 	const rush = Math.hypot(pellet.vx, pellet.vy);
 	if (rush > 20) {
 		const angle = Math.atan2(pellet.vy, pellet.vx);
@@ -372,7 +392,8 @@ function drawBubble(
 	color: string,
 	timeMs: number,
 	isPlayer: boolean,
-	brand: number | null = null
+	brand: number | null = null,
+	motion?: Motion
 ): void {
 	const wobble = Math.sin(timeMs / 280 + x * 0.03) * 0.03;
 	ctx.save();
@@ -393,6 +414,7 @@ function drawBubble(
 	ctx.arc(0, 0, radius * 1.35, 0, Math.PI * 2);
 	ctx.fill();
 
+	stretchAlong(ctx, motion);
 	ctx.scale(1 + wobble, 1 - wobble);
 
 	// The film: bright at the top left, deep at the rim
@@ -484,6 +506,20 @@ function drawBubble(
 		ctx.fill();
 	}
 
+	// A soap film shimmers: two thin colour bands sliding around the rim
+	if (radius > 16) {
+		const spin = timeMs / 2400 + x * 0.004;
+		ctx.lineWidth = Math.max(1.5, radius * 0.07);
+		ctx.lineCap = 'round';
+		for (const [band, tint] of FILM_TINTS.entries()) {
+			ctx.strokeStyle = tint;
+			ctx.beginPath();
+			ctx.arc(0, 0, radius * (0.9 - band * 0.075), spin + band * 2.2, spin + band * 2.2 + 1.15);
+			ctx.stroke();
+		}
+		ctx.lineCap = 'butt';
+	}
+
 	// Specular highlights: one big, one small, like any glossy ball
 	ctx.fillStyle = 'rgba(255,255,255,0.55)';
 	ctx.beginPath();
@@ -514,7 +550,7 @@ function drawBubble(
 
 // -- Effects -----------------------------------------------------------------------------------
 
-function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
+function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect, zoom: number): void {
 	const progress = Math.min(1, effect.ageMs / effect.durationMs);
 	const fade = 1 - progress;
 	switch (effect.kind) {
@@ -524,15 +560,19 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
 			ctx.beginPath();
 			ctx.arc(effect.x, effect.y, effect.size * (0.5 + progress), 0, Math.PI * 2);
 			ctx.stroke();
-			for (let i = 0; i < 8; i++) {
-				const angle = (i / 8) * Math.PI * 2;
-				const reach = effect.size * (0.4 + progress * 1.2);
-				ctx.fillStyle = `rgba(255,255,255,${fade * 0.8})`;
+			const drops = 14;
+			for (let i = 0; i < drops; i++) {
+				const angle = (i / drops) * Math.PI * 2 + effect.x;
+				const spread = 0.8 + ((i * 7) % 5) * 0.16;
+				const reach = effect.size * (0.4 + (1 - fade * fade) * spread);
+				ctx.fillStyle = effect.color
+					? withAlpha(effect.color, fade)
+					: `rgba(255,255,255,${fade * 0.8})`;
 				ctx.beginPath();
 				ctx.arc(
 					effect.x + Math.cos(angle) * reach,
 					effect.y + Math.sin(angle) * reach,
-					2.5 * fade + 0.5,
+					Math.max(2.5, effect.size * 0.07) * fade + 0.5,
 					0,
 					Math.PI * 2
 				);
@@ -540,9 +580,37 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
 			}
 			break;
 		}
-		case 'ring': {
-			ctx.strokeStyle = `rgba(79,168,216,${fade * 0.8})`;
+		case 'trail': {
+			ctx.fillStyle = withAlpha(effect.color ?? BLUE, fade * 0.32);
+			ctx.strokeStyle = `rgba(255,255,255,${fade * 0.5})`;
 			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.arc(effect.x, effect.y, effect.size * (0.35 + fade * 0.65), 0, Math.PI * 2);
+			ctx.fill();
+			ctx.stroke();
+			break;
+		}
+		case 'shards': {
+			for (let i = 0; i < 12; i++) {
+				const angle = (i / 12) * Math.PI * 2 + effect.y;
+				const reach = effect.size * (0.5 + (1 - fade * fade) * 1.6);
+				const long = effect.size * 0.28 * fade;
+				ctx.save();
+				ctx.translate(effect.x + Math.cos(angle) * reach, effect.y + Math.sin(angle) * reach);
+				ctx.rotate(angle);
+				ctx.fillStyle = withAlpha(i % 2 ? '#e5484d' : '#ffb13d', fade);
+				ctx.beginPath();
+				ctx.moveTo(long, 0);
+				ctx.lineTo(-long, -long * 0.6);
+				ctx.lineTo(-long, long * 0.6);
+				ctx.fill();
+				ctx.restore();
+			}
+			break;
+		}
+		case 'ring': {
+			ctx.strokeStyle = withAlpha(effect.color ?? BLUE, fade * 0.8);
+			ctx.lineWidth = effect.color ? 5 * fade + 1 : 2;
 			ctx.beginPath();
 			ctx.arc(effect.x, effect.y, effect.size * (0.4 + progress), 0, Math.PI * 2);
 			ctx.stroke();
@@ -563,15 +631,20 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect): void {
 		}
 		case 'popup': {
 			ctx.save();
-			ctx.globalAlpha = fade;
-			ctx.font = '800 15px system-ui, sans-serif';
+			ctx.globalAlpha = Math.min(1, fade * 2);
+			// Popups keep their size on screen however far the view has zoomed out
+			const grow =
+				progress < 0.18 ? 0.6 + (progress / 0.18) * 0.55 : 1.15 - Math.min(0.15, progress - 0.18);
+			ctx.font = `800 ${(16 * effect.size * grow) / zoom}px system-ui, sans-serif`;
 			ctx.textAlign = 'center';
-			ctx.lineWidth = 3;
+			ctx.lineWidth = 4 / zoom;
+			ctx.lineJoin = 'round';
 			ctx.strokeStyle = INK;
-			ctx.fillStyle = YELLOW;
+			ctx.fillStyle = effect.color ?? YELLOW;
 			const text = effect.text ?? '';
-			ctx.strokeText(text, effect.x, effect.y - progress * 26);
-			ctx.fillText(text, effect.x, effect.y - progress * 26);
+			const rise = effect.y - (progress * 30) / zoom;
+			ctx.strokeText(text, effect.x, rise);
+			ctx.fillText(text, effect.x, rise);
 			ctx.restore();
 			break;
 		}
@@ -603,6 +676,11 @@ export function drawArena(
 	ctx.fillStyle = pattern ?? '#e9efe9';
 	ctx.fillRect(viewLeft, viewTop, viewWidth, viewHeight);
 
+	const inView = (x: number, y: number, radius: number) =>
+		visible(x, y, radius, viewLeft, viewTop, viewWidth, viewHeight);
+	const { motion, reducedMotion } = extras;
+	drawLandmarks(ctx, inView);
+
 	// Dust drifting over the board
 	ctx.fillStyle = 'rgba(17,17,17,0.09)';
 	for (const mote of MOTES) {
@@ -621,32 +699,63 @@ export function drawArena(
 		drawPellet(ctx, pellet, timeMs);
 	}
 
+	for (const power of state.powers) {
+		if (inView(power.x, power.y, POWER_RADIUS * 3)) drawPower(ctx, power, timeMs, reducedMotion);
+	}
+
+	// Out of the run (a mate's world going on), the player's own bubble is gone
+	const cells = state.status === 'playing' ? playerCells(state) : [];
+	const shielded = state.boosts.shield > 0;
+	const firewallThreat = cells.some((cell) => canEat(cell, { radius: FIREWALL_RADIUS }));
+	// Firewalls cover the small bubbles hiding in them, and lie under the big ones
+	const drawFirewalls = () => {
+		for (const firewall of state.firewalls) {
+			if (!inView(firewall.x, firewall.y, FIREWALL_RADIUS * 1.3)) continue;
+			drawFirewall(ctx, firewall, timeMs, firewallThreat && !shielded, reducedMotion);
+		}
+	};
+	if (firewallThreat) drawFirewalls();
+
 	// Small bubbles under big ones, so the big one is never hidden
 	for (const ai of [...state.ais].sort((a, b) => a.radius - b.radius)) {
 		const x = drawnX(ai);
 		const y = drawnY(ai);
 		if (!visible(x, y, ai.radius + 20, viewLeft, viewTop, viewWidth, viewHeight)) continue;
+		const moving = motion?.get(ai.id);
+		const radius = moving?.radius ?? ai.radius;
+		if (ai.golden) {
+			drawGolden(ctx, x, y, radius, timeMs, reducedMotion, moving);
+			continue;
+		}
 		drawBubble(
 			ctx,
 			x,
 			y,
-			ai.radius,
+			radius,
 			BUBBLE_COLORS[ai.id % BUBBLE_COLORS.length],
 			timeMs,
 			false,
-			ai.id % BRAND_ASSETS.length
+			ai.id % BRAND_ASSETS.length,
+			moving
 		);
+		if (cells.length > 0) {
+			// Who eats whom, at a glance: red runs after you, green is lunch
+			const danger = !shielded && cells.some((cell) => canEat(ai, cell));
+			const snack = !danger && cells.some((cell) => canEat(cell, ai));
+			if (danger || snack) drawRim(ctx, x, y, radius, danger ? '#e5484d' : '#58c472', zoom);
+		}
 	}
 
 	state.mates.forEach((mate, slot) => {
-		drawMate(ctx, mate, MATE_COLORS[slot % MATE_COLORS.length], timeMs, (x, y, radius) =>
-			visible(x, y, radius, viewLeft, viewTop, viewWidth, viewHeight)
-		);
+		drawMate(ctx, mate, MATE_COLORS[slot % MATE_COLORS.length], timeMs, inView, motion);
 	});
 
-	// Out of the run (a mate's world going on), the player's own bubble is gone
-	const cells = state.status === 'playing' ? playerCells(state) : [];
 	for (const cell of cells) {
+		const moving = motion?.get(cell.id);
+		const radius = moving?.radius ?? cell.radius;
+		if (state.boosts.magnet > 0) {
+			drawMagnetField(ctx, cell.x, cell.y, cell.radius + MAGNET_POWER_REACH, timeMs, reducedMotion);
+		}
 		const halo = ctx.createRadialGradient(
 			cell.x,
 			cell.y,
@@ -661,19 +770,151 @@ export function drawArena(
 		ctx.beginPath();
 		ctx.arc(cell.x, cell.y, cell.radius * 2.6, 0, Math.PI * 2);
 		ctx.fill();
-		drawBubble(ctx, cell.x, cell.y, cell.radius, BLUE, timeMs, true);
+		drawBubble(ctx, cell.x, cell.y, radius, BLUE, timeMs, true, null, moving);
 		// The agent's face inside the bubble, so the player's blob reads as "you"
-		if (extras.look) drawBubbleFace(ctx, cell.x, cell.y, cell.radius, extras.look, timeMs);
+		if (extras.look) drawBubbleFace(ctx, cell.x, cell.y, radius, extras.look, timeMs, moving);
+		// The last second of a shield flickers, so nobody trusts it too long
+		const flicker = state.boosts.shield < 1000 && Math.floor(timeMs / 90) % 2 === 0;
+		if (shielded && !flicker) drawShield(ctx, cell.x, cell.y, radius, timeMs);
 	}
+	if (!firewallThreat) drawFirewalls();
+	crownTheBiggest(ctx, state, motion, zoom);
 
-	for (const effect of extras.effects ?? []) drawEffect(ctx, effect);
+	for (const effect of extras.effects ?? []) drawEffect(ctx, effect, zoom);
 	ctx.restore();
 
 	drawVignette(ctx, width, height);
-	const threat = state.ais.some((ai) =>
-		cells.some((cell) => canEat(ai, cell) && distance(ai.x, ai.y, cell.x, cell.y) < 380)
-	);
+	const threat =
+		!shielded &&
+		state.ais.some((ai) =>
+			cells.some((cell) => canEat(ai, cell) && distance(ai.x, ai.y, cell.x, cell.y) < 380)
+		);
 	drawThreat(ctx, width, height, timeMs, threat);
+	if (extras.overlay) {
+		drawOverlay(ctx, state, { width, height, cameraX, cameraY, zoom, timeMs, ...extras.overlay });
+	}
+}
+
+function drawRim(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	radius: number,
+	color: string,
+	zoom: number
+): void {
+	ctx.strokeStyle = color;
+	ctx.globalAlpha = 0.85;
+	ctx.lineWidth = 3 / zoom;
+	ctx.beginPath();
+	ctx.arc(x, y, radius + 4 / zoom, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.globalAlpha = 1;
+}
+
+function drawGolden(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	radius: number,
+	timeMs: number,
+	still: boolean,
+	moving: Motion | undefined
+): void {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(still ? 0 : timeMs / 1500);
+	ctx.fillStyle = 'rgba(245,200,58,0.28)';
+	ctx.beginPath();
+	for (let i = 0; i < 20; i++) {
+		const reach = radius * (i % 2 === 0 ? 2.5 : 1.3);
+		ctx.lineTo(Math.cos((i / 20) * Math.PI * 2) * reach, Math.sin((i / 20) * Math.PI * 2) * reach);
+	}
+	ctx.closePath();
+	ctx.fill();
+	ctx.restore();
+	drawBubble(ctx, x, y, radius, '#f5b81f', timeMs, false, null, moving);
+	ctx.save();
+	ctx.font = `800 ${radius * 1.05}px system-ui, sans-serif`;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.lineWidth = Math.max(2, radius * 0.14);
+	ctx.lineJoin = 'round';
+	ctx.strokeStyle = INK;
+	ctx.fillStyle = PAPER;
+	ctx.strokeText('★', x, y);
+	ctx.fillText('★', x, y);
+	ctx.restore();
+}
+
+function drawShield(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	radius: number,
+	timeMs: number
+): void {
+	const reach = radius * 1.14 + 8;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.fillStyle = 'rgba(108,198,240,0.2)';
+	ctx.strokeStyle = '#6cc6f0';
+	ctx.lineWidth = 4;
+	ctx.beginPath();
+	ctx.arc(0, 0, reach, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.strokeStyle = PAPER;
+	ctx.lineWidth = 3;
+	ctx.lineCap = 'round';
+	for (let i = 0; i < 3; i++) {
+		const from = timeMs / 500 + (i / 3) * Math.PI * 2;
+		ctx.beginPath();
+		ctx.arc(0, 0, reach, from, from + 0.7);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** Rings closing in on the bubble: everything inside them is on its way */
+function drawMagnetField(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	reach: number,
+	timeMs: number,
+	still: boolean
+): void {
+	ctx.strokeStyle = '#ff7a86';
+	ctx.lineWidth = 3;
+	for (let i = 0; i < 3; i++) {
+		const share = still ? (i + 1) / 3 : 1 - ((timeMs / 1100 + i / 3) % 1);
+		ctx.globalAlpha = 0.45 * share;
+		ctx.beginPath();
+		ctx.arc(x, y, reach * share, 0, Math.PI * 2);
+		ctx.stroke();
+	}
+	ctx.globalAlpha = 1;
+}
+
+/** The biggest bubble on the board wears the crown, whoever that is */
+function crownTheBiggest(
+	ctx: CanvasRenderingContext2D,
+	state: BubbleState,
+	motion: BubbleMotion | undefined,
+	zoom: number
+): void {
+	let king: Bubble | null = null;
+	const consider = (bubble: Bubble) => {
+		if (!king || bubble.radius > king.radius) king = bubble;
+	};
+	if (state.status === 'playing') playerCells(state).forEach(consider);
+	for (const mate of state.mates) mate.cells.forEach(consider);
+	state.ais.forEach(consider);
+	if (!king) return;
+	const { id, radius, x, y, ox = 0, oy = 0 }: Bubble = king;
+	const size = Math.max(9 / zoom, radius * 0.24);
+	drawCrown(ctx, x + ox, y + oy - (motion?.get(id)?.radius ?? radius) * 0.97, size);
 }
 
 const drawnX = (bubble: Bubble) => bubble.x + (bubble.ox ?? 0);
@@ -685,13 +926,17 @@ function drawMate(
 	mate: MateBubble,
 	color: string,
 	timeMs: number,
-	inView: (x: number, y: number, radius: number) => boolean
+	inView: (x: number, y: number, radius: number) => boolean,
+	motion: BubbleMotion | undefined
 ): void {
 	mate.cells.forEach((cell, index) => {
 		const x = drawnX(cell);
 		const y = drawnY(cell);
 		if (!inView(x, y, cell.radius + 40)) return;
-		drawBubble(ctx, x, y, cell.radius, color, timeMs, false);
+		const moving = motion?.get(cell.id);
+		const radius = moving?.radius ?? cell.radius;
+		drawBubble(ctx, x, y, radius, color, timeMs, false, null, moving);
+		if (mate.shield) drawShield(ctx, x, y, radius, timeMs);
 		if (index !== 0) return;
 		ctx.save();
 		ctx.font = '800 14px system-ui, sans-serif';
@@ -736,12 +981,14 @@ function drawBubbleFace(
 	y: number,
 	radius: number,
 	look: AvatarLook,
-	timeMs: number
+	timeMs: number,
+	motion?: Motion
 ): void {
 	const wobble = Math.sin(timeMs / 280 + x * 0.03) * 0.03;
 	const face = radius * 0.42;
 	ctx.save();
 	ctx.translate(x, y);
+	stretchAlong(ctx, motion);
 	// The film bends what is behind it: the face breathes against the bubble's own wobble
 	ctx.scale(1 + wobble * 2.4, 1 - wobble * 2.4);
 	drawAgentFace(ctx, 0, 0, face, look);

@@ -43,14 +43,17 @@ function drawArrows(
 	options: OverlayOptions,
 	boss: { x: number; y: number } | undefined
 ): void {
-	const { width, height, cameraX, cameraY, zoom, timeMs, top } = options;
+	const { width, height, cameraX, cameraY, zoom, timeMs, top, right } = options;
 	const inset = 24;
+	const map = mapSize(width, height);
 	const point = (x: number, y: number, color: string, size: number) => {
 		const sx = (x - cameraX) * zoom + width / 2;
 		const sy = (y - cameraY) * zoom + height / 2;
 		if (sx > 0 && sx < width && sy > top && sy < height) return;
-		const px = Math.min(width - inset, Math.max(inset, sx));
+		let px = Math.min(width - inset, Math.max(inset, sx));
 		const py = Math.min(height - inset, Math.max(top + inset, sy));
+		// Clear of the map in the corner
+		if (py < top + map + inset) px = Math.min(px, width - right - map - inset);
 		const angle = Math.atan2(sy - py, sx - px);
 		ctx.save();
 		ctx.translate(px, py);
@@ -75,9 +78,13 @@ function drawArrows(
 	if (boss) point(boss.x, boss.y, RED, 15);
 }
 
+function mapSize(width: number, height: number): number {
+	return Math.round(Math.min(92, Math.max(62, Math.min(width, height) * 0.2)));
+}
+
 function drawMap(ctx: CanvasRenderingContext2D, state: ArenaState, options: OverlayOptions): void {
 	const { width, height, top, right, cameraX, cameraY, zoom, timeMs } = options;
-	const size = Math.round(Math.min(92, Math.max(62, Math.min(width, height) * 0.2)));
+	const size = mapSize(width, height);
 	const scale = size / ARENA_SIZE;
 	ctx.save();
 	ctx.translate(width - size - right, top);
