@@ -101,3 +101,86 @@ export const EJECT_DRAG = 0.04;
 export function aiSpawnInterval(radius: number): number {
 	return Math.max(AI_SPAWN_MIN, AI_SPAWN_MS - radius * AI_SPAWN_PER_RADIUS);
 }
+
+// -- Dash --------------------------------------------------------------------------------------
+
+/** A dash multiplies the speed for a moment and burns a little of the bubble */
+export const DASH_SPEED = 2.7;
+export const DASH_MS = 320;
+export const DASH_COOLDOWN_MS = 2600;
+/** Share of the area one dash burns */
+export const DASH_COST = 0.04;
+
+// -- Power-ups ---------------------------------------------------------------------------------
+
+export const POWER_KINDS = ['magnet', 'shield', 'turbo'] as const;
+export type PowerKind = (typeof POWER_KINDS)[number];
+
+export const POWER_RADIUS = 17;
+/** How many wait on the board at most, and how often a new one lands */
+export const POWER_MAX = 9;
+export const POWER_START = 6;
+export const POWER_SPAWN_MS = 5000;
+export const POWER_MS: Record<PowerKind, number> = { magnet: 11_000, shield: 7000, turbo: 8000 };
+/** What the magnet adds to the reach, and how much harder it pulls */
+export const MAGNET_POWER_REACH = 170;
+export const MAGNET_POWER_PULL = 2.6;
+export const TURBO_SPEED = 1.4;
+/** A fresh bubble in a running world cannot be swallowed for this long */
+export const SPAWN_SHIELD_MS = 2500;
+
+// -- Firewalls ---------------------------------------------------------------------------------
+
+/** Spiky nodes that burst whatever is bigger than they are; small bubbles hide in them */
+export const FIREWALL_COUNT = 11;
+export const FIREWALL_RADIUS = 46;
+/** Share of the area a burst scatters, and into how many chips */
+export const FIREWALL_COST = 0.3;
+export const FIREWALL_CHIPS = 9;
+/** A rival looks this far past its own rim for firewalls to steer around */
+export const FIREWALL_SIGHT = 150;
+
+// -- The golden model --------------------------------------------------------------------------
+
+/** Every so often a small golden bubble shows up, runs from everyone and pays a jackpot */
+export const GOLDEN_EVERY_MS = 32_000;
+export const GOLDEN_FIRST_MS = 14_000;
+export const GOLDEN_LIFE_MS = 24_000;
+export const GOLDEN_SCORE = 100;
+/** Its size as a share of the players', and the limits of that */
+export const GOLDEN_SIZE = 0.5;
+export const GOLDEN_MAX_RADIUS = 70;
+/** It runs from players inside this distance */
+export const GOLDEN_FEAR = 420;
+/** It appears this close to a player, so there is a chase */
+export const GOLDEN_DISTANCE = 520;
+
+// -- Landmarks ---------------------------------------------------------------------------------
+
+/** Share of the chips that land on a landmark, which makes them worth the trip */
+export const LANDMARK_SHARE = 0.45;
+
+export interface Landmark {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	label: string;
+}
+
+const LABELS = ['CPU', 'BIOS', 'NPU 0', 'VRAM', 'CACHE', 'BUS', 'NPU 1', 'I/O'] as const;
+
+/** Big printed chips in a loose grid, the same on every device */
+export const LANDMARKS: readonly Landmark[] = Array.from({ length: 16 }, (_, index) => {
+	const column = index % 4;
+	const line = Math.floor(index / 4);
+	const cell = WORLD_SIZE / 4;
+	const jitter = (seed: number) => (Math.sin(seed * 12.9898) * 43758.5453) % 1;
+	return {
+		x: (column + 0.5) * cell + jitter(index + 1) * 210,
+		y: (line + 0.5) * cell + jitter(index + 40) * 210,
+		w: 210 + Math.abs(jitter(index + 80)) * 190,
+		h: 170 + Math.abs(jitter(index + 120)) * 150,
+		label: LABELS[index % LABELS.length]
+	};
+});

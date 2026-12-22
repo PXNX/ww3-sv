@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CoopLink } from '#lib/game/coop/session.svelte.js';
 import { COOP_PEER_TTL_MS } from '#lib/game/coop/session.svelte.js';
-import { START_RADIUS } from '#lib/game/popthebubble/config.js';
+import { FIREWALL_RADIUS, START_RADIUS } from '#lib/game/popthebubble/config.js';
 import { createHighscores } from '#lib/services/highscore.js';
 import { createStore, type KeyValueStorage } from '#lib/services/storage.js';
 import { PopthebubbleGame } from './popthebubbleGame.svelte';
@@ -115,6 +115,9 @@ describe('Pop the Bubble with a squad', () => {
 
 	it('ends only the eaten mate’s run, and their retry rejoins the same world', () => {
 		const { net, a, b } = sharedWorld();
+		// The shield of a fresh bubble has to run out first
+		b.state.boosts.shield = 0;
+		net.play([a, b], 200);
 		const own = b.state.player;
 		a.state.ais.push({
 			id: 88_888,
@@ -138,6 +141,31 @@ describe('Pop the Bubble with a squad', () => {
 		expect(b.state.player.radius).toBe(START_RADIUS);
 		net.play([a, b], 300);
 		expect(a.state.mates[0].cells).toHaveLength(1);
+	});
+
+	it('gives a power-up to the mate who takes it and removes it for everyone', () => {
+		const { net, a, b } = sharedWorld();
+		const { x, y } = b.state.player;
+		a.state.powers = [{ id: 77_001, kind: 'turbo', x, y }];
+		net.play([a, b], 400);
+		expect(b.state.boosts.turbo).toBeGreaterThan(0);
+		expect(a.state.boosts.turbo).toBe(0);
+		expect(a.state.powers.some((power) => power.id === 77_001)).toBe(false);
+		expect(b.state.powers.some((power) => power.id === 77_001)).toBe(false);
+		expect(a.state.mates[0].fast).toBe(true);
+	});
+
+	it('bursts a mate on a firewall on both devices', () => {
+		const { net, a, b } = sharedWorld();
+		b.state.boosts.shield = 0;
+		b.state.player.radius = FIREWALL_RADIUS * 2;
+		net.play([a, b], 200);
+		const { x, y } = b.state.player;
+		a.state.firewalls.push({ id: 77_002, x, y });
+		net.play([a, b], 400);
+		expect(b.state.player.radius).toBeLessThan(FIREWALL_RADIUS * 1.95);
+		expect(a.state.mates[0].cells[0].radius).toBeCloseTo(b.state.player.radius, 0);
+		expect(a.state.firewalls.some((wall) => wall.id === 77_002)).toBe(false);
 	});
 
 	it('lands a chip a mate throws in the keeper’s world', () => {

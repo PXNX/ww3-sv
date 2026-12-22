@@ -47,7 +47,11 @@ function run(state: BubbleState, ms: number, input: BubbleInput = NO_INPUT): Bub
 function quietGame(): BubbleState {
 	const state = createGame(createRandom(7));
 	state.ais = [];
+	state.powers = [];
+	state.firewalls = [];
 	state.spawnTimerMs = Number.POSITIVE_INFINITY;
+	state.powerTimerMs = Number.POSITIVE_INFINITY;
+	state.goldenTimerMs = Number.POSITIVE_INFINITY;
 	return state;
 }
 

@@ -1,7 +1,7 @@
 <!--
 	Pop the Bubble's playfield: a high-DPI canvas driven by the fixed-step loop. Steering is a
 	floating joystick that appears wherever you press (thumb or mouse), with WASD or arrows as the
-	keyboard way; Space splits the bubble and E throws a chip. The world is a circuit board and
+	keyboard way; Shift or a right click dashes, Space splits the bubble and E throws a chip. The world is a circuit board and
 	never mirrors in right-to-left languages. With squad mates in the same world the loop keeps
 	running while this player is paused or out.
 -->
@@ -16,6 +16,7 @@
 		loadBrandSprites,
 		zoomFor
 	} from '#lib/game/popthebubble/render.js';
+	import { BubbleMotion } from '#lib/game/popthebubble/motion.js';
 	import { playerCenter, totalRadius } from '#lib/game/popthebubble/step.js';
 	import type { PopthebubbleGame } from '#lib/stores/popthebubbleGame.svelte.js';
 
@@ -25,6 +26,12 @@
 	let width = $state(0);
 	let height = $state(0);
 	let dpr = 1;
+	/** Springs and the eased camera, only for drawing */
+	const motion = new BubbleMotion();
+	let drawnAt = 0;
+	let hud: HTMLElement | undefined = $state();
+	/** Where the page's own HUD ends, so the map sits below it */
+	let inset = { top: 60, right: 8 };
 
 	/** How far the knob can travel from where the stick was placed */
 	const STICK_RADIUS = 42;
@@ -48,7 +55,13 @@
 	}
 
 	function onPointerDown(event: PointerEvent): void {
-		if (game.status !== 'playing' || stickPointerId !== null) return;
+		if (game.status !== 'playing') return;
+		if (event.pointerType === 'mouse' && event.button === 2) {
+			event.preventDefault();
+			game.dash();
+			return;
+		}
+		if (stickPointerId !== null) return;
 		event.preventDefault();
 		stickPointerId = event.pointerId;
 		try {
@@ -104,7 +117,12 @@
 		if (!context) return;
 		context.setTransform(dpr, 0, 0, dpr, 0, 0);
 		const focus = playerCenter(game.state);
-		const zoom = zoomFor(totalRadius(game.state));
+		const now = performance.now();
+		const target = zoomFor(totalRadius(game.state));
+		if (game.status === 'ready' || game.reducedMotion) motion.reset();
+		motion.track(game.state, target, now - drawnAt);
+		drawnAt = now;
+		const zoom = motion.zoom;
 		const camera = cameraFor(focus.x, focus.y, width, height, zoom);
 		const shaking = game.shakeMs > 0 && !game.reducedMotion;
 		const amplitude = shaking ? (game.shakeMs / 220) * 5 : 0;
@@ -119,7 +137,9 @@
 			effects: game.effects,
 			shakeX: shaking ? Math.sin(game.timeMs / 17) * amplitude : 0,
 			shakeY: shaking ? Math.cos(game.timeMs / 23) * amplitude : 0,
-			look: avatar().shown
+			look: avatar().shown,
+			motion: game.reducedMotion ? undefined : motion,
+			overlay: game.status === 'ready' ? undefined : inset
 		});
 	}
 
@@ -139,6 +159,13 @@
 			height = Math.round(entry.contentRect.height);
 			canvas!.width = Math.round(width * dpr);
 			canvas!.height = Math.round(height * dpr);
+			if (hud) {
+				const style = getComputedStyle(hud);
+				inset = {
+					top: parseFloat(style.paddingTop) || 0,
+					right: parseFloat(style.paddingRight) || 0
+				};
+			}
 			draw();
 		});
 		observer.observe(canvas);
@@ -179,6 +206,10 @@
 		if (control) {
 			event.preventDefault();
 			keys.add(control);
+			return;
+		}
+		if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+			if (!event.repeat) game.dash();
 			return;
 		}
 		if (event.code === 'Space' || event.code === 'KeyE') {
@@ -222,6 +253,13 @@
 		onpointercancel={onPointerUp}
 		oncontextmenu={(event) => event.preventDefault()}
 	></canvas>
+
+	<!-- Only measured: the space the top bar and the readout take -->
+	<div
+		bind:this={hud}
+		class="pointer-events-none invisible absolute inset-0 pt-[calc(var(--hud-top)+0.25rem)] pr-[calc(0.5rem+env(safe-area-inset-right))]"
+		aria-hidden="true"
+	></div>
 
 	{#if game.status === 'playing'}
 		<!-- A quiet hint where the thumb would rest, until the stick is placed -->

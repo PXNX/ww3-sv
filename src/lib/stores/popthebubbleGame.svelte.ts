@@ -18,9 +18,19 @@ import {
 	type CoopOffer,
 	squadLink
 } from '#lib/game/coop/session.svelte.js';
-import { FEED_MIN_RADIUS, SPLIT_MIN_RADIUS, START_RADIUS } from '#lib/game/popthebubble/config.js';
+import {
+	COMBO_MS,
+	DASH_COOLDOWN_MS,
+	FEED_MIN_RADIUS,
+	SPAWN_SHIELD_MS,
+	SPLIT_MIN_RADIUS,
+	START_RADIUS,
+	type PowerKind
+} from '#lib/game/popthebubble/config.js';
+import { POWER_COLORS } from '#lib/game/popthebubble/props.js';
 import {
 	BUBBLE_CODEC,
+	RUNNING,
 	applySnap,
 	encodeMe,
 	encodeSnap,
@@ -33,9 +43,12 @@ import {
 	NO_INPUT,
 	addThrownChip,
 	createGame,
+	creditBurst,
 	creditPellet,
 	creditSwallow,
+	dashPlayer,
 	distance,
+	grantPower,
 	loseCell,
 	playerCells,
 	removeMate,
@@ -60,6 +73,18 @@ export type PopthebubbleStatus = 'ready' | 'playing' | 'paused' | 'over';
 export const POPTHEBUBBLE_BEST = ['popthebubble', 'score'] as const;
 
 const MAX_EFFECTS = 80;
+const CALLOUT_MS = 1600;
+/** Chips eaten within this time add up in one popup */
+const TALLY_MS = 420;
+const TRAIL_EVERY_MS = 34;
+
+/** Something worth shouting across the board */
+export type Callout =
+	| { kind: 'power'; power: PowerKind }
+	| { kind: 'golden' }
+	| { kind: 'jackpot' }
+	| { kind: 'burst' }
+	| { kind: 'streak'; count: number };
 const SHAKE_MS = 220;
 /** Chips this player's bubble covers stay hidden this long while the keeper's word travels */
 const CLAIM_MS = 700;
@@ -97,6 +122,16 @@ export class PopthebubbleGame {
 	/** The split and feed buttons light up when they would do something */
 	canSplit = $state(false);
 	canFeed = $state(false);
+	/** Seconds left on the running power-ups */
+	boosts = $state<Record<PowerKind, number>>({ magnet: 0, shield: 0, turbo: 0 });
+	/** 0 to 1: how far the dash has recharged */
+	dashReady = $state(1);
+	/** 0 to 1: time left to keep the swallow streak going */
+	comboLeft = $state(0);
+	callout = $state<(Callout & { id: number }) | null>(null);
+	/** Biggest size and best streak of the run, for the result */
+	peakRadius = $state(START_RADIUS);
+	bestCombo = $state(1);
 
 	/** Simulation state, deliberately not reactive */
 	state: BubbleState;
@@ -121,6 +156,10 @@ export class PopthebubbleGame {
 	#thrown: { pellet: Pellet; until: number }[] = [];
 	/** How long this player has waited in a joined world for its first snapshot */
 	#waitedMs = 0;
+	#calloutMs = 0;
+	#calloutId = 0;
+	#trailMs = 0;
+	#tally: { effect: Effect; count: number } | null = null;
 
 	constructor({
 		scores = highscores,
@@ -187,6 +226,10 @@ export class PopthebubbleGame {
 		this.#claimed.clear();
 		this.#thrown = [];
 		this.#waitedMs = 0;
+		this.callout = null;
+		this.#tally = null;
+		this.peakRadius = START_RADIUS;
+		this.bestCombo = 1;
 		this.#sync();
 		this.status = 'playing';
 	}
@@ -229,6 +272,7 @@ export class PopthebubbleGame {
 			this.state.shard = null;
 			player.radius = radius;
 			player.mergeMs = 0;
+			this.state.boosts.shield = SPAWN_SHIELD_MS;
 			// Clear the area so the revival is not instantly lost again
 			this.state.ais = this.state.ais.filter(
 				(ai) => distance(ai.x, ai.y, player.x, player.y) > 420
@@ -271,7 +315,11 @@ export class PopthebubbleGame {
 		if (this.status === 'ready') return;
 		const cells: [number, number, number][] = [];
 		for (let at = 0; at < me.c.length; at += 3) cells.push([me.c[at], me.c[at + 1], me.c[at + 2]]);
-		setMate(this.state, from, this.session.nameOf(from), cells, me.d[0], me.d[1]);
+		setMate(this.state, from, this.session.nameOf(from), cells, me.d[0], me.d[1], {
+			shield: ((me.b ?? 0) & RUNNING.shield) !== 0,
+			magnet: ((me.b ?? 0) & RUNNING.magnet) !== 0,
+			fast: ((me.b ?? 0) & RUNNING.fast) !== 0
+		});
 	}
 
 	#onAct(act: BubbleAct, from: string): void {
@@ -284,15 +332,24 @@ export class PopthebubbleGame {
 		}
 		// What the keeper saw is the keeper's call: from anyone else it is stale news
 		if (from !== this.session.keeper) return;
-		const events: BubbleEvent[] =
-			act.t === 'eat'
-				? creditPellet(this.state, act.c, act.k, act.a, act.x, act.y)
-				: act.t === 'kill'
-					? creditSwallow(this.state, act.c, act.r, act.x, act.y)
-					: loseCell(this.state, act.c, act.x, act.y);
-		for (const event of events) this.#handle(event);
+		for (const event of this.#credit(act)) this.#handle(event);
 		this.#sync();
 		if (this.state.status === 'over' && this.status !== 'over') this.#finish();
+	}
+
+	#credit(act: Exclude<BubbleAct, { t: 'feed' }>): BubbleEvent[] {
+		switch (act.t) {
+			case 'eat':
+				return creditPellet(this.state, act.c, act.k, act.a, act.x, act.y);
+			case 'kill':
+				return creditSwallow(this.state, act.c, act.r, act.x, act.y, act.g === 1);
+			case 'power':
+				return grantPower(this.state, act.k, act.x, act.y);
+			case 'burst':
+				return creditBurst(this.state, act.c, act.x, act.y);
+			case 'lost':
+				return loseCell(this.state, act.c, act.x, act.y);
+		}
 	}
 
 	/** Turns what the keeper's world did to a mate's bubble into an action for that mate */
@@ -313,9 +370,22 @@ export class PopthebubbleGame {
 				break;
 			case 'mate-swallow':
 				this.session.send(
-					{ t: 'kill', c: event.cell, r: round1(event.radius), x: r(event.x), y: r(event.y) },
+					{
+						t: 'kill',
+						c: event.cell,
+						r: round1(event.radius),
+						x: r(event.x),
+						y: r(event.y),
+						...(event.golden ? { g: 1 as const } : {})
+					},
 					event.owner
 				);
+				break;
+			case 'mate-power':
+				this.session.send({ t: 'power', k: event.kind, x: r(event.x), y: r(event.y) }, event.owner);
+				break;
+			case 'mate-burst':
+				this.session.send({ t: 'burst', c: event.cell, x: r(event.x), y: r(event.y) }, event.owner);
 				break;
 			case 'mate-lost':
 				this.session.send({ t: 'lost', c: event.cell, x: r(event.x), y: r(event.y) }, event.owner);
@@ -327,6 +397,15 @@ export class PopthebubbleGame {
 
 	setDirection(x: number, y: number): void {
 		this.#dir = { x, y };
+	}
+
+	/** A burst of speed along the heading */
+	dash(): void {
+		if (this.status !== 'playing' || !dashPlayer(this.state)) return;
+		soundManager().play('whoosh', 0.9);
+		const { x, y, radius } = this.state.player;
+		this.#ring(x, y, radius * 1.3, 320, '#ffffff');
+		this.#sync();
 	}
 
 	/** Splits the bubble in two; both halves are smaller and faster */
@@ -393,6 +472,11 @@ export class PopthebubbleGame {
 			() => encodeMe(this.state, input.dirX, input.dirY),
 			() => encodeSnap(this.state)
 		);
+		this.#trail(dtMs);
+		if (this.#calloutMs > 0) {
+			this.#calloutMs -= dtMs;
+			if (this.#calloutMs <= 0) this.callout = null;
+		}
 		this.#ageEffects(dtMs);
 		this.shakeMs = Math.max(0, this.shakeMs - dtMs);
 		this.#sync();
@@ -437,30 +521,21 @@ export class PopthebubbleGame {
 	#handle(event: BubbleEvent): void {
 		switch (event.type) {
 			case 'eat':
-				this.effects.push({
-					kind: 'ring',
-					x: event.x,
-					y: event.y,
-					size: 10,
-					ageMs: 0,
-					durationMs: 220
-				});
-				this.#popup(event.x, event.y, `+${event.score}`);
+				this.#ring(event.x, event.y, 10, 220);
+				this.#tallyChip(event.score);
 				soundManager().play(event.kind === 'gpu' ? 'chime' : 'pickup', 0.5);
 				break;
 			case 'swallow':
-				this.#pop(event.x, event.y, event.radius * 1.5);
-				this.effects.push({
-					kind: 'ring',
-					x: event.x,
-					y: event.y,
-					size: event.radius * 2,
-					ageMs: 0,
-					durationMs: 480
-				});
+				this.#pop(event.x, event.y, event.radius * 1.5, event.golden ? '#f5c83a' : undefined);
+				this.#ring(event.x, event.y, event.radius * 2, 480);
 				if (event.byPlayer) {
-					this.#popup(event.x, event.y, `+${event.score}`);
-					if (event.combo > 1) this.#popup(event.x, event.y - 18, `×${event.combo}`);
+					this.#popup(event.x, event.y, `+${event.score}`, Math.min(2.2, 1.3 + event.combo * 0.15));
+					this.bestCombo = Math.max(this.bestCombo, event.combo);
+					if (event.golden) {
+						this.#shout({ kind: 'jackpot' });
+						this.#ring(event.x, event.y, event.radius * 6, 700, '#f5c83a');
+						soundManager().play('chime', 1);
+					} else if (event.combo > 1) this.#shout({ kind: 'streak', count: event.combo });
 					this.shakeMs = Math.min(340, 130 + event.radius * 5);
 					soundManager().play('pop', Math.min(1, 0.5 + event.radius / 100 + event.combo * 0.05));
 				} else {
@@ -468,17 +543,51 @@ export class PopthebubbleGame {
 				}
 				break;
 			case 'merge':
-				this.effects.push({
-					kind: 'ring',
-					x: event.x,
-					y: event.y,
-					size: event.radius * 1.6,
-					ageMs: 0,
-					durationMs: 380
-				});
+				this.#ring(event.x, event.y, event.radius * 1.6, 380);
 				soundManager().play('splash', 0.6);
 				break;
 			case 'spawn':
+				break;
+			case 'golden':
+				this.#shout({ kind: 'golden' });
+				soundManager().play('chime', 0.8);
+				break;
+			case 'power':
+				this.#shout({ kind: 'power', power: event.kind });
+				this.#ring(event.x, event.y, 70, 450, POWER_COLORS[event.kind]);
+				soundManager().play('pickup', 1);
+				break;
+			case 'burst':
+				this.effects.push({
+					kind: 'shards',
+					x: event.x,
+					y: event.y,
+					size: 60,
+					ageMs: 0,
+					durationMs: 620
+				});
+				this.#trim();
+				if (event.byPlayer) {
+					this.#shout({ kind: 'burst' });
+					this.shakeMs = 320;
+				}
+				soundManager().play('pop', event.byPlayer ? 1 : 0.3);
+				break;
+			case 'mate-power':
+				this.#tell(event);
+				this.#ring(event.x, event.y, 70, 450, POWER_COLORS[event.kind]);
+				break;
+			case 'mate-burst':
+				this.#tell(event);
+				this.effects.push({
+					kind: 'shards',
+					x: event.x,
+					y: event.y,
+					size: 60,
+					ageMs: 0,
+					durationMs: 620
+				});
+				this.#trim();
 				break;
 			case 'player-died':
 				this.#pop(event.x, event.y, 60);
@@ -501,14 +610,59 @@ export class PopthebubbleGame {
 		}
 	}
 
-	#pop(x: number, y: number, size: number): void {
-		this.effects.push({ kind: 'pop', x, y, size, ageMs: 0, durationMs: 460 });
+	#shout(callout: Callout): void {
+		this.callout = { ...callout, id: ++this.#calloutId };
+		this.#calloutMs = CALLOUT_MS;
+	}
+
+	#ring(x: number, y: number, size: number, durationMs: number, color?: string): void {
+		this.effects.push({ kind: 'ring', x, y, size, color, ageMs: 0, durationMs });
 		this.#trim();
 	}
 
-	#popup(x: number, y: number, text: string): void {
+	/** Chips come in handfuls: they add up in one number over the bubble instead of a flurry */
+	#tallyChip(score: number): void {
+		const { x, y, radius } = this.state.player;
+		const tally = this.#tally;
+		if (tally && tally.effect.ageMs < TALLY_MS && this.effects.includes(tally.effect)) {
+			tally.count += score;
+			Object.assign(tally.effect, { x, y: y - radius - 8, ageMs: 120, text: `+${tally.count}` });
+			tally.effect.size = Math.min(1.6, 0.9 + tally.count / 40);
+			return;
+		}
+		this.#popup(x, y - radius - 8, `+${score}`, 0.9);
+		this.#tally = { effect: this.effects[this.effects.length - 1], count: score };
+	}
+
+	/** Dashing and turbo leave a string of little bubbles behind */
+	#trail(dtMs: number): void {
+		const { dash, turbo } = this.state.boosts;
+		if (this.reducedMotion || this.status !== 'playing' || (dash <= 0 && turbo <= 0)) return;
+		this.#trailMs += dtMs;
+		if (this.#trailMs < TRAIL_EVERY_MS) return;
+		this.#trailMs = 0;
+		for (const { x, y, radius } of playerCells(this.state)) {
+			this.effects.push({
+				kind: 'trail',
+				x,
+				y,
+				size: radius * (dash > 0 ? 0.95 : 0.6),
+				color: dash > 0 ? '#4fa8d8' : POWER_COLORS.turbo,
+				ageMs: 0,
+				durationMs: 380
+			});
+		}
+		this.#trim();
+	}
+
+	#pop(x: number, y: number, size: number, color?: string): void {
+		this.effects.push({ kind: 'pop', x, y, size, color, ageMs: 0, durationMs: 460 });
+		this.#trim();
+	}
+
+	#popup(x: number, y: number, text: string, size = 1): void {
 		if (!text) return;
-		this.effects.push({ kind: 'popup', x, y, size: 1, text, ageMs: 0, durationMs: 650 });
+		this.effects.push({ kind: 'popup', x, y, size, text, ageMs: 0, durationMs: 800 });
 		this.#trim();
 	}
 
@@ -530,15 +684,25 @@ export class PopthebubbleGame {
 		this.kills = this.state.kills;
 		this.combo = this.state.combo;
 		this.pieces = cells.length;
+		this.peakRadius = Math.max(this.peakRadius, this.radius);
+		const { magnet, shield, turbo, dashCooldown } = this.state.boosts;
+		this.boosts.magnet = Math.ceil(magnet / 1000);
+		this.boosts.shield = Math.ceil(shield / 1000);
+		this.boosts.turbo = Math.ceil(turbo / 1000);
+		// In steps, so the HUD does not redraw every frame; full only once it really is
+		this.dashReady =
+			dashCooldown > 0 ? Math.floor((1 - dashCooldown / DASH_COOLDOWN_MS) * 40) / 41 : 1;
+		this.comboLeft = Math.round((this.state.comboMs / COMBO_MS) * 30) / 30;
 		this.canSplit = !this.state.shard && player.radius >= SPLIT_MIN_RADIUS;
 		this.canFeed = Math.max(...cells.map((cell) => cell.radius)) >= FEED_MIN_RADIUS;
 		const largest = Math.max(...cells.map((cell) => cell.radius));
 		const mates = this.state.mates.filter((mate) => mate.cells.length > 0);
+		const rivals = this.state.ais.filter((ai) => !ai.golden);
 		this.rank =
 			1 +
-			this.state.ais.filter((ai) => ai.radius > largest).length +
+			rivals.filter((ai) => ai.radius > largest).length +
 			mates.filter((mate) => mate.cells.some((cell) => cell.radius > largest)).length;
-		this.total = this.state.ais.length + 1 + mates.length;
+		this.total = rivals.length + 1 + mates.length;
 	}
 
 	#finish(): void {

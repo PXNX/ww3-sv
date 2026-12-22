@@ -19,6 +19,10 @@ import {
 	AI_THREAT_RANGE,
 	BASE_SPEED,
 	COMBO_MS,
+	DASH_COOLDOWN_MS,
+	DASH_COST,
+	DASH_MS,
+	DASH_SPEED,
 	EAT_GAIN,
 	EAT_OVERLAP,
 	EAT_RATIO,
@@ -27,24 +31,52 @@ import {
 	FEED_KEEP,
 	FEED_MIN_RADIUS,
 	FEED_SHARE,
+	FIREWALL_CHIPS,
+	FIREWALL_COST,
+	FIREWALL_COUNT,
+	FIREWALL_RADIUS,
+	FIREWALL_SIGHT,
+	GOLDEN_DISTANCE,
+	GOLDEN_EVERY_MS,
+	GOLDEN_FEAR,
+	GOLDEN_FIRST_MS,
+	GOLDEN_LIFE_MS,
+	GOLDEN_MAX_RADIUS,
+	GOLDEN_SCORE,
+	GOLDEN_SIZE,
 	GPU_AREA,
 	GPU_COUNT,
 	GPU_RADIUS,
 	GPU_SCORE,
+	LANDMARKS,
+	LANDMARK_SHARE,
+	MAGNET_POWER_PULL,
+	MAGNET_POWER_REACH,
+	MAGNET_REACH,
+	MAGNET_SPEED,
 	MAX_RADIUS,
 	MERGE_MS,
 	MIN_RADIUS,
+	POWER_KINDS,
+	POWER_MAX,
+	POWER_MS,
+	POWER_RADIUS,
+	POWER_SPAWN_MS,
+	POWER_START,
 	RAM_AREA,
 	RAM_COUNT,
 	RAM_RADIUS,
 	RAM_SCORE,
 	RIVAL_BEHAVIOR,
 	RIVAL_PERSONALITIES,
+	SPAWN_SHIELD_MS,
 	SPLIT_MIN_RADIUS,
 	START_RADIUS,
+	TURBO_SPEED,
 	WALL,
 	WORLD_SIZE,
 	aiSpawnInterval,
+	type PowerKind,
 	type RivalPersonality
 } from './config';
 
@@ -74,6 +106,30 @@ export interface Bubble {
 	oy?: number;
 }
 
+/** A power-up waiting on the board */
+export interface Power {
+	id: number;
+	kind: PowerKind;
+	x: number;
+	y: number;
+}
+
+/** A spiky node: bubbles bigger than it burst on it */
+export interface Firewall {
+	id: number;
+	x: number;
+	y: number;
+}
+
+/** What is running on the player's bubble, as time left */
+export interface Boosts {
+	magnet: number;
+	shield: number;
+	turbo: number;
+	dash: number;
+	dashCooldown: number;
+}
+
 /** A squad mate's bubble in the shared world: moved by the mate's own device, not by the rules */
 export interface MateBubble {
 	/** The mate's squad member id */
@@ -89,6 +145,11 @@ export interface MateBubble {
 	graceMs: number;
 	/** What the grace is for: the whole mate (eaten) or only the split half */
 	lost: 'all' | 'shard' | null;
+	/** Power-ups running on them, as their own device reports it */
+	shield?: boolean;
+	magnet?: boolean;
+	/** Turbo or a dash: glide them on faster */
+	fast?: boolean;
 }
 
 export interface AiBubble extends Bubble {
@@ -101,6 +162,10 @@ export interface AiBubble extends Bubble {
 	intentAngle: number;
 	/** Countdown to the next look */
 	thinkMs: number;
+	/** The golden model: runs from everyone, pays a jackpot */
+	golden?: boolean;
+	/** How long the golden model stays */
+	lifeMs?: number;
 }
 
 export interface PlayerBubble extends Bubble {
@@ -119,6 +184,12 @@ export interface BubbleState {
 	/** Squad mates in the same world; empty when playing alone */
 	mates: MateBubble[];
 	pellets: Pellet[];
+	powers: Power[];
+	firewalls: Firewall[];
+	/** What is running on this player's own bubble */
+	boosts: Boosts;
+	powerTimerMs: number;
+	goldenTimerMs: number;
 	nextId: number;
 	spawnTimerMs: number;
 	score: number;
@@ -147,10 +218,17 @@ export type BubbleEvent =
 			byPlayer: boolean;
 			combo: number;
 			score: number;
+			golden?: boolean;
 	  }
 	| { type: 'merge'; x: number; y: number; radius: number }
 	| { type: 'spawn'; x: number; y: number; radius: number }
 	| { type: 'player-died'; x: number; y: number }
+	| { type: 'power'; kind: PowerKind; x: number; y: number }
+	/** A bubble burst on a firewall */
+	| { type: 'burst'; x: number; y: number; radius: number; byPlayer: boolean }
+	| { type: 'golden'; x: number; y: number }
+	| { type: 'mate-power'; owner: string; kind: PowerKind; x: number; y: number }
+	| { type: 'mate-burst'; owner: string; cell: number; x: number; y: number }
 	/** A mate's bubble ate a chip in the keeper's world: the area and score go to that mate */
 	| {
 			type: 'mate-eat';
@@ -162,7 +240,15 @@ export type BubbleEvent =
 			y: number;
 	  }
 	/** A mate's bubble swallowed a rival in the keeper's world */
-	| { type: 'mate-swallow'; owner: string; cell: number; radius: number; x: number; y: number }
+	| {
+			type: 'mate-swallow';
+			owner: string;
+			cell: number;
+			radius: number;
+			x: number;
+			y: number;
+			golden?: boolean;
+	  }
 	/** A rival swallowed one of a mate's bubbles: cell 0 means the mate is out */
 	| { type: 'mate-lost'; owner: string; cell: number; radius: number; x: number; y: number };
 
@@ -279,7 +365,19 @@ function randomPoint(
 
 function spawnPellet(state: BubbleState, kind: PelletKind, random: Random): void {
 	const radius = kind === 'ram' ? RAM_RADIUS : GPU_RADIUS;
-	const { x, y } = randomPoint(random, radius, state.player);
+	let { x, y } = randomPoint(random, radius, state.player);
+	if (random() < LANDMARK_SHARE) {
+		const spot = LANDMARKS[Math.floor(random() * LANDMARKS.length)];
+		const at = clampPoint(
+			spot.x + (random() - 0.5) * spot.w * 1.1,
+			spot.y + (random() - 0.5) * spot.h * 1.1,
+			radius
+		);
+		// Not under the player's nose: chips should be found, not appear
+		if (distance(at.x, at.y, state.player.x, state.player.y) > state.player.radius + 260) {
+			({ x, y } = at);
+		}
+	}
 	state.pellets.push({
 		id: state.nextId++,
 		kind,
@@ -315,6 +413,46 @@ function spawnAi(state: BubbleState, random: Random): BubbleEvent {
 	return { type: 'spawn', x, y, radius };
 }
 
+function spawnPower(state: BubbleState, random: Random): void {
+	const { x, y } = randomPoint(random, POWER_RADIUS);
+	const kind = POWER_KINDS[Math.floor(random() * POWER_KINDS.length)];
+	state.powers.push({ id: state.nextId++, kind, x, y });
+}
+
+function spawnFirewall(state: BubbleState, random: Random): void {
+	const { x, y } = randomPoint(random, FIREWALL_RADIUS, state.player);
+	state.firewalls.push({ id: state.nextId++, x, y });
+}
+
+/** The golden model lands within reach of someone who is playing, so there is a chase */
+export function spawnGolden(state: BubbleState, random: Random): BubbleEvent {
+	const radius = clamp(referenceRadius(state) * GOLDEN_SIZE, MIN_RADIUS, GOLDEN_MAX_RADIUS);
+	const cells: Bubble[] = state.status === 'playing' ? [state.player] : [];
+	for (const mate of state.mates) if (mate.cells[0]) cells.push(mate.cells[0]);
+	const near = cells[Math.floor(random() * cells.length)];
+	const angle = random() * TAU;
+	const reach = GOLDEN_DISTANCE + (near?.radius ?? 0);
+	const { x, y } = near
+		? clampPoint(near.x + Math.cos(angle) * reach, near.y + Math.sin(angle) * reach, radius)
+		: randomPoint(random, radius);
+	state.ais.push({
+		id: state.nextId++,
+		x,
+		y,
+		radius,
+		wanderAngle: angle,
+		wanderMs: 600,
+		personality: 'cautious',
+		intentAngle: angle,
+		thinkMs: 0,
+		golden: true,
+		lifeMs: GOLDEN_LIFE_MS
+	});
+	return { type: 'golden', x, y };
+}
+
+const NO_BOOSTS: Boosts = { magnet: 0, shield: 0, turbo: 0, dash: 0, dashCooldown: 0 };
+
 export function createGame(random: Random): BubbleState {
 	const state: BubbleState = {
 		timeMs: 0,
@@ -330,6 +468,11 @@ export function createGame(random: Random): BubbleState {
 		ais: [],
 		mates: [],
 		pellets: [],
+		powers: [],
+		firewalls: [],
+		boosts: { ...NO_BOOSTS },
+		powerTimerMs: POWER_SPAWN_MS,
+		goldenTimerMs: GOLDEN_FIRST_MS,
 		nextId: 1,
 		spawnTimerMs: AI_SPAWN_MS,
 		score: 0,
@@ -341,6 +484,8 @@ export function createGame(random: Random): BubbleState {
 	for (let i = 0; i < RAM_COUNT; i++) spawnPellet(state, 'ram', random);
 	for (let i = 0; i < GPU_COUNT; i++) spawnPellet(state, 'gpu', random);
 	for (let i = 0; i < 5; i++) spawnAi(state, random);
+	for (let i = 0; i < FIREWALL_COUNT; i++) spawnFirewall(state, random);
+	for (let i = 0; i < POWER_START; i++) spawnPower(state, random);
 	return state;
 }
 
@@ -360,6 +505,34 @@ export function splitPlayer(state: BubbleState): boolean {
 	);
 	state.shard = { id: PLAYER_SHARD_ID, x: ahead.x, y: ahead.y, radius, mergeMs: MERGE_MS };
 	return true;
+}
+
+/** A burst of speed along the current heading, paid with a little size */
+export function dashPlayer(state: BubbleState): boolean {
+	const boosts = state.boosts;
+	if (state.status !== 'playing' || boosts.dashCooldown > 0) return false;
+	boosts.dash = DASH_MS;
+	boosts.dashCooldown = DASH_COOLDOWN_MS;
+	for (const cell of playerCells(state)) {
+		cell.radius = Math.max(
+			Math.min(cell.radius, MIN_RADIUS),
+			cell.radius * Math.sqrt(1 - DASH_COST)
+		);
+	}
+	return true;
+}
+
+/** How much faster than its size allows the player moves right now */
+export function playerPace(state: BubbleState): number {
+	const { dash, turbo } = state.boosts;
+	return (dash > 0 ? DASH_SPEED : 1) * (turbo > 0 ? TURBO_SPEED : 1);
+}
+
+function tickBoosts(state: BubbleState, dtMs: number): void {
+	const boosts = state.boosts;
+	for (const key of Object.keys(boosts) as (keyof Boosts)[]) {
+		boosts[key] = Math.max(0, boosts[key] - dtMs);
+	}
 }
 
 /** Throws a chip ahead, shrinking the thrower; false when it is too small */
@@ -441,7 +614,7 @@ function eatPellet(
 function eatBubble(
 	state: BubbleState,
 	eater: Bubble,
-	victim: Bubble,
+	victim: Bubble & { golden?: boolean },
 	byPlayer: boolean,
 	events: BubbleEvent[]
 ): void {
@@ -453,7 +626,7 @@ function eatBubble(
 		combo = state.comboMs > 0 ? state.combo + 1 : 1;
 		state.combo = combo;
 		state.comboMs = COMBO_MS;
-		score = Math.round(victim.radius) * combo;
+		score = (Math.round(victim.radius) + (victim.golden ? GOLDEN_SCORE : 0)) * combo;
 		state.score += score;
 		state.kills += 1;
 	}
@@ -464,23 +637,68 @@ function eatBubble(
 		radius: victim.radius,
 		byPlayer,
 		combo,
-		score
+		score,
+		...(victim.golden ? { golden: true } : {})
 	});
 }
 
 /** Chips near the rim drift in, so collecting feels like a vacuum rather than a pixel-perfect fit */
-function magnetPellets(state: BubbleState, bubble: Bubble, dtMs: number): void {
+function magnetPellets(state: BubbleState, bubble: Bubble, dtMs: number, powered: boolean): void {
 	const dt = dtMs / 1000;
-	const reach = bubble.radius + 30;
+	const reach = bubble.radius + MAGNET_REACH + (powered ? MAGNET_POWER_REACH : 0);
+	const speed = MAGNET_SPEED * (powered ? MAGNET_POWER_PULL : 1);
 	for (const pellet of state.pellets) {
 		// A chip still flying from a feed is not pulled back into the thrower
 		if (pellet.vx !== 0 || pellet.vy !== 0) continue;
 		const d = distance(bubble.x, bubble.y, pellet.x, pellet.y);
 		if (d >= reach || d < 1) continue;
-		const pull = Math.min(d, 170 * dt);
+		const pull = Math.min(d, speed * dt);
 		pellet.x += ((bubble.x - pellet.x) / d) * pull;
 		pellet.y += ((bubble.y - pellet.y) / d) * pull;
 	}
+}
+
+/** The power-up this bubble touches, taken off the board */
+function takePower(state: BubbleState, bubble: Bubble): Power | null {
+	const at = state.powers.findIndex(
+		(power) => distance(bubble.x, bubble.y, power.x, power.y) < bubble.radius + POWER_RADIUS * 0.6
+	);
+	return at < 0 ? null : state.powers.splice(at, 1)[0];
+}
+
+/** Whether this bubble is big enough to burst, and deep enough on the firewall to do it */
+function hitsFirewall(bubble: Bubble, firewall: Firewall): boolean {
+	return (
+		canEat(bubble, { radius: FIREWALL_RADIUS }) &&
+		distance(bubble.x, bubble.y, firewall.x, firewall.y) < bubble.radius
+	);
+}
+
+/** Bursts a bubble on the firewall it touches: part of it scatters as chips around the rim */
+function burstCell(state: BubbleState, bubble: Bubble, shielded: boolean): Firewall | null {
+	const at = state.firewalls.findIndex((firewall) => hitsFirewall(bubble, firewall));
+	if (at < 0) return null;
+	const [firewall] = state.firewalls.splice(at, 1);
+	// A shield takes the hit: the firewall is gone, the bubble stays whole
+	if (shielded) return firewall;
+	const lost = bubble.radius * bubble.radius * FIREWALL_COST;
+	shrinkBurst(bubble);
+	for (let i = 0; i < FIREWALL_CHIPS; i++) {
+		const angle = (i / FIREWALL_CHIPS) * TAU;
+		const reach = bubble.radius + 16;
+		addThrownChip(state, {
+			x: bubble.x + Math.cos(angle) * reach,
+			y: bubble.y + Math.sin(angle) * reach,
+			vx: Math.cos(angle) * EJECT_SPEED,
+			vy: Math.sin(angle) * EJECT_SPEED,
+			area: (lost * FEED_KEEP) / FIREWALL_CHIPS
+		});
+	}
+	return firewall;
+}
+
+function shrinkBurst(bubble: Bubble): void {
+	bubble.radius = Math.max(MIN_RADIUS, bubble.radius * Math.sqrt(1 - FIREWALL_COST));
 }
 
 /** A bubble sweeps up every chip it covers */
@@ -506,11 +724,12 @@ function moveCell(
 	dirX: number,
 	dirY: number,
 	length: number,
-	dt: number
+	dt: number,
+	pace: number
 ): void {
 	if (length <= 0.001) return;
 	const scale = 1 / Math.max(1, length);
-	const speed = speedFor(cell.radius);
+	const speed = speedFor(cell.radius) * pace;
 	const next = clampPoint(
 		cell.x + dirX * scale * speed * dt,
 		cell.y + dirY * scale * speed * dt,
@@ -530,12 +749,19 @@ function moveOwn(
 	const dt = dtMs / 1000;
 	const length = Math.hypot(input.dirX, input.dirY);
 	if (length > 0.001) state.aimAngle = Math.atan2(input.dirY, input.dirX);
+	const pace = playerPace(state);
+	// A dash carries on straight ahead even when the stick is let go
+	const dashing = state.boosts.dash > 0 && length <= 0.001;
+	const dirX = dashing ? Math.cos(state.aimAngle) : input.dirX;
+	const dirY = dashing ? Math.sin(state.aimAngle) : input.dirY;
+	const push = dashing ? 1 : length;
+	tickBoosts(state, dtMs);
 
 	state.player.mergeMs = Math.max(0, state.player.mergeMs - dtMs);
-	moveCell(state.player, input.dirX, input.dirY, length, dt);
+	moveCell(state.player, dirX, dirY, push, dt, pace);
 	if (state.shard) {
 		state.shard.mergeMs = Math.max(0, state.shard.mergeMs - dtMs);
-		moveCell(state.shard, input.dirX, input.dirY, length, dt);
+		moveCell(state.shard, dirX, dirY, push, dt, pace);
 		if (
 			state.shard.mergeMs <= 0 &&
 			state.player.mergeMs <= 0 &&
@@ -555,8 +781,20 @@ function stepPlayer(
 ): void {
 	moveOwn(state, input, dtMs, events);
 	for (const cell of playerCells(state)) {
-		magnetPellets(state, cell, dtMs);
+		magnetPellets(state, cell, dtMs, state.boosts.magnet > 0);
 		eatPellets(state, cell, true, events);
+		const power = takePower(state, cell);
+		if (power) events.push(...grantPower(state, power.kind, power.x, power.y));
+		const firewall = burstCell(state, cell, state.boosts.shield > 0);
+		if (firewall) {
+			events.push({
+				type: 'burst',
+				x: firewall.x,
+				y: firewall.y,
+				radius: cell.radius,
+				byPlayer: true
+			});
+		}
 		// Swallow the smaller models (backwards, since eating removes from the array)
 		for (let index = state.ais.length - 1; index >= 0; index--) {
 			const ai = state.ais[index];
@@ -582,7 +820,28 @@ function reachableMates(state: BubbleState): { mate: MateBubble; cell: Bubble; i
 function stepMates(state: BubbleState, dtMs: number, events: BubbleEvent[]): void {
 	glideMates(state, dtMs);
 	for (const { mate, cell, index } of reachableMates(state)) {
-		magnetPellets(state, cell, dtMs);
+		magnetPellets(state, cell, dtMs, mate.magnet === true);
+		const power = takePower(state, cell);
+		if (power) {
+			events.push({
+				type: 'mate-power',
+				owner: mate.owner,
+				kind: power.kind,
+				x: power.x,
+				y: power.y
+			});
+		}
+		const firewall = burstCell(state, cell, mate.shield === true);
+		if (firewall) {
+			// Behind a shield nothing is lost: only the firewall goes, which cell -1 says
+			events.push({
+				type: 'mate-burst',
+				owner: mate.owner,
+				cell: mate.shield ? -1 : index,
+				x: firewall.x,
+				y: firewall.y
+			});
+		}
 		for (let at = state.pellets.length - 1; at >= 0; at--) {
 			const pellet = state.pellets[at];
 			const reach = cell.radius - (pellet.kind === 'ram' ? RAM_RADIUS : GPU_RADIUS) * 0.4;
@@ -610,7 +869,8 @@ function stepMates(state: BubbleState, dtMs: number, events: BubbleEvent[]): voi
 				cell: index,
 				radius: ai.radius,
 				x: ai.x,
-				y: ai.y
+				y: ai.y,
+				...(ai.golden ? { golden: true } : {})
 			});
 		}
 	}
@@ -643,6 +903,11 @@ interface SquadCell {
 	index: number;
 }
 
+/** Whether a power-up keeps this player (null: the keeper) from being swallowed */
+function isShielded(state: BubbleState, mate: MateBubble | null): boolean {
+	return mate ? mate.shield === true : state.boosts.shield > 0;
+}
+
 function squadCells(state: BubbleState): SquadCell[] {
 	const cells: SquadCell[] = [];
 	if (state.status === 'playing') {
@@ -664,7 +929,7 @@ function stepSquadEating(state: BubbleState, events: BubbleEvent[]): void {
 		let bite: { eater: SquadCell; prey: SquadCell } | null = null;
 		for (const eater of cells) {
 			for (const prey of cells) {
-				if (eater.mate === prey.mate) continue;
+				if (eater.mate === prey.mate || isShielded(state, prey.mate)) continue;
 				if (canEat(eater.cell, prey.cell) && inMouth(eater.cell, prey.cell)) {
 					bite = { eater, prey };
 					break;
@@ -720,7 +985,7 @@ function glideMates(state: BubbleState, dtMs: number): void {
 		for (const cell of mate.cells) {
 			if (length > 0.001) {
 				const scale = 1 / Math.max(1, length);
-				const speed = speedFor(cell.radius);
+				const speed = speedFor(cell.radius) * (mate.fast ? TURBO_SPEED : 1);
 				const next = clampPoint(
 					cell.x + mate.dirX * scale * speed * dt,
 					cell.y + mate.dirY * scale * speed * dt,
@@ -750,7 +1015,8 @@ export function setMate(
 	name: string,
 	cells: readonly (readonly [number, number, number])[],
 	dirX: number,
-	dirY: number
+	dirY: number,
+	running: { shield?: boolean; magnet?: boolean; fast?: boolean } = {}
 ): void {
 	let mate = state.mates.find((entry) => entry.owner === owner);
 	if (!mate) {
@@ -760,6 +1026,9 @@ export function setMate(
 	mate.name = name;
 	mate.dirX = dirX;
 	mate.dirY = dirY;
+	mate.shield = running.shield === true;
+	mate.magnet = running.magnet === true;
+	mate.fast = running.fast === true;
 	// Eaten on the keeper: their device has not heard yet, so their old bubble stays away
 	if (mate.lost === 'all' && mate.graceMs > 0) {
 		if (cells.length === 0) mate.lost = null;
@@ -835,12 +1104,33 @@ export function creditSwallow(
 	cell: number,
 	radius: number,
 	x: number,
-	y: number
+	y: number,
+	golden = false
 ): BubbleEvent[] {
 	if (state.status !== 'playing') return [];
 	const events: BubbleEvent[] = [];
-	eatBubble(state, ownCell(state, cell), { id: 0, x, y, radius }, true, events);
+	eatBubble(state, ownCell(state, cell), { id: 0, x, y, radius, golden }, true, events);
 	return events;
+}
+
+/** A power-up starts running on this player's bubble */
+export function grantPower(
+	state: BubbleState,
+	kind: PowerKind,
+	x: number,
+	y: number
+): BubbleEvent[] {
+	if (state.status !== 'playing') return [];
+	state.boosts[kind] = POWER_MS[kind];
+	return [{ type: 'power', kind, x, y }];
+}
+
+/** The keeper saw one of this player's bubbles burst on a firewall; cell -1: the shield held */
+export function creditBurst(state: BubbleState, cell: number, x: number, y: number): BubbleEvent[] {
+	if (state.status !== 'playing') return [];
+	const bubble = ownCell(state, cell);
+	if (cell >= 0) shrinkBurst(bubble);
+	return [{ type: 'burst', x, y, radius: bubble.radius, byPlayer: true }];
 }
 
 /** The keeper saw a rival swallow one of this player's bubbles: the half, or the player */
@@ -886,6 +1176,7 @@ export function respawnPlayer(state: BubbleState, random: Random): void {
 	}
 	state.player = { id: 0, x: best.x, y: best.y, radius: START_RADIUS, mergeMs: 0 };
 	state.shard = null;
+	state.boosts = { ...NO_BOOSTS, shield: SPAWN_SHIELD_MS };
 	state.score = 0;
 	state.kills = 0;
 	state.combo = 1;
@@ -921,9 +1212,12 @@ function nearestPrey(state: BubbleState, ai: AiBubble): Bubble | null {
 			best = other;
 		}
 	};
-	if (state.status === 'playing') for (const cell of playerCells(state)) consider(cell);
-	for (const { cell } of reachableMates(state)) consider(cell);
-	for (const other of state.ais) consider(other);
+	if (state.status === 'playing' && !isShielded(state, null)) {
+		for (const cell of playerCells(state)) consider(cell);
+	}
+	for (const { mate, cell } of reachableMates(state)) if (!mate.shield) consider(cell);
+	// The golden model is the players' to catch
+	for (const other of state.ais) if (!other.golden) consider(other);
 	return best;
 }
 
@@ -956,6 +1250,44 @@ function moveAi(ai: AiBubble, dt: number): void {
 	ai.y = next.y;
 }
 
+/** The golden model runs from the nearest player, along the walls rather than into them */
+function goldenHeading(state: BubbleState, ai: AiBubble): number {
+	let nearest: Bubble | null = null;
+	let room = GOLDEN_FEAR;
+	for (const { cell } of squadCells(state)) {
+		const gap = distance(cell.x, cell.y, ai.x, ai.y) - cell.radius;
+		if (gap < room) {
+			room = gap;
+			nearest = cell;
+		}
+	}
+	if (!nearest) return ai.wanderAngle;
+	let dx = ai.x - nearest.x;
+	let dy = ai.y - nearest.y;
+	const edge = margin(ai.radius) + 60;
+	if ((ai.x < edge && dx < 0) || (ai.x > WORLD_SIZE - edge && dx > 0)) {
+		dy = Math.abs(dy) < 1 ? 1 : Math.sign(dy) * Math.hypot(dx, dy);
+		dx = 0;
+	}
+	if ((ai.y < edge && dy < 0) || (ai.y > WORLD_SIZE - edge && dy > 0)) {
+		dx = Math.abs(dx) < 1 ? (ai.x < WORLD_SIZE / 2 ? 1 : -1) : dx;
+		dy = 0;
+	}
+	return Math.atan2(dy, dx);
+}
+
+/** A big rival swerves around a firewall ahead of it; the reckless ones never look */
+function avoidFirewalls(state: BubbleState, ai: AiBubble): void {
+	if (ai.personality === 'reckless' || !canEat(ai, { radius: FIREWALL_RADIUS })) return;
+	for (const firewall of state.firewalls) {
+		const gap = distance(ai.x, ai.y, firewall.x, firewall.y) - ai.radius;
+		if (gap > FIREWALL_SIGHT) continue;
+		const bearing = Math.atan2(firewall.y - ai.y, firewall.x - ai.x);
+		const off = Math.atan2(Math.sin(ai.intentAngle - bearing), Math.cos(ai.intentAngle - bearing));
+		if (Math.abs(off) < 1.2) ai.intentAngle = bearing + (off < 0 ? -1.4 : 1.4);
+	}
+}
+
 function stepAi(state: BubbleState, random: Random, dtMs: number, events: BubbleEvent[]): void {
 	const dt = dtMs / 1000;
 	for (const ai of [...state.ais]) {
@@ -964,6 +1296,18 @@ function stepAi(state: BubbleState, random: Random, dtMs: number, events: Bubble
 		if (ai.wanderMs <= 0) {
 			ai.wanderAngle = random() * TAU;
 			ai.wanderMs = 400 + random() * 900;
+		}
+
+		if (ai.golden) {
+			ai.lifeMs = (ai.lifeMs ?? GOLDEN_LIFE_MS) - dtMs;
+			if (ai.lifeMs <= 0) {
+				state.ais = state.ais.filter((other) => other.id !== ai.id);
+				continue;
+			}
+			ai.intentAngle = goldenHeading(state, ai);
+			moveAi(ai, dt);
+			fadeOffset(ai, dtMs);
+			continue;
 		}
 
 		const behavior = RIVAL_BEHAVIOR[ai.personality];
@@ -978,14 +1322,25 @@ function stepAi(state: BubbleState, random: Random, dtMs: number, events: Bubble
 			else if (prey) ai.intentAngle = Math.atan2(prey.y - ai.y, prey.x - ai.x);
 			else if (chip) ai.intentAngle = Math.atan2(chip.y - ai.y, chip.x - ai.x);
 			else ai.intentAngle = ai.wanderAngle;
+			avoidFirewalls(state, ai);
 		}
 
 		moveAi(ai, dt);
 		fadeOffset(ai, dtMs);
 
 		eatPellets(state, ai, false, events);
+		const firewall = burstCell(state, ai, false);
+		if (firewall) {
+			events.push({
+				type: 'burst',
+				x: firewall.x,
+				y: firewall.y,
+				radius: ai.radius,
+				byPlayer: false
+			});
+		}
 
-		if (state.status === 'playing') {
+		if (state.status === 'playing' && !isShielded(state, null)) {
 			// The rival can swallow the player...
 			if (canEat(ai, state.player) && inMouth(ai, state.player)) {
 				state.status = 'over';
@@ -1002,13 +1357,15 @@ function stepAi(state: BubbleState, random: Random, dtMs: number, events: Bubble
 		}
 		// ...or a mate's bubble: the mate hears it from the keeper and plays it out on their side
 		for (const { mate, cell, index } of reachableMates(state)) {
-			if (!canEat(ai, cell) || !inMouth(ai, cell)) continue;
+			if (mate.shield || !canEat(ai, cell) || !inMouth(ai, cell)) continue;
 			ai.radius = grow(ai.radius, cell.radius * cell.radius * EAT_GAIN);
 			loseMateCell(mate, cell, index, events);
 		}
 		// ...and other rivals
 		for (const other of [...state.ais]) {
-			if (other.id === ai.id || !canEat(ai, other) || !inMouth(ai, other)) continue;
+			if (other.id === ai.id || other.golden || !canEat(ai, other) || !inMouth(ai, other)) {
+				continue;
+			}
 			state.ais = state.ais.filter((candidate) => candidate.id !== other.id);
 			eatBubble(state, ai, other, false, events);
 		}
@@ -1042,6 +1399,7 @@ function refill(state: BubbleState, random: Random): void {
 	}
 	if (ram < RAM_COUNT) spawnPellet(state, 'ram', random);
 	if (gpu < GPU_COUNT) spawnPellet(state, 'gpu', random);
+	if (state.firewalls.length < FIREWALL_COUNT) spawnFirewall(state, random);
 }
 
 /** One fixed step; the state is changed in place and what happened is returned */
@@ -1081,6 +1439,16 @@ export function stepWorld(
 	if (state.spawnTimerMs <= 0) {
 		state.spawnTimerMs = aiSpawnInterval(referenceRadius(state));
 		if (state.ais.length < AI_MAX) events.push(spawnAi(state, random));
+	}
+	state.powerTimerMs -= dtMs;
+	if (state.powerTimerMs <= 0) {
+		state.powerTimerMs = POWER_SPAWN_MS;
+		if (state.powers.length < POWER_MAX) spawnPower(state, random);
+	}
+	state.goldenTimerMs -= dtMs;
+	if (state.goldenTimerMs <= 0) {
+		state.goldenTimerMs = GOLDEN_EVERY_MS;
+		if (!state.ais.some((ai) => ai.golden)) events.push(spawnGolden(state, random));
 	}
 	return events;
 }
@@ -1143,5 +1511,7 @@ export function takeOverWorld(state: BubbleState, random: Random): void {
 		state.spawnTimerMs = AI_SPAWN_MS;
 	}
 	for (const pellet of state.pellets) state.nextId = Math.max(state.nextId, pellet.id + 1);
-	for (const ai of state.ais) state.nextId = Math.max(state.nextId, ai.id + 1);
+	for (const thing of [...state.ais, ...state.powers, ...state.firewalls]) {
+		state.nextId = Math.max(state.nextId, thing.id + 1);
+	}
 }
