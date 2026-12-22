@@ -165,6 +165,31 @@
 		box-shadow: var(--shadow-hard);
 	}
 
+	/* Stamped text: a faded second impression behind the letters, like a press that slipped */
+	.ink-stamp {
+		text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 28%, transparent);
+	}
+
+	/* A scribbled underline that takes the text colour (the wavy line is a mask) */
+	.sketch-underline {
+		position: relative;
+	}
+
+	.sketch-underline::after {
+		content: '';
+		position: absolute;
+		inset-inline: -0.15em;
+		bottom: -0.18em;
+		height: 0.28em;
+		background: currentColor;
+		opacity: 0.55;
+		pointer-events: none;
+		-webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%2012'%20preserveAspectRatio='none'%3E%3Cpath%20d='M2%208%20C%2026%204%2048%209%2072%206%20S%20118%203%20142%207%20S%20182%2010%20198%205'%20fill='none'%20stroke='white'%20stroke-width='3'%20stroke-linecap='round'/%3E%3Cpath%20d='M4%209%20C%2030%206%2060%2010%2092%207%20S%20150%204%20196%208'%20fill='none'%20stroke='white'%20stroke-width='1.6'%20stroke-linecap='round'%20opacity='.7'/%3E%3C/svg%3E")
+			no-repeat center / 100% 100%;
+		mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%2012'%20preserveAspectRatio='none'%3E%3Cpath%20d='M2%208%20C%2026%204%2048%209%2072%206%20S%20118%203%20142%207%20S%20182%2010%20198%205'%20fill='none'%20stroke='white'%20stroke-width='3'%20stroke-linecap='round'/%3E%3Cpath%20d='M4%209%20C%2030%206%2060%2010%2092%207%20S%20150%204%20196%208'%20fill='none'%20stroke='white'%20stroke-width='1.6'%20stroke-linecap='round'%20opacity='.7'/%3E%3C/svg%3E")
+			no-repeat center / 100% 100%;
+	}
+
 	/* A soft band of light crossing a game card on hover, like tilting a trading card */
 	/* The sheen only exists where a pointer can hover: on touch it would be 60+ dead layers */
 	@media (hover: hover) {

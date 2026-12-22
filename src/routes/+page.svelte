@@ -54,7 +54,7 @@
 
 		<header class="home-heading">
 			<h1
-				class="home-title game-banner pop-in inline-block rotate-1 border-3 border-ink bg-banner-slate px-4 pt-2 pb-1 text-4xl leading-none font-bold text-paper shadow-[4px_4px_0_var(--color-ink)] sm:text-5xl"
+				class="home-title game-banner pop-in ink-stamp inline-block rotate-1 border-3 border-ink bg-banner-slate px-4 pt-2 pb-1 text-4xl leading-none font-bold text-paper shadow-[4px_4px_0_var(--color-ink)] sm:text-5xl"
 			>
 				{APP_NAME}
 			</h1>
