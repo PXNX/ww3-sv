@@ -746,8 +746,9 @@ export function drawArena(
 		}
 	}
 
+	const king = biggestBubble(state);
 	state.mates.forEach((mate, slot) => {
-		drawMate(ctx, mate, MATE_COLORS[slot % MATE_COLORS.length], timeMs, inView, motion);
+		drawMate(ctx, mate, MATE_COLORS[slot % MATE_COLORS.length], timeMs, inView, motion, king, zoom);
 	});
 
 	for (const cell of cells) {
@@ -778,7 +779,7 @@ export function drawArena(
 		if (shielded && !flicker) drawShield(ctx, cell.x, cell.y, radius, timeMs);
 	}
 	if (!firewallThreat) drawFirewalls();
-	crownTheBiggest(ctx, state, motion, zoom);
+	if (king) crown(ctx, king, motion, zoom);
 
 	for (const effect of extras.effects ?? []) drawEffect(ctx, effect, zoom);
 	ctx.restore();
@@ -897,24 +898,29 @@ function drawMagnetField(
 	ctx.globalAlpha = 1;
 }
 
-/** The biggest bubble on the board wears the crown, whoever that is */
-function crownTheBiggest(
+/** The biggest bubble on the board, whoever that is: it wears the crown */
+function biggestBubble(state: BubbleState): Bubble | null {
+	let king: Bubble | null = null;
+	for (const bubble of [
+		...(state.status === 'playing' ? playerCells(state) : []),
+		...state.mates.flatMap((mate) => mate.cells),
+		...state.ais
+	]) {
+		if (!king || bubble.radius > king.radius) king = bubble;
+	}
+	return king;
+}
+
+const crownSize = (radius: number, zoom: number) => Math.max(9 / zoom, radius * 0.24);
+
+function crown(
 	ctx: CanvasRenderingContext2D,
-	state: BubbleState,
+	king: Bubble,
 	motion: BubbleMotion | undefined,
 	zoom: number
 ): void {
-	let king: Bubble | null = null;
-	const consider = (bubble: Bubble) => {
-		if (!king || bubble.radius > king.radius) king = bubble;
-	};
-	if (state.status === 'playing') playerCells(state).forEach(consider);
-	for (const mate of state.mates) mate.cells.forEach(consider);
-	state.ais.forEach(consider);
-	if (!king) return;
-	const { id, radius, x, y, ox = 0, oy = 0 }: Bubble = king;
-	const size = Math.max(9 / zoom, radius * 0.24);
-	drawCrown(ctx, x + ox, y + oy - (motion?.get(id)?.radius ?? radius) * 0.97, size);
+	const radius = motion?.get(king.id)?.radius ?? king.radius;
+	drawCrown(ctx, drawnX(king), drawnY(king) - radius * 0.97, crownSize(king.radius, zoom));
 }
 
 const drawnX = (bubble: Bubble) => bubble.x + (bubble.ox ?? 0);
@@ -927,7 +933,9 @@ function drawMate(
 	color: string,
 	timeMs: number,
 	inView: (x: number, y: number, radius: number) => boolean,
-	motion: BubbleMotion | undefined
+	motion: BubbleMotion | undefined,
+	king: Bubble | null,
+	zoom: number
 ): void {
 	mate.cells.forEach((cell, index) => {
 		const x = drawnX(cell);
@@ -947,7 +955,9 @@ function drawMate(
 		ctx.strokeStyle = INK;
 		ctx.fillStyle = PAPER;
 		const label = mate.name.length > 16 ? `${mate.name.slice(0, 15)}…` : mate.name;
-		const top = y - cell.radius - 10;
+		// The name moves up when the crown sits there
+		const lift = king === cell ? crownSize(cell.radius, zoom) * 1.7 : 0;
+		const top = y - cell.radius - 10 - lift;
 		ctx.strokeText(label, x, top);
 		ctx.fillText(label, x, top);
 		ctx.restore();

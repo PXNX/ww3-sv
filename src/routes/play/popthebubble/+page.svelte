@@ -376,7 +376,10 @@
 				</div>
 			</div>
 		{:else if game.status === 'paused'}
-			<PauseOverlay onResume={() => game.resume()} />
+			<PauseOverlay
+				hint={game.session.shared ? m.coop_paused_hint() : undefined}
+				onResume={() => game.resume()}
+			/>
 		{/if}
 
 		<RotateHint onportrait={(upright) => upright && game.pause()} />

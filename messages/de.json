@@ -2997,6 +2997,7 @@
 	"coop_join": "{names} beitreten",
 	"coop_join_hint": "Dein Trupp ist im Gefecht: spring in dieselbe Schlacht",
 	"coop_with": "Im Spiel mit {names}",
+	"coop_paused_hint": "Dein Trupp spielt weiter: Die Welt bleibt nicht stehen.",
 	"squad_share": "Trupp-Link teilen",
 	"squad_share_text": "Komm in meinen Raid-Trupp! Tipp auf den Link und wir ziehen zusammen los.",
 	"squad_share_copied": "Trupp-Link kopiert. Schick ihn allen, die mitkommen sollen.",
