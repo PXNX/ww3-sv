@@ -95,6 +95,30 @@ describe('co-op session', () => {
 		expect(keeperBefore('abc', 'abd')).toBe(true);
 	});
 
+	it('keeps the world when the squad link learns the player id after hosting', () => {
+		// The relay connects late: the match is hosted before the link knows who the player is
+		let id: string | null = null;
+		const link: CoopLink = {
+			you: () => id,
+			relay: () => true,
+			onRelay: () => () => {},
+			nameOf: (other) => other
+		};
+		const keeping: boolean[] = [];
+		const session = new CoopSession(codec, link, () => 0);
+		session.open({ onKeeper: (now) => keeping.push(now) });
+		session.host({ mode: 'solo' });
+		expect(session.keeping).toBe(true);
+		id = 'real-id';
+		session.tick(
+			() => ({ x: 1 }),
+			() => ({ tick: 1 })
+		);
+		expect(session.keeper).toBe('real-id');
+		expect(session.keeping).toBe(true);
+		expect(keeping.every(Boolean)).toBe(true);
+	});
+
 	it('offers a started match to mates, who join and mirror the keeper', () => {
 		const net = hub();
 		const a = net.make('200');
