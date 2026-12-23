@@ -78,11 +78,11 @@ export function burntOut(candles: readonly Candle[]): number {
 }
 
 /** Burns wax and moves every flame towards its target size */
-export function stepCandles(candles: Candle[], dtMs: number): void {
+export function stepCandles(candles: Candle[], dtMs: number, burn = 1): void {
 	const dt = dtMs / 1000;
 	for (const candle of candles) {
 		if (candle.lit) {
-			candle.fuel = Math.max(0, candle.fuel - CANDLE_FUEL_PER_S * dt);
+			candle.fuel = Math.max(0, candle.fuel - CANDLE_FUEL_PER_S * burn * dt);
 			if (candle.fuel <= 0) candle.lit = false;
 		}
 		const target = candle.lit ? 1 : 0;

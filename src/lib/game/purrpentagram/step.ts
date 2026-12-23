@@ -14,13 +14,22 @@ import {
 	stepCandles
 } from './candles';
 import {
+	BRUSH_FACTOR,
+	BURR_KEY_RUB,
 	CALM_PER_S,
+	CHARM_BELL_MS,
+	CHARM_BRUSH_FACTOR,
+	CHARM_WAX_FACTOR,
 	COMBO_MAX,
 	COMBO_WINDOW_MS,
 	ESCALATION_PER_CAT,
 	HAPPINESS_PER_S,
 	HIDE_RECOVER_MOOD,
 	KEY_PET_MS,
+	LASER_CATCH_GAP_MS,
+	LASER_CATCH_MOOD,
+	LASER_CATCHES,
+	LASER_TAP_RADIUS,
 	MOOD_DRIFT_PER_S,
 	NAME_HAPPINESS,
 	OMEN_MS,
@@ -30,14 +39,30 @@ import {
 	PURR_RISE_PER_S,
 	SATED_MS,
 	SATED_PURR_FACTOR,
+	SCORE_PER_BLISS,
+	SCORE_PER_BURR,
+	SCORE_PER_CATCH,
 	SCORE_PER_COMBO,
+	SCORE_PER_WARD,
+	SCORE_PER_WISP,
 	TREAT_HAPPINESS,
 	TREAT_MOOD,
-	UNSETTLED_MOOD
+	UNSETTLED_MOOD,
+	WISP_TAP_RADIUS,
+	WISP_TRAVEL_MS
 } from './config';
 import { RESTING_MOOD } from './cats';
 import { LINE_MS } from './finale';
-import { seatPosition, type Point } from './geometry';
+import { distance, seatPosition, type Point } from './geometry';
+import {
+	brushing,
+	GROOMING_EFFECT,
+	liftHand,
+	moveHand,
+	rubNearest,
+	stepGrooming
+} from './grooming';
+import { nightEventGap } from './nights';
 import { PACT_TABLE } from './pacts';
 import { purrVolume } from './petting';
 import {
@@ -51,6 +76,7 @@ import {
 } from './reactions';
 import { isSolved } from './riddle';
 import type { CatState, Motion, RitualEvent, RitualState } from './state';
+import { spawnWisp, wardsAt, wispGapMs, wispPosition } from './wards';
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -76,13 +102,38 @@ export function endPet(state: RitualState, catId: number): void {
 	if (!cat) return;
 	cat.held = false;
 	cat.keyPetMs = 0;
+	liftHand(cat.grooming);
+}
+
+const brushStrength = (state: RitualState) =>
+	state.charms.includes('brush') ? CHARM_BRUSH_FACTOR : 1;
+
+/** Burrs that came loose: a happier cat and a few points each */
+function loosen(state: RitualState, catId: number, burrs: readonly Point[]): RitualEvent[] {
+	const cat = state.cats[catId];
+	return burrs.map((at) => {
+		cat.happiness = clamp01(cat.happiness + GROOMING_EFFECT.burr.happiness);
+		cat.mood = clamp01(cat.mood + GROOMING_EFFECT.burr.mood);
+		state.bonusPoints += SCORE_PER_BURR;
+		return { type: 'burr', cat: catId, at, points: SCORE_PER_BURR };
+	});
+}
+
+/** The hand on the cat moves to `point` (in the field): brushing, and rubbing at the burrs */
+export function brushCat(state: RitualState, catId: number, point: Point): RitualEvent[] {
+	const cat = state.cats[catId];
+	if (!cat || state.phase !== 'playing' || !cat.held || !canPet(cat)) return [];
+	const seat = seatPosition(cat.seat);
+	const at = { x: point.x - seat.x - cat.body.x, y: point.y - seat.y - cat.body.y };
+	return loosen(state, catId, moveHand(cat.grooming, at, brushStrength(state)));
 }
 
 /** A keyboard "pet": counts as petting for a moment, so holding the key keeps the purr going */
-export function nudgePet(state: RitualState, catId: number): void {
+export function nudgePet(state: RitualState, catId: number): RitualEvent[] {
 	const cat = state.cats[catId];
-	if (!cat || state.phase !== 'playing' || !canPet(cat)) return;
+	if (!cat || state.phase !== 'playing' || !canPet(cat)) return [];
 	cat.keyPetMs = KEY_PET_MS;
+	return loosen(state, catId, rubNearest(cat.grooming, BURR_KEY_RUB, brushStrength(state)));
 }
 
 function mistake(state: RitualState, from: number, to: number): RitualEvent[] {
@@ -180,6 +231,68 @@ export function feedCat(state: RitualState, catId: number): RitualEvent[] {
 	return [{ type: 'treat', cat: catId }];
 }
 
+/** Shuts the window or the door while the omen still tolls: the event never happens */
+function ward(state: RitualState, at: Point, random: Random): RitualEvent[] {
+	const { omen } = state;
+	if (!omen || !wardsAt(omen.kind, at)) return [];
+	state.omen = null;
+	state.nextEventMs = eventGap(state, random);
+	state.bonusPoints += SCORE_PER_WARD;
+	return [{ type: 'warded', event: omen.kind, at, points: SCORE_PER_WARD }];
+}
+
+function currentLaser(state: RitualState): Point | null {
+	const { event } = state;
+	if (event?.kind !== 'laser') return null;
+	return laserPoint((event.durationMs - event.remainingMs) / event.durationMs);
+}
+
+/** Catches the laser dot: the cats love it, and after a few catches it gives up */
+function catchLaser(state: RitualState, at: Point): RitualEvent[] {
+	const dot = currentLaser(state);
+	if (!dot || state.catchGapMs > 0 || distance(dot, at) > LASER_TAP_RADIUS) return [];
+	state.catches += 1;
+	state.catchGapMs = LASER_CATCH_GAP_MS;
+	state.bonusPoints += SCORE_PER_CATCH;
+	for (const cat of state.cats) cat.mood = clamp01(cat.mood + LASER_CATCH_MOOD);
+	if (state.catches >= LASER_CATCHES && state.event) {
+		// Nothing left to chase
+		state.event = null;
+		for (const cat of state.cats) if (cat.motion?.kind === 'chase') cat.motion = null;
+	}
+	return [{ type: 'laser-caught', at: dot, points: SCORE_PER_CATCH }];
+}
+
+function banishWisp(state: RitualState, at: Point): RitualEvent[] {
+	const wisp = state.wisps.find((one) => distance(wispPosition(one), at) <= WISP_TAP_RADIUS);
+	if (!wisp) return [];
+	state.wisps = state.wisps.filter((one) => one !== wisp);
+	state.bonusPoints += SCORE_PER_WISP;
+	return [{ type: 'wisp-banished', at: wispPosition(wisp), points: SCORE_PER_WISP }];
+}
+
+/** A tap that answers the room: a wisp, the laser dot, or the window or door an omen points at */
+export function answerRoom(state: RitualState, at: Point, random: Random): RitualEvent[] {
+	if (state.phase !== 'playing') return [];
+	for (const answer of [
+		() => banishWisp(state, at),
+		() => catchLaser(state, at),
+		() => ward(state, at, random)
+	]) {
+		const events = answer();
+		if (events.length > 0) return events;
+	}
+	return [];
+}
+
+/** The pause until the next event: shorter with the pact, the night and every cat joined */
+function eventGap(state: RitualState, random: Random): number {
+	return (
+		(nextEventGapMs(random) * PACT_TABLE[state.pact].eventGap * nightEventGap(state.night)) /
+		restlessness(state)
+	);
+}
+
 /** How restless the room is: it grows with every cat joined into the star */
 export function restlessness(state: RitualState): number {
 	return 1 + ESCALATION_PER_CAT * state.chain.length;
@@ -188,15 +301,17 @@ export function restlessness(state: RitualState): number {
 function startRoomEvent(state: RitualState, kind: RoomEvent, random: Random): RitualEvent[] {
 	const durationMs = EVENT_DURATION_MS[kind];
 	state.event = { kind, remainingMs: durationMs, durationMs };
-	const gap = (nextEventGapMs(random) * PACT_TABLE[state.pact].eventGap) / restlessness(state);
-	state.nextEventMs = durationMs + gap;
+	state.nextEventMs = durationMs + eventGap(state, random);
+	state.catches = 0;
+	state.catchGapMs = 0;
 	const events: RitualEvent[] = [{ type: 'room-event', event: kind }];
 	// Wind, thunder and the candles event put candles out
+	const waxed = state.charms.includes('wax');
 	const snuffed =
 		kind === 'candles'
-			? snuffSome(state.candles, 3, random)
+			? snuffSome(state.candles, waxed ? 2 : 3, random)
 			: kind === 'draft'
-				? snuffSome(state.candles, random() < 0.5 ? 2 : 1, random)
+				? snuffSome(state.candles, random() < 0.5 && !waxed ? 2 : 1, random)
 				: kind === 'thunder'
 					? snuffSome(state.candles, 1, random)
 					: [];
@@ -204,6 +319,8 @@ function startRoomEvent(state: RitualState, kind: RoomEvent, random: Random): Ri
 	const scare = restlessness(state);
 	for (const cat of state.cats) {
 		const result = reaction(cat.profile, kind);
+		// A cat in bliss lets the whole room pass by, though it still nods off or stares
+		if (cat.grooming.calmMs > 0 && result.moodDelta < 0) continue;
 		// Later in the ritual the room is more frightening
 		const delta = result.moodDelta < 0 ? result.moodDelta * scare : result.moodDelta;
 		cat.mood = clamp01(cat.mood + delta);
@@ -224,6 +341,8 @@ interface RoomContext {
 	light: number;
 	/** Where the laser dot is, while there is one */
 	laser: Point | null;
+	/** Points the cats earned the player in this step */
+	points: number;
 }
 
 /** The squash a cat rests at: a dozing cat sinks into a loaf, a hiding one flattens */
@@ -267,7 +386,24 @@ function stepCat(cat: CatState, dtMs: number, room: RoomContext, events: RitualE
 	}
 
 	const petted = (cat.held || cat.keyPetMs > 0) && canPet(cat);
-	cat.petMs = petted ? cat.petMs + dtMs : Math.max(0, cat.petMs - dtMs * PET_FORGET_RATE);
+	for (const event of stepGrooming(cat.grooming, dtMs, petted)) {
+		const effect = GROOMING_EFFECT[event.type];
+		cat.happiness = clamp01(cat.happiness + effect.happiness);
+		cat.mood = clamp01(cat.mood + effect.mood);
+		if (event.type === 'bliss') {
+			cat.motion = null;
+			hop(cat.body, 240);
+			room.points += SCORE_PER_BLISS;
+			events.push({ type: 'bliss', cat: cat.profile.id, points: SCORE_PER_BLISS });
+		} else if (event.type === 'ruffled') {
+			cat.petMs = 0;
+			cat.motion = { kind: 'hiss', remainingMs: 900 };
+			hop(cat.body, 300);
+			events.push({ type: 'ruffled', cat: cat.profile.id });
+		}
+	}
+	const warmth = petted && brushing(cat.grooming) ? BRUSH_FACTOR : 1;
+	cat.petMs = petted ? cat.petMs + dtMs * warmth : Math.max(0, cat.petMs - dtMs * PET_FORGET_RATE);
 	cat.purrTarget = petted ? purrVolume(cat.petMs) : 0;
 	const rate = cat.purr < cat.purrTarget ? PURR_RISE_PER_S : PURR_FALL_PER_S;
 	const gap = cat.purrTarget - cat.purr;
@@ -275,7 +411,7 @@ function stepCat(cat: CatState, dtMs: number, room: RoomContext, events: RitualE
 
 	if (cat.purr > 0.05) {
 		const appetite = cat.satedMs > 0 ? SATED_PURR_FACTOR : 1;
-		cat.happiness = clamp01(cat.happiness + cat.purr * HAPPINESS_PER_S * appetite * dt);
+		cat.happiness = clamp01(cat.happiness + cat.purr * HAPPINESS_PER_S * appetite * warmth * dt);
 		cat.mood = clamp01(cat.mood + cat.purr * CALM_PER_S * dt);
 	} else {
 		const rest = RESTING_MOOD[cat.profile.personality];
@@ -307,7 +443,8 @@ function stepEvents(state: RitualState, random: Random, dtMs: number, events: Ri
 	}
 	state.nextEventMs -= dtMs;
 	if (state.event) return;
-	if (!state.omen && state.nextEventMs <= OMEN_MS) {
+	const warning = OMEN_MS + (state.charms.includes('bell') ? CHARM_BELL_MS : 0);
+	if (!state.omen && state.nextEventMs <= warning) {
 		const kind = drawEvent(state.eventBag, random);
 		state.omen = { kind, remainingMs: Math.max(0, state.nextEventMs) };
 		events.push({ type: 'omen', event: kind });
@@ -322,12 +459,34 @@ function stepEvents(state: RitualState, random: Random, dtMs: number, events: Ri
 	}
 }
 
+/** Wisps drift in, and one that reaches its candle blows it out */
+function stepWisps(state: RitualState, random: Random, dtMs: number, events: RitualEvent[]) {
+	for (const wisp of state.wisps) wisp.ageMs += dtMs;
+	const arrived = state.wisps.filter((wisp) => wisp.ageMs >= WISP_TRAVEL_MS);
+	if (arrived.length > 0) {
+		state.wisps = state.wisps.filter((wisp) => !arrived.includes(wisp));
+		for (const { candle: index } of arrived) {
+			if (!state.candles[index].lit) continue;
+			state.candles[index].lit = false;
+			events.push({ type: 'candle-out', index });
+		}
+	}
+	state.nextWispMs -= dtMs;
+	if (state.nextWispMs > 0) return;
+	state.nextWispMs = wispGapMs(state.night);
+	const wisp = spawnWisp(state.wispCount, state.candles, state.wisps, random);
+	if (!wisp) return;
+	state.wispCount += 1;
+	state.wisps.push(wisp);
+	events.push({ type: 'wisp', id: wisp.id });
+}
+
 /** Advances the ritual by dtMs: the room's events, the candles, every cat's mood and purr, and the finale clock */
 export function stepRitual(state: RitualState, random: Random, dtMs: number): RitualEvent[] {
 	const events: RitualEvent[] = [];
 	if (state.phase === 'won') {
 		state.finaleMs += dtMs;
-		const room: RoomContext = { light: 1, laser: null };
+		const room: RoomContext = { light: 1, laser: null, points: 0 };
 		for (const cat of state.cats) moveBody(cat, dtMs, room, events);
 		// In the finale the cats bounce one after the other as the lines ignite
 		const lit = Math.min(state.chain.length, Math.floor(state.finaleMs / LINE_MS) + 1);
@@ -344,21 +503,21 @@ export function stepRitual(state: RitualState, random: Random, dtMs: number): Ri
 	if (state.comboMs === 0) state.combo = 0;
 
 	const wasLit = state.candles.map((candle) => candle.lit);
-	stepCandles(state.candles, dtMs);
+	stepCandles(state.candles, dtMs, state.charms.includes('wax') ? CHARM_WAX_FACTOR : 1);
 	state.candles.forEach((candle, index) => {
 		if (wasLit[index] && !candle.lit) events.push({ type: 'candle-spent', index });
 	});
 
 	stepEvents(state, random, dtMs, events);
+	stepWisps(state, random, dtMs, events);
+	state.catchGapMs = Math.max(0, state.catchGapMs - dtMs);
 
-	const event = state.event;
 	const room: RoomContext = {
 		light: candleLight(state.candles),
-		laser:
-			event?.kind === 'laser'
-				? laserPoint((event.durationMs - event.remainingMs) / event.durationMs)
-				: null
+		laser: currentLaser(state),
+		points: 0
 	};
 	for (const cat of state.cats) stepCat(cat, dtMs, room, events);
+	state.bonusPoints += room.points;
 	return events;
 }

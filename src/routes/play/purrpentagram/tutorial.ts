@@ -16,6 +16,12 @@ export function tutorialSteps(): TutorialStep[] {
 		},
 		{
 			title: m.purr_tutorial_title(),
+			text: m.purr_tutorial_grooming(),
+			target: '[data-tutorial="playfield"]',
+			action: 'tap'
+		},
+		{
+			title: m.purr_tutorial_title(),
 			text: m.purr_tutorial_clues()
 		},
 		{
@@ -26,12 +32,12 @@ export function tutorialSteps(): TutorialStep[] {
 		},
 		{
 			title: m.purr_tutorial_title(),
-			text: m.purr_tutorial_room(),
+			text: m.purr_tutorial_wards(),
 			target: '[data-tutorial="hud-notice"]'
 		},
 		{
 			title: m.purr_tutorial_title(),
-			text: m.purr_tutorial_calm()
+			text: m.purr_tutorial_nights()
 		}
 	];
 }

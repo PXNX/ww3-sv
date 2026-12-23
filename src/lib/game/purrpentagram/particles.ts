@@ -5,7 +5,7 @@
  * the renderer.
  */
 
-export type ParticleKind = 'ember' | 'smoke' | 'spark' | 'heart' | 'dust';
+export type ParticleKind = 'ember' | 'smoke' | 'spark' | 'heart' | 'dust' | 'fur' | 'glint';
 
 export interface Particle {
 	kind: ParticleKind;
@@ -17,6 +17,8 @@ export interface Particle {
 	life: number;
 	span: number;
 	size: number;
+	/** Overrides the colour of its kind */
+	color?: string;
 }
 
 export const MAX_PARTICLES = 150;
@@ -34,7 +36,9 @@ const SPECS: Record<ParticleKind, ParticleSpec> = {
 	smoke: { life: 2600, size: 9, speed: 10, rise: -40 },
 	spark: { life: 900, size: 4, speed: 130, rise: -10 },
 	heart: { life: 1500, size: 11, speed: 12, rise: -55 },
-	dust: { life: 600, size: 6, speed: 90, rise: -15 }
+	dust: { life: 600, size: 6, speed: 90, rise: -15 },
+	fur: { life: 1300, size: 7, speed: 60, rise: -26 },
+	glint: { life: 700, size: 9, speed: 26, rise: -30 }
 };
 
 export function spawn(
@@ -43,7 +47,8 @@ export function spawn(
 	x: number,
 	y: number,
 	random: () => number,
-	count = 1
+	count = 1,
+	color?: string
 ): void {
 	const spec = SPECS[kind];
 	for (let i = 0; i < count; i++) {
@@ -60,7 +65,8 @@ export function spawn(
 			vy: kind === 'dust' || kind === 'spark' ? Math.sin(angle) * speed * 0.5 : spec.rise,
 			life,
 			span: life,
-			size: spec.size * (0.7 + random() * 0.6)
+			size: spec.size * (0.7 + random() * 0.6),
+			color
 		});
 	}
 }

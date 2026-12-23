@@ -16,7 +16,6 @@
 	import { flameFlicker } from '#lib/game/purrpentagram/candles.js';
 	import { candlePosition, seatPosition, type Point } from '#lib/game/purrpentagram/geometry.js';
 	import { age } from '#lib/game/purrpentagram/particles.js';
-	import { PACTS } from '#lib/game/purrpentagram/pacts.js';
 	import { restlessness } from '#lib/game/purrpentagram/step.js';
 	import { roomLook } from '#lib/game/purrpentagram/room.js';
 	import { createFixedLoop, onAppHidden } from '#lib/game/loop.js';
@@ -26,20 +25,7 @@
 	import PauseOverlay from './PauseOverlay.svelte';
 	import PurrCat from './PurrCat.svelte';
 	import PurrDemonCat from './PurrDemonCat.svelte';
-	import IconPlay from '~icons/lucide/play';
-
-	const PACT_NAMES = {
-		none: m.purr_pact_none_name,
-		mercy: m.purr_pact_mercy_name,
-		shadows: m.purr_pact_shadows_name,
-		plenty: m.purr_pact_plenty_name
-	};
-	const PACT_DESCRIPTIONS = {
-		none: m.purr_pact_none_desc,
-		mercy: m.purr_pact_mercy_desc,
-		shadows: m.purr_pact_shadows_desc,
-		plenty: m.purr_pact_plenty_desc
-	};
+	import PurrRoomLife from './PurrRoomLife.svelte';
 
 	let { game, children }: { game: PurrPentagramGame; children?: Snippet } = $props();
 
@@ -157,6 +143,16 @@
 			ritual.chain.length * 0.08
 	);
 
+	/** The cats look at the red dot, or else at the hand over the board */
+	function gazeOf(index: number): Point {
+		const at = look.laser ?? game.hand;
+		if (!at || won) return { x: 0, y: 0 };
+		const dx = at.x - seats[index].x;
+		const dy = at.y - (seats[index].y - 38);
+		const far = Math.max(60, Math.hypot(dx, dy));
+		return { x: dx / far, y: dy / far };
+	}
+
 	/** The place of the cat in the star drawn so far (1 to 5), or null while it has not been joined */
 	function stepOf(index: number): number | null {
 		const place = ritual.chain.indexOf(index);
@@ -224,6 +220,8 @@
 			else if (game.status === 'paused') game.resume();
 		} else if (event.code === 'KeyT' && !event.repeat && !interactive) {
 			game.toggleTreat();
+		} else if (event.code === 'KeyW' && !event.repeat) {
+			game.keyWard();
 		} else if (event.code === 'KeyP' && !event.repeat && !interactive) {
 			game.togglePause();
 		}
@@ -255,6 +253,7 @@
 		onpointermove={onPointerMove}
 		onpointerup={onPointerUp}
 		onpointercancel={() => game.pointerCancel()}
+		onpointerleave={() => game.pointerLeave()}
 		oncontextmenu={(event) => event.preventDefault()}
 	>
 		<defs>
@@ -272,6 +271,10 @@
 				<stop offset="0" stop-color="#fff2fb" stop-opacity="0.95" />
 				<stop offset="0.5" stop-color="#ff8ad8" stop-opacity="0.5" />
 				<stop offset="1" stop-color="#8a2be2" stop-opacity="0" />
+			</radialGradient>
+			<radialGradient id="hurt">
+				<stop offset="0.45" stop-color="#ff1f3d" stop-opacity="0" />
+				<stop offset="1" stop-color="#ff1f3d" stop-opacity="0.75" />
 			</radialGradient>
 			<filter id="purr-glow" x="-30%" y="-30%" width="160%" height="160%">
 				<feGaussianBlur stdDeviation="6" result="blur" />
@@ -296,6 +299,8 @@
 		<!-- The room -->
 		<rect width={FIELD} height={FIELD} fill="#150a22" />
 		<circle cx="500" cy="510" r="470" fill="url(#rug)" stroke="#6b3f8c" stroke-width="6" />
+
+		<PurrRoomLife {game} layer="floor" {clock} {glow} {calm} />
 
 		<!-- The window, top left: the curtains billow when a draft comes in -->
 		<g transform="translate(24 24)">
@@ -460,6 +465,20 @@
 				opacity={drawn.opacity}
 				filter="url(#{drawn.glow})"
 			/>
+			{#if !calm && !stage}
+				<!-- Light running along the finished stroke -->
+				<line
+					x1={drawn.from.x}
+					y1={drawn.from.y}
+					x2={drawn.to.x}
+					y2={drawn.to.y}
+					stroke="#fff8dc"
+					stroke-width="4"
+					stroke-linecap="round"
+					stroke-dasharray="26 130"
+					stroke-dashoffset={-(clock / 5) % 156}
+				/>
+			{/if}
 		{/each}
 
 		<!-- The horned cat that rises in the middle of the finished star -->
@@ -505,6 +524,7 @@
 					step={stepOf(index)}
 					offset={bodyOffset(index)}
 					squash={squashOf(index)}
+					gaze={gazeOf(index)}
 				/>
 			</g>
 		{/each}
@@ -529,6 +549,23 @@
 					fill="#ff5a8a"
 					opacity={1 - t}>♥</text
 				>
+			{:else if particle.kind === 'fur'}
+				<path
+					transform="translate({particle.x} {particle.y}) rotate({(particle.span + t * 260) % 360})"
+					d="M-{particle.size} 0 q{particle.size} -{particle.size} {particle.size * 2} 0"
+					fill="none"
+					stroke={particle.color ?? '#c9b8d8'}
+					stroke-width="4"
+					stroke-linecap="round"
+					opacity={0.9 * (1 - t)}
+				/>
+			{:else if particle.kind === 'glint'}
+				<path
+					transform="translate({particle.x} {particle.y}) scale({(particle.size / 9) *
+						Math.sin(Math.PI * (0.2 + 0.8 * t))})"
+					d="M0 -13 L3 -3 L13 0 L3 3 L0 13 L-3 3 L-13 0 L-3 -3 Z"
+					fill="#ffe27a"
+				/>
 			{:else}
 				<circle
 					cx={particle.x}
@@ -548,6 +585,15 @@
 		{#if look.laser}
 			<circle cx={look.laser.x} cy={look.laser.y} r="13" fill="#ff2030" filter="url(#purr-glow)" />
 			<circle cx={look.laser.x} cy={look.laser.y} r="5" fill="#ffd0d0" />
+			<circle
+				cx={look.laser.x}
+				cy={look.laser.y}
+				r={30 + (calm ? 0 : (clock / 18) % 26)}
+				fill="none"
+				stroke="#ff6070"
+				stroke-width="4"
+				opacity={calm ? 0.6 : 0.8 - ((clock / 18) % 26) / 34}
+			/>
 		{/if}
 
 		<!-- Darkness and lightning over everything -->
@@ -559,6 +605,16 @@
 			opacity={look.flash * 0.7}
 			pointer-events="none"
 		/>
+		<PurrRoomLife {game} layer="air" {clock} {calm} />
+		{#if game.hurt > 0}
+			<rect
+				width={FIELD}
+				height={FIELD}
+				fill="url(#hurt)"
+				opacity={game.hurt}
+				pointer-events="none"
+			/>
+		{/if}
 		{#if stage && stage.burst > 0}
 			<circle
 				cx="500"
@@ -571,47 +627,7 @@
 		{/if}
 	</svg>
 
-	{#if game.status === 'ready'}
-		<div
-			class="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-[14px_8px_16px_10px] bg-ink/45 p-4"
-		>
-			<div
-				class="sticker pop-in flex w-full max-w-xs flex-col items-center gap-3 p-4 text-center"
-				style:--tilt="-1.5deg"
-			>
-				<p dir="auto" class="text-sm leading-snug font-semibold">{m.purr_ready_hint()}</p>
-				{#if game.best !== null}
-					<p class="text-sm font-semibold">{m.purr_best({ score: game.best })}</p>
-				{/if}
-				<fieldset class="flex w-full flex-col gap-1 text-start">
-					<legend class="mb-1 text-sm font-bold">{m.purr_pact_title()}</legend>
-					{#each PACTS as pact (pact)}
-						<label
-							class="flex cursor-pointer items-start gap-2 rounded-md border-2 border-ink px-2 py-1 text-xs leading-tight {game.pact ===
-							pact
-								? 'bg-sand'
-								: 'bg-paper'}"
-						>
-							<input
-								type="radio"
-								name="purr-pact"
-								class="mt-0.5"
-								checked={game.pact === pact}
-								onchange={() => game.setPact(pact)}
-							/>
-							<span dir="auto"
-								><strong>{PACT_NAMES[pact]()}</strong>: {PACT_DESCRIPTIONS[pact]()}</span
-							>
-						</label>
-					{/each}
-				</fieldset>
-				<button type="button" class="btn-chunky bg-tie-red text-xl" onclick={() => game.start()}>
-					<IconPlay class="size-5" aria-hidden="true" />
-					{m.purr_start()}
-				</button>
-			</div>
-		</div>
-	{:else if game.status === 'paused'}
+	{#if game.status === 'paused'}
 		<PauseOverlay onResume={() => game.resume()} />
 	{/if}
 

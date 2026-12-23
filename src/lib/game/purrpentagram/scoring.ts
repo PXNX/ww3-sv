@@ -30,6 +30,8 @@ export interface ScoreInput {
 	candles?: number;
 	/** Points the combos earned along the way */
 	comboPoints?: number;
+	/** Points from grooming, wards and banished wisps */
+	bonusPoints?: number;
 	/** Treats fed to the cats, each of which costs a little */
 	treatsUsed?: number;
 	/** The pact's multiplier */
@@ -43,6 +45,7 @@ export interface ScoreBreakdown {
 	time: number;
 	candles: number;
 	combo: number;
+	bonus: number;
 	mistakes: number;
 	treats: number;
 	factor: number;
@@ -55,6 +58,7 @@ export function scoreBreakdown({
 	elapsedMs,
 	candles = 0,
 	comboPoints = 0,
+	bonusPoints = 0,
 	treatsUsed = 0,
 	factor = 1
 }: ScoreInput): ScoreBreakdown {
@@ -65,6 +69,7 @@ export function scoreBreakdown({
 		time,
 		candles: candles * SCORE_PER_CANDLE,
 		combo: comboPoints,
+		bonus: bonusPoints,
 		mistakes: -mistakes * SCORE_PER_MISTAKE,
 		treats: -treatsUsed * SCORE_PER_TREAT
 	};
