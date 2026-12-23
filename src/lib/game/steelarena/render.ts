@@ -100,59 +100,6 @@ export function cameraFor(
 	return { x, y };
 }
 
-/** Blends two #rrggbb colours, keeping the result a CSS colour string */
-function mix(hex: string, towards: string, share: number): string {
-	const parse = (value: string) => {
-		const v = value.replace('#', '');
-		return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
-	};
-	const [r1, g1, b1] = parse(hex);
-	const [r2, g2, b2] = parse(towards);
-	const channel = (a: number, b: number) => Math.round(a + (b - a) * share);
-	return `rgb(${channel(r1, r2)}, ${channel(g1, g2)}, ${channel(b1, b2)})`;
-}
-
-/** Mixed colours are pure functions of their inputs, so they are worth remembering */
-const mixedColors = new Map<string, string>();
-
-function mixed(color: string, towards: string, share: number): string {
-	const key = `${color}|${towards}|${share}`;
-	const cached = mixedColors.get(key);
-	if (cached) return cached;
-	const value = mix(color, towards, share);
-	mixedColors.set(key, value);
-	return value;
-}
-
-/** A bubble's glossy gradient only depends on its colour and roughly its radius */
-const vehicleGradients = new Map<string, CanvasGradient>();
-
-function vehicleGradient(
-	ctx: CanvasRenderingContext2D,
-	color: string,
-	radius: number
-): CanvasGradient {
-	const bucket = Math.max(8, Math.round(radius / 3) * 3);
-	const key = `${color}|${bucket}`;
-	let gradient = vehicleGradients.get(key);
-	if (!gradient) {
-		gradient = ctx.createRadialGradient(
-			-bucket * 0.35,
-			-bucket * 0.42,
-			bucket * 0.06,
-			0,
-			0,
-			bucket
-		);
-		gradient.addColorStop(0, mixed(color, PAPER, 0.78));
-		gradient.addColorStop(0.45, mixed(color, PAPER, 0.3));
-		gradient.addColorStop(0.82, color);
-		gradient.addColorStop(1, mixed(color, INK, 0.3));
-		vehicleGradients.set(key, gradient);
-	}
-	return gradient;
-}
-
 /** A spawn zone's tint, cached per colour and radius (drawn translated to the zone center) */
 const zoneGradients = new Map<string, CanvasGradient>();
 
