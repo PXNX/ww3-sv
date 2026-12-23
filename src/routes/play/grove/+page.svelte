@@ -89,6 +89,7 @@
 		UPGRADE_MAX,
 		carryCap,
 		lightRadius,
+		streakMultiplier,
 		upgradeCost,
 		type Grade,
 		type UpgradeKind
@@ -950,6 +951,15 @@
 					<IconStar class="size-3.5" aria-hidden="true" />
 					{m.grove_gate_level_short({ level: playerLevel })}
 				</span>
+				{#if save.streak > 0}
+					<span
+						class="streak-chip inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#ffb057] px-2 py-0.5 tabular-nums"
+						title={m.grove_streak_hint()}
+					>
+						<IconZap class="size-3.5" aria-hidden="true" />
+						{m.grove_streak({ count: save.streak })}
+					</span>
+				{/if}
 				{#if game.layer === 'underground'}
 					<span
 						class="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-[#4a4352] px-2 py-0.5 text-paper"
@@ -1240,6 +1250,15 @@
 				<p class="text-sm font-bold">
 					{m.grove_found_line({ grade: GRADE_LABEL[game.found.grade](), coins: game.found.coins })}
 				</p>
+				{#if game.found.grade === 'rough' && save.streak > 0}
+					<p class="text-xs font-bold text-tie-red">{m.grove_streak_lost()}</p>
+				{:else if save.streak > 0}
+					<p class="text-xs font-bold">
+						{m.grove_streak_bonus({
+							percent: Math.round((streakMultiplier(save.streak) - 1) * 100)
+						})}
+					</p>
+				{/if}
 				{#if game.found.mutation}
 					<p class="text-xs font-bold" style:color={mutationById(game.found.mutation).color}>
 						{MUTATION_LABEL[game.found.mutation]()}

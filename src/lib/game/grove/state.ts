@@ -255,6 +255,9 @@ export interface GroveSave {
 	bestSale: number;
 	/** The most VRAM ever collected on one card, in GB */
 	bestVram: number;
+	/** Finds in a row cut good or better; a rough one starts it over */
+	streak: number;
+	bestStreak: number;
 	/** Towns walked into at least once: each one opens its portal */
 	visited: RegionId[];
 	/** Quests accepted and turned in */
@@ -269,6 +272,22 @@ export interface GroveSave {
 	homeServer: (HarvestRecord | null)[];
 }
 
+/** Each find in the streak pays this much more, up to the cap */
+export const STREAK_BONUS = 0.1;
+export const STREAK_MAX = 5;
+
+/** What a streak multiplies a find's coins by */
+export function streakMultiplier(streak: number): number {
+	return 1 + Math.min(STREAK_MAX, Math.max(0, streak)) * STREAK_BONUS;
+}
+
+/** Grows the streak on a good cut and breaks it on a rough one; returns the new streak */
+export function noteStreak(save: GroveSave, grade: Grade): number {
+	save.streak = grade === 'rough' ? 0 : save.streak + 1;
+	save.bestStreak = Math.max(save.bestStreak, save.streak);
+	return save.streak;
+}
+
 export function newSave(): GroveSave {
 	return {
 		v: 1,
@@ -280,6 +299,8 @@ export function newSave(): GroveSave {
 		harvested: 0,
 		bestSale: 0,
 		bestVram: 0,
+		streak: 0,
+		bestStreak: 0,
 		visited: ['valley'],
 		quests: {},
 		finds: [],
@@ -319,6 +340,7 @@ export function recordFind(save: GroveSave, record: HarvestRecord): boolean {
 	if (record.mutation && !save.mutations.includes(record.mutation)) {
 		save.mutations.push(record.mutation);
 	}
+	noteStreak(save, record.grade);
 	save.harvested += 1;
 	save.bestVram = Math.max(save.bestVram, record.vramGb ?? 0);
 	return isNew;
@@ -416,6 +438,10 @@ export function parseSave(value: unknown): GroveSave | null {
 		: 0;
 	save.bestVram = Number.isFinite(raw.bestVram)
 		? Math.max(0, Math.floor(raw.bestVram as number))
+		: 0;
+	save.streak = Number.isFinite(raw.streak) ? Math.max(0, Math.floor(raw.streak as number)) : 0;
+	save.bestStreak = Number.isFinite(raw.bestStreak)
+		? Math.max(0, Math.floor(raw.bestStreak as number))
 		: 0;
 	if (raw.upgrades && typeof raw.upgrades === 'object') {
 		for (const kind of ['lens', 'screwdriver', 'backpack', 'scanner', 'light'] as const) {

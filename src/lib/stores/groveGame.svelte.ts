@@ -45,6 +45,7 @@ import {
 	sellAll,
 	sellFind,
 	stepHarvest,
+	streakMultiplier,
 	visitTown,
 	type GroveSave,
 	type Harvest,
@@ -420,10 +421,12 @@ export class GroveGame {
 		}
 		this.harvest = null;
 		const record = harvestRecord(next);
-		// An overclock booster pays double for the same cut
+		// An overclock booster pays double for the same cut, and a good cut carries the streak's
+		// bonus; a rough one pays none and breaks it
+		const streak = record.grade === 'rough' ? 1 : streakMultiplier(this.save.streak);
 		this.found = {
 			...record,
-			coins: Math.round(record.coins * harvestMultiplier(this.save.boosters))
+			coins: Math.round(record.coins * harvestMultiplier(this.save.boosters) * streak)
 		};
 		this.foundIsNew = !(this.found.card in this.save.collection);
 		soundManager().play(this.foundIsNew || this.found.grade === 'perfect' ? 'chime-big' : 'chime');
