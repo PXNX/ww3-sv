@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHARMS } from '#lib/game/purrpentagram/charms.js';
 import { STARTING_LIVES } from '#lib/game/purrpentagram/config.js';
 import { BANNER_DELAY_MS, finaleStage } from '#lib/game/purrpentagram/finale.js';
 import { seatPosition, type Point } from '#lib/game/purrpentagram/geometry.js';
@@ -225,6 +226,73 @@ describe('PurrPentagramGame', () => {
 		for (let i = 0; i < 600; i++) game.update(STEP);
 		expect(mixer.finaleStarted).toBe(1);
 		expect(game.status).toBe('won');
+	});
+
+	/** Draws the whole star in the right order */
+	function solve(game: PurrPentagramGame) {
+		const { target } = game.state.riddle;
+		for (let i = 0; i < 5; i++) stroke(game, target[i], target[(i + 1) % 5]);
+		expect(game.status).toBe('won');
+	}
+
+	it('goes on from night to night with a charm, the lives and the points', () => {
+		const { game, scores } = newGame();
+		game.start();
+		const { target } = game.state.riddle;
+		stroke(game, target[1], target[0]);
+		solve(game);
+		const first = game.score;
+		expect(game.offers.length).toBeGreaterThan(0);
+		const charm = game.offers.find((id) => id !== 'ninth')!;
+		game.nextNight(charm);
+		expect(game.status).toBe('playing');
+		expect(game.night).toBe(2);
+		expect(game.charms).toEqual([charm]);
+		expect(game.lives).toBe(STARTING_LIVES - 1);
+		expect(game.score).toBe(first);
+
+		solve(game);
+		expect(game.score).toBeGreaterThan(first * 2);
+		expect(game.survived).toBe(2);
+		expect(scores.get(['purrpentagram', 'score'])).toBe(game.score);
+		game.endRun();
+		expect(game.status).toBe('over');
+		expect(game.runMistakes).toBe(1);
+
+		game.start();
+		expect([game.night, game.score, game.survived, game.charms.length]).toEqual([1, 0, 0, 0]);
+	});
+
+	it('takes only a charm that is on offer', () => {
+		const { game } = newGame();
+		game.start();
+		solve(game);
+		const missing = CHARMS.find((id) => !game.offers.includes(id))!;
+		game.nextNight(missing);
+		expect(game.status).toBe('won');
+	});
+
+	it('keeps the points of the finished nights when a later one is lost', () => {
+		const { game, scores } = newGame();
+		game.start();
+		solve(game);
+		const banked = game.score;
+		game.nextNight(null);
+		const { target } = game.state.riddle;
+		while (game.status === 'playing') stroke(game, target[1], target[0]);
+		expect(game.status).toBe('over');
+		expect(game.score).toBe(banked);
+		expect(scores.get(['purrpentagram', 'score'])).toBe(banked);
+	});
+
+	it('answers an omen from the keyboard', () => {
+		const { game } = newGame();
+		game.start();
+		game.state.omen = { kind: 'creak', remainingMs: 1000 };
+		game.keyWard();
+		expect(game.state.omen).toBeNull();
+		expect(game.notice?.kind).toBe('warded');
+		expect(game.popups).toHaveLength(1);
 	});
 
 	it('releases the audio when the page is left', () => {

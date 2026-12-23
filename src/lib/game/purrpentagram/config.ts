@@ -88,3 +88,65 @@ export const SCORE_PER_TREAT = 40;
 /** Score needed for two and for three stars on the result screen */
 export const STAR_TWO_SCORE = 1250;
 export const STAR_THREE_SCORE = 1750;
+
+// Grooming: brushing with the fur warms a cat up faster than a resting hand
+/** Finger speed (units per second) from which holding turns into brushing */
+export const BRUSH_MIN_SPEED = 90;
+/** Faster than this ruffles the fur; keep it up for RUFFLE_MS and the cat has had enough */
+export const BRUSH_MAX_SPEED = 1900;
+export const RUFFLE_MS = 650;
+/** How much faster a brushed cat warms up and gets happy */
+export const BRUSH_FACTOR = 1.7;
+/** The hand forgets its speed this quickly once it stops (time constant) */
+export const BRUSH_SMOOTH_MS = 160;
+/** Mood a ruffled cat loses */
+export const RUFFLE_MOOD = 0.3;
+
+// Burrs: tangles in the fur that have to be worked out with the brush
+export const BURR_RADIUS = 38;
+/** Distance (units) the finger has to rub over a burr until it comes loose */
+export const BURR_RUB = 420;
+/** What one keyboard pet counts for on the nearest burr */
+export const BURR_KEY_RUB = 26;
+export const BURR_HAPPINESS = 0.1;
+export const SCORE_PER_BURR = 25;
+
+// The favourite spot: every cat has one place it loves, and the cat gives it away with sparkles
+export const SPOT_RADIUS = 30;
+/** Brushing time on the spot until the cat is in bliss */
+export const BLISS_MS = 1700;
+/** A blissful cat is not frightened by anything for this long */
+export const BLISS_CALM_MS = 14000;
+export const BLISS_HAPPINESS = 1 / 3;
+export const SCORE_PER_BLISS = 60;
+
+// Wards: an omen can be answered before it comes true
+export const WARD_TAP_RADIUS = 110;
+export const SCORE_PER_WARD = 50;
+/** The laser dot can be caught this many times before it gives up */
+export const LASER_CATCHES = 3;
+export const LASER_TAP_RADIUS = 62;
+export const LASER_CATCH_GAP_MS = 350;
+export const LASER_CATCH_MOOD = 0.08;
+export const SCORE_PER_CATCH = 20;
+
+// Wisps: from the second night on, small spirits drift in to blow the candles out
+export const WISP_FIRST_NIGHT = 2;
+export const WISP_FIRST_MS = 6000;
+export const WISP_GAP_MS = 9000;
+export const WISP_GAP_MIN_MS = 4200;
+export const WISP_TRAVEL_MS = 5200;
+export const WISP_TAP_RADIUS = 70;
+export const SCORE_PER_WISP = 30;
+
+// Nights: a run goes on from ritual to ritual until the cats lose patience
+/** Each night the room is this much more restless, down to the minimum */
+export const NIGHT_EVENT_GAP = 0.9;
+export const NIGHT_EVENT_GAP_MIN = 0.55;
+/** Each night pays this much more */
+export const NIGHT_SCORE_STEP = 0.2;
+/** How many charms are on offer between two nights */
+export const CHARM_OFFERS = 3;
+export const CHARM_BELL_MS = 1200;
+export const CHARM_WAX_FACTOR = 0.5;
+export const CHARM_BRUSH_FACTOR = 2;

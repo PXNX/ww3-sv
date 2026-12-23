@@ -20,6 +20,8 @@
 	import { CAT_RADIUS, UNSETTLED_MOOD } from '#lib/game/purrpentagram/config.js';
 	import { MAX_HEARTS, catHearts } from '#lib/game/purrpentagram/scoring.js';
 	import type { CatState } from '#lib/game/purrpentagram/state.js';
+	import { BLISS_CALM_MS, BLISS_MS, BURR_RUB } from '#lib/game/purrpentagram/config.js';
+	import { onSpot, SPOTS } from '#lib/game/purrpentagram/grooming.js';
 	import { COAT_COLORS } from '#lib/theme/purrCoats.js';
 
 	let {
@@ -29,7 +31,8 @@
 		anchored = false,
 		step = null,
 		offset = { x: 0, y: 0 },
-		squash = { x: 1, y: 1 }
+		squash = { x: 1, y: 1 },
+		gaze = { x: 0, y: 0 }
 	}: {
 		cat: CatState;
 		/** Reduced motion: poses change, nothing animates */
@@ -44,12 +47,20 @@
 		offset?: { x: number; y: number };
 		/** Squash and stretch of the body from the physics, around the cat's feet */
 		squash?: { x: number; y: number };
+		/** Where the pupils point: the hand over the board or the red dot, each axis -1 to 1 */
+		gaze?: { x: number; y: number };
 	} = $props();
 
 	const colors = $derived(COAT_COLORS[cat.profile.coat]);
 	const motion = $derived(cat.motion?.kind ?? null);
 	const upset = $derived(cat.mood < UNSETTLED_MOOD);
 	const asleep = $derived(motion === 'doze');
+	const grooming = $derived(cat.grooming);
+	const blissful = $derived(grooming.calmMs > 0);
+	const delight = $derived(grooming.blissMs / BLISS_MS);
+	/** Eyes shut with joy: in bliss, or nearly there */
+	const smiling = $derived((blissful && cat.purr > 0.05) || delight > 0.35 || cat.purr > 0.85);
+	const look = $derived({ x: gaze.x * 3.4, y: gaze.y * 2.2 });
 	const purr = $derived(cat.purr);
 	const quirk = $derived(cat.profile.quirk);
 	const fat = $derived(quirk === 'fat');
@@ -85,6 +96,31 @@
 		stroke-dasharray={upset ? '10 8' : undefined}
 		filter={purr > 0.15 ? 'url(#purr-glow)' : undefined}
 	/>
+	{#if blissful}
+		<!-- Bliss: a golden ring that runs out with the protection it gives -->
+		<circle
+			class="bliss"
+			r={CAT_RADIUS - 9}
+			fill="rgb(255 212 94 / 0.1)"
+			stroke="#ffd45e"
+			stroke-width="5"
+			stroke-linecap="round"
+			pathLength="1"
+			stroke-dasharray="{(grooming.calmMs / BLISS_CALM_MS).toFixed(3)} 1"
+			transform="rotate(-90)"
+		/>
+	{:else if delight > 0}
+		<circle
+			r={CAT_RADIUS - 9}
+			fill="none"
+			stroke="#ffd45e"
+			stroke-width="4"
+			opacity="0.8"
+			pathLength="1"
+			stroke-dasharray="{delight.toFixed(3)} 1"
+			transform="rotate(-90)"
+		/>
+	{/if}
 	{#if anchored}
 		<circle
 			r={CAT_RADIUS + 10}
@@ -210,6 +246,17 @@
 								stroke-width="3.5"
 								stroke-linecap="round"
 							/>
+						{:else if smiling && motion === null && eyes < 0.05}
+							<!-- Eyes squeezed shut with joy -->
+							<path
+								d="M-21 -35 q8 -9 16 0 M5 -35 q8 -9 16 0"
+								fill="none"
+								stroke={cat.profile.coat === 'black' ? '#f6e05e' : colors.shade}
+								stroke-width="4"
+								stroke-linecap="round"
+							/>
+							<ellipse cx="-22" cy="-26" rx="6" ry="3.5" fill="#ff8fb0" opacity="0.55" />
+							<ellipse cx="22" cy="-26" rx="6" ry="3.5" fill="#ff8fb0" opacity="0.55" />
 						{:else}
 							<g class="eyes" filter={eyes > 0.05 || possessed ? 'url(#eye-glow)' : undefined}>
 								<ellipse
@@ -248,13 +295,19 @@
 									/>
 								{:else}
 									<ellipse
-										cx="-13"
-										cy="-38"
+										cx={-13 + look.x}
+										cy={-38 + look.y}
 										rx={motion === 'hiss' ? 1.5 : 2.6}
 										ry="7"
 										fill="#111"
 									/>
-									<ellipse cx="13" cy="-38" rx={motion === 'hiss' ? 1.5 : 2.6} ry="7" fill="#111" />
+									<ellipse
+										cx={13 + look.x}
+										cy={-38 + look.y}
+										rx={motion === 'hiss' ? 1.5 : 2.6}
+										ry="7"
+										fill="#111"
+									/>
 								{/if}
 							</g>
 						{/if}
@@ -362,6 +415,36 @@
 					</g>
 				</g>
 			</g>
+			<!-- Burrs caught in the fur: they shrink and wobble as they are worked loose -->
+			{#if motion !== 'hide'}
+				{#each grooming.burrs as burr (`${burr.x},${burr.y}`)}
+					{@const share = burr.left / BURR_RUB}
+					<g transform="translate({burr.x} {burr.y}) scale({0.7 + 0.45 * share})">
+						<g class:loose={share < 1}>
+							<path
+								d="M0 -13 L3 -7 L9 -10 L7 -3 L13 0 L7 3 L9 10 L3 7 L0 13 L-3 7 L-9 10 L-7 3 L-13 0 L-7 -3 L-9 -10 L-3 -7 Z"
+								fill="#7d9a3c"
+								stroke="#33420f"
+								stroke-width="2.2"
+								stroke-linejoin="round"
+							/>
+							<circle r="4" fill="#b7d05e" />
+						</g>
+					</g>
+				{/each}
+			{/if}
+			<!-- The favourite spot gives itself away while the hand is on it, and stays marked once found -->
+			{#if onSpot(grooming) || (grooming.spotFound && !blissful)}
+				{@const spot = SPOTS[grooming.spot]}
+				<path
+					class="spot"
+					d="M0 -15 L3.5 -3.5 L15 0 L3.5 3.5 L0 15 L-3.5 3.5 L-15 0 L-3.5 -3.5 Z"
+					style:translate="{spot.x}px {spot.y}px"
+					fill="#ffe27a"
+					stroke="#b87a10"
+					stroke-width="1.5"
+				/>
+			{/if}
 		</g>
 
 		{#if asleep}
@@ -551,6 +634,34 @@
 
 	.cat.purring .head {
 		animation: purr-head 150ms ease-in-out infinite alternate;
+	}
+
+	.loose {
+		animation: loose 120ms linear infinite alternate;
+	}
+
+	@keyframes loose {
+		from {
+			transform: rotate(-9deg);
+		}
+		to {
+			transform: rotate(9deg);
+		}
+	}
+
+	.spot {
+		animation: spot 700ms ease-in-out infinite alternate;
+	}
+
+	@keyframes spot {
+		from {
+			transform: scale(0.7) rotate(0deg);
+			opacity: 0.6;
+		}
+		to {
+			transform: scale(1.15) rotate(30deg);
+			opacity: 1;
+		}
 	}
 
 	/* Hiding under the rug: small, low and half there, shivering */
@@ -849,6 +960,8 @@
 	.cat.calm .zzz,
 	.cat.calm .bang,
 	.cat.calm .heart,
+	.cat.calm .loose,
+	.cat.calm .spot,
 	.cat.calm .tag {
 		animation: none;
 	}
