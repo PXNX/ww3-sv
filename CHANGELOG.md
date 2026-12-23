@@ -6,7 +6,7 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-23
 
-Purr Pentagram grows grooming, wards and charms; Silicon Grove adds a find streak
+Purr Pentagram grows grooming, wards and charms; Silicon Grove adds a find streak and region rewards
 
 ### New
 #### purrpentagram
@@ -14,6 +14,7 @@ Purr Pentagram grows grooming, wards and charms; Silicon Grove adds a find strea
 
 #### grove
 - Add a find streak that pays more with each good cut
+- Pay a reward for completing each region's index
 
 ### Fixed
 #### coop
