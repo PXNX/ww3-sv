@@ -21,6 +21,7 @@ import {
 	sellAll,
 	sellFind,
 	stepHarvest,
+	streakMultiplier,
 	upgradeCost,
 	type Harvest
 } from './state.js';
@@ -160,6 +161,38 @@ describe('the save', () => {
 		recordFind(save, { card: 'voodoo', mutation: null, grade: 'perfect', coins: 100 });
 		recordFind(save, { card: 'voodoo', mutation: null, grade: 'rough', coins: 5 });
 		expect(save.collection.voodoo?.best).toBe('perfect');
+	});
+
+	it('builds a find streak on good cuts, caps its bonus and breaks it on a rough one', () => {
+		const save = newSave();
+		expect(streakMultiplier(0)).toBe(1);
+		for (let i = 0; i < 7; i++) {
+			recordFind(save, { card: 'voodoo', mutation: null, grade: 'good', coins: 10 });
+		}
+		expect(save.streak).toBe(7);
+		expect(save.bestStreak).toBe(7);
+		// The bonus stops at the cap, however long the streak runs
+		expect(streakMultiplier(save.streak)).toBe(streakMultiplier(5));
+		expect(streakMultiplier(5)).toBeGreaterThan(1);
+		recordFind(save, { card: 'voodoo', mutation: null, grade: 'rough', coins: 10 });
+		expect(save.streak).toBe(0);
+		expect(save.bestStreak).toBe(7);
+		// A perfect cut keeps it too
+		recordFind(save, { card: 'voodoo', mutation: null, grade: 'perfect', coins: 10 });
+		expect(save.streak).toBe(1);
+	});
+
+	it('reads the streak back from the save, clamped', () => {
+		const save = newSave();
+		save.streak = 4;
+		save.bestStreak = 9;
+		const stored = JSON.parse(JSON.stringify(save));
+		const parsed = parseSave(stored)!;
+		expect(parsed.streak).toBe(4);
+		expect(parsed.bestStreak).toBe(9);
+		const broken = parseSave({ ...stored, streak: -3, bestStreak: 'x' })!;
+		expect(broken.streak).toBe(0);
+		expect(broken.bestStreak).toBe(0);
 	});
 
 	it('carries finds up to the backpack and sells them for coins', () => {
