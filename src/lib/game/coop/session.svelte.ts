@@ -144,6 +144,8 @@ export class CoopSession<Info, Me, Snap, Act> {
 	#snapSeq = new Map<string, number>();
 	/** Each peer's clock mapped onto this device's, for the send time of their frames */
 	#clocks = new Map<string, PeerClock>();
+	/** The id the keeper was last recorded under, to follow the player's id once it is known */
+	#you = 'me';
 
 	constructor(
 		codec: CoopCodec<Info, Me, Snap, Act>,
@@ -269,6 +271,13 @@ export class CoopSession<Info, Me, Snap, Act> {
 	 */
 	tick(me: () => unknown, snap: () => unknown): void {
 		const now = this.#now();
+		// The squad link may learn who this player is only after the match started (the relay
+		// connects late): a keeper recorded under the placeholder id follows the real one.
+		const you = this.you;
+		if (you !== this.#you) {
+			if (this.keeper === this.#you) this.#setKeeper(you);
+			this.#you = you;
+		}
 		const gap = now - this.#lastTick;
 		this.#lastTick = now;
 		// The mates dropped this player and picked a keeper of their own meanwhile: follow theirs
