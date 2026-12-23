@@ -6,6 +6,8 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-23
 
+Purr Pentagram grows grooming, wards and charms; Silicon Grove adds a find streak
+
 Add grooming, wards and charms across a multi-night run
 
 ### New
