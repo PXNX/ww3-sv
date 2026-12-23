@@ -5303,6 +5303,8 @@
 	"grove_streak_hint": "Good cuts in a row pay more coins; a rough cut breaks the streak",
 	"grove_streak_bonus": "+{percent}% coins from your streak",
 	"grove_streak_lost": "The rough cut broke your streak",
+	"grove_region_reward": "+{coins} for the full index",
+	"grove_region_complete_reward": "{region} index complete: +{coins} coins",
 	"grove_collect": "Keep it",
 	"grove_index_title": "The card index",
 	"grove_close": "Close",

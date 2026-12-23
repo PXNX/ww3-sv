@@ -89,6 +89,7 @@
 		UPGRADE_MAX,
 		carryCap,
 		lightRadius,
+		regionReward,
 		streakMultiplier,
 		upgradeCost,
 		type Grade,
@@ -1259,6 +1260,14 @@
 						})}
 					</p>
 				{/if}
+				{#if game.pendingRegionReward > 0}
+					<p class="text-xs font-bold text-flag-blue">
+						{m.grove_region_complete_reward({
+							region: regionName(cardById(game.found.card).region),
+							coins: game.pendingRegionReward
+						})}
+					</p>
+				{/if}
 				{#if game.found.mutation}
 					<p class="text-xs font-bold" style:color={mutationById(game.found.mutation).color}>
 						{MUTATION_LABEL[game.found.mutation]()}
@@ -1329,10 +1338,18 @@
 				{#each REGIONS as region (region.id)}
 					{@const regionCards = cardsOf(region.id)}
 					{@const found = regionCards.filter((card) => card.id in save.collection).length}
+					{@const paid = save.rewardedRegions.includes(region.id)}
 					<div class="flex flex-col gap-1.5">
 						<h3 class="font-display text-sm font-bold uppercase opacity-70">
 							{regionName(region.id)}
 							<span class="tabular-nums">({found}/{regionCards.length})</span>
+							{#if paid}
+								<span class="text-flag-blue">✓</span>
+							{:else}
+								<span class="text-[0.65rem] font-bold normal-case opacity-80">
+									{m.grove_region_reward({ coins: regionReward(region.id) })}
+								</span>
+							{/if}
 						</h3>
 						<p class="-mt-1 text-xs leading-snug opacity-60">{regionDesc(region.id)}</p>
 						<div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3">

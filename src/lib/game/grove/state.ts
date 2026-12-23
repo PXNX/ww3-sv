@@ -11,6 +11,7 @@ import {
 	REGIONS,
 	VRAM_MAX_MULTIPLIER,
 	cardById,
+	cardsOf,
 	mutationById,
 	type CardId,
 	type MutationId,
@@ -258,6 +259,8 @@ export interface GroveSave {
 	/** Finds in a row cut good or better; a rough one starts it over */
 	streak: number;
 	bestStreak: number;
+	/** Regions whose index was completed and paid, once each */
+	rewardedRegions: RegionId[];
 	/** Towns walked into at least once: each one opens its portal */
 	visited: RegionId[];
 	/** Quests accepted and turned in */
@@ -301,6 +304,7 @@ export function newSave(): GroveSave {
 		bestVram: 0,
 		streak: 0,
 		bestStreak: 0,
+		rewardedRegions: [],
 		visited: ['valley'],
 		quests: {},
 		finds: [],
@@ -320,6 +324,33 @@ export function visitTown(save: GroveSave, region: RegionId): boolean {
 /** Distinct cards in the collection, the measure that unlocks regions */
 export function distinctCards(save: GroveSave): number {
 	return Object.keys(save.collection).length;
+}
+
+/** Share of a region's card value paid once its index is complete */
+export const REGION_REWARD_SHARE = 0.8;
+
+/** What completing a region's index pays: a one-time share of its cards' value */
+export function regionReward(region: RegionId): number {
+	const value = cardsOf(region).reduce((sum, card) => sum + RARITY_SPECS[card.rarity].value, 0);
+	return Math.round(value * REGION_REWARD_SHARE);
+}
+
+/** Every card of the region is in the collection */
+export function regionComplete(save: GroveSave, region: RegionId): boolean {
+	return cardsOf(region).every((card) => card.id in save.collection);
+}
+
+/**
+ * Pays a region's completion reward, once, when the card finishes its region's index. Returns
+ * the coins, or 0 when the region is not complete or was already paid.
+ */
+export function claimRegionReward(save: GroveSave, card: CardId): number {
+	const region = cardById(card).region;
+	if (save.rewardedRegions.includes(region) || !regionComplete(save, region)) return 0;
+	save.rewardedRegions.push(region);
+	const reward = regionReward(region);
+	save.coins += reward;
+	return reward;
 }
 
 /**
@@ -443,6 +474,12 @@ export function parseSave(value: unknown): GroveSave | null {
 	save.bestStreak = Number.isFinite(raw.bestStreak)
 		? Math.max(0, Math.floor(raw.bestStreak as number))
 		: 0;
+	if (Array.isArray(raw.rewardedRegions)) {
+		const regions = new Set(REGIONS.map((region) => region.id));
+		for (const id of raw.rewardedRegions) {
+			if (regions.has(id) && !save.rewardedRegions.includes(id)) save.rewardedRegions.push(id);
+		}
+	}
 	if (raw.upgrades && typeof raw.upgrades === 'object') {
 		for (const kind of ['lens', 'screwdriver', 'backpack', 'scanner', 'light'] as const) {
 			const level = (raw.upgrades as Partial<Upgrades>)[kind];

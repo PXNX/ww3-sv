@@ -5303,6 +5303,8 @@
 	"grove_streak_hint": "Удачные надрезы подряд дают больше монет; неаккуратный надрез прерывает серию",
 	"grove_streak_bonus": "+{percent}% монет из серии",
 	"grove_streak_lost": "Неаккуратный надрез прервал серию",
+	"grove_region_reward": "+{coins} за полный индекс",
+	"grove_region_complete_reward": "Индекс {region} собран: +{coins} монет",
 	"grove_collect": "Оставить себе",
 	"grove_index_title": "Индекс карт",
 	"grove_close": "Закрыть",
