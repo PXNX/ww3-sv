@@ -9,6 +9,7 @@ import {
 	buyUpgrade,
 	carryCap,
 	carryFind,
+	claimRegionReward,
 	cut,
 	cutAccuracy,
 	gradeOf,
@@ -18,6 +19,7 @@ import {
 	newSave,
 	parseSave,
 	recordFind,
+	regionReward,
 	sellAll,
 	sellFind,
 	stepHarvest,
@@ -193,6 +195,26 @@ describe('the save', () => {
 		const broken = parseSave({ ...stored, streak: -3, bestStreak: 'x' })!;
 		expect(broken.streak).toBe(0);
 		expect(broken.bestStreak).toBe(0);
+	});
+
+	it('pays a region index once it is complete, and only once', () => {
+		const save = newSave();
+		const cards = cardsOf('valley');
+		const reward = regionReward('valley');
+		expect(reward).toBeGreaterThan(0);
+		recordFind(save, { card: cards[0]!.id, mutation: null, grade: 'good', coins: 10 });
+		expect(claimRegionReward(save, cards[0]!.id)).toBe(0);
+		for (const card of cards.slice(1)) {
+			recordFind(save, { card: card.id, mutation: null, grade: 'good', coins: 10 });
+		}
+		expect(save.coins).toBe(0);
+		expect(claimRegionReward(save, cards.at(-1)!.id)).toBe(reward);
+		expect(save.coins).toBe(reward);
+		expect(claimRegionReward(save, cards[0]!.id)).toBe(0);
+		expect(save.coins).toBe(reward);
+		// The paid region survives the save round trip
+		const parsed = parseSave(JSON.parse(JSON.stringify(save)))!;
+		expect(parsed.rewardedRegions).toContain('valley');
 	});
 
 	it('carries finds up to the backpack and sells them for coins', () => {

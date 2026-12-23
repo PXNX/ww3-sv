@@ -9,7 +9,14 @@
  * is only cut after the keeper granted it. The save stays this device's own.
  */
 import { createRandom, randomSeed, type Random } from '#lib/game/random.js';
-import { vramAt, type DayPhase, type RegionId, type Weather } from '#lib/game/grove/cards.js';
+import {
+	cardById,
+	cardsOf,
+	vramAt,
+	type DayPhase,
+	type RegionId,
+	type Weather
+} from '#lib/game/grove/cards.js';
 import {
 	acceptQuest,
 	noteFind,
@@ -37,11 +44,13 @@ import {
 	buyUpgrade,
 	carryCap,
 	carryFind,
+	claimRegionReward,
 	cut,
 	harvestRecord,
 	newSave,
 	parseSave,
 	recordFind,
+	regionReward,
 	sellAll,
 	sellFind,
 	stepHarvest,
@@ -363,6 +372,16 @@ export class GroveGame {
 		return this.save.carry.length >= carryCap(this.save.upgrades);
 	}
 
+	/** What collecting the open find pays for completing its region's index, if it does */
+	get pendingRegionReward(): number {
+		const found = this.found;
+		if (!found) return 0;
+		const region = cardById(found.card).region;
+		if (this.save.rewardedRegions.includes(region)) return 0;
+		const missing = cardsOf(region).filter((card) => !(card.id in this.save.collection));
+		return missing.length === 1 && missing[0]!.id === found.card ? regionReward(region) : 0;
+	}
+
 	/** Starts the harvest of the closest card in reach */
 	harvestNearby() {
 		if (this.harvest || this.found || this.backpackFull) return;
@@ -459,6 +478,10 @@ export class GroveGame {
 		if (!carryFind(this.save, found)) return;
 		this.foundIsNew = recordFind(this.save, found);
 		noteHarvest(this.save, found, this.#harvestWhere);
+		if (claimRegionReward(this.save, found.card) > 0) {
+			soundManager().play('chime-big');
+			haptic().play(0.35);
+		}
 		if (this.#spawnId !== null) {
 			if (current && !this.coop.keeping) {
 				this.#sendToKeeper({ t: 'take', id: this.#spawnId });

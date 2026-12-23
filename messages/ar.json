@@ -5303,6 +5303,8 @@
 	"grove_streak_hint": "القطع الجيد المتتالي يمنح المزيد من العملات؛ القطع الخشن يكسر السلسلة",
 	"grove_streak_bonus": "+{percent}% عملات من سلسلتك",
 	"grove_streak_lost": "القطع الخشن كسر سلسلتك",
+	"grove_region_reward": "+{coins} للفهرس الكامل",
+	"grove_region_complete_reward": "فهرس {region} مكتمل: +{coins} عملة",
 	"grove_collect": "احتفظ بها",
 	"grove_index_title": "فهرس البطاقات",
 	"grove_close": "إغلاق",

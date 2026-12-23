@@ -5303,6 +5303,8 @@
 	"grove_streak_hint": "Вдалі зрізи поспіль дають більше монет; неохайний зріз розриває серію",
 	"grove_streak_bonus": "+{percent}% монет із серії",
 	"grove_streak_lost": "Неохайний зріз розірвав серію",
+	"grove_region_reward": "+{coins} за повний індекс",
+	"grove_region_complete_reward": "Індекс {region} зібрано: +{coins} монет",
 	"grove_collect": "Залишити собі",
 	"grove_index_title": "Індекс карт",
 	"grove_close": "Закрити",
