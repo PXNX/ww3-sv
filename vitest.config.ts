@@ -17,6 +17,12 @@ export default defineConfig({
 	test: {
 		include: ['src/**/*.test.ts'],
 		environment: 'node',
+		// The files of one worker share their modules instead of loading them again for each of the
+		// 397 files, which is most of the run otherwise. A test that depends on module state (such
+		// as the shared local store) resets it itself with vi.resetModules().
+		isolate: false,
+		// More workers are not faster here, they only cost memory (one worker per core by default)
+		maxWorkers: 4,
 		// Heavy suites (chess AI, maze generation) exceed the 5 s default when the machine is busy
 		testTimeout: 30000
 	}
