@@ -11,7 +11,7 @@
 		"preview": "bun --smol x vite preview",
 		"prepare": "bun --smol x svelte-kit sync || echo ''",
 		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
-		"check": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --tsconfig ./tsconfig.json",
+		"check": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --incremental --tsconfig ./tsconfig.json",
 		"check:watch": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "bun fmt",
 		"lint": "bun lint --no-script",
