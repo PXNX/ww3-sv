@@ -9,6 +9,7 @@ with a 30 s per-test timeout for the heavy suites. `~icons/*` imports are stubbe
 ```sh
 bun run verify                           # full check under one lock: sync, i18n, fmt, lint, svelte-check, tests
 bun run verify --only=check,fmt          # selected steps plus their prerequisites
+bun run test:target src/lib/game/grove   # targeted tests; fails loudly if nothing matches
 bun --smol run test                      # everything (also compiles messages first)
 bun --smol x vitest run src/lib/game/merge   # one folder
 bun --smol x vitest run src/lib/stores/raidGame.test.ts
@@ -18,8 +19,18 @@ bun run test:watch                       # watch mode
 `bun run verify` is the preferred full check on this shared host: it takes a host-wide lock so
 two heavy jobs never run at once, gives every step a timeout and kills the whole process group on
 a timeout, saves each step's output under `<tmp>/ww3-sv-verify/<step>.log`, and treats an empty
-`svelte-check` result or a non-zero lint warning as a failure. Use `--no-lock` only when you
-really want to bypass the lock, and `--lock-wait=<seconds>` to change how long it waits.
+`svelte-check` result or a non-zero lint warning as a failure. Before `check`/`test` it guards
+available memory from `/proc/meminfo` (2000 MiB for svelte-check, 750 MiB for vitest); override
+with `--min-free-mb=<n>` or disable with `--min-free-mb=0`. Use `--no-lock` only when you really
+want to bypass the lock, and `--lock-wait=<seconds>` to change how long it waits.
+
+`bun run test:target <file-or-directory>...` expands matching `*.test.ts` files, fails with a
+clear error when an argument matches none, compiles messages if needed, and runs only those
+files. Prefer it over an unchecked `vitest run <path>`, which can match nothing on a typo.
+
+`bun run test:deploy --url=https://<host> [--paths=/,/play/steelarena] [--json]` checks a
+deployed site's routes and the security headers declared in `vercel.json`; the URL is always
+supplied explicitly.
 
 Use `--smol` and a `timeout` on this host: several always-on services share its memory, and a
 full suite can get large. Check `free -h` before a full run, and never run two full suites at

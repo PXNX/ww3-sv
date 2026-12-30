@@ -8,6 +8,7 @@
  *   bun scripts/verify.ts --list
  *   bun scripts/verify.ts --lock-wait=120      # seconds to wait for a running job
  *   bun scripts/verify.ts --no-lock            # skip the shared-host lock
+ *   bun scripts/verify.ts --min-free-mb=2000   # override the memory guard for heavy steps
  *
  * Every step has a timeout, its full output goes to <tmp>/ww3-sv-verify/<step>.log, and a timeout
  * kills the whole process group so a hung type checker cannot keep running in the background.
@@ -24,6 +25,8 @@ interface Step {
 	title: string;
 	command: string[];
 	timeoutMs: number;
+	/** Minimum available memory in MiB before starting this step (Linux /proc/meminfo). */
+	minFreeMb?: number;
 	requires?: StepId[];
 	/** Extra validation beyond a zero exit code; returns an error message or null. */
 	validate?: (output: string, code: number | null) => string | null;
@@ -111,6 +114,7 @@ const STEPS: readonly Step[] = [
 			'./tsconfig.json'
 		],
 		timeoutMs: 420_000,
+		minFreeMb: 2000,
 		requires: ['sync', 'i18n'],
 		validate: svelteCheckResult
 	},
@@ -119,6 +123,7 @@ const STEPS: readonly Step[] = [
 		title: 'vitest',
 		command: ['bun', '--smol', 'x', 'vitest', 'run'],
 		timeoutMs: 480_000,
+		minFreeMb: 750,
 		requires: ['i18n'],
 		validate: testResult
 	}
@@ -131,10 +136,13 @@ function parseArgs(argv: string[]) {
 	let lockWaitSec = 600;
 	let useLock = true;
 	let list = false;
+	let minFreeMb: number | null = null;
 	for (const arg of argv) {
 		if (arg === '--list') list = true;
 		else if (arg === '--no-lock') useLock = false;
 		else if (arg.startsWith('--lock-wait=')) lockWaitSec = Number(arg.slice('--lock-wait='.length));
+		else if (arg.startsWith('--min-free-mb='))
+			minFreeMb = Number(arg.slice('--min-free-mb='.length));
 		else if (arg.startsWith('--only=')) {
 			const ids = arg
 				.slice('--only='.length)
@@ -148,7 +156,18 @@ function parseArgs(argv: string[]) {
 	}
 	if (!Number.isFinite(lockWaitSec) || lockWaitSec < 0)
 		throw new Error('--lock-wait must be a non-negative number of seconds');
-	return { only, lockWaitSec, useLock, list };
+	if (minFreeMb !== null && (!Number.isFinite(minFreeMb) || minFreeMb < 0))
+		throw new Error('--min-free-mb must be a non-negative number');
+	return { only, lockWaitSec, useLock, list, minFreeMb };
+}
+
+function availableMemoryMiB(): number | null {
+	try {
+		const match = /^MemAvailable:\s+(\d+)\s+kB$/mu.exec(readFileSync('/proc/meminfo', 'utf8'));
+		return match ? Math.round(Number(match[1]) / 1024) : null;
+	} catch {
+		return null;
+	}
 }
 
 /** Resolves the selected steps in canonical order, pulling in prerequisites. */
@@ -319,7 +338,26 @@ async function main(): Promise<number> {
 	try {
 		for (const step of steps) {
 			const logPath = join(logDir, `${step.id}.log`);
-			console.log(`-> ${step.title}...`);
+			const minFreeMb = args.minFreeMb ?? step.minFreeMb ?? 0;
+			const freeMb = availableMemoryMiB();
+			if (freeMb !== null && minFreeMb > 0 && freeMb < minFreeMb) {
+				const message = `only ${freeMb} MiB available (needs ${minFreeMb} MiB); free memory or pass --min-free-mb=0`;
+				writeFileSync(logPath, `${message}\n`);
+				results.push({
+					id: step.id,
+					title: step.title,
+					ok: false,
+					code: null,
+					timedOut: false,
+					durationMs: 0,
+					message,
+					logPath
+				});
+				console.log(`-> ${step.title}...`);
+				console.log(`   FAILED: ${message} (0.0s)`);
+				break;
+			}
+			console.log(`-> ${step.title}...${freeMb === null ? '' : ` (${freeMb} MiB available)`}`);
 			const { code, signal, timedOut, output, durationMs } = await runStep(step);
 			writeFileSync(logPath, output);
 			let error: string | null = timedOut
