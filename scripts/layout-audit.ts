@@ -39,7 +39,10 @@ const baseUrl = (
 	args.find((arg) => !arg.startsWith('-') && /^https?:\/\//u.test(arg)) ||
 	'http://localhost:3021'
 ).replace(/\/$/u, '');
-const waitMs = Math.max(1, Number(option('wait', '30'))) * 1000;
+const rawWaitSec = Number(option('wait', '30'));
+if (!Number.isFinite(rawWaitSec) || rawWaitSec < 0)
+	throw new Error('--wait must be a non-negative number of seconds');
+const waitMs = Math.max(1, rawWaitSec) * 1000;
 const strict = args.includes('--strict');
 const jsonPath = option('json', '');
 
@@ -53,11 +56,17 @@ const DEFAULT_VIEWPORTS = [
 ] as const;
 
 function parseViewports(raw: string): { width: number; height: number }[] {
-	return raw.split(',').map((entry) => {
+	const parsed = raw.split(',').map((entry) => {
 		const match = /^(\d+)x(\d+)$/u.exec(entry.trim());
 		if (!match) throw new Error(`Invalid viewport "${entry}" (expected WIDTHxHEIGHT)`);
-		return { width: Number(match[1]), height: Number(match[2]) };
+		const width = Number(match[1]);
+		const height = Number(match[2]);
+		if (width < 100 || height < 100 || width > 5000 || height > 5000)
+			throw new Error(`Viewport "${entry}" is outside 100–5000 px`);
+		return { width, height };
 	});
+	if (parsed.length === 0) throw new Error('--viewports needs at least one WIDTHxHEIGHT');
+	return parsed;
 }
 const viewports = option('viewports', '')
 	? parseViewports(option('viewports', ''))
@@ -71,6 +80,7 @@ const routeDirs = readdirSync(join(root, 'src/routes/play'), { withFileTypes: tr
 const available = [...new Set([...playable, ...routeDirs])].sort();
 
 const rawRoutes = option('routes', 'all');
+if (!rawRoutes.trim()) throw new Error('--routes needs at least one route id');
 const routeIds =
 	rawRoutes === 'all'
 		? playable.length
@@ -80,6 +90,7 @@ const routeIds =
 				.split(',')
 				.map((entry) => entry.trim().replace(/^\/?play\//u, ''))
 				.filter(Boolean);
+if (routeIds.length === 0) throw new Error('--routes matched no route ids');
 const unknownRoutes = routeIds.filter((id) => id !== 'home' && !available.includes(id));
 if (unknownRoutes.length) throw new Error(`Unknown route(s): ${unknownRoutes.join(', ')}`);
 const routes = routeIds.map((id) => (id === 'home' ? '/' : `/play/${id}`));
@@ -215,7 +226,7 @@ async function main(): Promise<number> {
 			`--user-data-dir=${profile}`,
 			'about:blank'
 		],
-		{ stdio: 'ignore' }
+		{ stdio: 'ignore', detached: process.platform !== 'win32' }
 	);
 
 	let socket: WebSocket | undefined;
@@ -244,9 +255,20 @@ async function main(): Promise<number> {
 		let nextId = 0;
 		const pending = new Map<
 			number,
-			{ resolve: (value: Record<string, unknown>) => void; reject: (error: Error) => void }
+			{
+				resolve: (value: Record<string, unknown>) => void;
+				reject: (error: Error) => void;
+				timer: NodeJS.Timeout;
+			}
 		>();
 		let exceptions: string[] = [];
+		socket.addEventListener('close', () => {
+			for (const [id, waiter] of pending) {
+				clearTimeout(waiter.timer);
+				waiter.reject(new Error('CDP socket closed'));
+				pending.delete(id);
+			}
+		});
 		socket.addEventListener('message', (event) => {
 			const message = JSON.parse(String(event.data)) as {
 				id?: number;
@@ -259,6 +281,7 @@ async function main(): Promise<number> {
 				const waiter = pending.get(message.id);
 				if (!waiter) return;
 				pending.delete(message.id);
+				clearTimeout(waiter.timer);
 				if (message.error) waiter.reject(new Error(message.error.message ?? 'CDP error'));
 				else waiter.resolve(message.result ?? {});
 			} else if (message.method === 'Runtime.exceptionThrown') {
@@ -271,7 +294,11 @@ async function main(): Promise<number> {
 		const send = (method: string, params: Record<string, unknown> = {}) =>
 			new Promise<Record<string, unknown>>((resolveCall, rejectCall) => {
 				const id = ++nextId;
-				pending.set(id, { resolve: resolveCall, reject: rejectCall });
+				const timer = setTimeout(() => {
+					pending.delete(id);
+					rejectCall(new Error(`CDP ${method} timed out after 20s`));
+				}, 20_000);
+				pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
 				socket!.send(JSON.stringify({ id, method, params }));
 			});
 		const evaluate = async (expression: string): Promise<unknown> => {
@@ -280,6 +307,13 @@ async function main(): Promise<number> {
 				returnByValue: true,
 				awaitPromise: true
 			});
+			const details = response.exceptionDetails as
+				{ text?: string; exception?: { description?: string } } | undefined;
+			if (details) {
+				throw new Error(
+					details.exception?.description?.split('\n')[0] ?? details.text ?? 'evaluate failed'
+				);
+			}
 			const result = response.result as { value?: unknown } | undefined;
 			return result?.value;
 		};
@@ -288,20 +322,23 @@ async function main(): Promise<number> {
 				width,
 				height,
 				deviceScaleFactor: 1,
-				mobile: width < 600,
+				mobile: Math.min(width, height) < 600,
 				screenWidth: width,
 				screenHeight: height
 			});
 		const loadRoute = async (route: string) => {
 			exceptions = [];
-			await send('Page.navigate', { url: `${baseUrl}${route}` });
+			const navigation = await send('Page.navigate', { url: `${baseUrl}${route}` });
+			if (typeof navigation.errorText === 'string' && navigation.errorText) {
+				return { ok: false, reason: `navigation failed: ${navigation.errorText}` };
+			}
 			const started = Date.now();
 			let last: Record<string, unknown> | null = null;
 			while (Date.now() - started < waitMs) {
 				await sleep(250);
 				const state = (await evaluate(
 					`(() => {
-						const ready = document.readyState === 'complete' && !!document.querySelector('main') && !document.querySelector('vite-error-overlay');
+						const ready = document.readyState === 'complete' && !document.querySelector('vite-error-overlay') && (!!document.querySelector('main') || (document.body ? document.body.innerText.trim().length > 0 : false));
 						return { ready, title: document.title, text: document.body ? document.body.innerText.trim().length : 0 };
 					})()`
 				)) as { ready?: boolean; title?: string; text?: number } | undefined;
@@ -395,7 +432,14 @@ async function main(): Promise<number> {
 		return failed.length ? 1 : 0;
 	} finally {
 		if (socket && socket.readyState === WebSocket.OPEN) socket.close();
-		child.kill();
+		try {
+			if (child.pid) {
+				if (process.platform === 'win32') child.kill();
+				else process.kill(-child.pid, 'SIGKILL');
+			}
+		} catch {
+			// Browser already exited
+		}
 		try {
 			const { rmSync } = await import('node:fs');
 			rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

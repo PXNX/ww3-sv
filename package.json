@@ -15,6 +15,7 @@
 		"check": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --incremental --tsconfig ./tsconfig.json",
 		"check:watch": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --tsconfig ./tsconfig.json --watch",
 		"verify": "bun --smol scripts/verify.ts",
+		"check:docs": "bun --smol scripts/check-docs.ts",
 		"audit:layout": "bun --smol scripts/layout-audit.ts",
 		"test:target": "bun --smol scripts/test-target.ts",
 		"test:deploy": "bun --smol scripts/check-deploy.ts",

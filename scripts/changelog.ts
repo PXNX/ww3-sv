@@ -52,6 +52,12 @@ function main(): void {
 	}
 	const summary = rawSummary;
 	const date = utcDay();
+	const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+		encoding: 'utf8'
+	}).trim();
+	if (branch !== 'main') {
+		throw new Error(`Refusing to run on branch "${branch}"; switch to main first`);
+	}
 	const git = (gitArgs: string[]) => {
 		try {
 			return execFileSync('git', gitArgs, {
@@ -81,7 +87,14 @@ function main(): void {
 		.reverse();
 	const changelog = readFileSync('CHANGELOG.md', 'utf8');
 	const existing = parseChangelog(changelog).find((day) => day.date === date);
-	let next = addCommits(changelog, date, subjects);
+	let next: string;
+	try {
+		next = addCommits(changelog, date, subjects);
+	} catch (error) {
+		// A summary-only edit is allowed when today's section already exists
+		if (!(summary && existing)) throw error;
+		next = changelog;
+	}
 	if (summary) next = setDaySummary(next, date, summary);
 
 	if (!dryRun && next === changelog) {

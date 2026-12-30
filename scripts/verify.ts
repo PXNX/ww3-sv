@@ -18,7 +18,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-type StepId = 'sync' | 'i18n' | 'fmt' | 'lint' | 'check' | 'test';
+type StepId = 'sync' | 'i18n' | 'fmt' | 'lint' | 'docs' | 'check' | 'test';
 
 interface Step {
 	id: StepId;
@@ -43,10 +43,25 @@ interface Result {
 	logPath: string;
 }
 
+interface StepRun {
+	code: number | null;
+	signal: NodeJS.Signals | null;
+	spawnError: string | null;
+	timedOut: boolean;
+	output: string;
+	durationMs: number;
+}
+
 const root = join(import.meta.dirname, '..');
 const logDir = join(tmpdir(), 'ww3-sv-verify');
 const lockPath = join(tmpdir(), 'ww3-sv-heavy.lock');
 const lockToken = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const USAGE = `Usage: bun scripts/verify.ts [--only=step,...] [--list] [--min-free-mb=N] [--lock-wait=S] [--no-lock]
+
+Steps: sync, i18n, fmt, lint, docs, check, test (dependencies are added automatically).`;
+
+const stripAnsi = (text: string) =>
+	text.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'gu'), '');
 
 function svelteCheckResult(output: string, code: number | null): string | null {
 	if (code !== 0) return `exit code ${code}`;
@@ -61,17 +76,26 @@ function svelteCheckResult(output: string, code: number | null): string | null {
 
 function lintResult(output: string, code: number | null): string | null {
 	if (code !== 0) return `exit code ${code}`;
-	const warnings = (output.match(/<warning\b/gu) ?? []).length;
-	const errors = (output.match(/<error\b/gu) ?? []).length;
+	const plain = stripAnsi(output);
+	const warnings = (plain.match(/<warning\b/gu) ?? []).length;
+	const errors = (plain.match(/<error\b/gu) ?? []).length;
 	if (warnings > 0 || errors > 0) return `lint reported ${warnings} warnings and ${errors} errors`;
+	return null;
+}
+
+function docsResult(output: string, code: number | null): string | null {
+	if (code !== 0) return `exit code ${code}`;
+	if (!/Docs consistency check passed/u.test(output)) return 'docs check printed no success line';
 	return null;
 }
 
 function testResult(output: string, code: number | null): string | null {
 	if (code !== 0) return `exit code ${code}`;
-	if (!/Tests\s+\d+ passed/u.test(output))
+	const plain = stripAnsi(output);
+	const summary = /^\s*Tests\s+(.+)$/mu.exec(plain)?.[1] ?? '';
+	if (!/\b\d+ passed\b/u.test(summary))
 		return 'vitest printed no passing test summary (no tests run?)';
-	if (/^\s*Tests\s+.*\b\d+ failed\b/mu.test(output)) return 'vitest reported failures';
+	if (/\b\d+ failed\b/u.test(summary)) return 'vitest reported failures';
 	return null;
 }
 
@@ -100,6 +124,13 @@ const STEPS: readonly Step[] = [
 		command: ['bun', 'lint', '--no-script'],
 		timeoutMs: 120_000,
 		validate: lintResult
+	},
+	{
+		id: 'docs',
+		title: 'docs consistency',
+		command: ['bun', '--smol', 'scripts/check-docs.ts'],
+		timeoutMs: 30_000,
+		validate: docsResult
 	},
 	{
 		id: 'check',
@@ -136,9 +167,11 @@ function parseArgs(argv: string[]) {
 	let lockWaitSec = 600;
 	let useLock = true;
 	let list = false;
+	let help = false;
 	let minFreeMb: number | null = null;
 	for (const arg of argv) {
-		if (arg === '--list') list = true;
+		if (arg === '--help' || arg === '-h') help = true;
+		else if (arg === '--list') list = true;
 		else if (arg === '--no-lock') useLock = false;
 		else if (arg.startsWith('--lock-wait=')) lockWaitSec = Number(arg.slice('--lock-wait='.length));
 		else if (arg.startsWith('--min-free-mb='))
@@ -149,16 +182,18 @@ function parseArgs(argv: string[]) {
 				.split(',')
 				.map((id) => id.trim())
 				.filter(Boolean);
+			if (ids.length === 0) throw new Error('--only requires at least one step id');
 			const unknown = ids.filter((id) => !STEPS.some((step) => step.id === id));
 			if (unknown.length) throw new Error(`Unknown step(s): ${unknown.join(', ')}`);
 			only = ids as StepId[];
 		} else if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`);
+		else throw new Error(`Unexpected argument: ${arg}`);
 	}
 	if (!Number.isFinite(lockWaitSec) || lockWaitSec < 0)
 		throw new Error('--lock-wait must be a non-negative number of seconds');
 	if (minFreeMb !== null && (!Number.isFinite(minFreeMb) || minFreeMb < 0))
 		throw new Error('--min-free-mb must be a non-negative number');
-	return { only, lockWaitSec, useLock, list, minFreeMb };
+	return { only, lockWaitSec, useLock, list, help, minFreeMb };
 }
 
 function availableMemoryMiB(): number | null {
@@ -281,6 +316,7 @@ function runStep(step: Step): Promise<StepRun> {
 		});
 		let timedOut = false;
 		let settled = false;
+		let spawnError: string | null = null;
 		let killTimer: NodeJS.Timeout | undefined;
 		const timer = setTimeout(() => {
 			timedOut = true;
@@ -297,11 +333,13 @@ function runStep(step: Step): Promise<StepRun> {
 		child.on('error', (error) => {
 			if (settled) return;
 			settled = true;
+			spawnError = error.message;
 			cleanup();
 			collect(Buffer.from(`${error.message}\n`));
 			done({
 				code: null,
 				signal: null,
+				spawnError,
 				timedOut,
 				output: Buffer.concat(chunks).toString('utf8'),
 				durationMs: Date.now() - started
@@ -314,6 +352,7 @@ function runStep(step: Step): Promise<StepRun> {
 			done({
 				code,
 				signal,
+				spawnError,
 				timedOut,
 				output: Buffer.concat(chunks).toString('utf8'),
 				durationMs: Date.now() - started
@@ -325,9 +364,15 @@ function runStep(step: Step): Promise<StepRun> {
 async function main(): Promise<number> {
 	const args = parseArgs(process.argv.slice(2));
 	const steps = selectSteps(args.only);
+	if (args.help) {
+		console.log(USAGE);
+		return 0;
+	}
 	if (args.list) {
-		for (const step of steps)
-			console.log(`${step.id.padEnd(6)} ${step.title} (${step.timeoutMs / 1000}s)`);
+		for (const step of steps) {
+			const minFree = step.minFreeMb ? `, needs ${step.minFreeMb} MiB free` : '';
+			console.log(`${step.id.padEnd(6)} ${step.title} (${step.timeoutMs / 1000}s${minFree})`);
+		}
 		return 0;
 	}
 	mkdirSync(logDir, { recursive: true });
@@ -338,7 +383,7 @@ async function main(): Promise<number> {
 	try {
 		for (const step of steps) {
 			const logPath = join(logDir, `${step.id}.log`);
-			const minFreeMb = args.minFreeMb ?? step.minFreeMb ?? 0;
+			const minFreeMb = step.minFreeMb === undefined ? 0 : (args.minFreeMb ?? step.minFreeMb);
 			const freeMb = availableMemoryMiB();
 			if (freeMb !== null && minFreeMb > 0 && freeMb < minFreeMb) {
 				const message = `only ${freeMb} MiB available (needs ${minFreeMb} MiB); free memory or pass --min-free-mb=0`;
@@ -358,15 +403,17 @@ async function main(): Promise<number> {
 				break;
 			}
 			console.log(`-> ${step.title}...${freeMb === null ? '' : ` (${freeMb} MiB available)`}`);
-			const { code, signal, timedOut, output, durationMs } = await runStep(step);
+			const { code, signal, spawnError, timedOut, output, durationMs } = await runStep(step);
 			writeFileSync(logPath, output);
 			let error: string | null = timedOut
 				? `timed out after ${step.timeoutMs / 1000}s (process group killed)`
-				: code === 0
-					? null
-					: signal
-						? `killed by ${signal} (often out of memory or an external kill)`
-						: `exit code ${code}`;
+				: spawnError
+					? `could not start: ${spawnError}`
+					: code === 0
+						? null
+						: signal
+							? `killed by ${signal} (often out of memory or an external kill)`
+							: `exit code ${code}`;
 			if (!error && step.validate) error = step.validate(output, code);
 			const ok = error === null;
 			results.push({
