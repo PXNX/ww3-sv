@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adjacentRooms } from './rooms.js';
 import { FLOOD_SPREAD } from './config.js';
-import { createGame, step, type LeakPatrolState } from './state.js';
+import { createGame, step } from './state.js';
 import { createRandom } from '#lib/game/random.js';
 
 describe('flood spread', () => {

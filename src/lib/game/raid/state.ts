@@ -831,7 +831,6 @@ export interface RaidOptions {
 
 function createCampaign(map: RaidMap): CampaignState {
 	const cx = map.spawn.x;
-	const top = 360;
 	const y = (share: number) => Math.round(map.height * share);
 	return {
 		index: 0,
@@ -1744,7 +1743,7 @@ export function dismissCampaignDialog(
 	}
 }
 
-function updateCampaign(state: RaidState, _dtMs: number, events: RaidEvent[]) {
+function updateCampaign(state: RaidState, _dtMs: number, _events: RaidEvent[]) {
 	const c = state.campaign;
 	if (!c || c.complete || c.dialog) return;
 	const mission = currentCampaignMission(c);

@@ -79,7 +79,6 @@ describe('walking', () => {
 	it('moves at the walking speed, diagonals included', () => {
 		const world = createWorld(random());
 		const x = world.player.x;
-		const y = world.player.y;
 		// One second in 16 ms frames
 		for (let i = 0; i < 63; i++) movePlayer(world, 1, 0, 16);
 		expect(world.player.x - x).toBeCloseTo(PLAYER_SPEED, -1);

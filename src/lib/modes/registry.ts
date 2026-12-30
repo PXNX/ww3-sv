@@ -36,7 +36,6 @@ import IconDrill from '~icons/lucide/drill';
 import IconSpellCheck from '~icons/lucide/spell-check';
 import IconLeaf from '~icons/lucide/leaf';
 import IconContainer from '~icons/lucide/container';
-import IconLayers from '~icons/lucide/layers';
 import IconTug from '~icons/lucide/arrow-left-right';
 import IconRecycle from '~icons/lucide/recycle';
 import IconSwords from '~icons/lucide/swords';

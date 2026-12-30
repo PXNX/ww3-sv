@@ -747,8 +747,11 @@ export function movePlayer(
 	if (world.layer === 'underground' && world.underground) {
 		const cave = world.underground;
 		const from = { x: player.x, y: player.y };
-		let nextX = Math.min(cave.width - PLAYER_RADIUS, Math.max(PLAYER_RADIUS, player.x + nx * step));
-		let nextY = Math.min(
+		const nextX = Math.min(
+			cave.width - PLAYER_RADIUS,
+			Math.max(PLAYER_RADIUS, player.x + nx * step)
+		);
+		const nextY = Math.min(
 			cave.height - PLAYER_RADIUS,
 			Math.max(PLAYER_RADIUS, player.y + ny * step)
 		);

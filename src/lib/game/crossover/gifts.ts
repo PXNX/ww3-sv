@@ -59,7 +59,7 @@ export interface CrossoverProgress {
 	storyComplete: boolean;
 }
 
-export function readProgress(store: Store, now: Date = new Date()): CrossoverProgress {
+export function readProgress(store: Store): CrossoverProgress {
 	const beachhead = parseBeachhead(store.read<unknown>(BEACHHEAD_SAVE_KEY, null));
 	const raid = parseRaid(store.read<unknown>('raid:profile', null));
 	const hackers = store.read<unknown>(HACKERS_PROFILE_KEY, null);

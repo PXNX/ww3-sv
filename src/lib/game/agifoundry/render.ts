@@ -29,7 +29,6 @@ const INK = '#111111';
 const PAPER = '#ffffff';
 const SAND = '#e8e1bc';
 const KHAKI = '#7c8c5c';
-const OLIVE = '#5f6f3c';
 const OLIVE_DARK = '#46532b';
 const RED = '#e5484d';
 const YELLOW = '#f5c83a';
@@ -729,7 +728,6 @@ export class FoundryRenderer {
 	#shakeMs = 0;
 	#flashMs = 0;
 	#agiRingMs = 0;
-	#now = 0;
 	#order: Enemy[] = [];
 	#sorted: Building[] = [];
 	#probe = { x: 0, y: 0 };
@@ -1283,7 +1281,6 @@ export class FoundryRenderer {
 
 	events(events: readonly FoundryEvent[], state: FoundryState | null, reducedMotion: boolean) {
 		const now = performance.now();
-		this.#now = now;
 		for (const event of events) {
 			switch (event.kind) {
 				case 'shot': {
@@ -1516,7 +1513,6 @@ export class FoundryRenderer {
 	/* ---- the frame ---- */
 
 	draw(ctx: Ctx, state: FoundryState | null, now: number, dt: number, options: FrameOptions) {
-		this.#now = now;
 		const { width: W, height: H, s, ox, oy, dpr } = this.layout;
 		const animate = !options.reducedMotion;
 		const k = s / 40;
@@ -1891,7 +1887,6 @@ export class FoundryRenderer {
 			ctx.ellipse(ex, ey, s * (0.6 + pulse * 0.08), s * (0.25 + pulse * 0.03), 0, 0, TAU);
 			ctx.stroke();
 		}
-		let impact = false;
 		if (enemy.attacking !== null) {
 			// Chewing on a building: lunge at it, sparks on every blow
 			const blocker = state.buildings.find((b) => b.id === enemy.attacking);
@@ -1902,7 +1897,7 @@ export class FoundryRenderer {
 				const blow = Math.max(0, Math.sin(now / 95 + enemy.id));
 				ex += (dx / d) * blow * s * 0.1;
 				ey += (dy / d) * blow * s * 0.1;
-				impact = blow > 0.92;
+				const impact = blow > 0.92;
 				if (impact) {
 					const ix = ox + (enemy.x + (dx / d) * 0.45) * s;
 					const iy = oy + (enemy.y + (dy / d) * 0.45) * s - s * 0.1;

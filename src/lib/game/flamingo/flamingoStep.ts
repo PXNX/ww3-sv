@@ -165,12 +165,8 @@ export function currentSegment(state: FlamingoState): Segment {
 	return state.segments[state.segments.length - 1];
 }
 
-function birdAngle(vy: number): number {
-	return Math.min(1.25, Math.max(-0.45, (vy / 620) * 1.2));
-}
-
 /** What a flamingo at (x, y) touches in the given segment, if anything */
-export function findContact(segment: Segment, x: number, y: number, vy = 0): Contact | null {
+export function findContact(segment: Segment, x: number, y: number, _vy = 0): Contact | null {
 	const r = FLAMINGO_RADIUS;
 	for (const column of segment.columns) {
 		if (

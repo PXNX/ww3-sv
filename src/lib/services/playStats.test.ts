@@ -28,7 +28,7 @@ describe('playStats', () => {
 	});
 
 	it('ignores blips under 1s and invalid modes', () => {
-		let t = 1000;
+		const t = 1000;
 		const stats = createPlayStats({ now: () => t, storage: memoryStorage() });
 		stats.record('ok', 999);
 		stats.record('bad name!', 5000);

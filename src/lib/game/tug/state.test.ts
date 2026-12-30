@@ -14,7 +14,6 @@ import {
 	pull,
 	reviveTug,
 	stepTug,
-	type PullResult,
 	type TugEvent,
 	type TugState
 } from './state';
@@ -29,16 +28,6 @@ function run(state: TugState, ms: number, step = 16): { state: TugState; events:
 		events.push(...result.events);
 	}
 	return { state: current, events };
-}
-
-/** Waits for the next beat and taps exactly on it */
-function tapOnBeat(state: TugState): PullResult {
-	let current = state;
-	for (let guard = 0; guard < 2000; guard++) {
-		if (current.beatMs <= 2 || current.beatMs >= current.beatLength - 2) break;
-		current = stepTug(current, 2).state;
-	}
-	return pull(current);
 }
 
 /** A mock player who taps perfectly on every beat until the run ends or time runs out */

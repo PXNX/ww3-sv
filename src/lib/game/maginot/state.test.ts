@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../random';
 import {
 	BALL_RADIUS,
-	BRICK_BONUS_MS,
 	FIELD_HEIGHT,
 	FIELD_WIDTH,
 	LOST_BALL_MS,
 	PADDLE_WIDTH,
 	PADDLE_Y,
-	SPEED_PER_LEVEL,
 	SURRENDER_MS,
 	ballSpeed,
 	createMaginot,

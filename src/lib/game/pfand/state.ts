@@ -87,7 +87,7 @@ export function revivePfand(state: PfandState): PfandState {
 	return { ...state, status: 'playing', lives: START_LIVES - 1 };
 }
 
-export function createPfand(random: Random): PfandState {
+export function createPfand(_random: Random): PfandState {
 	return {
 		cart: FIELD_WIDTH / 2,
 		aim: null,

@@ -181,7 +181,7 @@ export function cutAccuracy(harvest: Harvest): number {
 }
 
 /** Takes one cut; after the last one round is cuts and the card is done */
-export function cut(harvest: Harvest, random: Random, upgrades: Upgrades): Harvest {
+export function cut(harvest: Harvest, random: Random, _upgrades: Upgrades): Harvest {
 	const accuracy = [...harvest.accuracy, cutAccuracy(harvest)];
 	const round = harvest.round + 1;
 	if (round >= harvest.cuts) return { ...harvest, round, accuracy };
