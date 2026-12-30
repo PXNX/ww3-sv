@@ -588,8 +588,8 @@
 										href={detailsHref(item)}
 										onclick={() => openDetails(item)}
 										dir="auto"
-										class="truncate font-display text-sm font-black underline decoration-white/40 decoration-2 underline-offset-2"
-										>{itemName(item)}</a
+										class="inline-flex min-h-8 min-w-0 items-center font-display text-sm font-black underline decoration-white/40 decoration-2 underline-offset-2"
+										><span class="truncate">{itemName(item)}</span></a
 									>
 								{:else}
 									<span dir="auto" class="truncate font-display text-sm font-black"

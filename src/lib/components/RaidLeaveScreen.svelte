@@ -2,6 +2,8 @@
 	The leave screen, opened from the exit button (and whenever the raid pauses): everything
 	collected so far, how far this raid has taken today's quests, and in the bottom right the
 	button that confirms leaving the battle. The cross in the top right goes back to the fight.
+	While solo the raid stands still behind this screen; in a shared raid the mates' world keeps
+	running, so the screen says so.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -21,7 +23,42 @@
 	let { game, onResume, onLeave }: { game: RaidGame; onResume: () => void; onLeave: () => void } =
 		$props();
 
-	// The raid stands still while this screen is open, so one look at it is enough
+	let overlay: HTMLDivElement | undefined = $state();
+	let resumeButton: HTMLButtonElement | undefined = $state();
+
+	// Focus lands on Resume while paused and goes back where it was once the raid resumes
+	$effect(() => {
+		const previous = document.activeElement as HTMLElement | null;
+		resumeButton?.focus();
+		return () => previous?.focus?.();
+	});
+
+	function onKeyDown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			onResume();
+			return;
+		}
+		if (event.key !== 'Tab' || !overlay) return;
+		const focusables = [
+			...overlay.querySelectorAll<HTMLElement>(
+				'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+			)
+		].filter((el) => el.getClientRects().length > 0);
+		if (focusables.length === 0) return;
+		const first = focusables[0];
+		const last = focusables[focusables.length - 1];
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
+
+	// The solo raid stands still here, so one look at its state is enough; the shared world goes on
 	const raid = untrack(() => game.state);
 	const haul = [
 		{ icon: IconSparkles, label: 'XP', value: Math.floor(raid.xp), color: 'text-[#7fd3ff]' },
@@ -40,12 +77,16 @@
 </script>
 
 <div
+	bind:this={overlay}
 	class="fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-[radial-gradient(ellipse_at_40%_55%,rgb(95_147_236/0.86),rgb(47_88_184/0.88)_55%,rgb(31_60_138/0.9))] pt-[calc(0.75rem+var(--top-inset))] pr-(--hud-right) pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-(--hud-left) text-white backdrop-blur-[3px]"
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="raid-leave-title"
+	tabindex="-1"
+	onkeydown={onKeyDown}
 >
 	<button
+		bind:this={resumeButton}
 		type="button"
 		class="absolute top-[calc(0.5rem+var(--top-inset))] right-(--hud-right) flex size-12 -skew-x-6 items-center justify-center rounded-md bg-[#d9f3ff] text-[#7a2fd0] shadow-[0_3px_0_rgb(0_0_0/0.25)] active:scale-95"
 		aria-label={m.raid_leave_resume()}
@@ -77,6 +118,9 @@
 				</div>
 			{/each}
 		</dl>
+		{#if game.worldLive}
+			<p class="text-xs font-semibold opacity-85" role="status">{m.coop_paused_hint()}</p>
+		{/if}
 	</div>
 	<section class="flex flex-col gap-1.5" aria-labelledby="raid-leave-quests">
 		<h3
