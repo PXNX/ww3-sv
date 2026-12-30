@@ -8,7 +8,7 @@
 - Every feature change is committed before the turn ends; never leave uncommitted feature work behind.
 - Push in batches after a few commits, not after every one: each push triggers a Vercel deployment, and frequent pushes hit Vercel's rate limits and fail CI. A local branch a few commits ahead of `origin` is expected; push once the batch is ready.
 - If work was interrupted, pick up exactly where it left off instead of re-summarizing it.
-- Deeper material for agents lives in `docs/agents/` (architecture, game modes, UI, i18n, testing, changelog).
+- Deeper material for agents lives in `docs/agents/` (architecture, game modes, UI, i18n, testing, changelog, collaboration).
 
 ## Changelog and versions
 

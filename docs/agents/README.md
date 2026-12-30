@@ -12,6 +12,7 @@ matches the job:
 | [`i18n.md`](i18n.md)                   | You add or change user-visible text                                        |
 | [`testing.md`](testing.md)             | You run or write tests, or a test fails after a balance change             |
 | [`changelog.md`](changelog.md)         | You write changelog entries or commit messages                             |
+| [`collaboration.md`](collaboration.md) | You run parallel agents, browser checks or heavy jobs on a shared machine  |
 
 The short version of what every agent must know:
 

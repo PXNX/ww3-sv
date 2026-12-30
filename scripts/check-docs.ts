@@ -44,6 +44,7 @@ for (const required of [
 	'test:target',
 	'test:deploy',
 	'test:bot',
+	'agent:notes',
 	'check',
 	'lint',
 	'format',

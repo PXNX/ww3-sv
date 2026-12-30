@@ -48,6 +48,7 @@ The development server runs on <http://localhost:3021> (fixed in `vite.config.ts
 | `bun run test:watch`    | Vitest in watch mode                                                   |
 | `bun run test:deploy`   | Checks a deployed URL's routes and `vercel.json` security headers      |
 | `bun run test:bot`      | Runs Rust bot tests against a throwaway Postgres container             |
+| `bun run agent:notes`   | Saves durable agent notes under the user's state directory             |
 | `bun run build`         | Production build using the Vercel adapter                              |
 | `bun run build:static`  | Static build (`ADAPTER=static`)                                        |
 | `bun run preview`       | Serves the production build locally                                    |
