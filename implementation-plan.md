@@ -114,7 +114,7 @@ implementation subagents, and the current repository state at `85e2d927` plus th
 | P1-5 | P1       | **Broader Persian cleanup:** fixed 73 more half-space compounds (`قوی‌تر`, `تراشه‌هایمان`, `پرونده‌ای`, `پاک‌سازی`, plurals, `به‌گونه‌ای`, `مصالحه‌ای`, `آن‌ها`, …) and added deterministic plural/comparative ZWNJ guards in `messages.test.ts`.                                                                                                                                                                                                                                                                                              |
 | P1-6 | P1       | **Scripts type-check:** added `tsconfig.scripts.json`, `bun run check:scripts`, and a `scripts` step in `verify.ts`; scripts pass `tsc --noEmit`; `check-docs` verifies the script and docs row.                                                                                                                                                                                                                                                                                                                                               |
 | P1-7 | P1       | **Docs in CI:** `.github/workflows/test.yml` checks job now runs `--only=fmt,lint,docs,scripts,check`; `check-docs` fails when the CI workflow misses docs or scripts steps; page-links drift remains fatal.                                                                                                                                                                                                                                                                                                                                   |
-| P1-8 | P2       | **Assets:** lossless PNG optimization saved **269,230 bytes** across 12 files with pixel-identical ImageMagick comparison; converted 9 WAV clips to 128 kbps MP3 via a temporary `ffmpeg` tool, saving **1,277,736 bytes**, updating `clips.ts` and adding an existence test.                                                                                                                                                                                                                                                                  |
+| P1-8 | P2       | **Assets:** all 73 static PNGs converted to lossless WebP with pixel-identical output, saving **1,438,662 bytes** on top of the earlier PNG optimization; the OG generator, hero generator, manifest, service worker and SEO metadata now produce and reference `.webp`. Converted 9 WAV clips to 128 kbps MP3 via a temporary `ffmpeg` tool, saving **1,277,736 bytes**, updating `clips.ts` and adding an existence test.                                                                                                                    |
 | P1-9 | P2       | **Agent infrastructure:** added `bun run agent:notes` (`scripts/agent-notes.ts`) storing durable notes under `$XDG_STATE_HOME/ww3-sv/agent-notes`; added `docs/agents/collaboration.md` covering persistent notes, one-writer/one-worktree ownership, shared verify/port leases and rate-limit/network retry backoff.                                                                                                                                                                                                                          |
 
 ## 4. Verification results
@@ -134,8 +134,12 @@ implementation subagents, and the current repository state at `85e2d927` plus th
   `purrpentagram`) at 320×568, 375×667, 390×844, 667×375, 768×1024, 1024×768 and 1280×800:
   **49 checks, 0 failed, 0 warnings** (fa); Wordle also passed at 320×568 + 390×844 in de, en, ar,
   ru and uk.
-- PNG optimization: pixel-identical (`magick compare -metric AE` = 0) for all 12 changed files;
-  audio clips exist for every `ClipId` and decode as 44.1 kHz mono MP3.
+- PNG -> WebP conversion: `magick compare -metric AE` = 0 for all 73 static images; `static/`
+  contains 0 PNGs and the static build contains 231 WebP files; the OG and hero generators now
+  emit lossless WebP directly (one OG image regenerated and verified as 1200×630 WebP).
+- `bun scripts/verify.ts --only=fmt,lint,docs,scripts --no-lock` passed; the full Vitest suite was
+  run separately with `--maxWorkers=1` after a shared-host SIGTERM and passed all 5,494 tests.
+- Audio clips exist for every `ClipId` and decode as 44.1 kHz mono MP3.
 - Pushed CI `checks` job passed with `svelte-check` (including the earlier batch); the follow-up
   batch is verified locally by fmt/lint/docs/scripts/tests and the static build, and CI is the
   final `svelte-check` gate after push.
