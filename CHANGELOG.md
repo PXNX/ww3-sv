@@ -21,6 +21,7 @@ Grove card priority, RTL boards and clearer shared-raid pause
 #### raid
 
 - Say the shared raid keeps running and enlarge the weapon link
+- Let players join a squad mate's raid from the results screen
 
 #### ui
 
