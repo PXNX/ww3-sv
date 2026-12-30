@@ -58,6 +58,28 @@ export const KEYBOARDS: Record<WordleLocale, readonly (readonly string[])[]> = {
 	ar: ['ضصثقفغعهخحجد', 'شسيبلاتنمكط', 'ذرزوظ'].map((row) => [...row])
 };
 
+/** The maximum number of keys per row on a phone, so every key stays a comfortable tap target */
+export const NARROW_KEYBOARD_MAX_KEYS = 8;
+
+/**
+ * On-screen keyboard rows for narrow phones. The alphabet keeps its reading order but is balanced
+ * into shorter rows so every key stays at least 32 px wide; the caller adds Enter and Delete.
+ */
+export function narrowKeyboardRows(locale: WordleLocale): readonly (readonly string[])[] {
+	const keys = KEYBOARDS[locale].flat();
+	const rowCount = Math.ceil(keys.length / NARROW_KEYBOARD_MAX_KEYS);
+	const base = Math.floor(keys.length / rowCount);
+	const extra = keys.length % rowCount;
+	const rows: (readonly string[])[] = [];
+	let offset = 0;
+	for (let index = 0; index < rowCount; index++) {
+		const size = base + (index < extra ? 1 : 0);
+		rows.push(keys.slice(offset, offset + size));
+		offset += size;
+	}
+	return rows;
+}
+
 const RTL_LOCALES: readonly WordleLocale[] = ['fa', 'ar'];
 
 export function isRtlLocale(locale: WordleLocale): boolean {

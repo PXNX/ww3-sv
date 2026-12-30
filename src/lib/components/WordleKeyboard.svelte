@@ -7,7 +7,13 @@
 	is on the right.
 -->
 <script lang="ts">
-	import { KEYBOARDS, arrangeRow } from '#lib/game/wordle/locales.js';
+	import { onMount } from 'svelte';
+	import {
+		KEYBOARDS,
+		NARROW_KEYBOARD_MAX_KEYS,
+		arrangeRow,
+		narrowKeyboardRows
+	} from '#lib/game/wordle/locales.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { WordleGame } from '#lib/stores/wordleGame.svelte.js';
 	import IconCheck from '~icons/lucide/check';
@@ -30,15 +36,35 @@
 
 	type KeySpec = { kind: 'letter'; letter: string } | { kind: 'enter' } | { kind: 'delete' };
 
-	// The last row also holds Enter and Delete; the whole row is mirrored for right-to-left locales
-	const rows = $derived(
-		KEYBOARDS[game.locale].map((letters, rowIndex, all): KeySpec[] => {
-			const keys: KeySpec[] = letters.map((letter) => ({ kind: 'letter', letter }));
-			const row: KeySpec[] =
-				rowIndex === all.length - 1 ? [{ kind: 'enter' }, ...keys, { kind: 'delete' }] : keys;
-			return arrangeRow(game.locale, row);
-		})
-	);
+	let narrow = $state(false);
+	onMount(() => {
+		const query = window.matchMedia('(max-width: 639px)');
+		const update = () => {
+			narrow = query.matches;
+		};
+		update();
+		query.addEventListener('change', update);
+		return () => query.removeEventListener('change', update);
+	});
+
+	// Wide keyboards keep the three familiar rows; phones balance the letters into up to 8-key
+	// rows and put Enter/Delete in a final row (or at the ends of a short last letter row). The
+	// whole row is mirrored for right-to-left locales.
+	const rows = $derived.by((): KeySpec[][] => {
+		const letterRows = narrow ? narrowKeyboardRows(game.locale) : KEYBOARDS[game.locale];
+		const rows: KeySpec[][] = letterRows.map((letters) =>
+			letters.map((letter) => ({ kind: 'letter', letter }))
+		);
+		const last = rows[rows.length - 1]!;
+		if (!narrow) {
+			rows[rows.length - 1] = [{ kind: 'enter' }, ...last, { kind: 'delete' }];
+		} else if (last.length + 2 <= NARROW_KEYBOARD_MAX_KEYS) {
+			rows[rows.length - 1] = [{ kind: 'enter' }, ...last, { kind: 'delete' }];
+		} else {
+			rows.push([{ kind: 'enter' }, { kind: 'delete' }]);
+		}
+		return rows.map((row) => arrangeRow(game.locale, row));
+	});
 	const states = $derived(game.keys);
 
 	function keyLabel(letter: string): string {
@@ -184,7 +210,7 @@
 		display: grid;
 		place-items: center;
 		flex: 1 1 0;
-		min-width: 0;
+		min-width: 2rem;
 		height: 3rem;
 		padding: 0;
 		border: 3px solid var(--color-ink);

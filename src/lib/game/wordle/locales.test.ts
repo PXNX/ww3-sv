@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	ALPHABETS,
 	KEYBOARDS,
+	NARROW_KEYBOARD_MAX_KEYS,
 	WORDLE_LOCALES,
 	WORD_LENGTH,
 	arrangeRow,
@@ -9,6 +10,7 @@ import {
 	isRtlLocale,
 	isValidWord,
 	isWordleLocale,
+	narrowKeyboardRows,
 	normalizeWord,
 	rowDisplayOrder,
 	wordleLocale
@@ -86,6 +88,18 @@ describe('keyboard layouts', () => {
 		expect(KEYBOARDS.de[2][0]).toBe('Y');
 		expect(KEYBOARDS.ru[0].slice(0, 6).join('')).toBe('ЙЦУКЕН');
 		expect(KEYBOARDS.uk[0].slice(0, 6).join('')).toBe('ЙЦУКЕН');
+	});
+
+	it.each(WORDLE_LOCALES)('%s phone keyboard rows keep every key wide enough to tap', (locale) => {
+		const rows = narrowKeyboardRows(locale);
+		const keys = rows.flat();
+		expect(rows.length).toBeLessThanOrEqual(5);
+		for (const row of rows) {
+			expect(row.length).toBeGreaterThanOrEqual(5);
+			expect(row.length).toBeLessThanOrEqual(NARROW_KEYBOARD_MAX_KEYS);
+		}
+		expect(new Set(keys).size).toBe(keys.length);
+		expect([...keys].sort()).toEqual([...KEYBOARDS[locale].flat()].sort());
 	});
 });
 
