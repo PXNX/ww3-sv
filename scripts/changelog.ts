@@ -10,16 +10,47 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addCommits, parseChangelog, setDaySummary, utcDay } from '../src/lib/changelog.js';
 
-if (import.meta.main) {
+const HELP = `Usage: bun scripts/changelog.ts ["One-line summary"] [--push] [--dry-run] [--help]
+
+Folds today's (UTC) feat/fix commits into CHANGELOG.md and commits \`docs(changelog): YYYY-MM-DD\`.
+  --push     also push the commit (local commit only by default)
+  --dry-run  print today's section without writing, committing or pushing
+  --help     show this help and exit`;
+
+function readSummary(args: string[]): {
+	summary: string;
+	push: boolean;
+	dryRun: boolean;
+	help: boolean;
+} {
+	let summary = '';
+	let push = false;
+	let dryRun = false;
+	let help = false;
+	for (const arg of args) {
+		if (arg === '--help' || arg === '-h') help = true;
+		else if (arg === '--push') push = true;
+		else if (arg === '--no-push') push = false;
+		else if (arg === '--dry-run') dryRun = true;
+		else if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg} (try --help)`);
+		else if (!summary) summary = arg.trim();
+		else throw new Error(`Unexpected argument: ${arg} (try --help)`);
+	}
+	return { summary, push, dryRun, help };
+}
+
+function main(): void {
 	// A closed pipe (e.g. piping the script through `head`) must not abort the side effects.
 	process.stdout.on('error', (error: Error) => {
 		if ((error as NodeJS.ErrnoException).code === 'EPIPE') process.exit(0);
 		throw error;
 	});
-	const args = process.argv.slice(2);
-	const dryRun = args.includes('--dry-run');
-	const push = args.includes('--push');
-	const summary = args.find((arg) => !arg.startsWith('--'))?.trim() ?? '';
+	const { summary: rawSummary, push, dryRun, help } = readSummary(process.argv.slice(2));
+	if (help) {
+		console.log(HELP);
+		return;
+	}
+	const summary = rawSummary;
 	const date = utcDay();
 	const git = (gitArgs: string[]) => {
 		try {
@@ -82,3 +113,14 @@ if (import.meta.main) {
 		if (!existing) console.log(`Created the ${date} section.`);
 	}
 }
+
+if (import.meta.main) {
+	try {
+		main();
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : String(error));
+		process.exitCode = 1;
+	}
+}
+
+export { readSummary };
