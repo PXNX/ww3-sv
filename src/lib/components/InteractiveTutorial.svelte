@@ -159,9 +159,16 @@
 		};
 	});
 
-	// Moving focus with the wizard keeps screen readers on the current tip
+	// Moving focus with the wizard keeps screen readers on the current tip; closing returns focus
+	let leftFocus: HTMLElement | null = null;
 	$effect(() => {
-		if (open) card?.focus({ preventScroll: true });
+		if (!open) {
+			leftFocus?.focus?.();
+			leftFocus = null;
+			return;
+		}
+		if (!leftFocus) leftFocus = document.activeElement as HTMLElement | null;
+		card?.focus({ preventScroll: true });
 	});
 </script>
 
@@ -185,7 +192,7 @@
 			bind:this={card}
 			bind:clientHeight={cardHeight}
 			tabindex="-1"
-			role="group"
+			role="dialog"
 			aria-label={title}
 			class="sticker fixed z-[9992] flex flex-col gap-2 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-4 shadow-(--shadow-hard) outline-none"
 			style:left="{placement.left}px"
