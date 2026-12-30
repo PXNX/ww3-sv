@@ -39,7 +39,9 @@ One-line summary of the day.
 subjects (and `!` breaking ones), merges them into today's section, replaces the day's summary
 line when one is passed, writes `CHANGELOG.md` and commits it as `docs(changelog): YYYY-MM-DD`.
 The generated markdown matches `bun fmt`. It commits locally only; add `--push` to also push the
-commit, or `--dry-run` to only print the result.
+commit, or `--dry-run` to only print the result. `--help` prints usage without touching git;
+unknown options are rejected; re-running with nothing new prints "already up to date" and makes
+no commit. It refuses to run on a branch other than `main` and when `CHANGELOG.md` is dirty.
 
 ## Commit messages
 

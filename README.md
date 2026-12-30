@@ -12,7 +12,8 @@ save mirrors progress to the bot's database. Local diagnostics never leave the d
 - **unplugin-icons** with the Lucide, Fluent, Fluent Emoji and Circle Flags sets (bundled locally)
 - **inlang Paraglide JS** for English, German, Ukrainian, Russian, Persian and Arabic
   (Persian and Arabic are right-to-left)
-- **Vitest** for unit tests; **Playwright** for the smoke test
+- **Vitest** for unit tests; optional **Playwright** smoke test under `e2e/` (not installed by
+  default; `@playwright/test` must be added separately to run it)
 - **planck** for the shared rigid-body physics wrapper
 - **Bun 1.4.4** as package manager and runtime
 - Self-hosted **Baloo 2** display font (SIL Open Font License) under `static/fonts/`
@@ -30,36 +31,42 @@ The development server runs on <http://localhost:3021> (fixed in `vite.config.ts
 
 ## Scripts
 
-| Script                 | Purpose                                                   |
-| ---------------------- | --------------------------------------------------------- |
-| `bun run dev`          | Development server on port 3021                           |
-| `bun run check`        | Compiles messages, then type-checks Svelte and TypeScript |
-| `bun run lint`         | `bun fmt --check` and ESLint                              |
-| `bun run format`       | Formats all files with `bun fmt`                          |
-| `bun run test`         | Vitest unit tests (single run)                            |
-| `bun run test:watch`   | Vitest in watch mode                                      |
-| `bun run build`        | Production build using the Vercel adapter                 |
-| `bun run preview`      | Serves the production build locally                       |
-| `bun run i18n:compile` | Regenerates `src/lib/paraglide/` from `messages/`         |
+| Script                 | Purpose                                                                 |
+| ---------------------- | ----------------------------------------------------------------------- |
+| `bun run dev`          | Development server on port 3021                                         |
+| `bun run dev:ready`    | Waits for the dev server to answer with real HTML                       |
+| `bun run verify`       | Locked full check: sync, i18n, fmt, lint, svelte-check, tests (guarded) |
+| `bun run check`        | Compiles messages when changed, then type-checks Svelte and TypeScript  |
+| `bun run audit:layout` | Headless-Chromium geometry audit across standard viewports              |
+| `bun run lint`         | Bun's built-in linter (`bun lint --no-script`; not a format check)      |
+| `bun run format`       | Formats all files with `bun fmt` (`bun fmt --check` to verify)          |
+| `bun run test`         | Vitest unit tests (single run)                                          |
+| `bun run test:target`  | Runs specific test files/folders; fails when a path matches nothing     |
+| `bun run test:watch`   | Vitest in watch mode                                                    |
+| `bun run test:deploy`  | Checks a deployed URL's routes and `vercel.json` security headers       |
+| `bun run build`        | Production build using the Vercel adapter                               |
+| `bun run build:static` | Static build (`ADAPTER=static`)                                         |
+| `bun run preview`      | Serves the production build locally                                     |
+| `bun run i18n:compile` | Compiles `messages/` to `src/lib/paraglide/` only when inputs changed   |
 
-On a memory-constrained or shared machine run the heavy commands as
-`bun --smol run test` / `bun --smol run check` under a `timeout`.
+On a memory-constrained or shared machine prefer `bun run verify` (host lock, memory guard and
+timeouts built in) or `bun --smol run test` / `bun --smol run check` under a `timeout`.
 
 ## Quality gates
 
-CI (`.github/workflows/test.yml`) runs the unit tests on every push and pull request. Locally,
-before pushing:
+CI (`.github/workflows/test.yml`) runs a `checks` job (message compile, `bun fmt --check`, lint,
+`svelte-check`) and three sharded Vitest jobs on every push and pull request. Locally, before
+pushing:
 
 ```sh
-bun run lint
-bun --smol run check
-bun --smol run test
+bun run verify
 bun run build
 ```
 
-`vercel.json` builds with `bun fmt && bun lint && bun run build`, so a deploy also fails on
-formatting or lint errors. Use `bun fmt` to fix formatting and `bun lint --fix` for the linter's
-own fixes.
+Or run the steps individually: `bun fmt --check`, `bun lint`, `bun --smol run check`,
+`bun --smol run test`. `vercel.json` builds with
+`bun fmt --check && bun lint && bun run build`, so a deploy fails on formatting, lint or build
+errors. Use `bun fmt` to fix formatting and `bun lint --fix` for the linter's own fixes.
 
 ## Project layout
 

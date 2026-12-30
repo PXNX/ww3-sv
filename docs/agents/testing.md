@@ -7,8 +7,9 @@ with a 30 s per-test timeout for the heavy suites. `~icons/*` imports are stubbe
 ## Commands
 
 ```sh
-bun run verify                           # full check under one lock: sync, i18n, fmt, lint, svelte-check, tests
+bun run verify                           # full check under one lock: sync, i18n, fmt, lint, docs, svelte-check, tests
 bun run verify --only=check,fmt          # selected steps plus their prerequisites
+bun run check:docs                       # README/config/script-table consistency
 bun run test:target src/lib/game/grove   # targeted tests; fails loudly if nothing matches
 bun --smol run test                      # everything (also compiles messages first)
 bun --smol x vitest run src/lib/game/merge   # one folder
@@ -20,9 +21,10 @@ bun run test:watch                       # watch mode
 two heavy jobs never run at once, gives every step a timeout and kills the whole process group on
 a timeout, saves each step's output under `<tmp>/ww3-sv-verify/<step>.log`, and treats an empty
 `svelte-check` result or a non-zero lint warning as a failure. Before `check`/`test` it guards
-available memory from `/proc/meminfo` (2000 MiB for svelte-check, 750 MiB for vitest); override
-with `--min-free-mb=<n>` or disable with `--min-free-mb=0`. Use `--no-lock` only when you really
-want to bypass the lock, and `--lock-wait=<seconds>` to change how long it waits.
+available memory from `/proc/meminfo` (2000 MiB for svelte-check, 750 MiB for vitest); the
+`--min-free-mb=<n>` override applies only to steps with a memory minimum (`0` disables it). Use
+`--no-lock` only when you really want to bypass the lock, `--lock-wait=<seconds>` to change how
+long it waits, and `--help` for usage.
 
 `bun run test:target <file-or-directory>...` expands matching `*.test.ts` files, fails with a
 clear error when an argument matches none, compiles messages if needed, and runs only those

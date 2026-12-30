@@ -30,7 +30,7 @@
 
 ## Tests
 
-- CI (`.github/workflows/test.yml`) runs `bun run test` on every push and pull request; keep the suite green before pushing.
+- CI (`.github/workflows/test.yml`) runs a checks job (`bun scripts/verify.ts --only=fmt,lint,check --no-lock`) and three sharded Vitest jobs on every push and pull request; keep the suite green before pushing.
 - Many failures come from stale expectations after balance changes. Update tests to derive numbers from the exported constants (`producerDef(...).baseCps`, `CARD_MS`, `scareKindsAt(...)`, `maxConcurrent(...)`, `BOAT_CAPACITY`, …) instead of magic numbers.
 - Anything that depends on "now" needs a fixed clock (`now: () => …`) or a `new Date(...)` passed in; otherwise a test breaks when the day or season rolls over.
 - When a game's content grows (new upgrades, achievements, buildings, levels), message-coverage tests in the game's own test file will point at missing keys.
