@@ -348,7 +348,12 @@ async function main(): Promise<number> {
 					})()`
 				)) as { ready?: boolean; title?: string; text?: number } | undefined;
 				last = state ?? null;
-				if (state?.ready && (state.text ?? 0) > 0) return { ok: true, reason: '' };
+				if (state?.ready && (state.text ?? 0) > 0) {
+					// Let finite entrance animations (banner-in scales the header for 380 ms) settle so
+					// measurements reflect the stable layout instead of a transient animation frame.
+					await sleep(500);
+					return { ok: true, reason: '' };
+				}
 				if (state?.title && /^Error \d{3}/u.test(state.title)) {
 					return { ok: false, reason: `error page: ${state.title}` };
 				}
