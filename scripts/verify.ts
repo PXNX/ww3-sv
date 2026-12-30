@@ -101,7 +101,15 @@ const STEPS: readonly Step[] = [
 	{
 		id: 'check',
 		title: 'svelte-check',
-		command: ['bun', '--smol', 'x', 'svelte-check', '--tsconfig', './tsconfig.json'],
+		command: [
+			'bun',
+			'--smol',
+			'x',
+			'svelte-check',
+			'--incremental',
+			'--tsconfig',
+			'./tsconfig.json'
+		],
 		timeoutMs: 420_000,
 		requires: ['sync', 'i18n'],
 		validate: svelteCheckResult
