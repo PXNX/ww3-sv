@@ -17,6 +17,7 @@ Grove card priority, RTL boards and clearer shared-raid pause
 #### games
 
 - Keep every game board left-to-right in RTL layouts
+- Mirror Grove HUD badges and pin fixed RTL scene compositions
 
 #### raid
 
