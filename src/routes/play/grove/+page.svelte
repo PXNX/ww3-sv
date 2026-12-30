@@ -39,6 +39,7 @@
 		type BoosterId
 	} from '#lib/game/grove/boosters.js';
 	import { freeSlot, homeServerPower } from '#lib/game/grove/homeServer.js';
+	import { pickInteractTarget } from '#lib/game/grove/interact.js';
 	import { drawGrove, type GroveArt } from '#lib/game/grove/render.js';
 	import {
 		PORTALS,
@@ -301,14 +302,16 @@
 		openPanel('npc');
 	}
 
-	/** Opens whatever is in reach: a site, a techbro, a portal, or the harvest of a card */
+	/** Opens whatever the Interact target is: a card in reach, shop, techbro, portal or lost thing */
 	function useNearby() {
 		if (harvest || game.found) return;
-		if (game.site) openPanel(game.site.kind);
-		else if (game.npc) talkTo(game.npc.npc.id);
-		else if (game.portal) openPanel('portal');
-		else if (game.hidden) game.findNearby();
-		else game.harvestNearby();
+		const target = interactTarget;
+		if (!target) return;
+		if (target.kind === 'harvest') game.harvestNearby();
+		else if (target.kind === 'site') openPanel(target.site.kind);
+		else if (target.kind === 'npc') talkTo(target.npc.npc.id);
+		else if (target.kind === 'portal') openPanel('portal');
+		else game.findNearby();
 	}
 
 	function travel(region: RegionId) {
@@ -546,22 +549,30 @@
 	const foundCard = $derived(game.found ? cardById(game.found.card) : null);
 	const nearCard = $derived(game.near ? cardById(game.near.card) : null);
 	const buffLeft = $derived(Math.ceil(game.buffMs / 1000));
+	const interactTarget = $derived(
+		pickInteractTarget({
+			near: game.near !== null,
+			backpackFull: save.carry.length >= cap,
+			site: game.site,
+			npc: game.npc,
+			portal: game.portal,
+			hidden: game.hidden
+		})
+	);
 	/** What the big HUD button would do right now, for its little caption */
 	const interactHint = $derived.by(() => {
 		if (harvest || game.found) return m.grove_interact();
-		if (game.site) return siteLabel(game.site.kind);
-		if (game.npc) return npcName(game.npc.npc.id);
-		if (game.portal) return m.grove_portal_use();
-		if (game.hidden) return FIND_NAME[game.hidden.id]();
-		if (game.near) {
-			if (save.carry.length >= cap) return m.grove_backpack_full();
-			return nearCard?.name ?? m.grove_interact();
+		const target = interactTarget;
+		if (!target) {
+			return game.near ? m.grove_backpack_full() : m.grove_nothing_in_reach();
 		}
-		return m.grove_nothing_in_reach();
+		if (target.kind === 'harvest') return nearCard?.name ?? m.grove_interact();
+		if (target.kind === 'site') return siteLabel(target.site.kind);
+		if (target.kind === 'npc') return npcName(target.npc.npc.id);
+		if (target.kind === 'portal') return m.grove_portal_use();
+		return FIND_NAME[target.hidden.id]();
 	});
-	const canInteract = $derived(
-		!harvest && !game.found && !!(game.site || game.npc || game.portal || game.hidden || game.near)
-	);
+	const canInteract = $derived(!harvest && !game.found && interactTarget !== null);
 	const WeatherIcon = $derived(WEATHER_ICON[game.weather]);
 	const PhaseIcon = $derived(PHASE_ICON[game.phase]);
 
