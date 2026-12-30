@@ -14,6 +14,7 @@ import {
 	VIEW_W,
 	type View
 } from './config.js';
+import { cachedGradient } from '../gradients.js';
 import type { Contact, Sensor } from './contacts.js';
 import type { Run, Track } from './run.js';
 import type { Road, Terrain } from './terrain.js';
@@ -1463,16 +1464,22 @@ export function minimapToMap(vx: number, vy: number): { x: number; y: number } |
 function drawSensorGrade(c: CanvasRenderingContext2D, rs: RenderState) {
 	const { run } = rs;
 	if (run.sensor === 'eo') {
-		const warm = c.createLinearGradient(0, 0, 0, VIEW_H);
-		warm.addColorStop(0, 'rgba(255,214,120,0.06)');
-		warm.addColorStop(0.55, 'rgba(255,190,90,0.02)');
-		warm.addColorStop(1, 'rgba(80,60,20,0.09)');
+		const warm = cachedGradient(c, `recon:grade:eo:${VIEW_W}x${VIEW_H}`, (ctx) => {
+			const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+			g.addColorStop(0, 'rgba(255,214,120,0.06)');
+			g.addColorStop(0.55, 'rgba(255,190,90,0.02)');
+			g.addColorStop(1, 'rgba(80,60,20,0.09)');
+			return g;
+		});
 		c.fillStyle = warm;
 		c.fillRect(0, 0, VIEW_W, VIEW_H);
 	} else if (run.sensor === 'ir') {
-		const cool = c.createLinearGradient(0, 0, 0, VIEW_H);
-		cool.addColorStop(0, 'rgba(70,100,120,0.06)');
-		cool.addColorStop(1, 'rgba(0,10,20,0.12)');
+		const cool = cachedGradient(c, `recon:grade:ir:${VIEW_W}x${VIEW_H}`, (ctx) => {
+			const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+			g.addColorStop(0, 'rgba(70,100,120,0.06)');
+			g.addColorStop(1, 'rgba(0,10,20,0.12)');
+			return g;
+		});
 		c.fillStyle = cool;
 		c.fillRect(0, 0, VIEW_W, VIEW_H);
 	} else {
@@ -1496,9 +1503,12 @@ function drawTape(c: CanvasRenderingContext2D, rs: RenderState, accent: string) 
 	const left = run.cam.x - VIEW_W / (2 * s);
 	c.save();
 	// A dark strip under the tape keeps the numbers readable over busy ground
-	const strip = c.createLinearGradient(0, 0, 0, 12);
-	strip.addColorStop(0, 'rgba(0,0,0,0.35)');
-	strip.addColorStop(1, 'rgba(0,0,0,0)');
+	const strip = cachedGradient(c, `recon:tape:${VIEW_W}x${VIEW_H}`, (ctx) => {
+		const g = ctx.createLinearGradient(0, 0, 0, 12);
+		g.addColorStop(0, 'rgba(0,0,0,0.35)');
+		g.addColorStop(1, 'rgba(0,0,0,0)');
+		return g;
+	});
 	c.fillStyle = strip;
 	c.fillRect(0, 0, VIEW_W, 12);
 	c.globalAlpha = 0.65;
@@ -1829,34 +1839,44 @@ function drawOverlay(c: CanvasRenderingContext2D, rs: RenderState) {
 	}
 
 	// Scope vignette: a soft optical falloff that gets heavier in IR and SAR
-	const vignette = c.createRadialGradient(
-		VIEW_W / 2,
-		VIEW_H / 2,
-		VIEW_H * 0.3,
-		VIEW_W / 2,
-		VIEW_H / 2,
-		VIEW_H * 0.78
-	);
-	vignette.addColorStop(0, 'rgba(0,0,0,0)');
-	vignette.addColorStop(0.65, sensor === 'eo' ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.16)');
-	vignette.addColorStop(
-		1,
-		run.view === 'fpv'
-			? 'rgba(0,0,0,0.62)'
-			: run.view === 'satellite'
-				? 'rgba(0,0,0,0.16)'
-				: sensor === 'eo'
-					? 'rgba(0,0,0,0.30)'
-					: 'rgba(0,0,0,0.52)'
+	const vignette = cachedGradient(
+		c,
+		`recon:vignette:${sensor}:${run.view}:${VIEW_W}x${VIEW_H}`,
+		(ctx) => {
+			const g = ctx.createRadialGradient(
+				VIEW_W / 2,
+				VIEW_H / 2,
+				VIEW_H * 0.3,
+				VIEW_W / 2,
+				VIEW_H / 2,
+				VIEW_H * 0.78
+			);
+			g.addColorStop(0, 'rgba(0,0,0,0)');
+			g.addColorStop(0.65, sensor === 'eo' ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.16)');
+			g.addColorStop(
+				1,
+				run.view === 'fpv'
+					? 'rgba(0,0,0,0.62)'
+					: run.view === 'satellite'
+						? 'rgba(0,0,0,0.16)'
+						: sensor === 'eo'
+							? 'rgba(0,0,0,0.30)'
+							: 'rgba(0,0,0,0.52)'
+			);
+			return g;
+		}
 	);
 	c.fillStyle = vignette;
 	c.fillRect(0, 0, VIEW_W, VIEW_H);
 
 	// A faint glass sheen across the scope, and a dark inner bezel at its edge
-	const sheen = c.createLinearGradient(0, 0, VIEW_W * 0.9, VIEW_H * 0.55);
-	sheen.addColorStop(0, 'rgba(255,255,255,0.05)');
-	sheen.addColorStop(0.35, 'rgba(255,255,255,0)');
-	sheen.addColorStop(1, 'rgba(255,255,255,0.025)');
+	const sheen = cachedGradient(c, `recon:sheen:${VIEW_W}x${VIEW_H}`, (ctx) => {
+		const g = ctx.createLinearGradient(0, 0, VIEW_W * 0.9, VIEW_H * 0.55);
+		g.addColorStop(0, 'rgba(255,255,255,0.05)');
+		g.addColorStop(0.35, 'rgba(255,255,255,0)');
+		g.addColorStop(1, 'rgba(255,255,255,0.025)');
+		return g;
+	});
 	c.fillStyle = sheen;
 	c.fillRect(0, 0, VIEW_W, VIEW_H);
 	c.strokeStyle = 'rgba(0,0,0,0.45)';

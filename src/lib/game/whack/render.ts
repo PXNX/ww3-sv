@@ -17,6 +17,7 @@ import {
 	type BoardId,
 	type StatementCategory
 } from './config';
+import { cachedGradient } from '../gradients';
 import { INK, PAPER, SAND, TIE_RED, YELLOW, drawFigure, type Pose } from './art';
 import { holeBase, holeRect } from './layout';
 import { comboActive, comboTimeLeft, currentMultiplier } from './scoring';
@@ -168,9 +169,12 @@ function drawSconce(
 	timeMs: number,
 	calm: boolean
 ) {
-	const glow = ctx.createRadialGradient(x, y - 8, 2, x, y - 8, 30);
-	glow.addColorStop(0, 'rgba(255, 214, 120, 0.5)');
-	glow.addColorStop(1, 'rgba(255, 214, 120, 0)');
+	const glow = cachedGradient(ctx, `whack:sconce-glow:${x}:${y}`, (c) => {
+		const g = c.createRadialGradient(x, y - 8, 2, x, y - 8, 30);
+		g.addColorStop(0, 'rgba(255, 214, 120, 0.5)');
+		g.addColorStop(1, 'rgba(255, 214, 120, 0)');
+		return g;
+	});
 	ctx.fillStyle = glow;
 	ctx.beginPath();
 	ctx.arc(x, y - 8, 30, 0, Math.PI * 2);
@@ -229,9 +233,12 @@ function drawRegimeBackdrop(ctx: CanvasRenderingContext2D, timeMs: number, calm:
 	// Two spotlights sweeping down from the corners onto the stage
 	for (const side of [0, 1]) {
 		const x = side === 0 ? 26 : WORLD_WIDTH - 26;
-		const gradient = ctx.createLinearGradient(x, 0, side === 0 ? 190 : 170, FIELD_TOP);
-		gradient.addColorStop(0, 'rgba(255, 244, 200, 0.30)');
-		gradient.addColorStop(1, 'rgba(255, 244, 200, 0)');
+		const gradient = cachedGradient(ctx, `whack:regime-spot:${side}:${x}:${FIELD_TOP}`, (c) => {
+			const g = c.createLinearGradient(x, 0, side === 0 ? 190 : 170, FIELD_TOP);
+			g.addColorStop(0, 'rgba(255, 244, 200, 0.30)');
+			g.addColorStop(1, 'rgba(255, 244, 200, 0)');
+			return g;
+		});
 		ctx.fillStyle = gradient;
 		ctx.beginPath();
 		ctx.moveTo(x - 6, 0);
@@ -314,10 +321,13 @@ function drawRegimeBackdrop(ctx: CanvasRenderingContext2D, timeMs: number, calm:
 
 function drawMilitantBackdrop(ctx: CanvasRenderingContext2D, timeMs: number, calm: boolean) {
 	// Dusty dusk with hills, camouflage netting and a plain two-tone banner
-	const sky = ctx.createLinearGradient(0, 0, 0, FIELD_TOP);
-	sky.addColorStop(0, '#e6a86b');
-	sky.addColorStop(0.55, '#f0c286');
-	sky.addColorStop(1, '#f4dfae');
+	const sky = cachedGradient(ctx, `whack:militant-sky:${FIELD_TOP}`, (c) => {
+		const g = c.createLinearGradient(0, 0, 0, FIELD_TOP);
+		g.addColorStop(0, '#e6a86b');
+		g.addColorStop(0.55, '#f0c286');
+		g.addColorStop(1, '#f4dfae');
+		return g;
+	});
 	ctx.fillStyle = sky;
 	ctx.fillRect(0, 0, WORLD_WIDTH, FIELD_TOP);
 
@@ -456,9 +466,12 @@ function drawMilitantBackdrop(ctx: CanvasRenderingContext2D, timeMs: number, cal
 	ctx.fillStyle = lit ? TIE_RED : '#7a1f2b';
 	ctx.fill();
 	if (lit) {
-		const glow = ctx.createRadialGradient(318, 62, 1, 318, 62, 12);
-		glow.addColorStop(0, 'rgba(229, 72, 77, 0.55)');
-		glow.addColorStop(1, 'rgba(229, 72, 77, 0)');
+		const glow = cachedGradient(ctx, 'whack:mast-glow:318:62:12', (c) => {
+			const g = c.createRadialGradient(318, 62, 1, 318, 62, 12);
+			g.addColorStop(0, 'rgba(229, 72, 77, 0.55)');
+			g.addColorStop(1, 'rgba(229, 72, 77, 0)');
+			return g;
+		});
 		ctx.fillStyle = glow;
 		ctx.beginPath();
 		ctx.arc(318, 62, 12, 0, Math.PI * 2);
@@ -612,9 +625,12 @@ function drawClock(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
 
 function drawKremlinBackdrop(ctx: CanvasRenderingContext2D, timeMs: number, calm: boolean) {
 	// Cold sky, onion-domed towers and a crenellated red brick wall
-	const sky = ctx.createLinearGradient(0, 0, 0, FIELD_TOP);
-	sky.addColorStop(0, '#9fc3dc');
-	sky.addColorStop(1, '#e3eef5');
+	const sky = cachedGradient(ctx, `whack:kremlin-sky:${FIELD_TOP}`, (c) => {
+		const g = c.createLinearGradient(0, 0, 0, FIELD_TOP);
+		g.addColorStop(0, '#9fc3dc');
+		g.addColorStop(1, '#e3eef5');
+		return g;
+	});
 	ctx.fillStyle = sky;
 	ctx.fillRect(0, 0, WORLD_WIDTH, FIELD_TOP);
 
@@ -681,10 +697,17 @@ function drawKremlinBackdrop(ctx: CanvasRenderingContext2D, timeMs: number, calm
 	rect(ctx, carpetX, FIELD_TOP, 2, WORLD_HEIGHT - FIELD_TOP, '#c9a227');
 	rect(ctx, carpetX + CELL_WIDTH - 54, FIELD_TOP, 2, WORLD_HEIGHT - FIELD_TOP, '#c9a227');
 	// A sheen across the marble
-	const sheen = ctx.createLinearGradient(0, FIELD_TOP, WORLD_WIDTH, WORLD_HEIGHT);
-	sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
-	sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-	sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+	const sheen = cachedGradient(
+		ctx,
+		`whack:kremlin-sheen:${FIELD_TOP}:${WORLD_WIDTH}x${WORLD_HEIGHT}`,
+		(c) => {
+			const g = c.createLinearGradient(0, FIELD_TOP, WORLD_WIDTH, WORLD_HEIGHT);
+			g.addColorStop(0, 'rgba(255, 255, 255, 0)');
+			g.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
+			g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+			return g;
+		}
+	);
 	ctx.fillStyle = sheen;
 	ctx.fillRect(0, FIELD_TOP, WORLD_WIDTH, WORLD_HEIGHT - FIELD_TOP);
 }

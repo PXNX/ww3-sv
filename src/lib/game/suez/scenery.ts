@@ -4,6 +4,7 @@
  * warm dust hanging in the air. Everything is original cartoon art in world units; the caller sets
  * the transform that maps them to pixels. All motion stops under reduced motion.
  */
+import { cachedGradient } from '../gradients';
 import { isSolidTile, type Canal } from './canal';
 import { COLS, ROWS, TILE, WORLD_HEIGHT, WORLD_WIDTH } from './config';
 
@@ -43,18 +44,24 @@ function span(canal: Canal, row: number): { lo: number; hi: number } {
 }
 
 function drawWater(ctx: CanvasRenderingContext2D, canal: Canal, timeMs: number, still: boolean) {
-	const water = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
-	water.addColorStop(0, '#7ccdd2');
-	water.addColorStop(0.45, '#53b0c5');
-	water.addColorStop(1, '#3b8aa4');
+	const water = cachedGradient(ctx, `suez:water:${WORLD_WIDTH}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
+		g.addColorStop(0, '#7ccdd2');
+		g.addColorStop(0.45, '#53b0c5');
+		g.addColorStop(1, '#3b8aa4');
+		return g;
+	});
 	ctx.fillStyle = water;
 	ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
 	// A deeper, cooler band down the middle of the channel
-	const deep = ctx.createLinearGradient(0, 0, WORLD_WIDTH, 0);
-	deep.addColorStop(0, 'rgba(18,78,98,0.12)');
-	deep.addColorStop(0.5, 'rgba(18,78,98,0)');
-	deep.addColorStop(1, 'rgba(18,78,98,0.12)');
+	const deep = cachedGradient(ctx, `suez:deep:${WORLD_WIDTH}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createLinearGradient(0, 0, WORLD_WIDTH, 0);
+		g.addColorStop(0, 'rgba(18,78,98,0.12)');
+		g.addColorStop(0.5, 'rgba(18,78,98,0)');
+		g.addColorStop(1, 'rgba(18,78,98,0.12)');
+		return g;
+	});
 	ctx.fillStyle = deep;
 	ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
@@ -360,30 +367,36 @@ export function drawScenery(
 /** Warm sunlight from the top left, a cool vignette and slow dust motes in the air */
 export function drawAtmosphere(ctx: CanvasRenderingContext2D, timeMs: number, still: boolean) {
 	ctx.save();
-	const sun = ctx.createRadialGradient(
-		WORLD_WIDTH * 0.15,
-		-20,
-		10,
-		WORLD_WIDTH * 0.15,
-		-20,
-		WORLD_HEIGHT * 0.9
-	);
-	sun.addColorStop(0, 'rgba(255,225,150,0.22)');
-	sun.addColorStop(0.45, 'rgba(255,215,140,0.07)');
-	sun.addColorStop(1, 'rgba(255,200,120,0)');
+	const sun = cachedGradient(ctx, `suez:sun:${WORLD_WIDTH}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createRadialGradient(
+			WORLD_WIDTH * 0.15,
+			-20,
+			10,
+			WORLD_WIDTH * 0.15,
+			-20,
+			WORLD_HEIGHT * 0.9
+		);
+		g.addColorStop(0, 'rgba(255,225,150,0.22)');
+		g.addColorStop(0.45, 'rgba(255,215,140,0.07)');
+		g.addColorStop(1, 'rgba(255,200,120,0)');
+		return g;
+	});
 	ctx.fillStyle = sun;
 	ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-	const vignette = ctx.createRadialGradient(
-		WORLD_WIDTH / 2,
-		WORLD_HEIGHT * 0.45,
-		WORLD_HEIGHT * 0.3,
-		WORLD_WIDTH / 2,
-		WORLD_HEIGHT * 0.45,
-		WORLD_HEIGHT * 0.78
-	);
-	vignette.addColorStop(0, 'rgba(10,40,50,0)');
-	vignette.addColorStop(1, 'rgba(10,30,40,0.18)');
+	const vignette = cachedGradient(ctx, `suez:vignette:${WORLD_WIDTH}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createRadialGradient(
+			WORLD_WIDTH / 2,
+			WORLD_HEIGHT * 0.45,
+			WORLD_HEIGHT * 0.3,
+			WORLD_WIDTH / 2,
+			WORLD_HEIGHT * 0.45,
+			WORLD_HEIGHT * 0.78
+		);
+		g.addColorStop(0, 'rgba(10,40,50,0)');
+		g.addColorStop(1, 'rgba(10,30,40,0.18)');
+		return g;
+	});
 	ctx.fillStyle = vignette;
 	ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 

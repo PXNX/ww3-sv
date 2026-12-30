@@ -26,6 +26,7 @@ import {
 	drawPebble,
 	mixColor
 } from './art';
+import { cachedGradient } from '../gradients';
 import { VIEW_AHEAD, WORLD_HEIGHT, WORLD_WIDTH } from './config';
 import { HORIZON_Y, groundY, laneX, scaleAt } from './projection';
 import type { RunState } from './state';
@@ -534,9 +535,12 @@ function drawForeground(ctx: CanvasRenderingContext2D, state: RunState, reducedM
 		ctx.fill();
 	}
 	// A warm vignette in the corners keeps the eye on the runner
-	const vignette = ctx.createRadialGradient(W / 2, 330, 150, W / 2, 330, 380);
-	vignette.addColorStop(0, 'rgba(0,0,0,0)');
-	vignette.addColorStop(1, 'rgba(30, 20, 10, 0.16)');
+	const vignette = cachedGradient(ctx, `runcomrade:vignette:${W}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createRadialGradient(W / 2, 330, 150, W / 2, 330, 380);
+		g.addColorStop(0, 'rgba(0,0,0,0)');
+		g.addColorStop(1, 'rgba(30, 20, 10, 0.16)');
+		return g;
+	});
 	ctx.fillStyle = vignette;
 	ctx.fillRect(0, HORIZON_Y, W, WORLD_HEIGHT - HORIZON_Y);
 }

@@ -9,6 +9,7 @@
  * silos and gantry cranes at every leg's end, mines with contact horns, patrol boats sweeping
  * searchlights and gulls drifting over the water.
  */
+import { cachedGradient } from '../gradients.js';
 import {
 	BUOY_RADIUS,
 	CRATE_RADIUS,
@@ -97,10 +98,13 @@ function drawSea(
 ) {
 	const w = b.x1 - b.x0;
 	const h = b.y1 - b.y0;
-	const water = ctx.createLinearGradient(0, b.y0, 0, b.y1);
-	water.addColorStop(0, storm > 0 ? '#040d18' : '#061829');
-	water.addColorStop(0.5, storm > 0 ? '#082238' : '#0b3048');
-	water.addColorStop(1, storm > 0 ? '#0d3450' : '#124f68');
+	const water = cachedGradient(ctx, `grain:sea-water:${b.y0}:${b.y1}:${storm}`, (c) => {
+		const g = c.createLinearGradient(0, b.y0, 0, b.y1);
+		g.addColorStop(0, storm > 0 ? '#040d18' : '#061829');
+		g.addColorStop(0.5, storm > 0 ? '#082238' : '#0b3048');
+		g.addColorStop(1, storm > 0 ? '#0d3450' : '#124f68');
+		return g;
+	});
 	ctx.fillStyle = water;
 	ctx.fillRect(b.x0, b.y0, w, h);
 
@@ -118,9 +122,12 @@ function drawSea(
 
 	// Moonlight spread over the water, and its glitter path
 	const moonX = WORLD_WIDTH * 0.68;
-	const moon = ctx.createRadialGradient(moonX, b.y0 + 30, 10, moonX, b.y0 + 30, 430);
-	moon.addColorStop(0, `rgba(190,225,255,${0.16 - storm * 0.08})`);
-	moon.addColorStop(1, 'rgba(190,225,255,0)');
+	const moon = cachedGradient(ctx, `grain:moon:${b.y0}:${storm}`, (c) => {
+		const g = c.createRadialGradient(moonX, b.y0 + 30, 10, moonX, b.y0 + 30, 430);
+		g.addColorStop(0, `rgba(190,225,255,${0.16 - storm * 0.08})`);
+		g.addColorStop(1, 'rgba(190,225,255,0)');
+		return g;
+	});
 	ctx.fillStyle = moon;
 	ctx.fillRect(b.x0, b.y0, w, h);
 
@@ -1653,16 +1660,19 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: GrainState, o: S
 	ctx.restore();
 
 	// Screen-space finish: night vignette, rain and lightning, the hit flash
-	const vignette = ctx.createRadialGradient(
-		width / 2,
-		height * 0.55,
-		Math.min(width, height) * 0.45,
-		width / 2,
-		height * 0.55,
-		Math.max(width, height) * 0.8
-	);
-	vignette.addColorStop(0, 'rgba(2,8,18,0)');
-	vignette.addColorStop(1, `rgba(2,8,18,${0.55 + storm * 0.15})`);
+	const vignette = cachedGradient(ctx, `grain:vignette:${width}x${height}:${storm}`, (c) => {
+		const g = c.createRadialGradient(
+			width / 2,
+			height * 0.55,
+			Math.min(width, height) * 0.45,
+			width / 2,
+			height * 0.55,
+			Math.max(width, height) * 0.8
+		);
+		g.addColorStop(0, 'rgba(2,8,18,0)');
+		g.addColorStop(1, `rgba(2,8,18,${0.55 + storm * 0.15})`);
+		return g;
+	});
 	ctx.fillStyle = vignette;
 	ctx.fillRect(0, 0, width, height);
 

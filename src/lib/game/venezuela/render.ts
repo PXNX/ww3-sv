@@ -27,6 +27,7 @@ import {
 	drawStars
 } from './art';
 import type { BoosterKind } from './boosters';
+import { cachedGradient } from '../gradients';
 import { SLAM_RADIUS, SQUASH_S, TWIRL_S, VIEW_H, VIEW_W } from './config';
 import { tileAt } from './level';
 import { isSprinting } from './player';
@@ -319,9 +320,16 @@ function drawBackdrop(
 	viewW: number,
 	reducedMotion: boolean
 ) {
-	const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-	sky.addColorStop(0, theme.skyTop);
-	sky.addColorStop(0.75, theme.skyBottom);
+	const sky = cachedGradient(
+		ctx,
+		`venezuela:sky:${theme.skyTop}:${theme.skyBottom}:${VIEW_H}:${viewW}`,
+		(c) => {
+			const g = c.createLinearGradient(0, 0, 0, VIEW_H);
+			g.addColorStop(0, theme.skyTop);
+			g.addColorStop(0.75, theme.skyBottom);
+			return g;
+		}
+	);
 	ctx.fillStyle = sky;
 	ctx.fillRect(0, 0, viewW, VIEW_H);
 
