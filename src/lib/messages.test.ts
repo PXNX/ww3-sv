@@ -60,3 +60,253 @@ describe('message helpers for new modes', () => {
 		expect(untranslated).toEqual([]);
 	});
 });
+
+const ZWNJ = '\u200c';
+
+const FA_VERB_STEMS = [
+	'آی',
+	'آور',
+	'ارز',
+	'افت',
+	'افزا',
+	'افزای',
+	'انداز',
+	'ایست',
+	'باز',
+	'بخش',
+	'بر',
+	'بلع',
+	'بند',
+	'بین',
+	'ترس',
+	'ترسان',
+	'توان',
+	'تپ',
+	'جنگ',
+	'چسب',
+	'چرخ',
+	'چرخان',
+	'چین',
+	'خر',
+	'خز',
+	'خند',
+	'خواست',
+	'خواه',
+	'خوان',
+	'خورد',
+	'خور',
+	'دار',
+	'دان',
+	'درخش',
+	'درد',
+	'ده',
+	'دود',
+	'دوی',
+	'دید',
+	'ران',
+	'رس',
+	'رسان',
+	'رفت',
+	'رو',
+	'رود',
+	'روی',
+	'ریز',
+	'زن',
+	'ساز',
+	'سای',
+	'سوز',
+	'سوزان',
+	'شد',
+	'شمار',
+	'شنو',
+	'شک',
+	'شکن',
+	'غر',
+	'غلت',
+	'فرست',
+	'فروش',
+	'فهم',
+	'کار',
+	'کش',
+	'کوب',
+	'کوش',
+	'گذارد',
+	'گذار',
+	'گذران',
+	'گذر',
+	'گرد',
+	'گردان',
+	'گریز',
+	'گو',
+	'گیر',
+	'یاب',
+	'نام',
+	'نشین',
+	'نوش',
+	'نویس',
+	'وز',
+	'پای',
+	'پذیر',
+	'پر',
+	'پران',
+	'پرد',
+	'پرداز',
+	'پرست',
+	'پرس',
+	'پوش',
+	'پوشان',
+	'پیوند',
+	'پیچ',
+	'مان',
+	'میر',
+	'کرد',
+	'گرفت',
+	'ساخت'
+];
+const FA_VERB_ENDINGS = new Set(['د', 'م', 'ی', 'یم', 'ید', 'ند', 'ن', 'مش', 'یمش', 'دش', 'تش']);
+const FA_BARE_VERB_FORMS = new Set([
+	'شد',
+	'توان',
+	'خواست',
+	'کرد',
+	'دید',
+	'داشت',
+	'رفت',
+	'بود',
+	'گشت'
+]);
+// میدانی is the adjective "field" (توپخانه میدانی), not the verb "you know"
+const FA_NON_VERB_MI_WORDS = new Set(['میدانی']);
+
+function isFaVerbForm(word: string): boolean {
+	if (FA_BARE_VERB_FORMS.has(word)) return true;
+	return FA_VERB_STEMS.some((stem) => {
+		if (!word.startsWith(stem)) return false;
+		return FA_VERB_ENDINGS.has(word.slice(stem.length));
+	});
+}
+
+const FA_BAD_COMPOUNDS = [
+	{ wrong: 'پیش بینی', right: 'پیش' + ZWNJ + 'بینی' },
+	{ wrong: 'جا خالی', right: 'جاخالی' },
+	{ wrong: 'بههمه', right: 'به همه' }
+];
+
+const LATIN_NAME_ALLOWLIST = new Set([
+	'beachhead_achievement_reward',
+	'beachhead_building_himars',
+	'career_xp',
+	'chess_card_himars_name',
+	'dronewall_himars_name',
+	'dronewall_power_stormshadow_name',
+	'droneworks_drone_flamingo',
+	'droneworks_drone_freyja',
+	'droneworks_drone_pelikan',
+	'flamingo_strike_slogan',
+	'gameover_reward_xp',
+	'hackers_dogelite',
+	'hackers_firewall_stolen',
+	'hackers_hw_cpu',
+	'hackers_hw_gpu',
+	'hackers_hw_ram',
+	'hackers_prog_coffee',
+	'hackers_prog_miner',
+	'hackers_prog_selfie',
+	'hackers_stat_coins',
+	'hackers_term_hack',
+	'hackers_term_help_fun',
+	'mode_boxfight_name',
+	'mode_fury_name',
+	'mode_petrobras_name',
+	'mode_slider_name',
+	'raid_campaign_marker_terminal',
+	'rareearth_toast_deliver_combo',
+	'sondage_cameo_label',
+	'sondage_candidate_name',
+	'sondage_poll_rival',
+	'sondage_state_rival',
+	'stars_title',
+	'steelarena_class_bmp',
+	'steelarena_class_grad',
+	'steelarena_class_msta',
+	'steelarena_class_pantsir',
+	'steelarena_class_t72',
+	'steelarena_class_t90',
+	'veto_hud_multiplier'
+]);
+
+describe('Persian message quality', () => {
+	const fa = loadMessages('fa');
+
+	it('has no standalone می or نمی before a verb', () => {
+		const problems: string[] = [];
+		for (const [key, value] of Object.entries(fa)) {
+			for (const match of value.matchAll(
+				/(^|[^\p{Script=Arabic}\u200c])(ن?می)\s+([\p{Script=Arabic}\u200c]+)/gu
+			)) {
+				const nextWord = match[3];
+				if (isFaVerbForm(nextWord) && !FA_NON_VERB_MI_WORDS.has(nextWord)) {
+					problems.push(`${key}: "${match[0].trim()}"`);
+				}
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
+	it('has no glued می or نمی verb prefixes', () => {
+		const problems: string[] = [];
+		for (const [key, value] of Object.entries(fa)) {
+			for (const word of value.match(/[\p{L}\u200c]+/gu) ?? []) {
+				for (const segment of word.split(ZWNJ)) {
+					if (FA_NON_VERB_MI_WORDS.has(segment)) continue;
+					const match = /^(?:(?:بر|در|ور|باز|فرو)?)(ن?می)(.+)$/u.exec(segment);
+					if (match && isFaVerbForm(match[2])) {
+						problems.push(`${key}: "${segment}"`);
+					}
+				}
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
+	it('has no malformed compounds', () => {
+		const problems: string[] = [];
+		for (const [key, value] of Object.entries(fa)) {
+			for (const { wrong, right } of FA_BAD_COMPOUNDS) {
+				if (value.includes(wrong)) problems.push(`${key}: "${wrong}" -> "${right}"`);
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
+	it('has no half-space next to whitespace', () => {
+		const problems = Object.entries(fa)
+			.filter(([, value]) => value.includes(`${ZWNJ} `) || value.includes(` ${ZWNJ}`))
+			.map(([key]) => key);
+		expect(problems).toEqual([]);
+	});
+
+	it('has no leftover mixed-English fragments', () => {
+		const bad = [/those/u, /شلیکbig/u, /plan کنید/u, /هدیه ای/u];
+		const problems: string[] = [];
+		for (const [key, value] of Object.entries(fa)) {
+			for (const pattern of bad) if (pattern.test(value)) problems.push(`${key}: ${pattern}`);
+		}
+		expect(problems).toEqual([]);
+	});
+});
+
+describe('translation script coverage', () => {
+	it.each(['fa', 'ar', 'ru', 'uk'])('%s is translated or an allowlisted Latin name', (locale) => {
+		const script = locale === 'fa' || locale === 'ar' ? /\p{Script=Arabic}/u : /[\u0400-\u04FF]/u;
+		const untranslated = Object.entries(loadMessages(locale))
+			.filter(([key, value]) => {
+				if (script.test(value)) return false;
+				const withoutParameters = value.replace(/\{[^}]*\}/g, '');
+				if (!/\p{Script=Latin}/u.test(withoutParameters)) return false;
+				return !LATIN_NAME_ALLOWLIST.has(key);
+			})
+			.map(([key]) => key);
+		expect(untranslated).toEqual([]);
+	});
+});
