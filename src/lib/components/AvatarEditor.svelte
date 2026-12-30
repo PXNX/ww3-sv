@@ -177,13 +177,13 @@
 		if (!notice) return '';
 		switch (notice.status) {
 			case 'ok':
-				return m.shop_gift_done_look({ name: paidLookName(notice.giftCode) });
+				return m.avatar_gift_claim_ok({ name: paidLookName(notice.giftCode) });
 			case 'used':
-				return m.shop_gift_used();
+				return m.avatar_gift_already_claimed();
 			case 'unknown':
-				return m.shop_gift_unknown();
+				return m.avatar_gift_unsupported();
 			case 'error':
-				return m.shop_gift_unavailable();
+				return m.avatar_gift_unavailable();
 		}
 	}
 
@@ -498,14 +498,14 @@
 
 		{#if account.giftedLooks.length}
 			<div class="flex flex-col gap-2 rounded-xl border-3 border-ink bg-sand/50 p-3">
-				<h3 class="font-display text-sm font-bold">{m.shop_gift_title()}</h3>
+				<h3 class="font-display text-sm font-bold">{m.avatar_gift_pending_title()}</h3>
 				<ul class="flex flex-col gap-1.5">
 					{#each account.giftedLooks as gift (gift.code)}
 						<li class="flex flex-wrap items-center gap-2">
 							<span class="min-w-0 flex-1 text-xs leading-snug">
 								<span class="block font-bold">{giftName(gift.part, gift.value)}</span>
 								<span class="block opacity-70">
-									{m.crossover_from({ game: senderName(gift.from) })}
+									{m.avatar_gift_pending_from({ name: senderName(gift.from) })}
 								</span>
 							</span>
 							<button
@@ -515,7 +515,7 @@
 								aria-busy={claiming === gift.code}
 								onclick={() => claim(gift)}
 							>
-								{m.raid_quest_claim()}
+								{m.avatar_gift_claim()}
 							</button>
 						</li>
 					{/each}
