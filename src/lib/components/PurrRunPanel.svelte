@@ -51,7 +51,7 @@
 				<div class="grid gap-1.5 min-[420px]:grid-cols-2">
 					{#each PACTS as pact (pact)}
 						<label
-							class="flex cursor-pointer items-start gap-2 rounded-md border-2 border-ink px-2 py-1.5 text-xs leading-tight has-focus-visible:outline-3 {game.pact ===
+							class="relative flex cursor-pointer items-start gap-2 rounded-md border-2 border-ink px-2 py-1.5 text-xs leading-tight has-focus-visible:outline-3 {game.pact ===
 							pact
 								? 'bg-explosion-yellow'
 								: 'bg-paper'}"
@@ -59,7 +59,7 @@
 							<input
 								type="radio"
 								name="purr-pact"
-								class="mt-0.5 accent-ink"
+								class="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
 								checked={game.pact === pact}
 								onchange={() => game.setPact(pact)}
 							/>

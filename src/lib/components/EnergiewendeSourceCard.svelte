@@ -100,7 +100,7 @@
 
 	<input
 		type="range"
-		class="range w-full range-xs"
+		class="range range-touch w-full range-xs"
 		min={isBattery ? -100 : 0}
 		max="100"
 		step="5"

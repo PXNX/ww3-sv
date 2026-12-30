@@ -63,7 +63,7 @@ export const LIGHT_NEUTRAL = 0.55;
 /** Mood lost per second per unit of light below the neutral point, for a cat that is not being petted */
 export const LIGHT_MOOD_PER_S = 0.09;
 /** Distance from a candle within which a tap lights it */
-export const CANDLE_TAP_RADIUS = 60;
+export const CANDLE_TAP_RADIUS = 80;
 
 // Omens: every room event announces itself shortly before it begins
 export const OMEN_MS = 1500;

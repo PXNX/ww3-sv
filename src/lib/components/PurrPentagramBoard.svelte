@@ -391,6 +391,8 @@
 				transform="translate({candle.x} {candle.y})"
 				onkeydown={(event) => onCandleKey(event, i)}
 			>
+				<!-- A generous transparent hit area matches CANDLE_TAP_RADIUS so the scaled candle stays easy to tap -->
+				<circle class="candle-hit" r="80" fill="transparent" aria-hidden="true" />
 				<circle
 					class="focus"
 					r="46"

@@ -45,6 +45,12 @@
 		transition-duration: 80ms;
 	}
 
+	/* Range inputs need a 32 px touch height even when the track and thumb stay compact */
+	.range-touch {
+		height: 2rem;
+		min-height: 2rem;
+	}
+
 	/* Chunky button: irregular corners, hard shadow, squash-and-stretch on press */
 	.btn-chunky {
 		display: inline-flex;

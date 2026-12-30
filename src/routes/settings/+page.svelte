@@ -108,7 +108,7 @@
 				<input
 					id="settings-volume"
 					type="range"
-					class="range w-full range-sm"
+					class="range range-touch w-full range-sm"
 					min="0"
 					max="100"
 					step="1"

@@ -146,19 +146,21 @@
 			data-playfield
 			data-tutorial="board"
 			dir="ltr"
-			class="mx-auto w-full sm:max-w-[max(20rem,calc(100dvh-27rem))]"
+			class="mx-auto w-full overflow-x-auto sm:max-w-[max(23.125rem,calc(100dvh-26.75rem))]"
 			style:touch-action="manipulation"
 		>
-			<FleetHuntGrid
-				ships={game.ships}
-				decoys={game.decoys}
-				shots={game.shots}
-				pings={game.pings}
-				volley={game.volley}
-				weapon={game.weapon}
-				interactive={game.status === 'playing'}
-				onstrike={strike}
-			/>
+			<div class="min-w-[369px]">
+				<FleetHuntGrid
+					ships={game.ships}
+					decoys={game.decoys}
+					shots={game.shots}
+					pings={game.pings}
+					volley={game.volley}
+					weapon={game.weapon}
+					interactive={game.status === 'playing'}
+					onstrike={strike}
+				/>
+			</div>
 		</div>
 
 		<p

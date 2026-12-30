@@ -330,6 +330,15 @@
 			'corner-c bottom corner-d';
 	}
 
+	/* On phones the side rails cannot take enough room without shrinking the squares below a
+	   32 px tap target, so keep slimmer rails there and let the board carry the width. */
+	@media (max-width: 40rem) {
+		.frame-grid {
+			grid-template-columns: 0.25fr 8fr 0.25fr;
+			grid-template-rows: 0.25fr 8fr 0.25fr;
+		}
+	}
+
 	.rail {
 		position: relative;
 		display: flex;

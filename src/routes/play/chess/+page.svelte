@@ -176,7 +176,7 @@
 		<!-- A size container: the board is the biggest square that fits its width and height, and
 		     never smaller than a square you can actually aim at, even if the page has to scroll -->
 		<div
-			class="relative mx-auto min-h-[17rem] w-full flex-1"
+			class="relative mx-auto min-h-[21rem] w-full flex-1"
 			style:container-type="size"
 			style:background="radial-gradient(ellipse at center, rgb(221 185 60 / 0.16), transparent 70%)"
 		>

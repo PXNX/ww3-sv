@@ -332,7 +332,7 @@
 				</span>
 				<button
 					type="button"
-					class="relative cursor-pointer rounded-full border-2 border-ink bg-sand px-2 py-0.5 tabular-nums transition after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] hover:scale-105"
+					class="relative inline-flex min-h-8 cursor-pointer items-center justify-center rounded-full border-2 border-ink bg-sand px-2 py-0.5 tabular-nums transition after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] hover:scale-105"
 					onclick={() => (showBreakdown = !showBreakdown)}
 					aria-expanded={showBreakdown}
 					dir="auto"

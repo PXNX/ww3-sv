@@ -201,7 +201,7 @@
 			{@const supply = game.supplyAt(region.id)}
 			<button
 				type="button"
-				class="absolute flex w-[21%] -translate-x-1/2 -translate-y-1/2 flex-col items-stretch gap-0.5 rounded-[7px_4px_8px_5px] border-2 border-ink px-0.5 py-0.5 text-ink shadow-[2px_2px_0_var(--color-ink)] transition-transform {ours
+				class="absolute flex min-h-8 w-[21%] -translate-x-1/2 -translate-y-1/2 flex-col items-stretch gap-0.5 rounded-[7px_4px_8px_5px] border-2 border-ink px-0.5 py-0.5 text-ink shadow-[2px_2px_0_var(--color-ink)] transition-transform {ours
 					? 'bg-[#cfe9f7]'
 					: 'bg-[#f7cfd1]'} {selected === region.id
 					? 'selected-region z-10 scale-105 border-[3px] ring-2 ring-explosion-yellow'

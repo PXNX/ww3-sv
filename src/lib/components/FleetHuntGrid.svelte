@@ -300,7 +300,7 @@
 		role="group"
 		aria-label={m.fleethunt_board_label({ columns: COLUMNS, rows: ROWS })}
 		class="relative z-[1] grid gap-[3px] {interactive ? 'cursor-crosshair' : ''}"
-		style:grid-template-columns="repeat({COLUMNS}, minmax(1.5rem, 1fr))"
+		style:grid-template-columns="repeat({COLUMNS}, minmax(2rem, 1fr))"
 		onpointerleave={() => (aim = null)}
 	>
 		<!-- Every cell has a fixed place, so the sunk ships can lie across the same grid lines -->
