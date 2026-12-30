@@ -38,6 +38,7 @@
 	style:--shroud={card.shroud}
 	style:--rarity={spec.color}
 	style:--mut={mutationColor ?? 'transparent'}
+	dir="ltr"
 	aria-hidden="true"
 >
 	<span class="body" class:gpu={card.kind === 'gpu'}>

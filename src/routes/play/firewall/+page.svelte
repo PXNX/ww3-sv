@@ -381,6 +381,7 @@
 		<div
 			class="scene relative overflow-hidden rounded-[18px_10px_20px_12px] border-3 border-ink bg-gradient-to-b from-[#1a1f2e] via-[#2a2238] to-[#1f2937] p-3 shadow-[4px_4px_0_var(--color-ink)]"
 			style="min-height: 170px;"
+			dir="ltr"
 		>
 			<div
 				class="absolute inset-0 opacity-20"

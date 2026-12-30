@@ -892,7 +892,7 @@
 			<IconScroll class="size-4" aria-hidden="true" />
 			{#if readyCount}
 				<span
-					class="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-khaki text-[10px] leading-none font-bold tabular-nums"
+					class="absolute -top-1.5 -end-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-khaki text-[10px] leading-none font-bold tabular-nums"
 					>{readyCount}</span
 				>
 			{/if}
@@ -906,7 +906,7 @@
 			<IconServer class="size-4" aria-hidden="true" />
 			{#if activeBoosters.length}
 				<span
-					class="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-flag-blue text-[10px] leading-none font-bold text-paper tabular-nums"
+					class="absolute -top-1.5 -end-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-flag-blue text-[10px] leading-none font-bold text-paper tabular-nums"
 					>{activeBoosters.length}</span
 				>
 			{/if}
@@ -921,7 +921,7 @@
 			<IconUsersRound class="size-4" aria-hidden="true" />
 			{#if game.coop.shared}
 				<span
-					class="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-[#22c3b0] text-[10px] leading-none font-bold tabular-nums"
+					class="absolute -top-1.5 -end-1.5 grid size-4 place-items-center rounded-full border-2 border-ink bg-[#22c3b0] text-[10px] leading-none font-bold tabular-nums"
 					>{game.coop.peers.length}</span
 				>
 			{/if}
@@ -1116,7 +1116,7 @@
 				>
 					<IconPackage class="size-7" aria-hidden="true" />
 					<span
-						class="absolute -top-1.5 -right-1.5 rounded-full border-2 border-ink bg-khaki px-1 text-[10px] leading-4 font-bold tabular-nums"
+						class="absolute -top-1.5 -end-1.5 rounded-full border-2 border-ink bg-khaki px-1 text-[10px] leading-4 font-bold tabular-nums"
 					>
 						{save.carry.length}/{cap}
 					</span>
@@ -1213,6 +1213,7 @@
 				<button
 					type="button"
 					class="relative block h-10 w-full overflow-hidden rounded-full border-3 border-ink bg-sand"
+					dir="ltr"
 					aria-label={m.grove_harvest_cut()}
 					onclick={() => game.cutNow()}
 				>
