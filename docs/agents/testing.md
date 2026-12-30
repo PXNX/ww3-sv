@@ -68,7 +68,10 @@ It starts its own headless Chromium, measures horizontal overflow, tap targets u
 off-screen controls and uncaught exceptions, and exits non-zero on load failures or overflow.
 It needs the dev server running, marks tutorials as seen, and keeps its profile outside the repo.
 Visual/canvas judgment still needs a human or an image-capable reviewer; the audit only proves
-the geometry and runtime are sound.
+the geometry and runtime are sound. If the dev server keeps being stopped under host memory
+pressure, build the static site with `bun run build:static` and point `bun run audit:layout
+--url=http://localhost:<port>` at a plain static server over `build/` that maps `/play/<id>` to
+`/play/<id>.html`; the production pages have the same layout and do not hold a Vite process open.
 
 ## CI
 

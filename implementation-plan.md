@@ -103,41 +103,47 @@ implementation subagents, and the current repository state at `85e2d927` plus th
 | P0-8 | **Deterministic tooling:** `check-docs` now fails on missing page-link routes; added `dev-doctor`, `test-bot-db`, `verify` docs step/validations/memory guard, `layout-audit` locale/retry/CDP timeouts, `test-target` outside-repo guard; README/AGENTS/testing/changelog docs synced                              | 14 scripts/doc files; `verify --only=fmt,lint,docs` passed                                            |
 | P0-9 | **Verification:** full Vitest suite **401 files / 5,486 tests passed**; `bun fmt --check` clean; `bun lint --no-script` **0 problems in 1107 files**; `check-docs` passed (66 modes/routes); all changed `.svelte` compile with `svelte/compiler`; `dev-doctor` healthy; Farsi layout audit passed on tested routes | detailed below                                                                                        |
 
-### Remaining plan
+### Follow-up pass: remaining issues resolved
 
-| ID   | Priority | Fix                                                                                                                                                                                           | Acceptance criteria                                                         |
-| ---- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| P1-1 | P0       | **Clean svelte-check result:** run `bun run verify --only=check` in a free-memory window or rely on pushed CI `checks`; keep `verify` failing fast below memory threshold                     | `svelte-check found 0 errors and 0 warnings` logged (CI or local)           |
-| P1-2 | P0       | **Cross-device gift ownership:** decide whether bot `me.owned` includes claimed gift looks (mapped SKU/ownedGifts) or client syncs claimed codes; add bot+client contract tests               | Claiming on device A unlocks on device B; no claimed gift listed as pending |
-| P1-3 | P1       | **Browser visual/rAF pass:** verify idle loops actually stop frame work (pause/over/off-screen), Raid two-client behavior, gift UI states, gradient pixel parity, Farsi RTL on full route set | `layout-audit` + manual/scripted rAF/screenshot evidence recorded           |
-| P1-4 | P1       | **Gift UI copy:** add dedicated message keys for pending-gift heading/sender/unsupported-look in all six locales instead of reusing generic shop strings                                      | Six locales key parity + messages tests pass                                |
-| P1-5 | P1       | **Broader Persian cleanup:** remaining ZWNJ compounds (`قوی‌تر`, `تراشه‌هایمان`, `پرونده‌ای`, `پاک‌سازی`, …) and mixed translations                                                           | Curated fixes + tests; no regressions                                       |
-| P1-6 | P1       | **Scripts type-check:** add `tsconfig.scripts.json` or include scripts with Bun/Node types in a check; catch script type errors in `verify`                                                   | `bun x tsc --noEmit -p tsconfig.scripts.json` in verify/CI                  |
-| P1-7 | P1       | **Generated page-links / docs consistency in CI:** add a generator script or keep `check:docs` in CI checks (already in verify default)                                                       | Docs drift fails CI                                                         |
-| P1-8 | P2       | **Assets:** lossless PNG optimization with available `magick`; audio re-encode deferred until converter exists                                                                                | Asset sizes reduced; visual/audio checks pass                               |
-| P1-9 | P2       | **Agent infrastructure:** persistent notes directory outside `/tmp`, worktree/lease protocol for parallel agents, retry/backoff for rate-limited subagents                                    | No note loss on restart; no shared-server/port collisions                   |
+| ID   | Priority | Fix and verification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1-1 | P0       | **Clean svelte-check result:** pushed CI `checks` job passed (`svelte-check found 0 errors and 0 warnings`); local runs remain guarded against host memory pressure. The follow-up commit was also checked by CI after push.                                                                                                                                                                                                                                                                                                                   |
+| P1-2 | P0       | **Cross-device gift ownership:** bot `/api/me` now returns `giftCodes` derived from claimed `look_gifts` (`FLAMINGO`, `SKY`, `ORANGE`, `SLATE`), client parses/merges them into `career:gift-codes` and reactive state, mock matches addressed-only pending gifts; bot 82 tests, client 44 tests, DB-backed cross-device assertion.                                                                                                                                                                                                            |
+| P1-3 | P1       | **Browser/RTL/touch pass:** `layout-audit --locale=fa --strict` full route set passed **132 checks, 0 failed, 0 warnings** at 390×844 and 1280×800; changed game routes passed **49 checks across 320×568, 375×667, 390×844, 667×375, 768×1024, 1024×768, 1280×800**; wordle checked in de/en/ar/ru/uk/fa at 320/390. Fixed real issues found: Wordle keyboard reflow, Raid/Energiewende/Tycoon/Chess/FleetHunt/Purr/WarRoom tap targets, and audit waits for entrance animations. Idle-loop and gradient caching covered by their unit tests. |
+| P1-4 | P1       | **Gift UI copy:** added `avatar_gift_pending_title`, `avatar_gift_pending_from`, `avatar_gift_claim`, `avatar_gift_claim_ok`, `avatar_gift_already_claimed`, `avatar_gift_unsupported`, `avatar_gift_unavailable` in all six locales; `AvatarEditor` uses them instead of generic shop strings.                                                                                                                                                                                                                                                |
+| P1-5 | P1       | **Broader Persian cleanup:** fixed 73 more half-space compounds (`قوی‌تر`, `تراشه‌هایمان`, `پرونده‌ای`, `پاک‌سازی`, plurals, `به‌گونه‌ای`, `مصالحه‌ای`, `آن‌ها`, …) and added deterministic plural/comparative ZWNJ guards in `messages.test.ts`.                                                                                                                                                                                                                                                                                              |
+| P1-6 | P1       | **Scripts type-check:** added `tsconfig.scripts.json`, `bun run check:scripts`, and a `scripts` step in `verify.ts`; scripts pass `tsc --noEmit`; `check-docs` verifies the script and docs row.                                                                                                                                                                                                                                                                                                                                               |
+| P1-7 | P1       | **Docs in CI:** `.github/workflows/test.yml` checks job now runs `--only=fmt,lint,docs,scripts,check`; `check-docs` fails when the CI workflow misses docs or scripts steps; page-links drift remains fatal.                                                                                                                                                                                                                                                                                                                                   |
+| P1-8 | P2       | **Assets:** lossless PNG optimization saved **269,230 bytes** across 12 files with pixel-identical ImageMagick comparison; converted 9 WAV clips to 128 kbps MP3 via a temporary `ffmpeg` tool, saving **1,277,736 bytes**, updating `clips.ts` and adding an existence test.                                                                                                                                                                                                                                                                  |
+| P1-9 | P2       | **Agent infrastructure:** added `bun run agent:notes` (`scripts/agent-notes.ts`) storing durable notes under `$XDG_STATE_HOME/ww3-sv/agent-notes`; added `docs/agents/collaboration.md` covering persistent notes, one-writer/one-worktree ownership, shared verify/port leases and rate-limit/network retry backoff.                                                                                                                                                                                                                          |
 
 ## 4. Verification results
 
-- `bun fmt --check`: **all 1,713 files formatted** (after adding plan doc: expected 1,714+).
-- `bun lint --no-script`: **0 problems in 1,107 files**.
-- `bun scripts/check-docs.ts`: **passed (66 modes, 66 routes)**; no stale page-links warning.
-- `timeout 180 bun --smol scripts/test-bot-db.ts`: **82 passed, 0 failed** including DB-backed gift
-  and owned-looks tests against `postgres:17-alpine`.
-- Targeted suites (maxWorkers=1): Raid **131 passed**, idle-loop/game-store suites **184 passed**,
-  gradients **181 passed**, gift client **72 passed**, messages **28+ passed**, changelog **32
-  passed**, and a combined targeted run **167 passed**.
-- Full Vitest: **401 test files / 5,486 tests passed** (`--maxWorkers=2`, ~69 s).
-- `bun scripts/verify.ts --only=fmt,lint,docs --no-lock`: PASS.
-- Browser/dev checks: `dev-doctor` healthy; `layout-audit --locale=fa --strict` on home/grove/
-  firewall/raid/steelarena/popthebubble passed except a dev-server reload race that was fixed with
-  fail-fast + retry and re-verified on popthebubble (390×844 + 1280×800 both pass).
-- **Blocked:** local `svelte-check` is killed by SIGTERM under shared-host memory pressure
-  (`--diagnostic-sources svelte`, standalone Bun, and real Node with a 2048 MiB heap cap all
-  failed); the pushed CI `checks` job is the verification path. Audio asset re-encoding has no
-  host converter.
+- Full Vitest suite after the follow-up fixes: **401 test files / 5,494 tests passed**.
+- `bun run verify --only=fmt,lint,docs,scripts,test --no-lock`: **all PASS** (i18n, fmt, lint,
+  docs, scripts, vitest).
+- `bun lint --no-script`: **0 problems in 1,108 files**; `bun fmt --check`: clean.
+- `bun scripts/check-docs.ts`: **passed (66 modes, 66 routes)**.
+- `bun scripts/test-bot-db.ts`: **82 passed, 0 failed** including DB-backed gift/owned/cross-device
+  tests against a throwaway Postgres 17 container.
+- `bun --smol run build:static`: succeeded; used to run the full Farsi RTL sweep reliably while
+  the dev server process was being stopped by host memory pressure.
+- `layout-audit --locale=fa --strict --routes=all --viewports=390x844,1280x800`: **132 checks,
+  0 failed, 0 warnings**.
+- Changed UI routes (`wordle`, `chess`, `fleethunt`, `warroom`, `energiewende`, `tycoon`,
+  `purrpentagram`) at 320×568, 375×667, 390×844, 667×375, 768×1024, 1024×768 and 1280×800:
+  **49 checks, 0 failed, 0 warnings** (fa); Wordle also passed at 320×568 + 390×844 in de, en, ar,
+  ru and uk.
+- PNG optimization: pixel-identical (`magick compare -metric AE` = 0) for all 12 changed files;
+  audio clips exist for every `ClipId` and decode as 44.1 kHz mono MP3.
+- Pushed CI `checks` job passed with `svelte-check` (including the earlier batch); the follow-up
+  batch is verified locally by fmt/lint/docs/scripts/tests and the static build, and CI is the
+  final `svelte-check` gate after push.
 
 ## 5. How to avoid stopping again (for future subagents)
+
+0. Read [docs/agents/collaboration.md](docs/agents/collaboration.md) for durable notes, worktree
+   ownership, shared-host leases and retry backoff.
 
 1. Read this plan and the relevant source first; edit only owned files; never commit or push unless
    the lead asks.

@@ -38,7 +38,10 @@ the remaining gaps, so a retried task can resume without repeating the investiga
   only when needed, wait with `bun run dev:ready`, and stop it in the same shell command with a
   cleanup trap so an interrupted run cannot leave a stale server behind.
 - Browser audits and `svelte-check` are heavy. Run one at a time on a shared host, check `free -h`
-  first, and use a `timeout`.
+  first, and use a `timeout`. If the dev server is repeatedly stopped under memory pressure, run
+  the audit against the static build (`bun run build:static` served over a plain static server that
+  maps `/play/<id>` to `/play/<id>.html` and pass its URL with `--url=`) instead of fighting the
+  dev server.
 
 ## Retrying provider and network failures
 
