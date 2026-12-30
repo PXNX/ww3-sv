@@ -971,33 +971,20 @@ async fn wallet_on(db: &mut sqlx::PgConnection, user_id: i64) -> Result<(i64, bo
     Ok((revives, pro, pro_until))
 }
 
-async fn owned_looks(db: &PgPool, user_id: i64) -> Result<Vec<Value>> {
-    let rows = sqlx::query("SELECT sku FROM purchases WHERE user_id=$1")
+async fn owned_looks(db: &PgPool, user_id: i64) -> Result<Vec<String>> {
+    let rows = sqlx::query("SELECT DISTINCT sku FROM purchases WHERE user_id=$1")
         .bind(user_id)
         .fetch_all(db)
         .await?;
-    let mut out = Vec::new();
-    for r in rows {
-        let sku: String = r.try_get("sku")?;
-        if let Some(p) = product(&sku)
-            && let Some((part, value)) = p.look
-        {
-            out.push(json!({"part":part,"value":value}));
-        }
+    let mut bought = std::collections::HashSet::new();
+    for row in rows {
+        bought.insert(row.try_get::<String, _>("sku")?);
     }
-    // also claimed look gifts
-    let rows = sqlx::query(
-        "SELECT part,value FROM look_gifts WHERE claimed_by=$1 AND claimed_at IS NOT NULL",
-    )
-    .bind(user_id)
-    .fetch_all(db)
-    .await?;
-    for r in rows {
-        let part: String = r.try_get("part")?;
-        let value: String = r.try_get("value")?;
-        out.push(json!({"part":part,"value":value}));
-    }
-    Ok(out)
+    Ok(products()
+        .into_iter()
+        .filter(|p| p.look.is_some() && bought.contains(p.sku))
+        .map(|p| p.sku.to_string())
+        .collect())
 }
 
 async fn spend_revive(db: &PgPool, user_id: i64, reason: &str) -> Result<Option<(i64, bool)>> {
@@ -1166,9 +1153,8 @@ async fn endpoint_handler(
         }
         "login_start" => ep_login_start(&state, &client_address(&headers, &extensions)).await,
         "login_poll" => ep_login_poll(&state, &data).await,
-        "gift_look" | "claim_gift" => {
-            ep_gift_look(&state, &data, init_data.as_ref().unwrap()).await
-        }
+        "gift_look" => ep_gift_look(&state, &data, init_data.as_ref().unwrap()).await,
+        "claim_gift" => ep_claim_gift(&state, &data, init_data.as_ref().unwrap()).await,
         _ => {
             return with_cors(
                 api_error(StatusCode::NOT_FOUND, "NOT_FOUND", "Not found", None),
@@ -1341,7 +1327,8 @@ fn legal_text(name: &str) -> String {
 }
 
 async fn pending_look_gifts(db: &PgPool, user_id: i64) -> Result<Vec<Value>> {
-    let rows = sqlx::query("SELECT code, part, value, from_user FROM look_gifts WHERE (to_user=$1 OR to_user IS NULL) AND claimed_at IS NULL ORDER BY created_at DESC LIMIT 20").bind(user_id).fetch_all(db).await?;
+    // Only gifts addressed to this user are listed; link-only ("anyone") gifts are claimed by code.
+    let rows = sqlx::query("SELECT code, part, value, from_user FROM look_gifts WHERE to_user=$1 AND claimed_at IS NULL ORDER BY created_at DESC LIMIT 20").bind(user_id).fetch_all(db).await?;
     let mut out = Vec::new();
     for r in rows {
         out.push(json!({"code": r.try_get::<String,_>("code")?, "part": r.try_get::<String,_>("part")?, "value": r.try_get::<String,_>("value")?, "from": r.try_get::<i64,_>("from_user")?}));
@@ -3096,12 +3083,114 @@ async fn ep_rival(state: &AppState, name: &str, data: &Value, init_data: &Value)
     rivals::endpoint(&state.db, name, uid, data).await
 }
 
-async fn ep_gift_look(_state: &AppState, _data: &Value, _init_data: &Value) -> Result<Value> {
-    // minimal: not fully ported
-    Err(api_err(
-        "NOT_IMPLEMENTED",
-        "Not implemented in rust bot yet",
-    ))
+const GIFTABLE_LOOKS: [(&str, &[&str]); 2] = [
+    ("shirt", &["flamingo"]),
+    ("shirtColor", &["#00a8ff", "#fa983a", "#78909c"]),
+];
+
+fn is_giftable_look(part: &str, value: &str) -> bool {
+    GIFTABLE_LOOKS
+        .iter()
+        .any(|(p, values)| *p == part && values.contains(&value))
+}
+
+const GIFT_CODE_PREFIX: &str = "gift_";
+
+fn valid_gift_code(code: &str) -> bool {
+    (4..=24).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+fn gift_code_from_param(param: &str) -> Option<&str> {
+    param
+        .strip_prefix(GIFT_CODE_PREFIX)
+        .filter(|code| valid_gift_code(code))
+}
+
+fn new_gift_code() -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    (0..12)
+        .map(|_| ALPHABET[rand::random_range(0..ALPHABET.len())] as char)
+        .collect()
+}
+
+fn gift_link(bot_username: &str, code: &str) -> Option<String> {
+    (!bot_username.is_empty()).then(|| format!("https://t.me/{bot_username}?start=gift_{code}"))
+}
+
+async fn create_look_gift(
+    db: &PgPool,
+    from_user: i64,
+    to_user: Option<i64>,
+    part: &str,
+    value: &str,
+) -> Result<String> {
+    for _ in 0..5 {
+        let code = new_gift_code();
+        let inserted: Option<String> = sqlx::query_scalar(
+            "INSERT INTO look_gifts (code, from_user, to_user, part, value, created_at) \
+             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (code) DO NOTHING RETURNING code",
+        )
+        .bind(&code)
+        .bind(from_user)
+        .bind(to_user)
+        .bind(part)
+        .bind(value)
+        .bind(now())
+        .fetch_optional(db)
+        .await?;
+        if inserted.is_some() {
+            return Ok(code);
+        }
+    }
+    Err(anyhow!("could not allocate a gift code"))
+}
+
+async fn ep_gift_look(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let part = data.get("part").and_then(Value::as_str).unwrap_or("");
+    let value = data.get("value").and_then(Value::as_str).unwrap_or("");
+    if !is_giftable_look(part, value) {
+        return Err(api_err("UNKNOWN_LOOK", "That look cannot be gifted"));
+    }
+    let to_user = data.get("to").and_then(Value::as_i64).filter(|id| *id > 0);
+    let code = create_look_gift(&state.db, uid, to_user, part, value).await?;
+    Ok(json!({
+        "code": code,
+        "link": gift_link(&state.cfg.bot_username, &code),
+    }))
+}
+
+async fn ep_claim_gift(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
+    let uid = user_id(init_data);
+    let code = data.get("code").and_then(Value::as_str).unwrap_or("");
+    if !valid_gift_code(code) {
+        return Err(api_err(
+            "GIFT_UNAVAILABLE",
+            "That gift is gone or not yours",
+        ));
+    }
+    let row = sqlx::query(
+        "UPDATE look_gifts SET claimed_at=$2, claimed_by=$3 \
+         WHERE code=$1 AND claimed_at IS NULL AND (to_user IS NULL OR to_user=$3) \
+         RETURNING part, value, from_user",
+    )
+    .bind(code)
+    .bind(now())
+    .bind(uid)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(row) = row else {
+        return Err(api_err(
+            "GIFT_UNAVAILABLE",
+            "That gift is gone or not yours",
+        ));
+    };
+    Ok(json!({
+        "status": "ok",
+        "part": row.try_get::<String, _>("part")?,
+        "value": row.try_get::<String, _>("value")?,
+        "from": row.try_get::<i64, _>("from_user")?,
+    }))
 }
 
 fn legal_message(name: &str, state: &AppState) -> String {
@@ -3163,8 +3252,7 @@ async fn handle_update(state: &AppState, update: &Value) {
                 start_login(state, chat_id, code).await;
                 return;
             }
-            if arg.starts_with("gift_") {
-                let code = arg.strip_prefix("gift_").unwrap_or("");
+            if let Some(code) = gift_code_from_param(arg) {
                 let _ = tg_send_message(
                     state,
                     chat_id,

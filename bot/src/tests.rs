@@ -325,6 +325,72 @@ fn products_are_found_by_sku() {
 }
 
 #[test]
+fn only_the_giftable_looks_can_be_wrapped() {
+    assert!(is_giftable_look("shirt", "flamingo"));
+    for color in ["#00a8ff", "#fa983a", "#78909c"] {
+        assert!(is_giftable_look("shirtColor", color));
+    }
+    assert!(!is_giftable_look("shirt", "gold"));
+    assert!(!is_giftable_look("shirtColor", "#d4a017"));
+    assert!(!is_giftable_look("hat", "cowboy"));
+    assert!(!is_giftable_look("shirt", ""));
+    assert!(!is_giftable_look("", "flamingo"));
+}
+
+#[test]
+fn gift_codes_are_twelve_alphanumeric_characters() {
+    for _ in 0..100 {
+        let code = new_gift_code();
+        assert_eq!(code.len(), 12);
+        assert!(code.bytes().all(|b| b.is_ascii_alphanumeric()), "{code}");
+        assert!(valid_gift_code(&code));
+    }
+    assert!(valid_gift_code("Ab12Cd34"));
+    assert!(!valid_gift_code("abc"));
+    assert!(!valid_gift_code(&"a".repeat(25)));
+    assert!(!valid_gift_code("ab cd"));
+    assert!(!valid_gift_code(""));
+}
+
+#[test]
+fn gift_start_params_and_links_match_the_client() {
+    assert_eq!(gift_code_from_param("gift_Ab12Cd34"), Some("Ab12Cd34"));
+    assert_eq!(gift_code_from_param("gift_a"), None);
+    assert_eq!(gift_code_from_param("MN5"), None);
+    assert_eq!(
+        gift_link("ww3_test_bot", "Ab12Cd34").as_deref(),
+        Some("https://t.me/ww3_test_bot?start=gift_Ab12Cd34")
+    );
+    assert_eq!(gift_link("", "Ab12Cd34"), None);
+}
+
+#[tokio::test]
+async fn gift_look_refuses_non_giftable_looks() {
+    let state = test_state();
+    let user = unique_user();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    for body in [
+        json!({"part": "shirt", "value": "gold"}),
+        json!({"part": "hat", "value": "cowboy"}),
+        json!({"part": "shirtColor", "value": "#d4a017"}),
+        json!({"part": "shirt"}),
+        json!({}),
+    ] {
+        let (status, _, body) = call(
+            &state,
+            "POST",
+            "/api/gift_look",
+            Some(body.clone()),
+            Some(&init),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(body["parameters"]["code"], json!("UNKNOWN_LOOK"), "{body}");
+    }
+}
+
+#[test]
 fn languages_follow_telegram() {
     assert_eq!(lang_of(&json!({"language_code": "de"})), "de");
     assert_eq!(lang_of(&json!({"language_code": "de-AT"})), "de");
@@ -3085,4 +3151,263 @@ async fn a_cancelled_web_sign_in_cannot_be_confirmed() {
     assert_eq!(body["parameters"]["code"], json!("LOGIN_EXPIRED"));
     // Anything that is not a sign-in button is left to the other handlers
     assert!(answer_login(&state, "other", &user).await.is_none());
+}
+
+#[tokio::test]
+async fn me_owned_lists_purchased_cosmetic_skus_as_strings() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let uid = user["id"].as_i64().unwrap();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    for (i, sku) in ["look_tinfoil", "look_tinfoil", "starter_pack"]
+        .into_iter()
+        .enumerate()
+    {
+        sqlx::query(
+            "INSERT INTO purchases (charge_id, user_id, sku, stars, invoice_id, revives, created_at) \
+             VALUES ($1,$2,$3,25,$4,0,$5)",
+        )
+        .bind(format!("owned-{uid}-{i}"))
+        .bind(uid)
+        .bind(sku)
+        .bind(format!("inv-owned-{uid}-{i}"))
+        .bind(now())
+        .execute(&state.db)
+        .await
+        .unwrap();
+    }
+    // A claimed look gift stays separate from the purchased cosmetic SKUs
+    sqlx::query(
+        "INSERT INTO look_gifts (code, from_user, to_user, part, value, created_at, claimed_at, claimed_by) \
+         VALUES ($1,$2,$3,'shirt','flamingo',$4,$4,$3)",
+    )
+    .bind(new_gift_code())
+    .bind(uid + 1)
+    .bind(uid)
+    .bind(now())
+    .execute(&state.db)
+    .await
+    .unwrap();
+
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["result"]["owned"], json!(["look_tinfoil"]));
+    assert_eq!(body["result"]["giftedLooks"], json!([]));
+}
+
+#[tokio::test]
+async fn gift_look_wraps_and_claims_once_for_recipient() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let sender = unique_user();
+    let recipient = unique_user();
+    let stranger = unique_user();
+    let sender_id = sender["id"].as_i64().unwrap();
+    let recipient_id = recipient["id"].as_i64().unwrap();
+    let sender_init = signed_init_data(TEST_TOKEN, &sender, now());
+    let recipient_init = signed_init_data(TEST_TOKEN, &recipient, now());
+    let stranger_init = signed_init_data(TEST_TOKEN, &stranger, now());
+
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/gift_look",
+        Some(json!({"to": recipient_id, "part": "shirt", "value": "flamingo"})),
+        Some(&sender_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    assert_eq!(code.len(), 12);
+    assert!(code.bytes().all(|b| b.is_ascii_alphanumeric()));
+    assert_eq!(
+        body["result"]["link"],
+        json!(format!("https://t.me/ww3_test_bot?start=gift_{code}"))
+    );
+
+    // Only the recipient sees the pending gift
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&recipient_init),
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["result"]["giftedLooks"],
+        json!([{"code": code, "part": "shirt", "value": "flamingo", "from": sender_id}])
+    );
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&stranger_init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["giftedLooks"], json!([]));
+
+    // Someone else cannot take a gift addressed to the recipient
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/claim_gift",
+        Some(json!({"code": code})),
+        Some(&stranger_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("GIFT_UNAVAILABLE"));
+
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/claim_gift",
+        Some(json!({"code": code})),
+        Some(&recipient_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["result"],
+        json!({"status": "ok", "part": "shirt", "value": "flamingo", "from": sender_id})
+    );
+
+    // A claimed gift is gone for everyone, and is not listed as a purchased SKU
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/claim_gift",
+        Some(json!({"code": code})),
+        Some(&recipient_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["parameters"]["code"], json!("GIFT_UNAVAILABLE"));
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&recipient_init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["giftedLooks"], json!([]));
+    assert_eq!(body["result"]["owned"], json!([]));
+}
+
+#[tokio::test]
+async fn gift_look_to_anyone_can_be_claimed_by_anyone() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let sender = unique_user();
+    let first = unique_user();
+    let second = unique_user();
+    let sender_id = sender["id"].as_i64().unwrap();
+    let sender_init = signed_init_data(TEST_TOKEN, &sender, now());
+    let first_init = signed_init_data(TEST_TOKEN, &first, now());
+    let second_init = signed_init_data(TEST_TOKEN, &second, now());
+
+    for (body, claimer_init) in [
+        (
+            json!({"to": null, "part": "shirtColor", "value": "#00a8ff"}),
+            &first_init,
+        ),
+        (
+            json!({"part": "shirtColor", "value": "#78909c"}),
+            &second_init,
+        ),
+    ] {
+        let (status, _, response) = call(
+            &state,
+            "POST",
+            "/api/gift_look",
+            Some(body.clone()),
+            Some(&sender_init),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{response}");
+        let code = response["result"]["code"].as_str().unwrap().to_string();
+
+        let (_, _, me) = call(
+            &state,
+            "POST",
+            "/api/me",
+            Some(json!({})),
+            Some(claimer_init),
+            None,
+        )
+        .await;
+        // An anyone-gift is claimed via its link, not broadcast in every pending list
+        assert_eq!(me["result"]["giftedLooks"], json!([]));
+
+        let (status, _, response) = call(
+            &state,
+            "POST",
+            "/api/claim_gift",
+            Some(json!({"code": code})),
+            Some(claimer_init),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{response}");
+        assert_eq!(
+            response["result"],
+            json!({
+                "status": "ok",
+                "part": body["part"],
+                "value": body["value"],
+                "from": sender_id
+            })
+        );
+    }
+}
+
+#[tokio::test]
+async fn claim_gift_rejects_unknown_or_malformed_codes() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let user = unique_user();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    // Unknown but well-formed code reaches the database and is unavailable
+    sqlx::query("DELETE FROM look_gifts WHERE code=$1")
+        .bind("zzzzzzzzzzzz")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    for code in ["zzzzzzzzzzzz", "", "abc", "not a code!"] {
+        let (status, _, body) = call(
+            &state,
+            "POST",
+            "/api/claim_gift",
+            Some(json!({"code": code})),
+            Some(&init),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(body["parameters"]["code"], json!("GIFT_UNAVAILABLE"));
+    }
 }
