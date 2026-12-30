@@ -53,7 +53,9 @@ if (import.meta.main) {
 	let next = addCommits(changelog, date, subjects);
 	if (summary) next = setDaySummary(next, date, summary);
 
-	if (dryRun) {
+	if (!dryRun && next === changelog) {
+		console.log(`CHANGELOG.md is already up to date for ${date}`);
+	} else if (dryRun) {
 		const day = parseChangelog(next).find((entry) => entry.date === date);
 		const start = day ? next.indexOf(`## ${day.date}`) : -1;
 		if (start === -1) {

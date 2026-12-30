@@ -11,7 +11,7 @@
 		"build:static": "ADAPTER=static bun --smol x vite build",
 		"preview": "bun --smol x vite preview",
 		"prepare": "bun --smol x svelte-kit sync || echo ''",
-		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+		"i18n:compile": "bun --smol scripts/i18n-compile.ts",
 		"check": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "bun --smol x svelte-kit sync && bun --smol run i18n:compile && bun --smol x svelte-check --tsconfig ./tsconfig.json --watch",
 		"verify": "bun --smol scripts/verify.ts",
