@@ -212,12 +212,25 @@ export function entriesMarkdown(entries: ChangeEntries): string {
 			const body = groups
 				.map(
 					({ scope, entries: texts }) =>
-						`${scope ? `#### ${scope}\n` : ''}${texts.map((text) => `- ${text}`).join('\n')}`
+						`${scope ? `#### ${scope}\n\n` : ''}${texts.map((text) => `- ${text}`).join('\n')}`
 				)
 				.join('\n\n');
-			return `### ${headings[type]}\n${body}`;
+			return `### ${headings[type]}\n\n${body}`;
 		})
 		.join('\n\n');
+}
+
+/** Renders parsed days under the original header, matching the formatter's blank lines. */
+function renderDays(markdown: string, days: readonly ChangelogDay[]): string {
+	const headerEnd = markdown.search(/^## /mu);
+	const header = headerEnd === -1 ? `${markdown.trimEnd()}\n\n` : markdown.slice(0, headerEnd);
+	const body = days
+		.map((day) => {
+			const summary = day.summary ? `\n${day.summary}\n` : '';
+			return `## ${day.date}\n${summary}\n${entriesMarkdown(day.entries)}\n`;
+		})
+		.join('\n');
+	return `${header}${body}`.replace(/\n{3,}/gu, '\n\n');
 }
 
 /** Merges two entry sets, keeping the first of any duplicate scope and text */
@@ -257,14 +270,18 @@ export function addCommits(markdown: string, date: string, subjects: readonly st
 		.concat(merged)
 		.sort((a, b) => b.date.localeCompare(a.date));
 
-	const header = markdown.slice(0, markdown.search(/^## /mu));
-	const body = days
-		.map((day) => {
-			const summary = day.summary ? `\n${day.summary}\n` : '';
-			return `## ${day.date}\n${summary}\n${entriesMarkdown(day.entries)}\n`;
-		})
-		.join('\n');
-	return `${header}${body}`.replace(/\n{3,}/gu, '\n\n');
+	return renderDays(markdown, days);
+}
+
+/** Replaces (or adds) the one-line summary of an existing day, never stacking a second one. */
+export function setDaySummary(markdown: string, date: string, summary: string): string {
+	if (!isDay(date)) throw new ChangelogError(`Not a day: ${date}`);
+	const text = summary.trim();
+	if (!text) throw new ChangelogError('Empty summary');
+	const parsed = parseChangelog(markdown);
+	if (!parsed.some((day) => day.date === date)) throw new ChangelogError(`No day ${date}`);
+	const days = parsed.map((day) => (day.date === date ? { ...day, summary: text } : day));
+	return renderDays(markdown, days);
 }
 
 /** Days newer than the last one the player has opened the history for. */

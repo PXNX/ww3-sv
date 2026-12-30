@@ -11,6 +11,7 @@ import {
 	groupByScope,
 	isDay,
 	parseChangelog,
+	setDaySummary,
 	unseenDays,
 	utcDay
 } from './changelog';
@@ -213,8 +214,29 @@ describe('grouping by type and scope', () => {
 			'fix(flamingo): label the bridge'
 		]);
 		expect(entriesMarkdown(entries)).toBe(
-			'### New\n- A general improvement\n\n#### parking\n- One hint per level\n- A second hint\n\n' +
-				'#### maze\n- A shared daily\n\n### Fixed\n#### flamingo\n- Label the bridge'
+			'### New\n\n- A general improvement\n\n#### parking\n\n- One hint per level\n- A second hint\n\n' +
+				'#### maze\n\n- A shared daily\n\n### Fixed\n\n#### flamingo\n\n- Label the bridge'
+		);
+	});
+
+	it('sets or replaces a day summary without stacking a second line', () => {
+		const first = setDaySummary(SAMPLE, '2026-11-12', 'A new summary.');
+		const days = parseChangelog(first);
+		expect(days.map((day) => day.date)).toEqual(['2026-11-12', '2026-11-05']);
+		expect(days[0]!.summary).toBe('A new summary.');
+		expect(first.match(/A new summary\./g)).toHaveLength(1);
+		expect(first).not.toContain('Formatting follows the learned language.');
+		// Running it again with the same summary changes nothing, and entries stay intact
+		expect(setDaySummary(first, '2026-11-12', 'A new summary.')).toBe(first);
+		expect(days[0]!.entries.new).toHaveLength(2);
+		expect(() => setDaySummary(SAMPLE, '2026-11-20', 'Missing day')).toThrow('No day');
+		expect(() => setDaySummary(SAMPLE, '2026-11-12', '  ')).toThrow('Empty summary');
+	});
+
+	it('keeps the formatter-style blank lines when adding commits', () => {
+		const next = addCommits(SAMPLE, '2026-11-20', ['feat(maze): a shared daily']);
+		expect(next).toContain(
+			'## 2026-11-20\n\nA shared daily\n\n### New\n\n#### maze\n\n- A shared daily\n'
 		);
 	});
 

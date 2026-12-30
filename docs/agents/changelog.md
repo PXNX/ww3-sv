@@ -36,8 +36,10 @@ One-line summary of the day.
 ## Folding commits in
 
 `bun scripts/changelog.ts "One-line summary"` reads today's (UTC) commits, keeps `feat`/`fix`
-subjects (and `!` breaking ones), merges them into today's section, writes `CHANGELOG.md`, commits
-it as `docs(changelog): YYYY-MM-DD` and pushes. `--dry-run` only prints.
+subjects (and `!` breaking ones), merges them into today's section, replaces the day's summary
+line when one is passed, writes `CHANGELOG.md` and commits it as `docs(changelog): YYYY-MM-DD`.
+The generated markdown matches `bun fmt`. It commits locally only; add `--push` to also push the
+commit, or `--dry-run` to only print the result.
 
 ## Commit messages
 
