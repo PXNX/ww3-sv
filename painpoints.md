@@ -1,349 +1,1117 @@
 # Pain points and subagent struggles
 
-Retrospective for the multi-agent work on World War 3 in this repository, 2026-12-21 → 2026-12-23. Written 2026-12-30 from the main thread's activity, the commit history, and the 43 subagent threads spawned by the related work in this checkout.
+Deep-research retrospective of the World War 3 agent work, 2026-12-20 → 2026-12-30. This
+supersedes the first draft committed as `e186cd26`; several claims in that draft were corrected by
+the evidence audit (see "Corrections to the first draft" below).
 
-The goal is a blunt record of where time went, what broke, what the subagents could not finish, and what would make the next run smoother.
+Companion docs: [AGENTS.md](AGENTS.md), [docs/agents/testing.md](docs/agents/testing.md),
+[docs/agents/changelog.md](docs/agents/changelog.md), [docs/agents/i18n.md](docs/agents/i18n.md),
+[docs/agents/ui-and-motion.md](docs/agents/ui-and-motion.md).
 
-## Scope
+## Scope, sources and method
 
-**Main thread work covered here**
+**What is covered**
 
-- Steel Arena HUD moved from the bottom to a compact top row so landscape play has more room.
-- Squad multiplayer: Rust bot squad endpoints and `/ws/squad` relay, app-wide squad store, invite toast, presence, shared match sessions, and deployment of the bot image.
-- Login page, session persistence after a Telegram login, join links landing in the right game, squad dialog cleanup, custom scrollbars, game avatars in tanks/bubbles, squad button kept in-game and on the home page, leader-only match start.
-- Squad co-op: Steel Arena, Pop the Bubble, Silicon Grove, Raid Zone.
-- Visual sweep of the 65-game catalog and HUD-overlap fixes for Shootdown, Run Comrade and Dome.
-- Engagement overhaul of five games: Punchline (boxing), Steel Arena, Pop the Bubble, Purr Pentagram and Silicon Grove.
-- Purr Pentagram multi-night run (grooming, wards, charms) and Silicon Grove find streak + region-index rewards.
-- A real co-op identity bug found while play-testing Grove (`fd78d1d6`).
+- The main T3 Code thread (`Steel Arena landscape HUD space`): runs 1–37 and its continuation into
+  runs 38–40+ (this retrospective and the tooling fixes made while writing it). Runs 1–37 hold
+  **1,914 activity items** at positions 0–1913, timestamped **2026-12-20 16:42:53 UTC** through
+  **2026-12-30 00:51:59 UTC**.
+- **45 subagent threads** spawned from three sibling parent threads (`Squad multiplayer fixes`,
+  `Steel Arena and Pop the Bubble`, `Expand Game Modes and Screens`): **9 Claude-backed** and **36
+  OpenCode-backed** threads. (The first draft counted 43; the deeper audit found two missed
+  first-wave desktop threads.)
+- Git history, current source tree, scripts, CI workflows and docs at the time of writing.
+- External best-practice research on multi-agent orchestration, UI verification, dev-server
+  hygiene, deterministic tests, changelog tooling and memory-constrained hosts (see Appendix B).
 
-**Subagent work covered here**
+**Evidence standard**
 
-- 43 subagent threads exist in this checkout. Nine were Claude-backed (three co-op implementers, two UI/UX sweeps, four backend/perf/security audits) and 34 were run on the free OpenCode model.
-- They came from sibling threads ("Squad multiplayer fixes", "Steel Arena and Pop the Bubble", "Expand Game Modes and Screens"), not from this thread itself. This thread never delegated.
-- 13 of the 43 threads ended mid-work or without a final report. At least eight assignments have duplicate threads (Desktop pass A has three).
+- `verified` = read directly in thread activity, subagent transcripts, commits, or current files.
+- `reported` = stated by a subagent or in a thread report; may be stale or incomplete.
+- `inferred` / `unverified` = explicitly marked; not promoted to fact.
+- Positions (`p1815`) are T3 activity positions; quotes are verbatim with local host names/URLs
+  elided. Public-repo hygiene applies: no private hostnames, usernames, SSH details or secrets.
+
+**Limitations**
+
+- Activity timestamps in runs 24 and 37 are flush/end-of-run timestamps rather than per-call wall
+  clock; some preview-failure counts are minimums because dynamic-tool payloads were truncated.
+- Not every subagent thread was read line-by-line; a few subagent reports are known only from
+  their final summaries and caveats.
+- Visual/canvas judgment remains a human or image-capable-model responsibility; the automated
+  scripts added here prove geometry, loadability and runtime health, not aesthetic quality.
+
+### Corrections to the first draft
+
+1. **Dates/counts:** the thread starts 2026-12-20 16:42 UTC, not 2026-12-21, and runs 1–37 have
+   1,914 items, not ~1,856. Position/run numbers and final handoff figures differed: the p1507
+   handoff says **95 selected / 813 omitted**, not 94/814; three compactions succeeded and three
+   failed.
+2. **Missing interruptions:** the draft missed the run 24 provider interrupt (p1096, "Stopped by
+   the provider" during the 65-game sweep) and the run 27 server restart (p1282, cancelled mid
+   Steel Arena overhaul).
+3. **"No resize tool / text-only" was not true for the whole thread.** Claude-backed runs could
+   view images (p398, p410, p1366) and used `preview_resize` (p29, p92, p1455, p1299). Only the
+   later OpenCode/Code Mode runs lacked resize (p1541) and relied on DOM/store measurements.
+4. **Capability changes, port mismatch and preview failures:** the repo config port is 3021, but
+   the dev-server helper launched 3023 in some runs (p1127, p1289–1290) and a leftover Vite lock
+   appeared (p206/p209). Preview automation failed at least 27 times (15 s navigate/evaluate
+   timeouts, CDP "target navigated or closed", invalid selector, `ERR_FAILED`).
+5. **Steel Arena fixture:** the "random crate" explanation was the first guess and was wrong; the
+   real cause was gun cooldown/timing (~560 ms vs a 500 ms window), fixed by setting
+   `state.player.cooldownMs = 0` (p1293–1298). It was one incident, not two, and the window was
+   not extended.
+6. **Pop the Bubble fixture:** the test neutralised the new spawn shield in the fixture
+   (`b.state.boosts.shield = 0`, p1355/p1358); it did not wait the shield out, and no shield-rule
+   test was added. The added tests were for power-ups and firewalls.
+7. **Boxfight guest claims:** the main thread only evidenced the logged-out charcoal-boxer
+   rendering (`9daeb700`, p1233–1254). Guest input-sequence reset / missing sound/effects claims
+   were not evidenced as bugs; guest slow-mo was explicitly checked and "looks fine" (p1172).
+8. **"groming" was clarified** by the user in run 2 (p109–p110: Silicon Grove, shared world) and
+   re-inferred in run 27 only because the clarification was lost (p1119–1120).
+9. **Changelog details:** `86c9dd1f` (not `723677f1`) stripped the 811 blank lines after
+   `56ff07cc`; `9e689aff` extended the summary and added a region bullet, it was not a
+   duplicate-summary removal; the "piped through head" incident was `bun scripts/changelog.ts
+--help | head` running the real script because `--help` was unhandled, leaving 5 commits ahead.
+10. **Lint baseline:** 25 warnings initially, 22 after cleaning three Steel Arena warnings in
+    `9cb29457`; the remaining 22 were fixed in `8a1dfbe4` and the baseline is now zero.
+11. **svelte-check OOM:** no transcript evidence that svelte-check itself was OOM-killed; it was
+    killed by 300 s/115 s timeouts while the provider session was OOM-killed at p1459/p1505. A
+    later local verification run of `verify` was terminated by SIGTERM under host memory pressure;
+    `verify.ts` now reports the signal explicitly.
+12. **Subagent counts:** 45 total (9 Claude + 36 OpenCode), 17 desktop-pass runs; 21 OpenCode
+    threads produced final reports, 15 did not. The first draft's 43/13 numbers were incomplete.
+13. **SpannerCG noise:** the unrelated files observed for the Grove render query were
+    whack/curling/falklands/flamingo/juice symbols (p1592), not `grain/drawScene.ts`.
+14. **Grove line counts and `data-playfield` gap:** Grove page/store grew after the streak/region
+    work (2,073/1,019 lines at audit time); six routes lacked `data-playfield` (not eight) and all
+    six were fixed in `1c07a638`.
+15. **Clarification:** "This thread never delegated" was true through p1913; run 40 launched six
+    subagent research items for this retrospective (p1957–1962).
 
 ---
 
-## Top pain points at a glance
+## Summary of pain points
 
-1. **Host and provider interruptions repeatedly killed work mid-edit.** Two out-of-memory kills, two Claude rate-limit stops, one 5-hour limit during compaction, one more 5-hour limit, and one transient `Too many requests` error. Each resume started with "check what survived".
-2. **A single shared dev server on port 3021 was the dominant infrastructure failure for subagents.** It was down, busy, hydrating slowly, holding a stale Paraglide plugin, or killed mid-pass by another agent's `bun run check`. Subagents were usually forbidden to restart it, so a large share of "verified" work was static analysis plus targeted tests only.
-3. **Visual verification on a text-only model needs workarounds.** Screenshots cannot be read, headless overlay scrollbars are not drawn, canvas visuals cannot be judged from the DOM, and this session had no viewport-resize tool — so viewports had to be emulated with hidden iframes and checked by measuring rects/computed styles.
-4. **Driving games through synthetic DOM events is unreliable.** Pointer handlers live on container elements, not the SVG nodes, keyboard play needs focus/anchor/mood state, and timing-based minigames need manual stepping. Most play-tests ended up calling store methods directly.
-5. **Some tests are brittle fixtures, not product bugs.** Random crates, a 500 ms window racing a ~560 ms shell, a 2.5 s spawn shield, socket presence frames arriving first, and wrong bot test expectations each cost a debug cycle.
-6. **Heavy checks are fragile on this host.** `svelte-check` exceeds 300 s or returns nothing under load, gets killed by memory pressure, and must run alone. The full vitest suite is 397 files / 5,435 tests and imports ~6,850 modules.
-7. **The changelog script fights the formatter.** `scripts/changelog.ts` strips ~810 blank lines that `bun fmt` puts back, auto-commits and auto-pushes, stacks summary lines, and refuses to run with a dirty changelog — causing pure-churn commits and manual repairs.
-8. **Parallel agents in one shared checkout and one shared dev server caused collisions.** Duplicate threads, another agent's uncommitted edits in the same files, a canvas owned by the perf agent edited by the UI/UX agent, and inconsistent rules on whether subagents could start the server or run tests.
-9. **Co-op has subtle shared-world traps.** A placeholder identity (`me`) instead of the real player id silently revokes keepership, stops card growth and cancels harvests after 6 s with a bogus "a mate was first" banner. Pausing as host froze every mate until fixed.
-10. **The Paraglide/TypeScript/i18n workflow produces silent traps.** New keys need `bun run i18n:compile` first; the dev server's stale Paraglide plugin throws `ENOENT ... track-message-call.js` once messages are edited after a dependency upgrade; message edits reload the page and wipe in-memory dev squads.
+| ID  | Pain point                                                                        |    Severity | Main consequence                                                                   | Current status                                                                |
+| --- | --------------------------------------------------------------------------------- | ----------: | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| P1  | Provider rate limits / 5-hour caps / OOM kills / restarts interrupt mid-edit work |        High | Repeated resume and re-verification cycles; lost context; uncommitted work at risk | Partial — `verify.ts` + resume checks; provider limits remain                 |
+| P2  | Shared dev server, port confusion, HMR reloads and stale Paraglide plugin         |        High | Blank pages, wiped dev state, subagents unable to verify visually                  | Partial — `dev-ready.ts`, i18n stamp, docs; stale plugin/port registry open   |
+| P3  | Browser/visual verification tooling fragility and capability differences          |        High | 27+ automation failures, iframe/state workarounds, unverified canvas/looks         | Partial — CDP `layout-audit.ts` + preflight; preview tooling gaps remain      |
+| P4  | Driving games through synthetic input is unreliable                               | Medium-High | Play-tests fell back to direct store calls; weaker input-path coverage             | Partial — Grove interact priority fixed/tested; debug hooks still thin        |
+| P5  | Co-op shared-world correctness traps                                              |        High | Solo harvest cancelled with bogus banner; host pause froze mates; naming/copy gaps | Partial — identity + pause/copy + focus fixed; Raid co-op gaps open           |
+| P6  | Heavy checks, shared-host memory pressure, lint/type baseline noise               |        High | svelte-check timeouts/SIGTERM, OOM-killed sessions, `bun lint` warnings            | Partial — lock/timeouts/incremental/lint-zero/CI checks; host RAM still tight |
+| P7  | Brittle test fixtures and incomplete deterministic test hooks                     |      Medium | Random/timing-dependent failures, wrong diagnoses, miss-module tests               | Partial — fixtures/cases fixed; more hooks/tests needed                       |
+| P8  | Changelog script/formatter fight and side-effect hazards                          |      Medium | ~33 formatter-only commits, ~800-line diffs, stacked summaries, lost push          | Fixed in tooling — formatter-safe, idempotent, push opt-in, strict parsing    |
+| P9  | i18n message compilation churn and stale Paraglide plugin                         |      Medium | 11,700 generated files rewritten per check/test/run; dev reloads                   | Partial — compile stamp added; stale-plugin lifecycle open                    |
+| P10 | Deployment/backend drift and stale running image                                  |        High | Squad joins failed against a 2-day-old image; local repro needed host allowances   | Partial — documented/pull fix; no automated image/health gate in repo         |
+| P11 | Subagent orchestration in one shared checkout/dev server                          |        High | Duplicate/incomplete threads, collisions, verification debt, no browser checks     | Partial — process fixed in docs/scripts; worktree protocol open               |
+| P12 | Documentation drift and baseline contradictions                                   |  Low-Medium | Wrong mode counts, lint description, stale open items                              | Mostly fixed — README/AGENTS/testing; `docs/page-links.md` count open         |
+| P13 | Agent harness sandbox quirks and tool noise                                       |  Low-Medium | Failed scripts, misleading errors, noisy SpannerCG results, lost clarifications    | Partial — documented; harness-side fixes open                                 |
 
 ---
 
-## Part 1 — Pain points in the main thread
+## Part 1 — Main-thread pain points
 
-### 1.1 Interruptions, provider limits, and memory kills
+### P1. Provider, host and interruption fragility — High — Partial
 
-| UTC time         | Run | What happened                                                                                                     | Impact                                                                                               |
-| ---------------- | --- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 2026-12-21 22:40 | 28  | `Claude API rate limit reached. Try again later.` after "Usage credits ran out before the response was finished." | Stopped during the Steel Arena / Pop the Bubble engagement pass mid-edit.                            |
-| 2026-12-22 19:26 | 30  | `Killed: out of memory.`                                                                                          | Purr Pentagram work interrupted; background `svelte-check` and browser checks died with the session. |
-| 2026-12-22 21:02 | 31  | `Error during compaction: You've hit your 5-hour limit · resets 12am (UTC)`                                       | `/compact` could not complete; the context handoff had to be retried later.                          |
-| 2026-12-23 00:04 | 33  | `Killed: out of memory.`                                                                                          | Cut off the first Grove continuation while a type check was running in the background.               |
-| 2026-12-23 08:12 | 32  | `Claude API rate limit reached. Try again later.` / "You've hit your 5-hour limit · resets 10:20am (UTC)"         | Another stop before the user sent "Continue".                                                        |
-| 2026-12-30 00:34 | 37  | `Too many requests. Please try again later.`                                                                      | Transient, during this retrospective's transcript paging.                                            |
+**What happened**
 
-The main thread also went through **6 compactions and 4 context handoffs**. In the final handoff, 94 items were selected and **814 items were omitted**, so the resuming model had to recover missing detail from the activity log; some details were only recoverable by paging back through 1,800+ items.
+The main thread was interrupted eight times; every resume started with a "survival probe"
+(`git status`, check what applied, rerun interrupted checks):
 
-What made resuming expensive:
+| #   | Position / run    | UTC time               | Event                                                                                                | Interrupted work / aftermath                                                             |
+| --- | ----------------- | ---------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1   | p1096 / r24       | 2026-12-21 02:04:40    | `Interrupted — Stopped by the provider` after a 400 s test run                                       | 65-game sweep; 3 HUD fixes uncommitted; reran suite in r25                               |
+| 2   | p1282 / r27       | 2026-12-21 22:27:51    | Server restarted; provider work cancelled                                                            | Mid Steel Arena overhaul; scratchpad/dev server/browser state gone; edits survived once  |
+| 3   | p1389 / r28       | 2026-12-21 22:40:16    | `Claude API rate limit reached. Try again later.`                                                    | Pop the Bubble visual pass; crown/pause fixes identified but uncommitted                 |
+| 4   | p1459 / r30       | 2026-12-22 19:26:29    | `Killed: out of memory.`                                                                             | Purr Pentagram mid-visual pass; background check + preview call died                     |
+| 5   | p1462/p1464 / r31 | 2026-12-22 21:02:33    | Compaction failed: `You've hit your 5-hour limit · resets 12am (UTC)`                                | `/compact` could not complete; context handoff waited for `Continue where you left off.` |
+| 6   | p1505 / r33       | 2026-12-23 00:04:07    | `Killed: out of memory.` (after a 115 s svelte-check produced no output)                             | Purr work uncommitted: 18 files, 1,281 insertions / 243 deletions; handoff 95/813        |
+| 7   | p1724–p1727 / r32 | 2026-12-23 08:12:03–07 | 5-hour limit + rate limit                                                                            | User's "Continue" turn could not run; resumed 2 h 8 m later                              |
+| 8   | p1808 / r37       | 2026-12-30 00:51:49    | `Too many requests. Please try again later.`; provider recovered errors recurred p1917, p1947, p1967 | Retrospective writing interrupted; later runs retried                                    |
 
-- Every resume had to answer "what edits landed and what is still running?", then re-run the interrupted check. One "continue" began with a git status, then `svelte-check` (clean), then 166 Purr tests, then formatting/lint, then the full suite.
-- A killed `svelte-check` means the work is **not verified**; one run had to be redone alone after a timeout produced no output at all.
-- Provider usage limits hit the subagents too: several Claude subagent threads carry "Agent terminated early due to an API error: You've hit your 5-hour limit" or their final report only exists because the parent recovered a partial answer.
+- **Compactions/handoffs:** 6 compaction items (3 succeeded at p1197/p1335/p1392; 3 failed at
+  p1462/p1504/p1724), 4 handoffs: 87/628 selected/omitted (p1109), 95/813 (p1507), 79/56 (p1722),
+  3/0 (p1729). Context handoff still lost specifics that had to be re-read (e.g. "groming"
+  clarification; several draft inaccuracies).
+- **Host contention:** p1445 reasoning: "The machine's load average is around 300, and [an
+  unrelated service] is using close to 990% CPU." A check was terminated by SIGTERM p1444; a
+  300 s `svelte-check` budget and later a 115 s run produced no output p1446/p1495/p1499. Clean
+  solo runs took ~38–124 s. Session OOM kills occurred while background checks ran.
+- **Memory readings varied:** `free -h` in the thread showed ~13 GiB total; later runs in this
+  work operated with ~9 GiB total and 1.4–3.7 GiB available, so SIGTERM/OOM risk is live.
+- Every resume cost a `git status`/diff + rerun cycle; an interrupted type check was explicitly
+  not counted as passed.
 
-### 1.2 Host load and memory pressure
+**What this pass changed**
 
-- The host has a 12 GiB RAM budget shared with always-on services. During the Purr Pentagram work the **load average reached ~300** and an unrelated background service was using close to 10 CPU cores. `svelte-check` was killed by the 300 s timeout; a later run with a 115 s budget produced no output and had to be repeated alone.
-- `bun --smol` helps, but `NODE_OPTIONS=--max-old-space-size` is useless because the node-looking processes are Bun in node-compat mode.
-- The applied rules that worked: check `free -h`, run **one** heavy job at a time, wrap every run in `timeout`, prefer `bun --smol`, never start a second full check while one is running, and treat `svelte-check` growing past ~1 GiB as stuck.
+- `scripts/verify.ts` (`27f6b0c3`, `c7be461e`, `c94639ea`): host-wide lock file with stale-PID
+  detection (a lock file under the system temporary directory), per-step timeouts with full process-group termination
+  (SIGTERM then SIGKILL), logs under `<tmp>/ww3-sv-verify/<step>.log`, explicit signal reporting
+  (`killed by SIGTERM`), empty-summary/no-result validation for svelte-check/vitest/lint, and
+  `svelte-check --incremental`.
+- `bun run verify --only=fmt,lint,check` verified once clean (37.6 s); `--only=fmt,lint` verified
+  after the lint clean-up. A later full run was killed by host SIGTERM; the script reported the
+  signal instead of a bare null exit code. **Latest UI edits still await a clean standalone
+  svelte-check run in free memory.**
 
-### 1.3 Browser and visual verification friction
+**Ideas to fix in detail**
 
-The visual checks were real but slower and weaker than they should be:
+1. Add a **resume probe script** (or first step in `verify.ts`) that prints git status, untracked
+   work, stale locks/processes and whether the dev server is listening before edits continue.
+2. Make provider failures cheaper: commit per feature before long visual/check passes; never
+   leave a background type check without a lock; persist partial subagent results to disk as they
+   are produced so an interruption does not lose 100+ items of context.
+3. Add a **memory preflight** to `verify.ts` that prints available MiB before each heavy step and
+   warns/waits when below a threshold.
+4. Split large passes (65-game sweep, multi-game overhauls) into checkpointed chunks that can be
+   resumed from files rather than from conversation memory.
 
-- **Text-only model.** Snapshots return structured page state, not viewable images. Everything was verified by DOM geometry, computed styles, visible text, and store state exposed as `window.__ww3_<mode>`.
-- **Overlay scrollbars are not painted headlessly.** Custom scrollbar styling (`35f8e81e`) could only be proven through computed styles in both themes: `scrollbar-width: thin`, transparent track, `rgba(17,17,17,0.35)` light thumb vs `rgb(90,115,158)` dark thumb, plus the WebKit pseudo-element rules.
-- **No viewport-resize tool in the session.** Viewports were emulated by appending hidden iframes at 390×844, 844×390 and 320×568 and measuring inside them. This involved:
-  - polling for the store to appear inside the iframe (one cold check took 5.5 s);
-  - iframes sharing `localStorage` with the main tab, so verifying the persisted streak chip required persisting the save first, then resetting it;
-  - cleaning up the iframes and the temporary save state afterwards;
-  - measuring `scrollWidth - innerWidth`, bounding rects for off-screen overflow, and every button/link under 32 px.
-- **Blank page after edits.** After `i18n:compile` or a large edit, Vite re-serves thousands of recompiled message modules and the page is blank for a while. The agent had to wait, retry, and state explicitly "blank only because the dev server is re-serving thousands of recompiled message modules".
-- **Reloads wipe dev state.** Regenerating i18n files or a hot reload wiped the in-memory dev squad/identity; one friend-fight check had to re-seed the two tabs. In Punchline, the blue boxer looked charcoal only because the guest had no avatar/skin data in the current session; the investigation required reading the render code and reseeding.
-- **Code-mode sandbox limits.** `setTimeout` is not available in the Code Mode `execute` sandbox (`ReferenceError: Unknown identifier 'setTimeout'`); waits must be done inside a page-side `new Promise(...)` with `setInterval`, or by polling from separate calls. A stray semicolon in an `execute` program produced a bare `SyntaxError: Unexpected token ';'` with little context.
-- **One game check was done by synthetic DOM events on the wrong target.** See 1.4.
+**Acceptance criteria**
 
-What could not be verified directly this way: whether a canvas drawing actually looks good (cats, ring art, arena effects, weather) and whether an overlay scrollbar visually matches. Those relied on code review, state assertions and geometry only. This is the biggest honesty gap in the "visual check" claims.
+- After any interruption, the repo state and interrupted checks are recoverable in under a minute
+  from the resume probe + locked verify logs.
+- `verify` never reports success for a killed/timed-out/empty check; SIGTERM is distinguishable
+  from a type error.
+- No heavy check runs concurrently on the checkout (second caller waits or exits clearly).
 
-### 1.4 Driving games: synthetic events vs store calls
+---
 
-Play-testing via DOM events failed in several places:
+### P2. Shared dev server, ports, HMR and stale Paraglide plugin — High — Partial
 
-- **Purr Pentagram cats are SVG `<g>` groups with `role="button"`.** Dispatching `pointerdown`/`pointerup` on the `<g>` did nothing because the pointer handlers are on the board `<svg>` (`role="group"`), using pointer capture and coordinate conversion. Keyboard `Enter` on the focused `<g>` fires `keySelect`, but the first press only sets an anchor and the second press connects; at the start the cat also needs to be pettable (mood above `UNSETTLED_MOOD`). Dispatching 40 Space presses only got moods to 0.05–0.1, so the chain stayed empty. The rules are covered by 166 tests, so the play-test fell back to `game.keySelect(...)` / store calls.
-- **Grove harvest** needed direct store driving: `game.world.player` placed on a spawn, `game.harvestNearby()`, then a `game.step(16)` loop until the needle sat inside the zone and a click on the `aria-label="Cut"` button.
-- **Grove's Interact button priority became a UX bug in its own right.** When a card and a shop are both in range, Interact opens the shop first; the card cannot be harvested without walking away or closing the panel. That friction remains unresolved.
-- **Synthetic UI automation often had to be replaced with `window.__ww3_<mode>` calls** (e.g. `window.__ww3_grove.save`, `.world`, `.harvestNearby()`, `.pendingRegionReward`, `.collectFound()`). This is fast and deterministic but means the test exercises the store, not the input pipeline.
+**What happened**
 
-### 1.5 The co-op identity bug found during play-testing (worst hidden bug of the batch)
+- **Port confusion:** `vite.config.ts` fixes port 3021 with `strictPort` and the host rules say to
+  use it, but the dev-server helper launched the project on port 3023 in some runs (p1127,
+  p1289–1290), while later manual starts used 3021 (p1537, p1769). A leftover Vite process held a
+  command lock with its PID reported (p206/p209). Starting `vite dev` without `--host` bound only
+  loopback and made `http://localhost:3021` fail in fetch/curl in this session; `bun run dev`
+  (which passes `--host`) bound wildcard and worked.
+- **Blank pages on regeneration:** after message compilation or a check run, Vite re-served
+  thousands of recompiled message modules; p1364: "Blank only because the dev server is re-serving
+  thousands of recompiled message modules. Retrying now that it has warmed up."
+- **Wiped in-memory dev state:** p1240: "The app reloaded because the type check regenerated the
+  i18n files, which emptied the dev squad." HMR also caused `ReferenceError: squadLinkOf is not
+defined` (p302).
+- **Slow cold starts:** first route loads timed out at 15 s preview navigation (p1056/p1080 etc.);
+  first `dev-ready` check in this pass took ~9–17 s on a cold server; `__ww3_grove` was initially
+  undefined and appeared after polling.
+- **Stale Paraglide dev-server plugin blocked subagents:** a long-running server held an old
+  Paraglide version in memory; editing messages threw `ENOENT … track-message-call.js` and showed
+  a Vite error overlay (no game) even though the route returned 200. A second report: "runs 2.x
+  code against the 3.5.1 package on disk, missing one runtime file". Subagents were forbidden to
+  restart the server, so they could not verify visually.
+- **Shared host contention:** one agent running `bun run check` took down port 3021 mid-pass for a
+  desktop-pass subagent; another pass found the server already dead and could not restart it.
 
-While trying to harvest a card solo in Grove, the harvest was denied after 6 seconds and a banner said "a mate was first" even though there was no squad.
+**What this pass changed**
 
-Root cause chain:
+- `scripts/dev-ready.ts` (`27f6b0c3`): polls a URL until it returns real HTML (content-type,
+  minimum body, no Vite error text) and reports the last failure; tested cold (~16.6 s) and warm
+  (0.0 s). Supports `--base`, `--path`, `--wait`.
+- `scripts/i18n-compile.ts` + package script (`3308dcbe`): hashes `messages/*.json`,
+  `project.inlang/settings.json` and the pinned Paraglide version; skips regeneration when output
+  exists and inputs match; `--force` rebuilds. Verified compile → skip → force cycle.
+- `.gitignore` ignores `/.svelte-check`; docs/AGENTS say start `bun run dev` and wait with
+  `bun run dev:ready`.
+- CI `checks` job (`27f6b0c3`) and Vercel `bun fmt --check` (`27f6b0c3`) reduce check/deploy drift.
 
-- `GroveGame.coopOpen()` opens the coop session and calls `coop.host(...)` immediately.
-- At that moment the squad relay link has not resolved the player's id yet, so `CoopSession.you` returns the fallback `'me'`.
-- `host()` stores `keeper = 'me'`. When the relay later connects and returns the real id (`dev-...`), `you` changes but `keeper` stays `'me'`.
-- `keeping` is `keeper === you` → false forever. The world stops growing cards, nothing sends snapshots, and a harvest claim is never granted; after `CLAIM_GIVE_UP_MS` (6 s) it is denied with the "taken" notice.
-- Fix (`fd78d1d6`): in `tick()`, remember the last identity and, when `you` changes, if the keeper was recorded under the old placeholder, move the keeper to the new id. Regression test added in `session.test.ts`.
-- Why it hurt: the symptom (bogus "mate was first" notice) points at coop take-over logic, while the real defect is an identity hand-off race that only appears when the match starts before the relay knows who you are. The same placeholder gap could affect any game using `CoopSession` with a late-resolving squad link.
+**Ideas to fix in detail**
 
-Related co-op/state issues fixed in this thread:
+1. **One canonical port registry:** make host dev-server metadata read the same source as
+   `vite.config.ts` (3021), and make `dev:ready` report the bound address family/owner PID.
+2. **Stale-plugin detection:** after starting Vite, request a message module and fail with a
+   restart hint if the plugin throws; document `--force`/cache clear/restart after dependency
+   changes.
+3. **HMR-safe test state:** use iframe-free viewport testing when possible; when state must
+   survive, rehydrate from storage instead of relying on in-memory dev squads.
+4. **Per-agent isolation:** allow delegated agents a private port or a shared-server lease/lock
+   instead of all sharing 3021; block heavy checks while a browser pass is active.
 
-- Pausing as the host in Steel Arena froze the shared world for every mate; fixed so pausing is local and the shared loop keeps running; pause copy corrected to say the world keeps running (`b833665b`, `4b5fc703`, and `coop_paused_hint`).
-- Pop the Bubble's crown covered the mate's name; lift names above the crown (`4b5fc703`).
-- The co-op pause card's "Nothing moves until you resume" was false in a shared world; wording fixed.
-- Boxfight guest fights: guest input sequence reset vs host expectation, no guest sound/effects, slow-mo handling, and a logged-out guest rendering as a charcoal blue boxer. Fixed with skin/avatar fallbacks and protocol handling (`9daeb700`).
-- Online presence went stale because the invite toast was documented as mounted once in the root layout but never was; mounted app-wide. `in_raid` was never reported.
-- Invite/share links always landed in Raid Zone regardless of the game they came from; join links now carry the source game (`fc6314a5`).
-- An old browser tab's stale online entry made an invite go to the wrong member; the squad link was used instead.
+**Acceptance criteria**
 
-### 1.6 Deployment and backend friction
+- `bun run dev` + `bun run dev:ready` works from a cold clone on first try; no silent bind to a
+  wrong address family/port.
+- Editing messages during dev never shows a stale-plugin error overlay; a clear restart hint
+  appears if the server is older than installed dependencies.
+- Concurrent agents cannot kill each other's server; check/test writes do not trigger unnecessary
+  full-page reloads when message inputs are unchanged.
 
-- **Squad join failures were a deployment bug, not a code bug.** The production container was running a two-day-old bot image. A plain service restart reuses the local image; it never pulls the freshly built one. Proving the code was correct required a full local stack: Postgres, the Rust bot, and the web app.
-- The client only accepts an `https://` API URL and the bot only allows configured origins; a local repro needed a temporary localhost allowance (reverted afterwards).
-- The deployment checkout was "stuck on rewritten history" and needed a force-sync before it would match the remote.
-- Once fixed, validation was solid: 70 bot tests against real Postgres, a live two-client relay check, and socket handshake tests. But getting there took diagnosing deployment state via image digests and service state first.
-- The bot itself was missing all squad endpoints and the `/ws/squad` relay in the Rust rewrite (Python was the reference); the client UI already existed, so the failure looked like a client bug at first.
-- Test expectations were wrong twice in bot tests (a 3-player squad fits all three; a squad of one dissolves), and socket tests had to skip presence events before the frame under test.
-- The squad relay has hard payload limits by design (frame size, act caps). Subagent snapshots had to fit: Raid Zone's crowded raid snapshot measured 8.7 KB under a 9.5 KB test ceiling (caps: 64 enemies, 48 enemy shots, 32 shells, 32 hostile fires, 24 loot, 6 sandstorms); Grove's full world is ~2.9 KB, a light update ~55 bytes.
+---
 
-### 1.7 Tests and checks
+### P3. Browser and visual verification tooling — High — Partial
 
-Brittle test fixtures encountered one by one:
+**What happened**
 
-- **Steel Arena boss test:** a random crate could sit between the tank and the boss, blocking shots. Fix: pin positions.
-- **Steel Arena gun timing:** the gun fires during the 50 ms setup, so its next shell lands around 560 ms while the test only ran 500 ms. Fix: extend the window.
-- **Pop the Bubble co-op test:** a new 2.5 s spawn shield meant a mate could not be eaten yet. Fix: wait out the shield and add tests for the rule itself.
-- **Bot tests:** wrong expectations on squad capacity and dissolution; presence frames arriving before the tested relay frame.
-- **Message coverage:** every new key must exist in all six locales (`en`, `de`, `fa`, `ar`, `uk`, `ru`), with real Persian/Arabic/Russian/Ukrainian text. Adding 32 Purr keys and 2 Grove keys meant touching six JSON files each time, then running `bun run i18n:compile` before type-checking; tests in each game catch missing keys late.
-- **Locale-safe formatting and RTL** were flagged as unresolved in several sweep reports (fa ZWNJ gaps, left/right-specific canvas styling).
-- **Strict typing in test fixtures:** one commit (`c06b90be`) just typed the shared look fixture as `AvatarLook` after a test type error.
+- **Capability changed by run:** Claude-backed runs could view images (p398 "I can see the
+  screenshot", p410 "I can actually view images in this session", p1366 JPEG read) and used
+  `preview_resize` (p29, p92, p1455, p1299). Later OpenCode/Code Mode runs (r34–r36) had no
+  resize tool (`preview_open/navigate/snapshot/evaluate/status/close` only, p1541) and were
+  DOM/store-only.
+- **Preview automation failures:** at least 27 failures in a partial scan — 18 timeouts
+  (9 navigate, 9 evaluate at 15 s), 9 CDP/selector errors (`Inspected target navigated or closed`
+  p575/p586; invalid selector p627; `ERR_FAILED` p788; throttled/reloading tab p1357). Many needed
+  retries and shorter scripts.
+- **Snapshot payload costs:** p1142: "the current snapshot keeps returning junk and each one costs
+  around 5k tokens"; workaround was a contact-sheet JPEG via a custom local receiver (p1178,
+  p1356, p1362), which was wiped by a host restart.
+- **Viewport emulation fallback:** r34 used hidden same-origin iframes at 390×844, 844×390 and
+  320×568 with 1.5 s waits (p1542). Pitfalls: iframes share `localStorage` (streak chip needed
+  persisted save, then cleanup p1696–1700), and one iframe still lacked `__ww3_grove` after 1.8 s
+  (hydration, not just persistence). First-store polling took ~4–8 s wall time (p1771–1773).
+- **Headless limits:** overlay scrollbars are not drawn in headless screenshots, so custom
+  scrollbar styling was verified only via computed styles in both themes (p1002, p1007; commit
+  `35f8e81e`). Canvas visuals can only be judged from state/geometry by a text-only model.
+- **No image converters on the host:** attempts to convert assets failed (`convert: command not
+found`, PEP 668 for pillow, no ffmpeg/PIL; p422/p424/p1040/p1041).
 
-Check sizes and failures:
+**What this pass changed**
 
-- Web: 397 test files, 5,435 tests passing at the end; 5,431 earlier in the session; full run took ~32 s and evaluated 6,852 modules. It is not huge, but on this host it counts as a heavy job that can kill `svelte-check` or the dev server if run concurrently.
-- `svelte-check` is the fragile one: no output when contended, 300 s timeout killed, occasional 0 errors after rerun. Also a subagent ran it twice because the first run "printed nothing I could read".
-- Lint baseline is not clean: 25 pre-existing warnings across the repo. Three warnings in Steel Arena files came from this thread's earlier edits (`MAX_STAT`, `BASE_BARREL_LENGTH`, unused `mix`/`mixed`/`vehicleGradient` helpers) and were cleaned in `9cb29457` (55 deletions). Any "lint passes" claim had to be qualified by filtering to touched files.
-- One subagent's report noted that the guessed store test path did not exist, so the test command matched nothing and silently "passed". This is a trap for targeted test commands.
-- Lint/format must be run through the bun wrappers; calling prettier/eslint directly is forbidden.
+- `scripts/layout-audit.ts` (`27f6b0c3`, formatted later): self-contained headless Chromium over
+  CDP, emulates standard viewports (defaults: 320×568, 375×667, 667×375, 768×1024, 1024×768,
+  1280×800), marks tutorials as seen before navigation, preflights the dev server, measures
+  horizontal overflow, `main` presence, Vite overlay, tap targets <32 px, horizontally off-screen
+  controls and uncaught runtime exceptions. Exits 1 on load failure/overflow; `--strict` also
+  fails warnings; `--json` writes full results.
+- Tested on home/grove and on the seven fixed routes (`alignment`, `beachhead`, `feedtuner`,
+  `grove`, `hackers`, `modelhearing`, `raid`) at phone/landscape/desktop subsets: all passed with
+  zero warnings. A run where another process killed the dev server correctly failed with a clear
+  preflight message once the server was absent.
+- `docs/agents/testing.md`, `AGENTS.md` document the workflow; `dev-ready.ts` gives deterministic
+  readiness instead of sleeps.
 
-### 1.8 Changelog and git workflow pain
+**Ideas to fix in detail**
 
-The project changelog is a UTC-day list generated/folded by `scripts/changelog.ts`. It caused repeated churn:
+1. Extend `layout-audit` to support opening a pause/tutorial/result state (via a small route
+   hook or query param) so overlays are covered, not only start screens.
+2. Add pinning/compare mode (store baseline JSON of overflow/small-target counts per route) for
+   diffs over time; optionally let CI run a subset against a static build.
+3. Keep a compact DOM-audit helper in-page (injectable) so text-only models do not write ad-hoc
+   measurement code every session; expose store hooks consistently.
+4. For canvas look-and-feel, use an image-capable reviewer/human spot-check or a screenshots
+   folder outside the repo; do not claim visual quality from geometry audits.
 
-- Running the script rewrote `CHANGELOG.md` and normalized away **~810 blank lines** (`a4824aed`, 817-line diff). All 52 older day sections survived, but the diff looked like wholesale deletion.
-- `bun fmt` then added the blank lines back (`56ff07cc`, +811 lines), only for the script to remove them again on the next run (`723677f1`). This produced two pure-format commits around every feature commit.
-- The script auto-commits (`docs(changelog): YYYY-MM-DD`) and pushes. When its output was piped through `head`, the commit was created but the push never ran, leaving 5 commits ahead of origin. (Also, the script screens its own commit subjects after the fact; it is not a safe side-effecting script to truncate.)
-- Passing a summary argument when one already existed stacked a second summary line instead of replacing it. The duplicate line had to be edited by hand twice (`3de88c34`, then `9e689aff`).
-- The script refuses to run if `CHANGELOG.md` is dirty. After hitting that guard, the agent reverted the file and hand-edited the day's section to keep the formatter's style.
-- Commit hygiene: one-line Conventional Commits with required scope and a capitalised subject; no hard wrapping; per-feature commits; explicitly staging files because other agents sometimes had edits in the same checkout.
+**Acceptance criteria**
 
-### 1.9 Architecture and codebase friction
+- One command yields pass/fail geometry per route/viewport, with no manual iframe code.
+- Pause/tutorial/end states can be audited deterministically.
+- For any UI change, the audit result + one look-check note (or explicit limitation) is recorded
+  before commit.
 
-- **Large files and wide blast radius.** Grove alone has a 2,037-line page, 2,365-line renderer, 1,098-line world, 993-line store; Raid Zone is ~12.5k lines. Changes to one game often touch rules, store, renderer, page and tests.
-- **SpannerCG exploration was noisy for some queries.** A query for `grove/render.ts` / `drawGrove` returned unrelated model code (`grain/drawScene.ts` etc.) instead of the requested file; falling back to targeted reads/greps was faster. (The repo does have `.spannercg`, so it is worth trying, but do not trust blind output.)
-- **"Groming" was ambiguous.** The user asked to improve "boxing game and groming"; no mode id or name matched "groming". The agent took it as Silicon Grove (the co-op foraging game) while making sure Purr Pentagram's cat grooming was covered too. That inference turned out to be large scope with no clarification.
-- **Mode list is mirrored in several places** (registry, styles, avatar unlocks, messages, OG images, tests), documented in `docs/agents/game-modes.md`; adding or touching modes needs the checklist.
-- **Shared message files** are the merge hot-spot: parallelizing the five-game engagement work across subagents was rejected specifically because `messages/*.json` would get tangled, plus memory limits meant five parallel agents were unsafe. The work was done sequentially at the cost of many context compactions.
-- **Backend/frontend contract drift:** the Rust bot rewrite was missing friends/gifts/squads/cloud-save endpoints against the Python reference; a whole audit and repair thread was needed (and left `gift_look`/`claim_gift` as `NOT_IMPLEMENTED`).
-- **Host tooling gaps:** no ffmpeg or image converter available for re-encoding 1.6 MB of wav files / large PNGs; no screenshot viewer for a text-only model.
+---
 
-### 1.10 Game-specific issues that took iteration
+### P4. Synthetic gameplay input and deterministic play-tests — Medium-High — Partial
 
-- **Punchline (boxing)** was the biggest visual rewrite: tiny stick figures in an empty ring. Iterative fixes after viewing ring states: black stars covering faces, crowd not visible, elbows bending across faces, hit flash lingering through the referee count, "FIGHT!" needing screen-space placement, combo label hidden behind the HUD (raised, then clamped below bars), and a guest boxer rendered charcoal.
-- **Steel Arena** needed abilities, supply drops, kill streaks, fuel dumps, shared boss XP, and keeping the shared simulation running while a player pauses. A minimap/arrow overlap was noted as still open when work moved on to Pop the Bubble; check current code before treating it as open.
-- **Pop the Bubble** firewall visuals (pink outline on the core), golden model arrow pointing at something already visible (removed), chips clustering poorly (clustered near landmarks), crown covering mate names, misleading pause copy.
-- **Purr Pentagram:** the riddle panel filled the screen and pushed the cats below the fold → layout rework; the brush was invisible because `petting` was not reactive; burrs did not float with the possessed cat; star/icon glyphs were not filled; a stale notice remained after a win; the riddle intro pushed the current clue off-screen in landscape.
-- **Silicon Grove:** region completion had no reward at all (index just showed `(found/total)`); added one-time region rewards (80% of card catalogue value, from ~120 coins in the first region to ~2,750 in the last) and a find streak (+10% coins per good/perfect cut, capped at +50%, rough cut breaks it) plus HUD chip and dialog lines. Region-completion had to be tested by fabricating the collection in the page context, then harvesting the last missing card through the real dialog.
+**What happened**
+
+- **Purr Pentagram:** dispatching `pointerdown`/`pointerup` on each `g[aria-label^="Cat:"]`
+  did nothing because handlers sit on the board `<svg role="group">` using pointer capture and
+  `toField(event)` (p1554–1556). Keyboard `Enter` on the focused `<g>` did not progress either;
+  `keySelect` needs an anchor press then a target press, and `canLink` requires
+  `cat.mood >= UNSETTLED_MOOD` (p1557–1562). 40 Space presses only reached moods 0.05–0.1
+  (p1563). The play-test abandoned synthetic input: "Playing a full night by hand through
+  synthetic events is slow and the rules are already covered by the 166 tests." (p1564).
+- **Grove:** harvest was driven by teleporting `world.player`, stepping `game.step(16)` in a loop
+  until the needle entered the zone (25/56/62 tries), then clicking the real `aria-label="Cut"`
+  button (p1627–p1628, p1685, p1775–p1777). Region completion was staged by fabricating
+  `save.collection` with seven of eight cards, then harvesting the last one and asserting the
+  dialog and coin delta (p1778).
+- **Grove Interact priority bug found in the process:** with a card (`pentagon-cpu`) and the Lens
+  workshop both in reach, the only button was `Interact Lens workshop` and the card could not be
+  harvested without walking away (p1684, p1732).
+- **Code Mode sandbox:** `setTimeout` is unavailable in the execute sandbox (`ReferenceError:
+Unknown identifier 'setTimeout'`, p1545); a syntax error pointed at the wrong line (p1691,
+  p245); a failed script does not undo tool calls that already ran (p1545 note).
+- **Raid Zone subagent gaps** (reported): hits judged at last reported position (0.1–0.2 s lag);
+  mirroring lacked jammer helmet, sandstorms and knockback; up to ~80 ms acts lost on keeper
+  leave; no wave-cleared/vote popups for mirrors; join only in lobby; pause copy missing (now
+  fixed at the shared notice level for Raid's leave screen).
+
+**What this pass changed**
+
+- Grove `pickInteractTarget()` pure helper + 3 tests (`src/lib/game/grove/interact.ts`,
+  `interact.test.ts`): a card in reach wins over site/npc/portal/hidden while backpack has room;
+  full backpack falls through to the usual order; hint/canInteract/useNearby all share it.
+  Commit `6e699884`.
+- `layout-audit.ts` drives real page loads rather than manual iframe scripts (P3).
+- Dev stores already exposed as `window.__ww3_<mode>`; documented in AGENTS/docs.
+
+**Ideas to fix in detail**
+
+1. Add a documented dev-only **test-hook** module per game (guarded by `import.meta.env.DEV`) for
+   Purr/Grove: e.g. pet a cat to a mood, set spawn positions, finish a night, warp player; keep
+   real buttons/state transitions where possible.
+2. Extract board pointer hit-testing/keyboard step logic into pure functions with unit tests so
+   input rules do not require synthetic DOM events.
+3. Cover pause/tutorial/dialog states in `layout-audit` as in P3.
+4. Add an end-to-end script for a small deterministic scenario (start → one cut → keep) that runs
+   in CI or locally on demand.
+
+**Acceptance criteria**
+
+- A scripted play-test can complete a Purr night and a Grove harvest/complete using documented
+  dev hooks plus at least one real button click, deterministically seeded.
+- Interact/overlay/hit-test edge cases have pure unit tests.
+- No test relies on synthetic pointer events hitting an SVG child whose handler is on a parent.
+
+---
+
+### P5. Co-op shared-world correctness traps — High — Partial
+
+**What happened**
+
+- **Placeholder keeper id (`'me'`) broke solo and shared Grove harvests.** `GroveGame.coopOpen()`
+  hosted a match before the relay link resolved `you`; `host()` stored `keeper = 'me'`. When the
+  real id (`dev-…`) arrived, `you` changed but `keeper` stayed `'me'`, so `keeping` became false
+  forever: world stopped growing cards, snapshots stopped, and harvest claims failed after 6 s
+  with a bogus "a mate was first" banner even solo (p1604–p1624). Fix `fd78d1d6` remembers the
+  last identity in `CoopSession.tick()` and re-points the keeper if it was recorded under the old
+  placeholder; regression test added (initially `expect(keeping).toEqual([])` was wrong because
+  `onKeeper(true)` fires at host; changed to all-true, p1620–p1622).
+- **Host pause froze the shared Steel Arena world:** p1157 "Steel Arena's loop freezes for every
+  squad mate whenever the keeper pauses, opens the squad sheet, or falls"; fixed in `aa33461c`
+  (verified p1326: boss moved 79 units while host paused). Pause copy fixed `b833665b`; Pop the
+  Bubble crown-over-mate-name and false "Nothing moves until you resume" fixed `4b5fc703` (adds
+  `coop_paused_hint` in six locales).
+- **Boxfight/Punchline:** logged-out guest rendered charcoal silhouette; fixed `9daeb700`
+  (p1233–p1254). Guest input-reset/missing sound/slow-mo claims in the earlier draft were not
+  evidenced; slow-mo was explicitly checked and "looks fine" (p1172).
+- **Invite/share links and presence:** every shared link landed in Raid Zone regardless of source
+  game (p298; fixed `fc6314a5`); a stale online entry from an old tab sent an invite to the wrong
+  member (p716); the invite toast was documented in root layout but never mounted, leaving
+  presence stale (p190; fixed `e9c17685`); `in_raid` was never reported (`0390df6a`).
+- **Raid co-op subagent gaps** remain: mirrored-player effects listed above, join only in lobby,
+  no results-screen join, act loss window, last-position hit judgment; Raid pause/leave screen now
+  uses `coop_paused_hint` when `game.worldLive` and has focus restore/trap/Escape.
+
+**What this pass changed**
+
+- `RaidLeaveScreen.svelte` (`78fb867a`): focus restore/trap + Escape resumes, `role="dialog"`,
+  notice "Your squad plays on: the world keeps moving." when `worldLive`; comment no longer claims
+  the raid always stands still.
+- `RaidLobby.svelte` (`78fb867a`): inline weapon-name link has `min-h-8` + truncating span.
+- `InteractiveTutorial.svelte` (`636dc72b`): `role="dialog"`, remembers/restores focus on close
+  (kept non-modal deliberately: keyboard users may need to tab to a spotlighted control).
+- Grove interact priority fix (`6e699884`, P4) also affects shared-world harvest flow.
+
+**Ideas to fix in detail**
+
+1. Finish Raid co-op gaps: include jammer/sandstorm/knockback in `WireMe`/`resolveAct`, broadcast
+   wave-clear/vote-result events, add results-screen join, reduce act-loss window or persist
+   outbox, accept predicted hit positions with lag compensation.
+2. Audit every `CoopLink.you()` fallback/placeholder use; add a shared co-op smoke test across
+   Steel Arena/Pop/Grove/Raid with a fake late-resolving relay link (extend `session.test.ts`).
+3. Add a shared "shared world runs on" banner/hint component instead of per-mode manual wiring.
+4. Add a small coop test for `worldLive` pause behavior and focus trap where components are
+   testable or browser-audited.
+
+**Acceptance criteria**
+
+- Late identity resolution never revokes keepership; regression test covers every game's session
+  open path.
+- Pausing/down/leave screens in every co-op game state the shared-world truth and trap/focus
+  correctly.
+- Raid mirroring feature gaps are either implemented with tests or clearly listed as product
+  limitations.
+
+---
+
+### P6. Heavy checks, memory pressure and lint/type baseline — High — Partial
+
+**What happened**
+
+- **Suite size and cost:** end of main work had **397 test files / 5,435 tests**; full run ~32.3 s,
+  "6,852 modules evaluated 165,552 times · 146.6 s total"; svelte-check observed ~38–124 s clean,
+  killed by 300 s timeout (p1444) and once produced no output at 115 s (p1495/p1499). Compiling the
+  project for svelte-check touched 13,871–13,889 files (p1231/p1288).
+- **OOM/SIGTERM:** main thread session OOM kills at p1459/p1505; in this pass a full `verify` run
+  had svelte-check killed by SIGTERM when host free memory was ~3 GiB, then again ~31 s in with
+  ~1.8–3.4 GiB available. Host RAM max was 9 GiB in the later session, swap nearly full; unrelated
+  services (a large background database service, editor/runtime processes) share it.
+- **Lint baseline:** 25 warnings at start; 3 caused by this thread in Steel Arena
+  (`MAX_STAT`, `BASE_BARREL_LENGTH`, unused render helpers) cleaned in `9cb29457` (55 deletions);
+  22 pre-existing warnings across 15 files cleaned in `8a1dfbe4`. Now 0 warnings/0 errors.
+- **Docs mismatch:** README/AGENTS/docs claimed `bun lint` checks formatting + ESLint; it is Bun's
+  built-in linter (`bun lint --no-script`) and does not check formatting; no ESLint config exists.
+- **CI gap:** `.github/workflows/test.yml` only ran 3 Vitest shards — no svelte-check, fmt check,
+  lint or build. Vercel `buildCommand` ran `bun fmt` (fixing mode) instead of `--check`.
+
+**What this pass changed**
+
+- `bun run verify` (`scripts/verify.ts`, `27f6b0c3`, `c7be461e`, `c94639ea`): lock, per-step
+  timeouts/process-group kills, log files, empty-result validation, SIGTERM reporting,
+  `svelte-check --incremental` + `.svelte-check` ignored.
+- Lint cleanup to zero (`8a1dfbe4`).
+- CI `checks` job runs `bun scripts/verify.ts --only=fmt,lint,check --no-lock`; Vercel build uses
+  `bun fmt --check && bun lint && bun run build` (`27f6b0c3`).
+- Docs/AGENTS corrected to describe `bun lint` vs `bun fmt --check` and point to `bun run verify`.
+
+**Ideas to fix in detail**
+
+1. Add memory preflight/guard to `verify.ts` (read `/proc/meminfo` `MemAvailable`; warn/refuse
+   below e.g. 800 MiB for check/test) and record peak RSS around steps.
+2. Reclaim/limit shared host load before heavy runs (stop idle browsers/servers); keep
+   `svelte-check --incremental`; consider `perf/shared-test-modules` only with a worker cap (4
+   workers may worsen memory on this host).
+3. Move full svelte-check/fmt/lint gating to CI reliably; locally run targeted tests first.
+4. Add a one-command `verify:check` alias for check-only to avoid accidental full-suite runs.
+
+**Acceptance criteria**
+
+- `verify` always produces a clear pass/fail with logs; killed steps show signal and available
+  memory context.
+- Lint baseline remains zero and CI enforces types/format/lint/tests.
+- A standalone svelte-check completes with 0 errors/0 warnings in normal memory conditions and is
+  demonstrably faster with incremental cache.
+
+---
+
+### P7. Brittle test fixtures and coverage gaps — Medium — Partial
+
+**What happened**
+
+- **Steel Arena boss test:** first guess blamed a random crate; pinning positions/clearing shapes
+  still failed (`mammoth` undefined). Real cause: gun fires during 50 ms setup, next shell at
+  ~560 ms while test ran 500 ms; fix set `state.player.cooldownMs = 0` (p1293–p1298). Failed
+  diagnosis cost two debug cycles.
+- **Pop the Bubble co-op test:** new 2.5 s spawn shield blocked mate-eaten assertion; fixture sets
+  `b.state.boosts.shield = 0` and test passed (p1350–p1358). Added tests covered power-up granting
+  and firewall bursting; no explicit shield rule test.
+- **Bot tests:** wrong expectations twice (3-player squad fits all three; squad of one dissolves,
+  p171–p172); socket relay tests had to loop past presence events to find the frame under test
+  (p180–p181).
+- **Co-op regression test** was initially wrong (`expect(keeping).toEqual([])` vs actual
+  `onKeeper(true)`), fixed to `every(Boolean)` (p1620–p1622).
+- **Test selection trap:** a subagent reported a nonexistent store test path "matched nothing";
+  Vitest 5.1 behavior normally fails on no match unless `--passWithNoTests`/related modes are used,
+  but the lesson stands: targeted test commands must assert that tests actually ran.
+- **Typing:** a fixture needed `AvatarLook` typing (`c06b90be`); message coverage catches missing
+  keys late and forces all six locales (Purr changed ~30 insertions/2 deletions per locale; Grove
+  added 4, then 2, then 1 key `coop_paused_hint`).
+- **Message coverage tests exist** (`src/lib/messages.test.ts` checks key parity, placeholders,
+  empty strings, some Persian script; not all ZWNJ).
+
+**What this pass changed**
+
+- Added `src/lib/game/grove/interact.test.ts` (3 priority/fallthrough tests),
+  `src/lib/modes/playfields.test.ts` (recursive static scan ensures every play route or imported
+  component has `data-playfield`), and expanded `src/lib/changelog.test.ts` (summary replace,
+  strict parser, formatter blank lines; 18 tests pass).
+- Lint-clean changes touched tests (unused imports removed, `let t`→`const`, unused helper
+  removed) with 46 test files/606 tests passing on the targeted run.
+
+**Ideas to fix in detail**
+
+1. Add a **targeted-test wrapper** (`bun run test:file <path>`) that fails if no file matches and
+   prints the count actually run.
+2. For timing/shield/random behaviour, always derive from constants or pin state explicitly
+   (`cooldownMs=0`, shield 0) and test the rule separately.
+3. Add `svelte-check`/fmt/lint gating in CI (done in `27f6b0c3`) and keep a “tests added for every
+   fixed bug” rule.
+4. Expand message tests for ZWNJ/locale quality where feasible; keep message keys in one commit.
+
+**Acceptance criteria**
+
+- No test depends on random placement or exact timeout margins without explicit state setup.
+- Targeted test commands never silently run zero tests.
+- Every bug fixed in this pass has a unit or static regression test where testable; UI states
+  have a browser-audit note.
+
+---
+
+### P8. Changelog script and git workflow friction — Medium — Fixed in tooling
+
+**What happened**
+
+- `scripts/changelog.ts` rewrote and serialized the whole `CHANGELOG.md` without the blank lines
+  `bun fmt` expects, auto-committed and auto-pushed, and didn't handle `--help`.
+- Evidence: run 1 added 10 lines but deleted 776 (`fe18c869`) due to reformatting; a formatter
+  follow-up (`5be45b22`) re-added them. Run 34's accidental `--help` invocation created
+  `a4824aed` (8 insertions / 809 deletions) and piping through `head` closed stdout before push,
+  leaving 5 commits ahead (p1573–p1580). Another formatter commit (`56ff07cc`, +811) was undone by
+  script run `86c9dd1f`; between 2026-12-20 and 12-30 there were **33 `style(changelog)` commits**
+  and 38 `docs(changelog)` commits.
+- Duplicate summaries: run 1 stacked auto first-entry title + user summary; run 34 script
+  `723677f1` stacked two summary lines (fixed `3de88c34`); `9e689aff` later hand-extended the
+  summary/bullet after a dirty-changelog guard.
+- Script also ran bare `git commit` (could include unrelated staged files) and `git push origin
+HEAD`; dirty guard refused when `CHANGELOG.md` was modified by hand/formatting.
+
+**What this pass changed**
+
+- `src/lib/changelog.ts` (`9a83de42`, `0578c2ec`): `entriesMarkdown` emits formatter-style blank
+  lines; `parseChangelog` rejects stray prose after a summary or text outside entries; new
+  `setDaySummary()` replaces/adds one summary instead of stacking.
+- `scripts/changelog.ts`: summary passed to `setDaySummary`; idempotent no-op when file unchanged
+  (`3308dcbe`); commits only `CHANGELOG.md` with `git commit --only -- CHANGELOG.md`; output
+  moved after side effects; EPIPE handler; push opt-in (`--push`); `--dry-run` prints only today's
+  section; `--help` handling not yet added (still runs; fix next).
+- `CHANGELOG.md` formatted once (`56e8e665`); actual run created `aeafefe2` for 2026-12-30 and was
+  verified `bun fmt --check` + second run "already up to date".
+- Docs updated in `docs/agents/changelog.md` and AGENTS.
+
+**Ideas to fix in detail**
+
+1. Add `--help` early exit to `scripts/changelog.ts` and a test/integration check that invokes it
+   without git side effects.
+2. Add a script-level integration test in a temp git repo (dry-run makes no changes; summary
+   replacement; unrelated staged file not committed; no push by default; idempotent rerun).
+3. Consider preserving untouched days byte-for-byte instead of re-rendering all sections (manual
+   wrapped lines in older days currently get canonicalised by the script).
+4. Keep push decisions with the agent's batch push; script default local commit is already done.
+
+**Acceptance criteria**
+
+- Running the script twice on the same day/summary leaves `CHANGELOG.md` byte-identical.
+- `bun fmt --check CHANGELOG.md` passes immediately after script runs; no blank-line churn.
+- Summary argument replaces rather than duplicates; stacked prose is rejected by parsing/tests.
+- `--help` performs no writes/commits/pushes; unrelated staged files never get committed.
+
+---
+
+### P9. i18n message compilation churn — Medium — Partial
+
+**What happened**
+
+- `messages/en.json` has ~5,835 keys; `i18n:compile` generates ~11,682 files under
+  `src/lib/paraglide` (`.js` + `.d.ts` per key). `check`, `test`, `test:watch` and the Vite plugin
+  regenerate them; every compile can trigger reload/churn and slow checks.
+- The Paraglide project loads two Inlang modules from CDN URLs in `project.inlang/settings.json`
+  (cache ignored); offline/fresh compile depends on network/cache.
+- A long-running dev server held stale Paraglide code after a dependency upgrade (subagent
+  reports: `ENOENT … track-message-call.js`; "runs 2.x code against the 3.5.1 package on disk,
+  missing one runtime file"), breaking UI verification for subagents.
+- Persian/Arabic/RTL gaps: sweep reports noted fa strings missing ZWNJ and RTL styles not mirrored
+  in firewall/grove; message tests only enforce key parity/placeholders/some Persian script, not
+  full ZWNJ coverage (`unverified`/open).
+
+**What this pass changed**
+
+- `scripts/i18n-compile.ts` (`3308dcbe`) + package `i18n:compile` hook: SHA-256 over sorted
+  `messages/*.json`, settings and pinned Paraglide version; skips when output exists and stamp
+  matches; `--force` rebuilds. Verified compile, skip, force cycle.
+- `docs/agents/i18n.md` documents the stamp and force flag; dev server still handles edits live.
+- Six-route `data-playfield` fix (`1c07a638`) + recursive static test addresses the RTL board
+  coverage gap for those routes.
+
+**Ideas to fix in detail**
+
+1. Detect stale Paraglide at dev-server startup (compare installed package version with running
+   plugin; fail/recommend restart) or make `bun run dev` precompile and restart cleanly when
+   `project.inlang` or the package version changes.
+2. Add a global locale quality check script (key parity already tested; add placeholder parity,
+   ZWNJ heuristic for Persian, RTL smoke list) runnable in `verify`.
+3. Make `check:watch` also watch message files/recompile once on change.
+4. Document/automate cache warming for offline builds.
+
+**Acceptance criteria**
+
+- Unchanged messages do not rewrite 11k files during checks/tests (verified by stamp).
+- A dev server started after a dependency upgrade never serves a stale Paraglide plugin error
+  overlay; restart guidance is automatic/clear.
+- Locale quality checks fail visibly on missing keys/placeholders/ZWNJ where enforced.
+
+---
+
+### P10. Deployment, backend drift and stale running image — High — Partial
+
+**What happened**
+
+- **Squad backend missing:** the Rust bot had friends/presence but no squad REST endpoints
+  (`squad_state`, `squad_invite`, `squad_link`, `squad_join`, …) or `/ws/squad` socket (p108);
+  the client UI already existed, so it looked like a client bug. Implemented in run 2 (`ff8bd458`,
+  1,268 insertions). Note: missing friends/gifts/cloud-save beyond squads came from the separate
+  subagent endpoint audit.
+- **Production ran a 2-day-old image:** a plain service restart reused the local image and never
+  pulled the fresh CI build, so squad endpoints were absent despite "active" service (p271–p272).
+  Fix required pulling the new image manually; the deployment checkout had rewritten history and
+  needed a force-sync (p227–p228).
+- **Local repro friction:** client `apiUrl()` accepted only `https://`, bot origin allow-list
+  excluded localhost; temporary local changes were needed and reverted (p253–p255, p273). Postgres
+  setup hit rootless Podman permission errors (p155), EDB download `AccessDenied` (p159), and
+  `psql` missing `libpq.so.5` fixed via `LD_LIBRARY_PATH` (p264–p265). Bot tests eventually
+  69–70 passed against real Postgres; web 5,267 passed at that time; two-tab relay verified live.
+- **Auth bugs found in browser:** bot CORS allow-list missed `x-session-token` header, failing
+  preflight (p523); session token leaked into cloud snapshots (a credential that should not sync
+  between devices, p559); temporary debug code crashed with TDZ `account` error (p507). Fixed and
+  redeployed p601; session handshake `15cdd0a5`; device sessions `ff3645c0`.
+- **Still open:** `gift_look` / `claim_gift` route to `ep_gift_look` returning `NOT_IMPLEMENTED`
+  in `bot/src/main.rs` (p1884; verified current); post-deploy header checks not automated.
+- **Security/perf/audit subagents:** 9 security fixes (bot token in logs, headers, CSP
+  frame-ancestors, etc.) and 5 rival-API contract commits; 63/63 Rust tests with throwaway
+  Postgres 16; left `gift_look`/`claim_gift` unimplemented.
+
+**What this pass changed**
+
+- No bot code changed in this pass; the retrospective records the stale-image and missing-endpoint
+  evidence, and the new deterministic scripts reduce related local verification gaps.
+- `RaidLeaveScreen`/`RaidLobby` UI fixes (`78fb867a`) touch the co-op UX but not the bot.
+- Changelog records user-visible fixes only.
+
+**Ideas to fix in detail**
+
+1. Add a deploy verification script/runbook: pull by immutable image digest built for the pushed
+   commit, compare running commit/image ID, hit a `/version` or health endpoint, and fail visibly
+   if the image is older than the commit. Include a "restart is not deploy" guard.
+2. Implement `gift_look`/`claim_gift` from Python reference (`lookgifts.py`) with Rust
+   endpoint/DB tests (throwaway Postgres) and client parser tests.
+3. Provide a `scripts/dev-stack` for local bot + Postgres + web with configurable dev API URL/CORS
+   so repro no longer needs temporary code edits.
+4. Automate post-deploy header/CORS checks (curl in a script or CI smoke job).
+
+**Acceptance criteria**
+
+- Deploying a commit updates the running image automatically or fails loudly; health output
+  reports the commit/image identity.
+- Squads, friends and gift endpoints match the client contract; contract tests fail on
+  `NOT_IMPLEMENTED` where a client path expects it.
+- Local bot stack starts from one documented command without editing source constants.
+
+---
+
+### P11. Subagent orchestration in a shared checkout and dev server — High — Partial
+
+**What happened**
+
+- Sibling parent threads ran groups of subagents in the **same working tree** and against the
+  **same dev server**: 45 subagent threads total (9 Claude, 36 OpenCode), spawned from `Squad
+multiplayer fixes`, `Steel Arena and Pop the Bubble`, and `Expand Game Modes and Screens`.
+- **Duplicate/incomplete threads:** 17 desktop-pass runs for 8 titles (A–H; A appears 3 times,
+  others twice incl. first-wave D/F that produced no reports); 15 OpenCode threads ended without
+  a final report. Wave 1 (six simultaneous desktop-pass agents at 09:02) produced no reports or
+  edits; wave 2 recovered reports but lost screens when another agent's `bun run check` killed the
+  dev server. Some incomplete threads improvised stale prerender servers under `/tmp` and port 4399.
+- **Cross-agent shared-tree collisions:** UI/UX game-pass agent edited `KillswitchCanvas.svelte`
+  owned by the perf agent ("tell them"); perf agent found `GameShell.svelte` modified in the tree
+  not by them; desktop pass A inherited an uncommitted alignment `cursor: pointer` tweak; Hackers
+  duplicate silently inherited the older run's in-progress implementation; Grove hardware agent
+  noted another agent's Hackers changes already in the tree. Some agents committed locally; others
+  were told not to commit; parents had to integrate and run full checks.
+- **Shared dev-server/ports:** browser sweeps all ran on port 3023 (not 3021): server was up, but
+  cold hydration took 3.8–8.3 s, evaluate timed out at 15 s, navigate at 30 s; `#boot-splash` and
+  paired concurrent launches killed all four sweeps (0 reports after two generations of retries).
+  Desktop passes were usually forbidden to restart a missing/busy server; G/H retried as fully
+  static-only; one agent reported preview tab "stuck booting (dev server is shared and busy)";
+  another saw preview tabs vanish about nine times in one session.
+- **Parent-level decision not to parallelize main work:** p1125 reasoning: "I weighed delegating
+  the five games to parallel subagents, but the shared message JSON files could get tangled, and
+  memory is tight, so I'll keep it sequential myself." That was called out for reuse of message
+  files, but it left single-agent context exhaustion and repeated compactions.
+- **Subagent verification debt:** most subagents were told not to run tests/svelte-check/build or
+  not to start a dev server; many left changes uncommitted for the lead. Some did run tests but
+  could not verify Chrome/visual paths; some checks were partial or gave unreadable output.
+
+**What this pass changed**
+
+- `docs/agents/testing.md` + `AGENTS.md` now describe deterministic full-check and dev/browser
+  workflows (`bun run verify`, `bun run dev:ready`, `bun run audit:layout`), shared-host locking
+  and zero-warning lint baseline, reducing conflicting ad-hoc verification.
+- `scripts/verify.ts` gives a single locked heavy-check entry point; `layout-audit.ts` gives a
+  shared deterministic geometry check so subagents need not invent iframe scripts.
+- No worktree isolation automation was added; process guidance remains a follow-up.
+
+**Ideas to fix in detail**
+
+1. **Isolation by default:** give each delegated agent a worktree (or separate checkout) and
+   explicit file ownership; never let two agents edit the same component/JSON concurrently.
+2. **Delegation brief template:** state owned files, allowed commands, whether a dev server/port
+   is available, verification owner, commit requirements and a required "not verified" list;
+   require notes saved to disk incrementally.
+3. **Single shared dev-server owner/lease:** per-agent ports or a server manager; browser sweeps
+   must preflight `dev:ready` and wait for hydration/route readiness; retries must be bounded.
+4. **Consolidate duplicates:** before launching a duplicate title, check for an existing thread's
+   notes/branch; use `includeSubagents`/notes directory; assert no partial results are lost.
+5. **Keep message files atomic:** avoid parallel edits to `messages/*.json`; centralise new keys
+   in one integration step or a lock.
+
+**Acceptance criteria**
+
+- No two concurrent agents share writable files or a single dev server without a lease.
+- Every subagent returns a report with exact files/checks/verification gaps; duplicate active
+  assignments are detected before launch.
+- Lead can integrate subagent work without re-running every check blindly: each change comes with
+  a passing targeted test + a scoped verification record.
+
+---
+
+### P12. Documentation drift and baseline contradictions — Low-Medium — Mostly fixed
+
+**What happened**
+
+- README claimed "57 playable game modes"; actual registry/route count is 66 (fixed `27f6b0c3`
+  to 66). `docs/page-links.md` still says 63 modes and its maps may be stale (open).
+- README, AGENTS and docs/agents/testing claimed `bun lint` checks formatting (`bun fmt --check`)
+  and ESLint; there is no ESLint dependency/config and `bun lint --no-script` does not check
+  formatting (fixed in docs + AGENTS + testing.md in `27f6b0c3`/`b570493c`).
+- `docs/agents/changelog.md` documented formatter-style Markdown while the script emitted compact
+  Markdown; fixed with generator + doc commits.
+- The first `painpoints.md` draft contained inaccuracies later corrected by the evidence audit
+  (see "Corrections to the first draft"); this version supersedes it.
+- Stale open items in the draft had to be re-verified: `PauseOverlay` focus trap/return/Escape and
+  `GameOverModal` 32 px toggle and tutorial button sizes/Enter-Space guard were already fixed
+  (`2968bac2`, `2627ec9e`, `8ce18c37`) before this pass; six missing `data-playfield` routes
+  (not eight) were fixed here.
+
+**What this pass changed**
+
+- README mode count, lint/format docs, testing/AGENTS workflow and i18n docs updated.
+- `docs/page-links.md` not regenerated (still says 63); add to backlog.
+
+**Ideas to fix in detail**
+
+1. Add deterministic doc checks: mode count in README matches registry; any `data-playfield` test
+   already covers boards; regenerate link map when routes change.
+2. Keep one source of truth for scripts/commands in docs/agents; remove duplicate stale claims.
+
+**Acceptance criteria**
+
+- Docs counts/commands match scripts; CI or a small test catches obvious drift.
+- Every open follow-up in this document has a current file:line/status or is labelled unverified.
+
+---
+
+### P13. Agent harness sandbox quirks and tool noise — Low-Medium — Partial
+
+**What happened**
+
+- **Code Mode sandbox:** no `setTimeout` in `execute` (p1545) — failed after a prior tool call
+  already mutated state; syntax errors can point at the wrong line (`at <program>:1:44` while the
+  bad token was on a later line, p1691); plain-ellipsis scripts fail unhelpfully (p245).
+- **SpannerCG noisy results:** query naming `src/lib/game/grove/render.ts` returned symbols from
+  whack/curling/falklands/flamingo/juice (`Spawn`, `Popup`, `Shake`) instead of the requested
+  file (p1592); broad Grove query was partly useful; fallback to `read`/`grep` needed.
+- **T3 activity API for this retrospective:** 1,914 main-thread items paged via
+  `afterPosition`/`beforePosition`; per-call result size is bounded by text volume (high
+  `maxCharsPerItem` returns tiny pages), and `hasMore`/positions can be confusing; the server
+  restarted during research, cancelling background subagent work; `Too many requests` errors hit
+  synthesis attempts.
+- **Svelte 5 quirk:** derived state did not track a store field in one place; explicit `$effect`
+  pattern was needed (p937, p366–373).
+- **Clarification loss:** "groming" was clarified by the user in run 2 (p109–p110) but lost later
+  and re-inferred in run 27 (p1119–1120).
+- **Host lacks media tooling:** no `convert`/`ffmpeg`/PIL; image conversion attempts failed
+  (p422/p424/p1040/p1041), blocking asset re-encoding and in-thread screenshot helper reuse after
+  restart.
+
+**What this pass changed**
+
+- Workarounds documented in this report; deterministic scripts avoid relying on iframe/timer
+  hacks where possible. No harness changes possible from repo.
+
+**Ideas to fix in detail**
+
+1. Harness: allow timers in execute or return a precise error naming the page-side Promise
+   workaround; report the actual offending line for syntax errors; call out that earlier calls in
+   a failed script already ran.
+2. SpannerCG: require explicit-file queries to return that file or an explicit miss; filter
+   unrelated matches; expose confidence/staleness.
+3. Persist user clarifications in thread/handoff summaries so a resumed run never re-guesses a
+   named mode/game.
+4. Keep subagent results and notes on disk resilient to server restarts and temp cleanups (for
+   example a stable workspace notes directory outside the public repo).
+
+**Acceptance criteria**
+
+- Failed Code Mode scripts explain side effects and exact syntax location.
+- A clarification survives compaction/handoff and is quoted on resume.
+- SpannerCG queries naming a path either resolve it or report not found (no unrelated files).
 
 ---
 
 ## Part 2 — What the subagents struggled with
 
-### 2.1 Snapshot of the 43 subagent threads
+### 2.1 Corrected inventory
 
-| Group                                                                                                                  | Threads | Model    | Outcome                                                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------- | ------: | -------- | ----------------------------------------------------------------------------------------------------------- |
-| Co-op implementers (Raid Zone, Pop the Bubble, Silicon Grove)                                                          |       3 | Claude   | Reported complete for their scope; no browser checks by instruction                                         |
-| UI/UX sweeps (game pages, shell pages)                                                                                 |       2 | Claude   | Large sweeps, fixed many issues; both hit the 5-hour limit during their runs; left verification to the lead |
-| Backend, performance and security audits (non-rival endpoints, rival API alignment, performance & resources, security) |       4 | Claude   | Findings/fixes done; perf thread hit the 5-hour limit; several explicitly skipped full checks               |
-| Browser sweeps (A-M, M-W, 1-37, 38-74)                                                                                 |       4 | OpenCode | All four ended mid-work; no final report                                                                    |
-| Game audits and research (audit batches 1-4, loop perf, home perf, canvas template, squad relay API, mode wiring)      |       9 | OpenCode | Reports produced; no browser needed                                                                         |
-| Desktop passes A-H                                                                                                     |      15 | OpenCode | 8 completed reports; 7 threads ended mid-task or with no report                                             |
-| Grove and Hackers threads (cave underground ×2, world gates, hardware & server farm, Hackers breach ×2)                |       6 | OpenCode | Mixed; several blocked from browser checks by a missing/stale dev server                                    |
+| Group                                                                                                                                | Threads | Model    | Outcome                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------: | -------- | -------------------------------------------------------------------------------------------------------- |
+| Co-op implementers: Raid Zone co-op, Pop the Bubble co-op, Silicon Grove co-op                                                       |       3 | Claude   | Reported complete for scope; no browser/two-device checks by instruction; all uncommitted                |
+| UI/UX sweeps: game pages, shell pages                                                                                                |       2 | Claude   | Large sweeps, fixed many issues; both hit 5-hour limits; left full verification to lead                  |
+| Backend/perf/security: Audit non-rival endpoint shapes, Align bot rival API, Performance and resource pass, Security audit and fixes |       4 | Claude   | Findings/fixes; perf hit 5-hour limit; several explicitly skipped full checks                            |
+| Browser sweeps: M-W, A-M, 38-74, 1-37                                                                                                |       4 | OpenCode | All 4 ended mid-work; no final report; ran on port 3023 and were killed by cold hydration/concurrency    |
+| Game audits and research: audit batches 1-4, loop perf, home perf, Canvas game template, Squad relay API, Mode wiring checklist      |       9 | OpenCode | Reports produced; no browser needed; research caveats (e.g. Fury has no AI opponent)                     |
+| Desktop passes A-H                                                                                                                   | 17 runs | OpenCode | 8 completed reports; 9 runs ended mid-task/no report; duplicate titles A-F/G/H and missed first-wave D/F |
+| Grove/Hackers: cave underground ×2, world gates, hardware & server farm, Hackers breach ×2                                           |       6 | OpenCode | 4 reports, 2 incomplete; blocked from browser checks by missing/stale server                             |
 
-Of the 43 threads, **13 ended mid-work without a final report** (browser sweeps A-M/M-W/38-74/1-37; Desktop passes A, B, C, E, G, H duplicates; Hackers duplicate; Grove cave duplicate). At least eight assignments have a duplicate thread (Desktop pass A has three), likely retries after interruption or cancellation.
+- **OpenCode total:** 36 threads; 21 produced final reports, **15 did not**.
+- **Claude total:** 9 threads; 3 co-op, 2 UI/UX, 4 audits; 3 threads hit 5-hour API limits at
+  least 4 times.
+- **Duplicate assignments:** first-wave desktop passes (six simultaneous at 09:02) produced no
+  reports or edits; later runs redid them. A (3 runs total), B/C/E/G/H/D/F (2+ runs some) and
+  Hackers/Grove cave duplicates were observed.
 
-### 2.2 Co-op implementer subagents
+### 2.2 Claude subagents (9)
 
-All three were given narrow scope, told not to commit/push, and not to start a dev server. They all delivered code plus targeted tests, and all three were explicit about what was not verified:
+- **Co-op implementers** were narrow-scope, told not to commit/push and not to start a browser
+  server. They delivered code + targeted tests and were honest about gaps:
+  - Raid Zone (11 files, 124 tests): "I only ran the tests in the browser-free suite; nobody has
+    played it on two real devices yet." It ran `svelte-check` twice "because the first run printed
+    nothing I could read". Known gaps: hits judged at last reported position (0.1–0.2 s lag);
+    mirroring lacked jammer helmet/sandstorms/knockback; up to ~80 ms queued acts lost when keeper
+    leaves; no wave-cleared/vote-result popups for mirrors; pause copy missing (now fixed at the
+    shared notice level for Raid); join only in lobby.
+  - Pop the Bubble (68 tests): one svelte-check run "found a single error in the whole project,
+    which was mine and is now fixed"; "I did not open the page in a browser, so the new HUD chip
+    and the join buttons have had no visual check yet." The crown-over-name and false pause copy
+    were exactly HUD/UX issues caught later (`4b5fc703`); Pop's single check took >120 s and was
+    not rerun due to the one-run limit.
+  - Silicon Grove (12 files, 126 tests, 19 new): "I didn't do a browser check, no dev server per
+    your instructions, so the new HUD pieces haven't been looked at on screen." Snapshot 2.9 KB
+    full / 55 B light; added `grove_coop_taken` in six locales; svelte-check grep was empty and
+    the agent was unsure the check finished.
+- **UI/UX pass on game pages** (247 items): checked start screens of all 64/66 routes at 320×568
+  and 667×375 (128 loads), not 1280×800 or game-over/pause/restart/tutorial/RTL; hit the 5-hour
+  limit mid-run; made 4 local commits and ran no unit tests/svelte-check/build. Reports: "T3
+  preview tabs kept vanishing for all agents at once, about nine times in my session"; beachhead
+  chunk failure `nodes/1.js` after hot reload; 96 preview calls with 7 errors (4 tab-not-found);
+  edited perf-owned `KillswitchCanvas.svelte` and asked that perf be told.
+- **UI/UX pass on shell pages** (329 items): hit 5-hour limit (partial output recovered); 14
+  issues reported but transcript has 13 commits (minor count mismatch); shared browser locale was
+  changed to German by another agent; slow hydration under load; left fa ZWNJ gaps, telemetry
+  invalid HTML and full-check/changelog to the lead.
+- **Performance and resource pass:** hit 5-hour limit; 8 commits; noted `GameShell.svelte`
+  modified in tree not by them; could not re-encode assets (no ffmpeg/image converter); left
+  several idle canvas loops and per-frame gradients with reasons; ran on port 3023 while 3021 was
+  down; one preview evaluate failed because store was undefined after navigate.
+- **Align bot rival API:** fixed wire-shape bugs (ids parsed as numbers though client sends
+  strings) in 5 commits, 63/63 tests with throwaway Postgres 16; left `gift_look`/`claim_gift` as
+  `NOT_IMPLEMENTED`; also fixed Podman default storage limits via scratchpad root/runroot.
+- **Security audit:** 9 fixes including bot token in logged HTTP errors, headers/CSP, concurrency
+  test strengthening; Podman defaults workaround again; skipped JS suite/svelte-check/build.
+- **Audit non-rival endpoint shapes:** found Rust bot missing friends/gifts/squads/cloud-save vs
+  Python reference; read-only report.
 
-- **Raid Zone co-op** (11 files, 124 tests): "I only ran the tests in the browser-free suite; nobody has played it on two real devices yet." It had to run `svelte-check` twice "because the first run printed nothing I could read". Known gaps it reported: hits on mates judged at their last reported position (0.1–0.2 s lag); mirroring players didn't get the jammer helmet, sandstorms catching them, or knockback from their skills; up to ~80 ms of queued acts can be lost when the keeper leaves; mirroring players get no wave-cleared or vote-result popups; the pause screen didn't say the shared world keeps running (needed six locales); join only in the lobby, not on the results screen.
-- **Pop the Bubble co-op** (68 tests): "the one svelte-check run found a single error in the whole project, which was mine and is now fixed. Nothing is committed or pushed. I did not open the page in a browser, so the new HUD chip and the join buttons have had no visual check yet." The crown-over-name issue and the false pause copy were exactly the kind of HUD/UX bugs that a no-browser check would miss; both were fixed later (`4b5fc703`).
-- **Silicon Grove co-op** (12 files, 126 tests, 19 new): "I didn't do a browser check, no dev server per your instructions, so the new HUD pieces haven't been looked at on screen. Nothing is committed." It measured snapshot size (2.9 KB full world, 55 B light update) and added one new key in six locales.
+### 2.3 OpenCode subagents (36)
 
-Common struggle: they could not exercise a second real client, could not view the page, and had to hand over uncommitted changes to the parent for integration and visual verification. The parent then found/missed bugs that a single look would have caught (crown overlap, pause wording). The "one svelte-check run" limit was also unrealistic — one run was unreadable.
+- **Browser sweeps (4):** all launched on port 3023 while config says 3021; cold hydration 3.8–8.3 s
+  exceeded 15 s evaluate timeouts and 30 s navigate timeouts; `#boot-splash` blocked readiness;
+  paired concurrent launches killed all four. Two generations of retry (38-74/1-37, then A-M/M-W)
+  produced zero final reports. This was the clearest example of shared infrastructure defeating
+  delegated verification.
+- **Desktop passes (17 runs):** wave 1 (six simultaneous agents, 09:02) produced no reports/edits.
+  Wave 2 recovered completed reports for some (A, B, C, D, E, F, G, H) while others had no report;
+  B lost last 4 screens when another process's `bun run check` killed the server mid-pass; D/E/F
+  recovered after server drops; G/H retried fully static-only. Incomplete first runs improvised
+  stale prerender servers in `/tmp` and port 4399. Reports that completed gave concrete measured
+  fixes (gpugrid overflow, maginot canvas, merge keys under celebration, grain Space stolen from
+  Pause, chess dialogs) and repeated shared-component findings (InteractiveTutorial non-modal,
+  PauseOverlay gaps — since fixed, GameOverModal toggle — since fixed; Raid weapon link — now
+  fixed). A wave 3 inherited A wave 2's uncommitted alignment edit.
+- **Game audits and research (9):** batches 1-4 (18 modes each) produced finding lists with
+  caveats: raid is ~12.5k lines (batch 2 said lower confidence, only page/store/profile/quests
+  audited; current raid tree is ~15k lines); batch 2 also hit `Subagent depth limit reached (1)`
+  four times. Home page measured 66 mode cards
+  (not 74 task assumption); loop perf and home perf lists; Canvas game template documented Fury
+  has no AI opponent and missing `+page.ts`/`+layout.ts`; Squad relay API and Mode wiring checklist
+  were documentation tasks. These had no visual blocker (no server needed). Scope counts drifted
+  63 vs 66 vs 74 across tasks; `fury` has no AI opponent; raid 12.5k-line partial coverage lowers
+  confidence.
+- **Grove and Hackers (6):** 4 reports, 2 incomplete. Grove cave underground complete with curl
+  000/no server caveat; Grove world gates complete with connection-refused caveat; Grove hardware
+  and server farm complete: long-running dev server held stale Paraglide in memory; editing
+  messages threw `ENOENT … track-message-call.js` Vite error overlay, no canvas/game; not allowed
+  to restart; route answered 200. Hackers completed report also had curl 000/no server caveat;
+  Hackers duplicate found stale Paraglide 2.x vs 3.5.1 missing runtime file and tried a
+  non-destructive node_modules repair; the newer Hackers run silently inherited the older run's
+  in-progress implementation in the shared tree. The Grove hardware agent also reported that a
+  guessed nonexistent store test path "matched nothing" (Vitest normally fails on no files; treat
+  as a process lesson, not default Vitest behavior).
 
-### 2.3 UI/UX sweep subagents
+### 2.4 Cross-cutting struggles
 
-**"UI/UX pass on game pages"** (247 items):
+- **Verification ownership:** subagents were commonly told not to run tests/svelte-check/build or
+  not to start a dev server; parents had to redo verification. Honest subagents flagged "not
+  checked" lists; that turned out to be the most useful output for the lead.
+- **Shared node_modules/devices:** Podman default storage errors forced scratchpad root/runroot
+  workarounds; a shared browser locale changed to German by another agent affected a UI pass.
+- **Provider limits:** Claude subagents hit 5-hour limits; OpenCode/synthesis subagents hit
+  `Too many requests`/ECONNRESET; a T3 server restart cancelled background work and lost notes
+  under `/tmp`. Partial outputs were recovered in some threads, not all.
+- **Scope ambiguity/counts:** 57 vs 63 vs 66 vs 74 modes; "65 games" vs 66 route folders; Fury no
+  AI opponent; "groming" clarification lost between runs and re-guessed.
+- **No worktree isolation:** edits overlapped in shared files; some subagents committed locally,
+  others didn't; lead had to reconcile status and rerun full checks.
 
-- Swept the start screen of all 64 play routes at 320×568 and 667×375 (128 page loads). Did not sweep 1280×800, nor game-over/pause/restart/tutorial/RTL.
-- Hit the 5-hour API limit mid-run (transcript shows the early-termination error), then continued/resumed.
-- Reported: "**T3 preview tabs kept vanishing for all agents at once, about nine times in my session.**" Also "beachhead once failed to load a code chunk (`nodes/1.js`), probably from hot reload."
-- Worked around small-screen density by rendering via an offscreen iframe (~500 px backing width at dpr 2 was too blurry).
-- Fixed four commits locally, unpushed; ran no unit tests, svelte-check or build "as you asked".
-- Left a list for the lead and other agents: raid weapon links 20px tall, dronewall list / hackers chips extending past the screen edge, redsquare/runcomrade canvases hidden at load, 8 modes missing `data-playfield` for RTL, firewall/grove left-right styles not mirrored in RTL, warroom canvas blurry at ~500 px backing width. Edited `KillswitchCanvas.svelte`, which belonged to the perf agent — flagged as "tell them", showing file-ownership overlap.
+### 2.5 What worked
 
-**"UI/UX pass on shell pages"** (329 items):
-
-- Also hit the 5-hour limit ("Agent terminated early due to an API error: You've hit your 5-hour limit", partial output recovered). Noted "Hydration is slow under load".
-- Fixed 14 issues in separate local commits, unpushed; verified fixes at the failing viewport and closed tabs.
-- Left the lead a checklist: run full svelte-check/lint/format/tests/build, add the changelog entry; plus unresolved items (telemetry `<p>` in `<dl>`, many fa game strings missing ZWNJ, etc.).
-- Only spot-checked locales (fa, de, ru), not all six.
-
-Common struggles: 5-hour limits, preview tabs disappearing across agents, slow hydration, huge route matrices, and a rule against running full checks that dumped all verification debt on the lead.
-
-### 2.4 Desktop pass subagents (A–H)
-
-Most desktop passes were assigned to review 8 screens each at 1280×800 and 1920×1080. The environment defeated most of them:
-
-- **No dev server at all** was the norm for several:
-  - Desktop pass G (20b2…): "No dev server is running on port 3021 (`curl` → `000` for all eight routes) and this pass is not allowed to start one, so the in-app preview tools had nothing to attach to. Input/space verdicts below come from reading each page and its components/store, plus targeted vitest… No rendered measurements were possible."
-  - Desktop pass H (a210…): same situation — static review + targeted vitest only.
-- **Dev server died mid-pass:**
-  - Desktop pass B (564c…): "The :3021 dev server went down after the first four screens (another agent was running `bun run check` on this shared host) and must not be restarted, so the last four are static analysis + targeted vitest." Earlier it noted "The page needed hydration time. Re-running the measurements with a wait for the app to render".
-  - Desktop pass D (fbc8…): "the dev server at :3021 dropped once mid-pass and was restarted by another session (I never started/restarted it)."
-  - Desktop pass E (3a1b…): "The dev server is gone so I can't add more browser evidence right now. I'll fix the concrete keyboard issues I found and retry the server before wrapping up."
-- **Preview tab stuck:** Desktop pass E (c0cd…): "The preview tab is stuck booting (dev server is shared and busy). I'll keep gathering evidence in the background while I read the next modes' code." That thread ended without a final report.
-- **Incomplete duplicates:** Desktop passes A (b645, 7323), B (1e33), C (8515), E (c0cd), G (ed6f), H (84f3) all ended mid-task or with no assistant message, on top of a completed run of the same title. Desktop pass A has a third run.
-- **Shared-component findings repeated by several passes** (so they are real, and still often unfixed as of the reports): `InteractiveTutorial` is not a real modal (no `role=modal`, focus escapes, capture-phase Enter/Space advances behind the spotlight, Skip 30px/Next 34px); `PauseOverlay` focuses Resume but has no focus trap/return and Escape doesn't resume; `GameOverModal`'s hide-results toggle is 27px; several modal overlays don't trap focus; GameShell non-wide games are capped at 768px even at 1920 (deliberate design call).
-- **Good work happened anyway:** when the server was up, these passes produced concrete measured fixes (e.g. gpugrid rack overflow, maginot canvas overflow, merge arrow keys under celebration, grain Space stolen from Pause, chess promotion dialog semantics, falklands shortcuts firing behind tutorial). Where the server was absent, the reports were honest about being static-only.
-- **Pre-existing dirty tree:** one pass left an uncommitted cursor tweak on the alignment page because it was already in the tree; another agent's `GameShell.svelte` modification sat in the tree during the perf pass. Subagents could not safely tell "mine" from "someone else's".
-
-### 2.5 Audits, backend, performance and security subagents
-
-- **Audit games batches 1–4:** 18 modes per batch, medium depth; valuable finding lists (e.g. vault game-over state, droneworks repair, merge timer cleanup, chess save validation). Audit batch 2 noted a coverage limit: "raid is 12.5k lines; I audited the page, store, profile validation and quests, not every rules module, so its 'further defects' confidence is lower than the other games." No browser needed; no blockers reported.
-- **Audit game loop performance / home page performance:** concrete hot-path lists (per-frame gradients, vignettes, eager flag images — 105 flags loaded eagerly, portraits, etc.). Home-page report noted the measured mode card count was 66, not 74 used in the task.
-- **Audit non-rival endpoint shapes:** found the Rust bot missing friends, gifts, squads and cloud save entirely; compared with the Python implementation from git history.
-- **Align bot rival API with contract:** wire-shape bugs (incoming ids parsed as numbers though client sends strings) fixed in five commits, 63/63 tests with a throwaway Postgres 16 container; left `gift_look`/`claim_gift` as `NOT_IMPLEMENTED` (still stubbed in `bot/src/main.rs` today).
-- **Security audit and fixes:** nine fixes, bot tests against real Postgres, skipped JS suite/svelte-check/build as instructed; left deployment verification notes.
-- **Performance and resource pass:** hit the 5-hour limit and resumed; 8 local commits, unpushed; could not verify everything (curling loop change not browser-checked; build and full suite not run). It noted `GameShell.svelte` modified in the tree by someone else. It left some idle canvas loops and per-frame gradient work undone with reasons, and could not re-encode assets because the host lacks ffmpeg/image tooling.
-- The recurring struggle here: broad scopes (18 games, whole endpoints surface, whole performance surface), instructions to skip full checks, and interruptions at the 5-hour limit, leaving integration and final verification to the parent.
-
-### 2.6 Dev-server and Paraglide failures that blocked subagents
-
-These specific reports are the clearest evidence of shared-environment pain:
-
-- **Stale Paraglide dev server:** "The already-running dev server on 3021 holds a stale paraglide version in memory; any message edit makes it throw `ENOENT … track-message-call.js` and it shows a Vite error overlay (no canvas, no game). That is a pre-existing process/environment mismatch, and I was not allowed to restart the server. A fresh dev server should render normally; the route itself answers 200." (Grove hardware and server farm)
-- **Stale plugin after dependency upgrade:** "The dev server's paraglide plugin is stale after a dependency upgrade (it runs 2.x code against the 3.5.1 package on disk, missing one runtime file). I'll try a minimal, non-destructive repair of the missing file…" (Hackers breach, duplicate run)
-- **No server:** Grove world gates: "The dev server isn't running on 3021 (connection refused), and I'm not allowed to start it… The HTTP check could not be run for that reason; no Vite error overlay was observed since there is no server."
-- **No server:** Grove cave underground: "`curl` to the dev server on port 3021: connection failed (000) - the dev server is not running, and per instructions I did not start or restart it."
-- **Browser sweeps:** "Navigation timed out on one route (likely first-time Vite compile). Retrying with `readiness: 'none'` + polling…"; "The page just hydrated slowly on the cold dev server… I'll raise the wait cap and batch the games…". Both sweeps (A-M, M-W, 38-74, 1-37) ended without a final report.
-- **Port 3021 is shared across all agents on the machine.** Any agent's `bun run check`, i18n compile, or restart takes it down for everyone; some agents were told to restart it, most were told not to. Nobody could coordinate.
-
-### 2.7 Shared-tree and ownership collisions
-
-- Subagents worked in the **same working tree** (`ww3-sv`) with no worktrees. Evidence of overlap:
-  - Hackers breach agent "picked up the in-progress breach-cipher work already present in the shared tree".
-  - Grove hardware agent: "the tree already contains another agent's hackers changes" and "the hackers files were not touched".
-  - UI/UX game-pass agent edited `KillswitchCanvas.svelte` and asked that "the perf agent" be told, because that file belonged to perf.
-  - UI/UX pass on shell pages did not touch `GameShell.svelte`.
-  - Perf agent: "`GameShell.svelte` is still modified in the tree; it isn't mine and I didn't touch it."
-  - Desktop pass A left a pre-existing uncommitted `cursor: pointer` tweak on the alignment page in place.
-- Several subagents produced **local commits** (UI/UX passes, bot alignment, perf, security), while others explicitly left work **uncommitted**. Parents had to integrate, run full checks and push; multiple agents mentioned "the lead still needs to…".
-- Duplicate assignments (Desktop passes, Hackers, Grove cave) suggest retried or cancelled delegations; the retries are the incomplete ones. No isolation meant both copies could read the same dirty tree.
-
-### 2.8 Verification gaps passed up the chain
-
-- Co-op subagents: no browser check, no second client, no visual HUD check.
-- UI/UX game pages: "I checked the fixes in the browser but ran no unit tests, svelte-check or build, as you asked." No 1280×800 sweep, no game-over/pause/restart/tutorial/RTL.
-- UI/UX shell pages: full checks left to lead; only spot-checked locales.
-- Performance pass: build/full suite not run; one loop change not browser-checked.
-- Security audit: JS suite, svelte-check and build not run.
-- Bot rival alignment: no TS checks run (by design, TS untouched).
-- Many desktop passes: static-only when the dev server was missing.
-- The main thread ultimately ran the full 5,435-test suite, svelte-check, lint and format checks itself. That was necessary but expensive after every resume.
-
-### 2.9 How the work recovered
-
-Despite all of the above, the batch shipped: 9 Claude threads and the completed OpenCode threads produced useful, concrete fixes; the main thread cleaned up the gaps, played all 65 games, fixed three HUD collisions, overhauled five games, and verified the co-op path between two browser tabs. The subagent reports that were honest about what they could not verify were the most useful ones — their "not checked" lists became the lead's follow-up checklist.
-
----
-
-## Part 3 — Root causes
-
-1. **Single shared dev server + single shared checkout for many parallel agents.** Port 3021 has no per-agent isolation, no ownership, and no coordinatation. Any heavy check from one agent starves another's browser verification; dirty edits from overlapping passes create uncertainty.
-2. **Environment fragility compounded by dependency drift.** The Paraglide version mismatch between the long-running dev server and the upgraded package produced Vite error overlays on message edits; `i18n:compile` reloads wipe in-memory game state; cold starts and thousands of message modules make first loads slow enough to time out navigation and preview tabs.
-3. **No stable browser-verification contract.** Preview tools vanish, hydration is slow, no resize tool in this session, no screenshot viewing on a text-only model, and overlay scrollbars/canvas aren't measurable. The fallback is DOM/store assertions, which miss visual bugs like the crown covering a name or the "phase 2" hiding.
-4. **Provider limits and host memory limits are treated as normal events.** Rate limits, 5-hour caps, OOM kills and `/compact` failures all recurred; resuming always costs a re-read/re-run cycle. Context compactions drop detail (814 omitted items in the last handoff).
-5. **Long, broad tasks with instructions to skip checks** push verification to the lead, where it becomes a bottleneck. Good narrow scopes (co-op subagents) worked; broad sweeps with no server died or degraded to static-only.
-6. **Generated artifacts and side-effecting tooling.** `scripts/changelog.ts` auto-commits and auto-pushes, fights the formatter, and alters the whole file's blank lines; `i18n:compile` writes thousands of files in `src/lib/paraglide`; the dev server keeps stale in-memory state after dependency upgrades.
-7. **Brittle rules under time/randomness.** Tests depend on exact timing windows, random crate placement, spawn-shield timing and inclusive window comparisons. They test real behavior but are not robust to unrelated changes.
-
----
-
-## Part 4 — Practices worth keeping or adopting
-
-Things that demonstrably helped:
-
-- **Fail loudly and re-verify after interruptions.** On each resume: `git status`, `git log`, check what commands are still running, then rerun the interrupted check (and only then continue). The type check that timed out was explicitly not counted as a pass.
-- **Run through `bun --smol` with timeouts, one heavy job at a time.** Run `svelte-check` alone; never alongside the full suite or another agent's heavy check.
-- **Use `window.__ww3_<mode>` and direct store stepping for deterministic play-tests**, and still test the real click path at least once where it is cheap (Cut button, Keep it, Buy, etc.).
-- **Measure layout with actual geometry** (`getBoundingClientRect`, `scrollWidth - innerWidth`, tap target sizes) across phone/landscape/desktop viewports. Hidden iframes work for viewport emulation, but wait for hydration, clear persisted test state, and remove the iframe afterwards.
-- **Write a regression test for every real bug found** — the `CoopSession` placeholder-id test, the region reward claim-once test, the streak cap/break test, the pop spawn-shield rule, and the bot / relay tests all pay for themselves.
-- **Keep new `messages/*.json` keys together and compile i18n before type-checking.** Use real translations in all six locales; never rely on missing-key coverage tests as the first line of defense.
-- **When delegating:** give each subagent a disjoint file scope, state clearly whether it may run the dev server/checks, give it a way to verify (or explicitly own the verification debt), and avoid duplicate assignments. Worktrees or isolated copies would remove the shared-tree race. At minimum, tell the lead which files are being edited.
-- **For the changelog:** expect blank-line churn; run `scripts/changelog.ts` as the last step, on a clean changelog, without piping through `head`; do not pass a changing summary argument repeatedly; when it misbehaves, revert and hand-edit one day's section rather than fighting it.
-- **Treat the local dev server as shared infrastructure:** don't start/stop/restart another agent's server; watch for stale Paraglide plugins after dependency upgrades; if the server is dead, record that visual verification is missing instead of claiming it passed.
-- **Don't trust SpannerCG blindly.** Verify its results against the actual file path when the query seems to return unrelated files.
-
-Known gaps to fix in tooling/process (for whoever owns them):
-
-- `scripts/changelog.ts`: idempotent formatting (don't strip formatter blank lines), replace-not-stack the day summary, don't push in the same call (or at least don't fail silently on SIGPIPE), and don't rewrite the whole file for a one-entry update.
-- Dev-server lifecycle: avoid stale Paraglide in memory, or make the server restart fast and automatic after dependency upgrades; give each agent its own port or a lock.
-- Browser verification: add a stable viewport/device-size API and reliable screenshot/image reading for text-only models; make preview tabs robust when many agents run at once.
-- Host memory limits: keep `svelte-check` from being starved; expose an easy "run heavy check alone" lock, or delegate heavy checks to a second environment as the host notes suggest.
+- Narrow-scope tasks with explicit files and test-only focus (co-op implementers) produced clean,
+  honest code and tests.
+- Audits that needed no browser (game audits, endpoint shapes, mode wiring, relay API) delivered
+  useful findings; honest caveats (“lower confidence because 12.5k lines”) let the lead judge.
+- UI/UX and desktop passes that had a working server produced concrete, measured fixes and
+  re-checked at the failing viewport.
+- Parents recovered by running the full suite, svelte-check, lint/fmt, visual checks and committed
+  integration; 9 Claude + 21 OpenCode reports contributed real fixes despite the friction.
 
 ---
 
-## Part 5 — Open follow-ups from the reports
+## Part 3 — Negative results and evidence ledger
 
-These were left open by the subagents or noted during the main thread; verify against current code before acting.
+Things that were tried and did not work as hoped (documented so future runs skip them):
 
-- Grove: Interact opens a nearby shop ahead of a nearby card, so a card overlapping a shop can't be harvested without moving away. A priority rule or a second prompt would fix it.
-- Steel Arena: minimap/arrow overlap was noted as still open when work switched to Pop the Bubble; check whether it is still visible at small landscape sizes.
-- Raid Zone co-op: mirrored-player gaps (jammer helmet, sandstorms, knockback), missing wave-cleared/vote-result popups, join only in lobby, up-to-80 ms act loss when the keeper leaves, last-reported-position hit judgement; pause copy language may need checking against `coop_paused_hint`.
-- Shared UI components: `InteractiveTutorial` isn't a modal (no trap, shortcuts fire behind it, 30/34px buttons), `PauseOverlay` lacks a focus trap/return and Escape-to-resume, `GameOverModal`'s toggle is 27px tall; other overlays still lack dialog semantics/focus traps.
-- UI/UX leftovers: Raid weapon links 20px tall; dronewall list and hackers command chips extending past the screen edge; redsquare/runcomrade canvases hidden at load; 8 modes missing `data-playfield` for RTL; left/right styles in firewall/grove not mirrored in RTL; fa game strings missing ZWNJ.
-- Performance: idle canvas loops still animating (shuffle, slider, falklands, bordershift, beachhead, grove, maginot, redsquare fireworks); per-frame gradients in several renderers; large wav/PNG assets not re-encoded; warroom canvas rendered at ~500 px backing width; Tycoon loop running while paused.
-- Bot: `gift_look` / `claim_gift` still `NOT_IMPLEMENTED`; deployment checks after security header changes (confirm headers arrive in production, Telegram Web embedding).
-- Tooling/process: changelog script, shared dev-server/Paraglide staleness, missing viewport resize, duplicate subagent assignments, and incomplete subagent threads (13 of 43) that may hide uncommitted or unverified work.
+- **Purr synthetic pointer events** on `g` elements → no chain/mistakes/events; handlers are on the
+  board `<svg role="group">` using pointer capture (p1554–p1556).
+- **Purr keyboard Enter** on focused `g` → no progress (`anchor:null`, `chain:0`); needs
+  anchor-then-target selection and cat mood ≥ `UNSETTLED_MOOD`; 40 Space presses reached only
+  0.05–0.1 mood (p1557–p1563).
+- **Grove iframe saved-state check** initially reported no streak chip: iframe shared persisted
+  save but hadn't hydrated (`hasStore:false` after 1.8 s); needed persist + poll + cleanup
+  (p1696–p1700).
+- **Code Mode `setTimeout`** → `ReferenceError: Unknown identifier 'setTimeout'` at program level;
+  waits must be page-side promises or separate calls (p1545).
+- **`bun scripts/changelog.ts --help | head`** → `--help` parsed as a summary argument, ran the
+  real script, created `a4824aed`, then SIGPIPE stopped before push leaving 5 commits ahead
+  (p1573–p1580).
+- **`bun scripts/changelog.ts` without formatter fix** → repeated 800-line blank-line diffs and
+  stacked summary lines (fixed in this pass).
+- **Dev server started with explicit `--port 3021 --strictPort` without `--host`** in this session
+  bound loopback only and `http://localhost:3021` was unreachable from Bun fetch/curl; starting
+  with `bun run dev` (`--host`) worked. Documented start command.
+- **SpannerCG Grove render query** returned unrelated `Spawn`/`Popup`/`Shake` symbols from other
+  games (p1592); fell back to reading files.
+- **Non-destructive node_modules patch** for stale Paraglide plugin was attempted by a Hackers
+  subagent; root cause is server lifecycle, not package files.
+- **Standalone `svelte-check` with V8 heap cap 1536 MB** via actual Node crashed with OOM stack
+  under 1.7 GiB available; not a viable workaround in tight memory.
+- **Full `verify` under memory pressure** was killed by SIGTERM mid-check; script now reports
+  signal; rerun when memory is free.
+- **`preview_evaluate`/snapshot** returning huge page/network payloads wasted context (p1142);
+  compact text snapshots/contact-sheet workaround needed.
 
 ---
 
-## Appendix — quick evidence index
+## Part 4 — Implemented fixes in this pass
 
-- Main-thread error events: 2026-12-21 22:40 (rate limit), 2026-12-22 19:26 (OOM), 2026-12-22 21:02 (5-hour limit during compaction), 2026-12-23 00:04 (OOM), 2026-12-23 08:12 (rate limit), 2026-12-30 00:34 (`Too many requests`).
-- Key fixes: `ad99ac4c` login page, `22eb6955` squad slot wrap, `35f8e81e` scrollbars, `c30d2deb` HUD clearance, `15cdd0a5` bot session handshake, `9daeb700` Punchline, `aa33461c` Steel Arena, `f15cff84` Pop the Bubble, `923fad7b` Purr Pentagram, `fd78d1d6` coop identity, `a4ab65f3` Grove streak, `052f74e7` Grove region rewards, `9cb29457` Steel Arena dead-code cleanup.
-- Subagent verification notes quoted in Part 2 come from their final reports and thread transcripts; titles are as listed in the thread list. No subagent thread was committed or pushed by the subagent (a few made local commits the lead integrated).
+All commits are on `main` (local commits ahead of origin at time of writing; push in one batch):
+
+| Commit     | Area                  | Change                                                                                                                                                                                                            |
+| ---------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `56e8e665` | changelog style       | Formatted `CHANGELOG.md` once with the formatter (+814 blank lines)                                                                                                                                               |
+| `9a83de42` | changelog tooling     | Generator emits formatter-style blank lines; `setDaySummary` replaces summary; push opt-in (`--push`); docs/tests                                                                                                 |
+| `0578c2ec` | changelog tooling     | Path-only `git commit --only -- CHANGELOG.md`; EPIPE-only output safety; strict parser rejects stray/stacked summary text; tests                                                                                  |
+| `27f6b0c3` | deterministic scripts | New `scripts/verify.ts` (lock, timeouts, process-group kill, log validation), `scripts/dev-ready.ts`, `scripts/layout-audit.ts` (CDP viewports), README count 66, docs, CI `checks` job, Vercel `bun fmt --check` |
+| `8a1dfbe4` | lint baseline         | Clear all 22 remaining lint warnings (1097–1099 files now 0 problems)                                                                                                                                             |
+| `6e699884` | Grove UX              | Pure `pickInteractTarget`: card in reach wins over nearby shop/other targets; HUD hint/click share it; 3 tests                                                                                                    |
+| `3308dcbe` | i18n/tooling          | `scripts/i18n-compile.ts` stamp skips unchanged message compilation; changelog script idempotent no-op                                                                                                            |
+| `1c07a638` | RTL/a11y              | Add `data-playfield` to `alignment`, `beachhead`, `feedtuner`, `grove`, `hackers`, `modelhearing`; static recursive playfield test (66 routes)                                                                    |
+| `78fb867a` | Raid/co-op UX         | Leave screen uses `coop_paused_hint` when shared, focus trap/restore + Escape; Raid loadout weapon link min 32 px                                                                                                 |
+| `636dc72b` | UI a11y               | Interactive tutorial uses `role="dialog"` and restores focus on close                                                                                                                                             |
+| `c7be461e` | verify tooling        | Report `killed by SIG…` with explicit memory/kill hint instead of `exit code null`                                                                                                                                |
+| `57ce131c` | WarRoom perf          | Render map canvas at device resolution (DPR capped at 2) with ResizeObserver                                                                                                                                      |
+| `9f3ea7d9` | Tycoon perf           | Stop fixed loop while paused; resume from visibility/status                                                                                                                                                       |
+| `c94639ea` | verify perf           | Use `svelte-check --incremental`; ignore `/.svelte-check`                                                                                                                                                         |
+| `b570493c` | docs                  | AGENTS documents `bun run verify`, `dev:ready`, `layout:audit`, lint/format split, changelog push opt-in                                                                                                          |
+| `aeafefe2` | changelog             | Folded 2026-12-30 user-visible fixes (`docs(changelog)`)                                                                                                                                                          |
+
+Also done after commit list: this `painpoints.md` deep revision (docs commit; not in changelog).
+
+**Verification performed**
+
+- Changelog: unit 18 tests pass; real script run created `aeafefe2`; `bun fmt --check CHANGELOG.md`
+  clean; second run printed "already up to date".
+- i18n compile stamp: compile → skip → `--force` cycle verified.
+- Dev-ready + layout-audit: cold/warm readiness verified; layout audit verified home/grove and seven
+  fixed routes at 390×844/667×375/1280×800 with zero warnings (raid required a same-command server
+  to avoid a process reaper killing the dev server).
+- Targeted tests: 46 files/606 tests passed after lint clean-up; 14 files/146 tests passed for
+  Grove/changelog/playfields after later edits; full suite last passed 397 files/5,435 tests before
+  this pass's final UI tweaks.
+- Lint: 0 problems in 1099 files; fmt check clean.
+- **Not yet verified:** a clean final `svelte-check` after the latest UI/script edits was blocked by
+  host memory pressure (SIGTERM); run `bun run verify` when free memory is available. Canvas look
+  checks for Raid/WarRoom/tycoon changes still need a visual pass.
+
+---
+
+## Part 5 — Prioritised improvement plan and open follow-ups
+
+### P0 — highest payoff
+
+1. **Run a clean `bun run verify`** (all steps, free memory) and confirm 0 errors/0 warnings; add
+   memory preflight to `verify.ts`.
+2. **Deploy verification gate:** pull immutable image digest + health/version check; never treat
+   restart as deploy.
+3. **Subagent isolation:** worktrees/file ownership + required notes/verification fields; one dev
+   server lease per checkout.
+4. **Dev-server stale-plugin/port ownership:** align 3021 across helpers, detect stale Paraglide,
+   restart safely.
+5. **Raid co-op gaps:** mirror jammer/sandstorm/knockback, event delivery, results join, outbox
+   loss; browser test two clients.
+6. **Gift endpoints:** implement `gift_look`/`claim_gift` or explicitly remove client path; add
+   tests.
+
+### P1 — high value
+
+- Add deterministic gameplay hooks/fixtures for Purr/Grove and a small scenario script.
+- Extend `layout-audit` to open pause/tutorial/result states; add JSON baseline diffs.
+- Changelog script: `--help`, temp-git integration tests, preserve untouched days.
+- Test wrapper that fails clearly on zero matched files; add global locale checks (ZWNJ/RTL).
+- Address remaining perf items: idle canvas loops (Shuffle/Slider/Falklands/Beachhead/Grove/
+  Maginot/RedSquare), per-frame gradients, large wav/PNG assets, Tycoon/resident loops.
+- Regenerate `docs/page-links.md` (says 63 modes vs 66); audit RTL mirroring in firewall/grove.
+
+### P2 — quality of life
+
+- Shared co-op status/pause hint component; consolidate a11y fixes across overlays.
+- Clean up message/locale wording issues from UI/UX sweep; check remaining small tap targets with
+  layout-audit across all 66 routes.
+- Keep docs/scripts/README in sync via small deterministic checks.
+
+### Open follow-ups (verify against current code)
+
+| Item                                            | Status             | Evidence / note                                                                           |
+| ----------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| Final svelte-check after latest edits           | Open               | Run `bun run verify` with free memory                                                     |
+| `scripts/changelog.ts --help`                   | Open               | Currently unhandled; runs the script                                                      |
+| Raid co-op mirroring/event/join gaps            | Open               | Reported by Raid co-op subagent; `online.ts`, `raidGame.svelte.ts`                        |
+| `gift_look`/`claim_gift`                        | Open               | `bot/src/main.rs` routes both to `ep_gift_look` returning `NOT_IMPLEMENTED`               |
+| Deploy image pull/health verification           | Open process       | Stale 2-day image incident; no automated gate in repo                                     |
+| Idle canvas loops / gradients / asset sizes     | Open               | Perf subagent; several files still animating when idle                                    |
+| `docs/page-links.md` count                      | Open               | Says 63 modes; actual 66                                                                  |
+| fa ZWNJ gaps                                    | Unverified/open    | `messages/fa.json`; message tests only cover some keys                                    |
+| RTL firewall/grove overlay mirroring            | Open               | No `rtl:` rules; playfield attr only protects inner board                                 |
+| Raid results-screen join                        | Open               | `CoopJoinButton` only in lobby                                                            |
+| InteractiveTutorial full modal/focus trap       | Deliberate partial | Non-modal by design so keyboard users can reach spotlighted controls; focus restore added |
+| PauseOverlay/GameOverModal/tutorial tap targets | Fixed earlier      | `2968bac2`, `2627ec9e`, `8ce18c37` verified in tooling audit                              |
+| Missing `data-playfield`                        | Fixed here         | `1c07a638` + `playfields.test.ts`                                                         |
+| README mode count & lint docs                   | Fixed here         | `27f6b0c3`, `b570493c`                                                                    |
+| Changelog blank-line/summary/push/EPIPE         | Fixed here         | `9a83de42`, `0578c2ec`, `3308dcbe`, `56e8e665`                                            |
+
+---
+
+## Appendix A — Evidence index
+
+- **Interruptions/errors:** p1096 (r24 provider interrupt), p1282 (r27 server restart), p1389
+  rate limit, p1459 OOM, p1462/p1464 5-hour compaction fail, p1505 OOM, p1724/p1727 5-hour + rate
+  limit, p1808/p1917/p1947/p1967 Too many requests / provider recovered.
+- **Handoffs/compactions:** p1109, p1197, p1335, p1392, p1462, p1504, p1507, p1722, p1724, p1729.
+- **Browser/preview:** p29, p92, p245, p302, p332–348, p371–433, p501–513, p575–627, p718–790,
+  p937, p1002–1007, p1056–1142, p1178, p1227–1240, p1299, p1356–1364, p1455, p1541–1563,
+  p1591–1592, p1623, p1684–1700, p1732, p1771–1773.
+- **Tests/checks:** p171–181, p1293–1298, p1350–1358, p1444–1446, p1495–1518, p1620–1622, p1703,
+  p1714, p1786–1787.
+- **Changelog/git:** p41–49, p1573–1580, p1706–1712, p1789–1795, p1896–1900; commits `fe18c869`,
+  `5be45b22`, `a4824aed`, `56ff07cc`, `86c9dd1f`, `723677f1`, `3de88c34`, `9e689aff`, plus this
+  pass's `56e8e665`, `9a83de42`, `0578c2ec`, `3308dcbe`, `aeafefe2`.
+- **Co-op/auth/deploy:** p108–149, p155–181, p190, p206–228, p253–273, p507–601, p716, p1015–1026,
+  p1157, p1326, p1382, p1419, p1604–1624, p1705; commits `ff8bd458`, `e9c17685`, `0390df6a`,
+  `fc6314a5`, `15cdd0a5`, `aa33461c`, `b833665b`, `4b5fc703`, `9daeb700`, `fd78d1d6`, `a4ab65f3`,
+  `052f74e7`, `9cb29457`.
+- **Subagent threads:** 45 total (9 Claude, 36 OpenCode) from three parent threads; corrected
+  counts: 17 desktop-pass runs, 21 OpenCode reports, 15 without; 3 Claude threads hit 5-hour limits.
+- **Current pass commits:** `e186cd26` (first draft) plus 16 follow-up commits `56e8e665` …
+  `aeafefe2` listed in Part 4.
+
+## Appendix B — External research inputs
+
+Best-practice research drew on authoritative documentation for multi-agent orchestration/context
+engineering, Playwright/Vitest/Chrome DevTools testing guidance, Vite server/cache docs, Bun memory
+(`--smol`) and child-process handling, WCAG 2.2 target size, Git worktrees, and Conventional
+Commits/changelog tooling (e.g. Anthropic engineering posts on multi-agent systems, OpenAI Codex /
+Claude Code subagent/worktree docs, Playwright auto-waiting/visual/web-server docs, Vitest
+isolation/timers/worker docs, Node.js child-process docs, WCAG 2.2 target size). The concrete
+recommendations applied here are the deterministic scripts, locking/timeouts, idempotent
+formatter-safe changelog, explicit readiness checks, and evidence/verification rules in this
+document. Caveat: our shared-host, mixed-provider, text-only-later model and no-worktree setup
+differ from the idealised multi-agent setups those sources assume; worktree isolation and
+provider-level retry remain outside this repo's control.
