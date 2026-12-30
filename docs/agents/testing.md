@@ -7,23 +7,58 @@ with a 30 s per-test timeout for the heavy suites. `~icons/*` imports are stubbe
 ## Commands
 
 ```sh
+bun run verify                           # full check under one lock: sync, i18n, fmt, lint, svelte-check, tests
+bun run verify --only=check,fmt          # selected steps plus their prerequisites
 bun --smol run test                      # everything (also compiles messages first)
 bun --smol x vitest run src/lib/game/merge   # one folder
 bun --smol x vitest run src/lib/stores/raidGame.test.ts
 bun run test:watch                       # watch mode
 ```
 
+`bun run verify` is the preferred full check on this shared host: it takes a host-wide lock so
+two heavy jobs never run at once, gives every step a timeout and kills the whole process group on
+a timeout, saves each step's output under `<tmp>/ww3-sv-verify/<step>.log`, and treats an empty
+`svelte-check` result or a non-zero lint warning as a failure. Use `--no-lock` only when you
+really want to bypass the lock, and `--lock-wait=<seconds>` to change how long it waits.
+
 Use `--smol` and a `timeout` on this host: several always-on services share its memory, and a
 full suite can get large. Check `free -h` before a full run, and never run two full suites at
 once.
+
+## Dev server and browser checks
+
+The dev server lives at `http://localhost:3021` (`vite.config.ts` fixes the port with
+`strictPort`). Before browser work, wait for it deterministically instead of guessing with
+`sleep`:
+
+```sh
+bun run dev:ready                        # waits up to 30s for a real HTML page on port 3021
+bun run dev:ready --path=/play/steelarena --wait=60
+```
+
+For layout checks across the project's standard viewports (320×568, 375×667, 667×375, 768×1024,
+1024×768, 1280×800) use the CDP-driven audit script instead of manual measurements:
+
+```sh
+bun run audit:layout --routes=steelarena,grove             # subset, fast
+bun run audit:layout --routes=all --json=/tmp/layout.json  # whole catalog
+bun run audit:layout --routes=grove --strict               # also fail on tiny targets/offscreen controls
+```
+
+It starts its own headless Chromium, measures horizontal overflow, tap targets under 32 px,
+off-screen controls and uncaught exceptions, and exits non-zero on load failures or overflow.
+It needs the dev server running, marks tutorials as seen, and keeps its profile outside the repo.
+Visual/canvas judgment still needs a human or an image-capable reviewer; the audit only proves
+the geometry and runtime are sound.
 
 ## CI
 
 `.github/workflows/test.yml` runs on every push to `main`, on every pull request and on demand.
 It installs with `bun install --frozen-lockfile` (the bun package cache is restored from
 `actions/cache`, keyed on `bun.lock`), compiles the messages and runs the suite in three
-`--shard` jobs so the wall clock stays short. A red suite blocks nothing automatically, but
-pushing is only done when it is green.
+`--shard` jobs so the wall clock stays short, plus a `checks` job that runs formatting, lint and
+svelte-check. A red suite blocks nothing automatically, but pushing is only done when it is
+green.
 
 The Rust crates have their own pipeline: `.github/workflows/rust.yml` runs `cargo fmt --check`, `cargo test --locked`
 and `cargo clippy --all-targets -- -D warnings` for `bot/`, `bot-rs/` and `services/botutil-rs/`
@@ -48,5 +83,8 @@ image.
 
 ## Static checks
 
-`bun --smol run check` runs `svelte-kit sync`, compiles messages and runs `svelte-check` over the
-whole project. `bun run lint` checks formatting (`bun fmt --check`) and ESLint.
+`bun run verify` runs the full sequence in one pass: `svelte-kit sync`, message compile,
+`bun fmt --check`, `bun lint --no-script`, `svelte-check` and `vitest`. `bun run check` runs only
+sync/compile/`svelte-check`; `bun run lint` runs Bun's built-in linter (it does not check
+formatting, so use `bun fmt --check` or `verify` for that). The lint baseline is zero warnings:
+`verify` fails on any lint warning.

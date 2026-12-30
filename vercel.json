@@ -2,7 +2,7 @@
 	"$schema": "https://openapi.vercel.sh/vercel.json",
 	"bunVersion": "1.4.4",
 	"installCommand": "bun install --frozen-lockfile",
-	"buildCommand": "bun fmt && bun lint && bun run build",
+	"buildCommand": "bun fmt --check && bun lint && bun run build",
 	"headers": [
 		{
 			"source": "/(.*)",

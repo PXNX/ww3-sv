@@ -1,0 +1,364 @@
+/*
+ * Runs the project's verification steps one after another under a single host-wide lock:
+ * formatting, lint, type check, i18n/svelte-kit sync and the test suite. A step that exits 0
+ * without its expected success summary (for example an empty svelte-check run) still fails.
+ *
+ *   bun scripts/verify.ts
+ *   bun scripts/verify.ts --only=check,fmt     # selected steps plus their prerequisites
+ *   bun scripts/verify.ts --list
+ *   bun scripts/verify.ts --lock-wait=120      # seconds to wait for a running job
+ *   bun scripts/verify.ts --no-lock            # skip the shared-host lock
+ *
+ * Every step has a timeout, its full output goes to <tmp>/ww3-sv-verify/<step>.log, and a timeout
+ * kills the whole process group so a hung type checker cannot keep running in the background.
+ */
+import { spawn } from 'node:child_process';
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+type StepId = 'sync' | 'i18n' | 'fmt' | 'lint' | 'check' | 'test';
+
+interface Step {
+	id: StepId;
+	title: string;
+	command: string[];
+	timeoutMs: number;
+	requires?: StepId[];
+	/** Extra validation beyond a zero exit code; returns an error message or null. */
+	validate?: (output: string, code: number | null) => string | null;
+}
+
+interface Result {
+	id: StepId;
+	title: string;
+	ok: boolean;
+	code: number | null;
+	timedOut: boolean;
+	durationMs: number;
+	message: string;
+	logPath: string;
+}
+
+const root = join(import.meta.dirname, '..');
+const logDir = join(tmpdir(), 'ww3-sv-verify');
+const lockPath = join(tmpdir(), 'ww3-sv-heavy.lock');
+const lockToken = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+function svelteCheckResult(output: string, code: number | null): string | null {
+	if (code !== 0) return `exit code ${code}`;
+	const match = output.match(/svelte-check found (\d+) errors? and (\d+) warnings?/u);
+	if (!match) return 'svelte-check printed no readable result (treated as failure)';
+	const errors = Number(match[1]);
+	const warnings = Number(match[2]);
+	if (errors > 0 || warnings > 0)
+		return `svelte-check found ${errors} errors and ${warnings} warnings`;
+	return null;
+}
+
+function lintResult(output: string, code: number | null): string | null {
+	if (code !== 0) return `exit code ${code}`;
+	const warnings = (output.match(/<warning\b/gu) ?? []).length;
+	const errors = (output.match(/<error\b/gu) ?? []).length;
+	if (warnings > 0 || errors > 0) return `lint reported ${warnings} warnings and ${errors} errors`;
+	return null;
+}
+
+function testResult(output: string, code: number | null): string | null {
+	if (code !== 0) return `exit code ${code}`;
+	if (!/Tests\s+\d+ passed/u.test(output))
+		return 'vitest printed no passing test summary (no tests run?)';
+	if (/^\s*Tests\s+.*\b\d+ failed\b/mu.test(output)) return 'vitest reported failures';
+	return null;
+}
+
+const STEPS: readonly Step[] = [
+	{
+		id: 'sync',
+		title: 'svelte-kit sync',
+		command: ['bun', '--smol', 'x', 'svelte-kit', 'sync'],
+		timeoutMs: 120_000
+	},
+	{
+		id: 'i18n',
+		title: 'compile messages',
+		command: ['bun', '--smol', 'run', 'i18n:compile'],
+		timeoutMs: 120_000
+	},
+	{
+		id: 'fmt',
+		title: 'format check',
+		command: ['bun', 'fmt', '--check'],
+		timeoutMs: 120_000
+	},
+	{
+		id: 'lint',
+		title: 'lint',
+		command: ['bun', 'lint', '--no-script'],
+		timeoutMs: 120_000,
+		validate: lintResult
+	},
+	{
+		id: 'check',
+		title: 'svelte-check',
+		command: ['bun', '--smol', 'x', 'svelte-check', '--tsconfig', './tsconfig.json'],
+		timeoutMs: 420_000,
+		requires: ['sync', 'i18n'],
+		validate: svelteCheckResult
+	},
+	{
+		id: 'test',
+		title: 'vitest',
+		command: ['bun', '--smol', 'x', 'vitest', 'run'],
+		timeoutMs: 480_000,
+		requires: ['i18n'],
+		validate: testResult
+	}
+];
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+function parseArgs(argv: string[]) {
+	let only: StepId[] | null = null;
+	let lockWaitSec = 600;
+	let useLock = true;
+	let list = false;
+	for (const arg of argv) {
+		if (arg === '--list') list = true;
+		else if (arg === '--no-lock') useLock = false;
+		else if (arg.startsWith('--lock-wait=')) lockWaitSec = Number(arg.slice('--lock-wait='.length));
+		else if (arg.startsWith('--only=')) {
+			const ids = arg
+				.slice('--only='.length)
+				.split(',')
+				.map((id) => id.trim())
+				.filter(Boolean);
+			const unknown = ids.filter((id) => !STEPS.some((step) => step.id === id));
+			if (unknown.length) throw new Error(`Unknown step(s): ${unknown.join(', ')}`);
+			only = ids as StepId[];
+		} else if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`);
+	}
+	if (!Number.isFinite(lockWaitSec) || lockWaitSec < 0)
+		throw new Error('--lock-wait must be a non-negative number of seconds');
+	return { only, lockWaitSec, useLock, list };
+}
+
+/** Resolves the selected steps in canonical order, pulling in prerequisites. */
+function selectSteps(only: StepId[] | null): Step[] {
+	if (!only) return [...STEPS];
+	const wanted = new Set<StepId>(only);
+	for (const id of only) {
+		const step = STEPS.find((entry) => entry.id === id)!;
+		for (const need of step.requires ?? []) wanted.add(need);
+	}
+	return STEPS.filter((step) => wanted.has(step.id));
+}
+
+function lockOwner(): { pid: number; token: string; label: string; startedAt: number } | null {
+	try {
+		return JSON.parse(readFileSync(lockPath, 'utf8')) as {
+			pid: number;
+			token: string;
+			label: string;
+			startedAt: number;
+		};
+	} catch {
+		return null;
+	}
+}
+
+function pidAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function acquireLock(waitSec: number): Promise<() => void> {
+	const deadline = Date.now() + waitSec * 1000;
+	let announced = false;
+	for (;;) {
+		try {
+			const fd = openSync(lockPath, 'wx');
+			writeFileSync(
+				fd,
+				JSON.stringify({
+					pid: process.pid,
+					token: lockToken,
+					label: 'bun run verify',
+					startedAt: Date.now()
+				})
+			);
+			closeSync(fd);
+			return () => {
+				if (lockOwner()?.token === lockToken) rmSync(lockPath, { force: true });
+			};
+		} catch (error) {
+			const code = (error as NodeJS.ErrnoException).code;
+			if (code !== 'EEXIST') throw error;
+			const owner = lockOwner();
+			const stale =
+				!owner ||
+				!Number.isFinite(owner.pid) ||
+				!pidAlive(owner.pid) ||
+				Date.now() - owner.startedAt > 6 * 60 * 60 * 1000;
+			if (stale) {
+				rmSync(lockPath, { force: true });
+				continue;
+			}
+			if (Date.now() >= deadline)
+				throw new Error(
+					`Another heavy job holds the lock (pid ${owner.pid}, ${owner.label}); ` +
+						'wait for it or pass --no-lock',
+					{ cause: error }
+				);
+			if (!announced) {
+				console.log(
+					`Waiting for another heavy job to finish (pid ${owner.pid}, ${owner.label})...`
+				);
+				announced = true;
+			}
+			await sleep(2000);
+		}
+	}
+}
+
+function killTree(child: ReturnType<typeof spawn>, signal: NodeJS.Signals): void {
+	if (!child.pid) return;
+	try {
+		if (process.platform === 'win32') child.kill(signal);
+		else process.kill(-child.pid, signal);
+	} catch {
+		// The process already exited
+	}
+}
+
+function runStep(
+	step: Step
+): Promise<{ code: number | null; timedOut: boolean; output: string; durationMs: number }> {
+	const started = Date.now();
+	const chunks: Buffer[] = [];
+	return new Promise((done) => {
+		const child = spawn(step.command[0]!, step.command.slice(1), {
+			cwd: root,
+			detached: process.platform !== 'win32',
+			stdio: ['ignore', 'pipe', 'pipe']
+		});
+		let timedOut = false;
+		let settled = false;
+		let killTimer: NodeJS.Timeout | undefined;
+		const timer = setTimeout(() => {
+			timedOut = true;
+			killTree(child, 'SIGTERM');
+			killTimer = setTimeout(() => killTree(child, 'SIGKILL'), 3000);
+		}, step.timeoutMs);
+		const cleanup = () => {
+			clearTimeout(timer);
+			if (killTimer) clearTimeout(killTimer);
+		};
+		const collect = (part: Buffer) => chunks.push(part);
+		child.stdout?.on('data', collect);
+		child.stderr?.on('data', collect);
+		child.on('error', (error) => {
+			if (settled) return;
+			settled = true;
+			cleanup();
+			collect(Buffer.from(`${error.message}\n`));
+			done({
+				code: null,
+				timedOut,
+				output: Buffer.concat(chunks).toString('utf8'),
+				durationMs: Date.now() - started
+			});
+		});
+		child.on('close', (code) => {
+			if (settled) return;
+			settled = true;
+			cleanup();
+			done({
+				code,
+				timedOut,
+				output: Buffer.concat(chunks).toString('utf8'),
+				durationMs: Date.now() - started
+			});
+		});
+	});
+}
+
+async function main(): Promise<number> {
+	const args = parseArgs(process.argv.slice(2));
+	const steps = selectSteps(args.only);
+	if (args.list) {
+		for (const step of steps)
+			console.log(`${step.id.padEnd(6)} ${step.title} (${step.timeoutMs / 1000}s)`);
+		return 0;
+	}
+	mkdirSync(logDir, { recursive: true });
+	let release = () => {};
+	if (args.useLock) release = await acquireLock(args.lockWaitSec);
+	else console.log('Lock disabled (--no-lock).');
+	const results: Result[] = [];
+	try {
+		for (const step of steps) {
+			const logPath = join(logDir, `${step.id}.log`);
+			console.log(`-> ${step.title}...`);
+			const { code, timedOut, output, durationMs } = await runStep(step);
+			writeFileSync(logPath, output);
+			let error: string | null = timedOut
+				? `timed out after ${step.timeoutMs / 1000}s (process group killed)`
+				: code !== 0
+					? `exit code ${code}`
+					: null;
+			if (!error && step.validate) error = step.validate(output, code);
+			const ok = error === null;
+			results.push({
+				id: step.id,
+				title: step.title,
+				ok,
+				code,
+				timedOut,
+				durationMs,
+				message: ok ? 'ok' : error!,
+				logPath
+			});
+			console.log(`   ${ok ? 'ok' : `FAILED: ${error}`} (${(durationMs / 1000).toFixed(1)}s)`);
+			if (!ok) {
+				const lines = output.trimEnd().split('\n');
+				console.log(`   log: ${logPath}`);
+				console.log(
+					lines
+						.slice(-30)
+						.map((line) => `   | ${line}`)
+						.join('\n')
+				);
+				break;
+			}
+		}
+	} finally {
+		release();
+	}
+	const failed = results.find((result) => !result.ok);
+	console.log('\nSummary:');
+	for (const result of results) {
+		console.log(
+			`  ${result.ok ? 'PASS' : 'FAIL'}  ${result.id.padEnd(6)} ${(result.durationMs / 1000).toFixed(1)}s  ${result.ok ? '' : result.message}`.trimEnd()
+		);
+	}
+	if (failed) return 1;
+	const remaining = STEPS.filter((step) => !results.some((result) => result.id === step.id));
+	if (remaining.length) console.log(`  Skipped: ${remaining.map((step) => step.id).join(', ')}`);
+	return 0;
+}
+
+if (import.meta.main) {
+	try {
+		process.exitCode = await main();
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : String(error));
+		process.exitCode = 1;
+	}
+}
+
+export { selectSteps, svelteCheckResult, lintResult, testResult, STEPS };
