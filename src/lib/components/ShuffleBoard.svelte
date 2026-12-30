@@ -25,6 +25,7 @@
 	} from '#lib/game/shuffle/draw.js';
 	import { NAMES } from '#lib/game/shuffle/fleet.js';
 	import { arcOffset, destinationSlot, easeInOut } from '#lib/game/shuffle/moves.js';
+	import { createRestingLoop } from '#lib/game/loop.js';
 	import type { ShuffleGame } from '#lib/stores/shuffleGame.svelte.js';
 
 	let {
@@ -47,6 +48,9 @@
 
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let hover = $state(-1);
+	let last = 0;
+	let settleUntil = 0;
+	let loop: ReturnType<typeof createRestingLoop> | undefined;
 
 	interface Spring {
 		lift: number;
@@ -282,15 +286,25 @@
 		}
 	}
 
+	$effect(() => {
+		const phase = game.phase;
+		void game.covered;
+		void game.lifted;
+		void game.move;
+		void game.feedback;
+		if (phase === 'over') settleUntil = performance.now() + 1700;
+		if (!loop) return;
+		if (loop.resting) last = 0;
+		loop.wake();
+	});
+
 	onMount(() => {
 		if (!canvas) return;
-		const ctx = canvas.getContext('2d');
-		if (!ctx) return;
 		const el = canvas;
-		let raf = 0;
-		let last = performance.now();
-		const loop = (now: number) => {
-			const dt = Math.min(0.05, (now - last) / 1000);
+		const ctx = el.getContext('2d');
+		if (!ctx) return;
+		const draw = (now: number) => {
+			const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
 			last = now;
 			const ratio = Math.min(2, window.devicePixelRatio || 1);
 			const width = Math.max(1, Math.round(el.clientWidth * ratio));
@@ -300,11 +314,22 @@
 				el.height = height;
 			}
 			ctx.setTransform(width / BOARD_W, 0, 0, width / BOARD_W, 0, 0);
-			frame(performance.now(), dt, ctx);
-			raf = requestAnimationFrame(loop);
+			frame(now, dt, ctx);
 		};
-		raf = requestAnimationFrame(loop);
-		return () => cancelAnimationFrame(raf);
+		// Ships and covers animate while a round runs; after the result the stamps and confetti
+		// settle for a short tail and then the page rests until the next round starts
+		const resting = createRestingLoop(draw, () => game.running || performance.now() < settleUntil);
+		loop = resting;
+		const observer = new ResizeObserver(() => {
+			if (resting.resting) resting.wake();
+		});
+		observer.observe(el);
+		resting.wake();
+		return () => {
+			observer.disconnect();
+			resting.stop();
+			if (loop === resting) loop = undefined;
+		};
 	});
 
 	const slots = $derived(Array.from({ length: game.ships.length }, (_, i) => i));

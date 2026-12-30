@@ -12,6 +12,7 @@
 	import type { Component } from 'svelte';
 	import type { SvelteHTMLElements } from 'svelte/elements';
 	import { m } from '#lib/paraglide/messages.js';
+	import { createRestingLoop } from '#lib/game/loop.js';
 	import {
 		drawHome,
 		homeAnchor,
@@ -103,6 +104,8 @@
 	let stage: HTMLDivElement | undefined = $state();
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let context: CanvasRenderingContext2D | null = null;
+	let ready = $state(false);
+	let pageVisible = $state(true);
 	let scale = 1;
 	/** How far the island is zoomed; the canvas is redrawn with that many times the pixels */
 	let zoom = 1;
@@ -398,6 +401,19 @@
 		});
 	}
 
+	const loop = createRestingLoop(
+		(now) => draw(game.reducedMotion ? 0 : now),
+		() => !game.reducedMotion && pageVisible
+	);
+
+	// The island's waves, flags and builders animate while the page is visible and motion is allowed;
+	// under reduced motion, or hidden, the resting loop is repainted once whenever state changes
+	$effect(() => {
+		void clock;
+		if (!pageVisible || !ready || !canvas || !context) return;
+		if (loop.resting) draw(game.reducedMotion ? 0 : performance.now());
+	});
+
 	// The island is drawn as large as the screen allows and the sea fills whatever is left over
 	function resize() {
 		if (!stage || !canvas) return;
@@ -410,7 +426,7 @@
 		canvas.style.height = `${HOME_VIEW.height * scale}px`;
 		canvas.width = Math.round(HOME_VIEW.width * scale * ratio);
 		canvas.height = Math.round(HOME_VIEW.height * scale * ratio);
-		draw(performance.now());
+		draw(game.reducedMotion ? 0 : performance.now());
 	}
 
 	// While a builder is at work the hammer knocks in time with the swing, quietly so it stays a backdrop
@@ -423,6 +439,7 @@
 	onMount(() => {
 		if (!stage || !canvas) return;
 		context = canvas.getContext('2d');
+		ready = true;
 		const observer = new ResizeObserver(resize);
 		observer.observe(stage);
 		const host = stage.parentElement;
@@ -431,23 +448,31 @@
 			resize();
 		};
 		host?.addEventListener('zoomchange', onZoom);
-		resize();
-		let frame = 0;
-		const tick = (now: number) => {
-			draw(game.reducedMotion ? 0 : now);
-			frame = requestAnimationFrame(tick);
+		const onVisibility = () => {
+			pageVisible = document.visibilityState !== 'hidden';
+			if (!pageVisible) {
+				loop.stop();
+			} else if (game.reducedMotion) {
+				draw(0);
+			} else {
+				loop.wake();
+			}
 		};
-		frame = requestAnimationFrame(tick);
+		pageVisible = document.visibilityState !== 'hidden';
+		document.addEventListener('visibilitychange', onVisibility);
+		resize();
+		if (!game.reducedMotion && pageVisible) loop.wake();
 		// Supplies tick in whole minutes and builds finish over time; the bar needs a heartbeat too
 		const timer = setInterval(() => {
 			clock = Date.now();
 			game.tick();
 		}, 1000);
 		return () => {
-			cancelAnimationFrame(frame);
+			loop.stop();
 			clearInterval(timer);
 			observer.disconnect();
 			host?.removeEventListener('zoomchange', onZoom);
+			document.removeEventListener('visibilitychange', onVisibility);
 		};
 	});
 

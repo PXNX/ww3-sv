@@ -17,7 +17,7 @@
 		type SliderEvent,
 		type TargetKind
 	} from '#lib/game/slider/state.js';
-	import { onAppHidden } from '#lib/game/loop.js';
+	import { createRestingLoop, onAppHidden } from '#lib/game/loop.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SliderGame } from '#lib/stores/sliderGame.svelte.js';
 	import IconDrama from '~icons/lucide/drama';
@@ -64,6 +64,7 @@
 	let particles: Particle[] = [];
 	let shakeTimer: ReturnType<typeof setTimeout> | undefined;
 	let bannerTimer: ReturnType<typeof setTimeout> | undefined;
+	let last = 0;
 
 	const run = $derived(game.state);
 	const approval = $derived(Math.round(run.approval));
@@ -201,6 +202,7 @@
 				}
 				break;
 		}
+		loop.wake();
 	}
 
 	function draw(dt: number) {
@@ -228,21 +230,29 @@
 		ctx.globalAlpha = 1;
 	}
 
-	onMount(() => {
-		let frame = 0;
-		let last = performance.now();
-		const loop = (now: number) => {
-			const dt = Math.min(0.1, (now - last) / 1000);
+	const loop = createRestingLoop(
+		(now) => {
+			const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
 			last = now;
 			time += dt;
 			game.frame(dt);
 			draw(dt);
-			frame = requestAnimationFrame(loop);
-		};
-		frame = requestAnimationFrame(loop);
+		},
+		() => (!game.paused && !game.over) || particles.length > 0
+	);
+
+	$effect(() => {
+		void game.paused;
+		void game.over;
+		if (loop.resting) last = 0;
+		loop.wake();
+	});
+
+	onMount(() => {
+		loop.wake();
 		const stopHidden = onAppHidden(() => game.pause());
 		return () => {
-			cancelAnimationFrame(frame);
+			loop.stop();
 			stopHidden();
 			clearTimeout(shakeTimer);
 			clearTimeout(bannerTimer);

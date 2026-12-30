@@ -68,16 +68,14 @@
 	}
 
 	function tick(now: number) {
-		frame = requestAnimationFrame(tick);
-		if (!visible || !demo) {
-			last = now;
-			return;
-		}
+		frame = 0;
+		if (!visible || !demo || finished) return;
 		// Fixed steps, at most a few per frame so a background tab does not fast-forward
-		let budget = Math.min(100, now - (last || now));
+		const budget = last ? Math.min(100, now - last) : 0;
+		let remaining = budget;
 		last = now;
-		while (budget >= STEP && !finished) {
-			budget -= STEP;
+		while (remaining >= STEP && !finished) {
+			remaining -= STEP;
 			elapsed += STEP;
 			stepDemo(demo, STEP, elapsed);
 			if (elapsed >= DEMO_MS) {
@@ -86,16 +84,48 @@
 			}
 		}
 		draw();
+		if (!finished && visible && document.visibilityState !== 'hidden') {
+			frame = requestAnimationFrame(tick);
+		}
+	}
+
+	function stopLoop() {
+		if (frame) cancelAnimationFrame(frame);
+		frame = 0;
+	}
+
+	function startLoop() {
+		if (frame || !visible || !demo || finished) return;
+		if (document.visibilityState === 'hidden') return;
+		last = 0;
+		frame = requestAnimationFrame(tick);
 	}
 
 	onMount(() => {
 		restart();
-		const observer = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
+		const observer = new IntersectionObserver(([entry]) => {
+			visible = entry.isIntersecting;
+			if (visible) {
+				draw();
+				startLoop();
+			} else {
+				stopLoop();
+			}
+		});
 		if (canvas) observer.observe(canvas);
-		frame = requestAnimationFrame(tick);
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') {
+				stopLoop();
+			} else if (visible) {
+				draw();
+				startLoop();
+			}
+		};
+		document.addEventListener('visibilitychange', onVisibility);
 		return () => {
-			cancelAnimationFrame(frame);
+			stopLoop();
 			observer.disconnect();
+			document.removeEventListener('visibilitychange', onVisibility);
 		};
 	});
 </script>
@@ -110,7 +140,11 @@
 		<button
 			type="button"
 			class="btn-chunky absolute right-2 bottom-2 px-2 py-1 text-xs"
-			onclick={restart}
+			onclick={() => {
+				restart();
+				draw();
+				startLoop();
+			}}
 		>
 			<IconRotate class="size-3.5" aria-hidden="true" />
 			{m.raid_details_replay()}

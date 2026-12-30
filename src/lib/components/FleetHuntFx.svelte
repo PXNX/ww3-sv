@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { createRestingLoop } from '#lib/game/loop.js';
 	import { FxWorld, type Particle } from '#lib/game/fleethunt/fx.js';
 	import { COLUMNS, ROWS } from '#lib/game/fleethunt/fleet.js';
 
@@ -42,7 +43,6 @@
 		const context = canvas.getContext('2d');
 		if (!context) return;
 		const target = canvas;
-		let frame = 0;
 		let last = 0;
 		let visible = true;
 
@@ -54,10 +54,6 @@
 		resize();
 		const observer = new ResizeObserver(resize);
 		observer.observe(target);
-		const intersect = new IntersectionObserver((entries) => {
-			visible = entries.some((entry) => entry.isIntersecting);
-		});
-		intersect.observe(target);
 
 		function draw(ctx: CanvasRenderingContext2D) {
 			const unit = target.width / COLUMNS;
@@ -194,28 +190,53 @@
 			ctx.restore();
 		}
 
-		function loop(time: number) {
-			frame = requestAnimationFrame(loop);
-			const dt = Math.min(0.05, last ? (time - last) / 1000 : 0.016);
-			last = time;
-			if (!visible || document.visibilityState === 'hidden') return;
-			world.ambient(dt);
-			for (const cell of burningNow) world.burn(cell, dt);
-			world.step(dt);
-			if (shakeTarget) {
-				const offset = world.shakeOffset();
-				const size = target.clientWidth / COLUMNS;
-				shakeTarget.style.transform =
-					world.shake > 0 ? `translate(${offset.x * size}px, ${offset.y * size}px)` : '';
+		const loop = createRestingLoop(
+			(now) => {
+				const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+				last = now;
+				if (!visible || document.visibilityState === 'hidden') return;
+				world.ambient(dt);
+				for (const cell of burningNow) world.burn(cell, dt);
+				world.step(dt);
+				if (shakeTarget) {
+					const offset = world.shakeOffset();
+					const size = target.clientWidth / COLUMNS;
+					shakeTarget.style.transform =
+						world.shake > 0 ? `translate(${offset.x * size}px, ${offset.y * size}px)` : '';
+				}
+				draw(context!);
+			},
+			() => visible && document.visibilityState !== 'hidden'
+		);
+
+		const intersect = new IntersectionObserver((entries) => {
+			visible = entries.some((entry) => entry.isIntersecting);
+			if (visible) {
+				last = 0;
+				loop.wake();
+			} else {
+				loop.stop();
 			}
-			draw(context!);
-		}
-		frame = requestAnimationFrame(loop);
+		});
+		intersect.observe(target);
+
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') {
+				loop.stop();
+			} else if (visible) {
+				last = 0;
+				loop.wake();
+			}
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+
+		if (visible && document.visibilityState !== 'hidden') loop.wake();
 
 		return () => {
-			cancelAnimationFrame(frame);
+			loop.stop();
 			observer.disconnect();
 			intersect.disconnect();
+			document.removeEventListener('visibilitychange', onVisibility);
 			if (shakeTarget) shakeTarget.style.transform = '';
 		};
 	});

@@ -27,14 +27,41 @@
 
 	let clock = $state(0);
 	$effect(() => {
-		if (!animated || type !== 'troop') return;
+		if (!animated || type !== 'troop' || !canvas) return;
+		const el = canvas;
 		let frame = 0;
+		let visible = true;
+		const stop = () => {
+			if (frame) cancelAnimationFrame(frame);
+			frame = 0;
+		};
 		const tick = (now: number) => {
+			frame = 0;
+			if (!visible || document.visibilityState === 'hidden') return;
 			clock = now;
 			frame = requestAnimationFrame(tick);
 		};
-		frame = requestAnimationFrame(tick);
-		return () => cancelAnimationFrame(frame);
+		const start = () => {
+			if (frame || !visible || document.visibilityState === 'hidden') return;
+			frame = requestAnimationFrame(tick);
+		};
+		const observer = new IntersectionObserver(([entry]) => {
+			visible = entry.isIntersecting;
+			if (visible) start();
+			else stop();
+		});
+		observer.observe(el);
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') stop();
+			else if (visible) start();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+		start();
+		return () => {
+			stop();
+			observer.disconnect();
+			document.removeEventListener('visibilitychange', onVisibility);
+		};
 	});
 
 	$effect(() => {

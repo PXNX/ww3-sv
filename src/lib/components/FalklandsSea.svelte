@@ -30,7 +30,7 @@
 		Popups,
 		springStep
 	} from '#lib/game/falklands/fx.js';
-	import { prefersReducedMotion } from '#lib/game/loop.js';
+	import { createRestingLoop, prefersReducedMotion } from '#lib/game/loop.js';
 	import type { FalklandsEvent } from '#lib/game/falklands/state.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { FalklandsGame } from '#lib/stores/falklandsGame.svelte.js';
@@ -67,7 +67,6 @@
 	let h = 0;
 	let dpr = 1;
 	let reduced = prefersReducedMotion();
-	let raf = 0;
 	let last = 0;
 	let time = 0;
 	let scroll = 0;
@@ -153,6 +152,43 @@
 		placed = true;
 	}
 
+	// The chart animates during a run and while the last impacts settle; ready and finished
+	// screens are drawn once as a static chart and cost no frames until something changes
+	function effectsActive(): boolean {
+		const sinkTarget = game.outcome === 'sunk' ? 46 : 0;
+		return (
+			later.length > 0 ||
+			sparks.list.length > 0 ||
+			rain.list.length > 0 ||
+			popups.list.length > 0 ||
+			banner !== null ||
+			shake > 0.05 ||
+			hitFlash > 0 ||
+			lightning > 0 ||
+			player.flash > 0 ||
+			enemy.flash > 0 ||
+			Math.abs(player.sink - sinkTarget) > 0.5 ||
+			Math.abs(player.sinkV) > 0.5
+		);
+	}
+
+	const loop = createRestingLoop(
+		(now) => {
+			if (w === 0 || !canvas) return;
+			const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+			last = now;
+			if (!placed) place();
+			if (game.status === 'playing' || effectsActive()) step(dt);
+			render();
+		},
+		() => game.status === 'playing' || effectsActive()
+	);
+
+	function wake() {
+		if (loop.resting) last = 0;
+		loop.wake();
+	}
+
 	// A new run puts both fleets back on the start line
 	let seenStatus = '';
 	$effect(() => {
@@ -160,23 +196,33 @@
 		if (status !== seenStatus) {
 			if (status === 'playing') place();
 			seenStatus = status;
+			wake();
 		}
 	});
 
 	onMount(() => {
 		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
 		reduced = media.matches;
-		const onMedia = () => (reduced = media.matches);
+		const onMedia = () => {
+			reduced = media.matches;
+			wake();
+		};
 		media.addEventListener('change', onMedia);
 		game.onEvents = onEvents;
 
 		const observer = new ResizeObserver(() => resize());
 		if (canvas) observer.observe(canvas);
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') loop.stop();
+			else wake();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
 		resize();
-		raf = requestAnimationFrame(frame);
+		wake();
 		return () => {
-			cancelAnimationFrame(raf);
+			loop.stop();
 			observer.disconnect();
+			document.removeEventListener('visibilitychange', onVisibility);
 			media.removeEventListener('change', onMedia);
 			if (game.onEvents === onEvents) game.onEvents = null;
 		};
@@ -190,16 +236,7 @@
 		canvas.width = Math.round(w * dpr);
 		canvas.height = Math.round(h * dpr);
 		place();
-	}
-
-	function frame(now: number) {
-		raf = requestAnimationFrame(frame);
-		const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
-		last = now;
-		if (w === 0 || !canvas) return;
-		if (!placed) place();
-		step(dt);
-		render();
+		if (w > 0 && h > 0) render();
 	}
 
 	function stepShip(ship: Ship, kind: 'player' | 'enemy', target: number, dt: number) {
@@ -272,7 +309,7 @@
 			});
 		}
 		// Rain and lightning in a storm
-		if (!reduced && stormAmt > 0.1) {
+		if (!reduced && stormAmt > 0.1 && game.status === 'playing') {
 			rainCarry += dt * 70 * stormAmt;
 			while (rainCarry >= 1) {
 				rainCarry -= 1;
@@ -836,6 +873,7 @@
 					break;
 			}
 		}
+		wake();
 	}
 </script>
 

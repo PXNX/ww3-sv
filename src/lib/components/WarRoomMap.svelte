@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { createRestingLoop } from '#lib/game/loop.js';
 	import { REGIONS, REGION_IDS, type RegionId } from '#lib/game/warroom/config.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { WarRoomGame } from '#lib/stores/warroomGame.svelte.js';
@@ -38,8 +39,49 @@
 
 	let frame: HTMLDivElement | undefined = $state();
 	let canvas: HTMLCanvasElement | undefined = $state();
+	let last = 0;
 
 	const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	// Particles: the store owns them, this loop steps and paints them while any are alive
+	function paint(now: number) {
+		const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+		last = now;
+		const context = canvas?.getContext('2d');
+		if (!canvas || !context) return;
+		if (reduced()) {
+			if (game.particles.length > 0) game.stepFx(10);
+			canvas.dataset.dirty = '';
+			return;
+		}
+		const alive = game.particles.length > 0;
+		if (!alive && !canvas.dataset.dirty) return;
+		game.stepFx(dt);
+		context.clearRect(0, 0, canvas.width, canvas.height);
+		const scaleX = canvas.width / 100;
+		const scaleY = canvas.height / 60;
+		for (const particle of game.particles) {
+			context.globalAlpha = Math.max(0, particle.life / particle.span);
+			context.fillStyle = particle.color;
+			context.fillRect(
+				particle.x * scaleX,
+				particle.y * scaleY,
+				particle.size * scaleX * 0.6,
+				particle.size * scaleY * 0.6
+			);
+		}
+		context.globalAlpha = 1;
+		canvas.dataset.dirty = game.particles.length > 0 ? '1' : '';
+	}
+
+	const loop = createRestingLoop(paint, () => game.particles.length > 0);
+
+	$effect(() => {
+		void game.particles;
+		void game.particles.length;
+		void game.shake;
+		loop.wake();
+	});
 
 	// Screen shake: a quick decaying jolt on the whole map, scaled by how bad the news is
 	let lastShake = 0;
@@ -61,10 +103,7 @@
 		);
 	});
 
-	// Particles: the store owns them, this loop steps and paints them while any are alive
 	onMount(() => {
-		let raf = 0;
-		let last = performance.now();
 		let observer: ResizeObserver | undefined;
 		const resize = () => {
 			if (!canvas) return;
@@ -77,45 +116,16 @@
 			canvas.width = width;
 			canvas.height = height;
 			canvas.dataset.dirty = '1';
+			loop.wake();
 		};
 		resize();
 		if (canvas) {
 			observer = new ResizeObserver(resize);
 			observer.observe(canvas);
 		}
-		const paint = (now: number) => {
-			raf = requestAnimationFrame(paint);
-			const dt = Math.min(0.05, (now - last) / 1000);
-			last = now;
-			const context = canvas?.getContext('2d');
-			if (!canvas || !context) return;
-			if (reduced()) {
-				if (game.particles.length > 0) game.stepFx(10);
-				return;
-			}
-			const alive = game.particles.length > 0;
-			if (!alive && !canvas.dataset.dirty) return;
-			game.stepFx(dt);
-			context.clearRect(0, 0, canvas.width, canvas.height);
-			const scaleX = canvas.width / 100;
-			const scaleY = canvas.height / 60;
-			for (const particle of game.particles) {
-				context.globalAlpha = Math.max(0, particle.life / particle.span);
-				context.fillStyle = particle.color;
-				context.fillRect(
-					particle.x * scaleX,
-					particle.y * scaleY,
-					particle.size * scaleX * 0.6,
-					particle.size * scaleY * 0.6
-				);
-			}
-			context.globalAlpha = 1;
-			canvas.dataset.dirty = game.particles.length > 0 ? '1' : '';
-		};
-		raf = requestAnimationFrame(paint);
 		return () => {
-			cancelAnimationFrame(raf);
 			observer?.disconnect();
+			loop.stop();
 		};
 	});
 

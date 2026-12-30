@@ -56,6 +56,9 @@
 		let last = performance.now();
 		let nextBurst = 0;
 		let shellIndex = 0;
+		let stopped = false;
+		let observer: ResizeObserver | undefined;
+		const started = performance.now();
 
 		function sizeOf() {
 			const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -123,7 +126,31 @@
 			ctx.globalAlpha = 1;
 		}
 
+		function observeStill() {
+			observer?.disconnect();
+			observer = new ResizeObserver(() => drawStill());
+			observer.observe(el);
+		}
+
+		const CELEBRATION_MS = 5200;
+
+		function stopAsStill() {
+			if (stopped) return;
+			stopped = true;
+			if (raf) cancelAnimationFrame(raf);
+			raf = 0;
+			drawStill();
+			observeStill();
+		}
+
 		function frame(now: number) {
+			raf = 0;
+			if (stopped) return;
+			const celebrating = now - started < CELEBRATION_MS;
+			if (!celebrating && sparks.length === 0) {
+				stopAsStill();
+				return;
+			}
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
 			const { width, height } = sizeOf();
@@ -134,7 +161,7 @@
 			ctx.fillRect(0, 0, width, height);
 			ctx.globalCompositeOperation = 'lighter';
 
-			if (now >= nextBurst) {
+			if (celebrating && now >= nextBurst) {
 				const shell = shells[shellIndex % shells.length];
 				burst(
 					(shell.x / 100) * width,
@@ -165,18 +192,21 @@
 
 			ctx.globalAlpha = 1;
 			ctx.globalCompositeOperation = 'source-over';
-			raf = requestAnimationFrame(frame);
+			if (!stopped) raf = requestAnimationFrame(frame);
 		}
 
 		if (reducedMotion) {
 			drawStill();
 			// The sheet slides in after the effect ran, so a still salvo also redraws on resize
-			const observer = new ResizeObserver(() => drawStill());
-			observer.observe(el);
-			return () => observer.disconnect();
+			observeStill();
+			return () => observer?.disconnect();
 		}
 		raf = requestAnimationFrame(frame);
-		return () => cancelAnimationFrame(raf);
+		return () => {
+			stopped = true;
+			if (raf) cancelAnimationFrame(raf);
+			observer?.disconnect();
+		};
 	});
 </script>
 

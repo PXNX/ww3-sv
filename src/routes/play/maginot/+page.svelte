@@ -44,7 +44,7 @@
 		stepMaginot,
 		type MaginotState
 	} from '#lib/game/maginot/state.js';
-	import { prefersReducedMotion } from '#lib/game/loop.js';
+	import { createRestingLoop, prefersReducedMotion } from '#lib/game/loop.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -75,6 +75,8 @@
 	/** Where the shell has been, for its tracer */
 	const trail: { x: number; y: number }[] = [];
 	let random = createRandom(randomSeed());
+	let last = 0;
+	let carry = 0;
 
 	function sync() {
 		hud = { surrender: game.surrenderMs / SURRENDER_MS, score: game.score, level: game.level };
@@ -89,30 +91,9 @@
 		motion.addEventListener('change', onMotion);
 		const observer = new ResizeObserver(resize);
 		if (canvas) observer.observe(canvas);
-		let last = performance.now();
-		let carry = 0;
-		let frame = requestAnimationFrame(function loop(now: number) {
-			const elapsed = Math.min(200, now - last);
-			const dt = Math.min(0.05, elapsed / 1000);
-			carry = Math.min(200, carry + elapsed);
-			last = now;
-			while (carry >= STEP_MS && started && game.status === 'playing') {
-				handle(stepMaginot(game, STEP_MS));
-				carry -= STEP_MS;
-				sync();
-			}
-			if (game.launched) {
-				trail.push({ x: game.ball.x, y: game.ball.y });
-				if (trail.length > 8) trail.shift();
-			} else {
-				trail.length = 0;
-			}
-			stepDebris(debris, dt);
-			draw(now);
-			frame = requestAnimationFrame(loop);
-		});
+		loop.wake();
 		return () => {
-			cancelAnimationFrame(frame);
+			loop.stop();
 			observer.disconnect();
 			motion.removeEventListener('change', onMotion);
 		};
@@ -163,6 +144,41 @@
 
 		drawUrgency(ctx, hud.surrender, now, reduced);
 	}
+
+	const loop = createRestingLoop(
+		(now) => {
+			const elapsed = last ? Math.min(200, now - last) : 0;
+			const dt = Math.min(0.05, elapsed / 1000);
+			carry = Math.min(200, carry + elapsed);
+			last = now;
+			while (carry >= STEP_MS && started && game.status === 'playing') {
+				handle(stepMaginot(game, STEP_MS));
+				carry -= STEP_MS;
+				sync();
+			}
+			if (game.launched) {
+				trail.push({ x: game.ball.x, y: game.ball.y });
+				if (trail.length > 8) trail.shift();
+			} else {
+				trail.length = 0;
+			}
+			stepDebris(debris, dt);
+			draw(now);
+		},
+		() => (started && game.status === 'playing') || debris.length > 0
+	);
+
+	$effect(() => {
+		// Redraw once on start/over/revive and reduced-motion changes; the loop rests otherwise
+		void started;
+		void game.status;
+		void reduced;
+		if (loop.resting) {
+			last = 0;
+			carry = 0;
+		}
+		loop.wake();
+	});
 
 	function handle(events: ReturnType<typeof stepMaginot>) {
 		for (const event of events) {
