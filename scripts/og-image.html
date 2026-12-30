@@ -1,6 +1,8 @@
 <!--
-	Source of static/og-image.png, the 1200x630 link preview. Render it with
-	msedge --headless --screenshot=static/og-image.png --window-size=1200,630 file:///<repo>/scripts/og-image.html
+	Source of static/og-image.webp, the 1200x630 link preview. Render it with
+	msedge --headless --screenshot=og-image.png --window-size=1200,630 file:///<repo>/scripts/og-image.html
+	then convert losslessly to WebP (ImageMagick):
+	magick og-image.png -strip -define webp:lossless=true -define webp:method=6 static/og-image.webp
 	(the images are read from ../static, so open it from this folder).
 -->
 <!doctype html>

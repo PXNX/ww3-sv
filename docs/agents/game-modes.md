@@ -17,8 +17,8 @@ each of them fails loudly somewhere.
 6. **Messages**: `mode_<id>_name`, `mode_<id>_description` and every in-game string, in all six
    locales (see [`i18n.md`](i18n.md)).
 7. **Avatar unlock**: `src/lib/game/avatar/unlocks.ts` gives each game a look.
-8. **Preview image**: `static/og/<id>.png` (`bun scripts/generate-og-images.ts <id>`, needs a
-   Chromium) - `src/lib/seo.test.ts` checks that every mode has one.
+8. **Preview image**: `static/og/<id>.webp` (`bun scripts/generate-og-images.ts <id>`, needs a
+   Chromium and ImageMagick) - `src/lib/seo.test.ts` checks that every mode has one.
 9. **Tests**: the mode's own suites, plus the global ones that walk every mode.
 
 ## Rules to keep the rules pure and testable

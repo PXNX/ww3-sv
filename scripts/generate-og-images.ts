@@ -1,22 +1,15 @@
 /*
- * Renders one link-preview image per game into static/og/<id>.png: the game's icon on its tile
+ * Renders one link-preview image per game into static/og/<id>.webp: the game's icon on its tile
  * colour next to its name, in the style of the start screen. The registry cannot be imported
  * here (it pulls in bundler-only icon imports), so its ids, icons and tile colours are read as
- * text. Uses a headless Chromium browser: set EDGE_PATH or CHROME_PATH if it is not found.
+ * text. Uses a headless Chromium browser and ImageMagick (magick or convert): set EDGE_PATH,
+ * CHROME_PATH or MAGICK_PATH if they are not found.
  *
  * Run with: bun scripts/generate-og-images.ts [game id]
  * With a game id only that game's image is rendered.
  */
 import { execFileSync } from 'node:child_process';
-import {
-	copyFileSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -35,6 +28,19 @@ const BROWSERS = [
 ];
 const browser = BROWSERS.find((path) => path && existsSync(path));
 if (!browser) throw new Error('No Chromium browser found: set EDGE_PATH or CHROME_PATH');
+
+const MAGICK_CANDIDATES = [process.env.MAGICK_PATH, 'magick', 'convert'].filter(
+	(command): command is string => Boolean(command)
+);
+const magick = MAGICK_CANDIDATES.find((command) => {
+	try {
+		execFileSync(command, ['-version'], { stdio: 'ignore' });
+		return true;
+	} catch {
+		return false;
+	}
+});
+if (!magick) throw new Error('No ImageMagick found: set MAGICK_PATH or install magick/convert');
 
 const registry = readFileSync(join(root, 'src/lib/modes/registry.ts'), 'utf8');
 const tokens = readFileSync(join(root, 'src/lib/styles/tokens.css'), 'utf8');
@@ -142,8 +148,17 @@ try {
 			await new Promise((done) => setTimeout(done, 200));
 		}
 		if (!existsSync(shot)) throw new Error(`The browser wrote no image for ${id}`);
-		copyFileSync(shot, join(outDir, `${id}.png`));
-		console.log(`${id}.png`);
+		const output = join(outDir, `${id}.webp`);
+		execFileSync(magick, [
+			shot,
+			'-strip',
+			'-define',
+			'webp:lossless=true',
+			'-define',
+			'webp:method=6',
+			output
+		]);
+		console.log(`${id}.webp`);
 	}
 } finally {
 	rmSync(work, { recursive: true, force: true });

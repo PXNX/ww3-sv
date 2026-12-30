@@ -23,12 +23,12 @@ export const GET: RequestHandler = () =>
 			background_color: THEME_COLOR,
 			theme_color: THEME_COLOR,
 			icons: [
-				{ src: '/icons/app-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-				{ src: '/icons/app-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+				{ src: '/icons/app-icon-192.webp', sizes: '192x192', type: 'image/webp', purpose: 'any' },
+				{ src: '/icons/app-icon-512.webp', sizes: '512x512', type: 'image/webp', purpose: 'any' },
 				{
-					src: '/icons/app-icon-maskable-512.png',
+					src: '/icons/app-icon-maskable-512.webp',
 					sizes: '512x512',
-					type: 'image/png',
+					type: 'image/webp',
 					purpose: 'maskable'
 				},
 				{ src: '/brand/app-icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }

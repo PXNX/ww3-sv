@@ -33,9 +33,10 @@ describe('page metadata', () => {
 		for (const mode of MODES) {
 			if (mode.status !== 'playable') continue;
 			const image = pageMeta(mode.href)!.image!;
-			expect(image, mode.id).toBe(`/og/${mode.id}.png`);
+			expect(image, mode.id).toBe(`/og/${mode.id}.webp`);
 			expect(existsSync(`static${image}`), mode.id).toBe(true);
 		}
+		expect(existsSync('static/og-image.webp')).toBe(true);
 	});
 
 	it('keeps every description short enough for a preview', () => {
@@ -60,9 +61,13 @@ describe('meta tags', () => {
 		expect(metaTags(meta, '/settings')).not.toContain('og:image');
 		const html = metaTags(meta, '/settings', 'https://example.test');
 		expect(html).toContain('<link rel="canonical" href="https://example.test/settings" />');
-		expect(
-			metaTags({ ...meta, image: '/og/chess.png' }, '/play/chess', 'https://example.test')
-		).toContain('content="https://example.test/og/chess.png"');
-		expect(html).toContain('property="og:image" content="https://example.test/og-image.png"');
+		const chess = metaTags(
+			{ ...meta, image: '/og/chess.webp' },
+			'/play/chess',
+			'https://example.test'
+		);
+		expect(chess).toContain('content="https://example.test/og/chess.webp"');
+		expect(chess).toContain('property="og:image:type" content="image/webp"');
+		expect(html).toContain('property="og:image" content="https://example.test/og-image.webp"');
 	});
 });

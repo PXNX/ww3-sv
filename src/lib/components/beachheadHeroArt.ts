@@ -2,7 +2,7 @@
 export const HERO_SPRITE_FRAMES = 12;
 
 export function heroSprite(kind: 'azov' | 'hero'): string {
-	return `/assets/beachhead/heroes/${kind}.png`;
+	return `/assets/beachhead/heroes/${kind}.webp`;
 }
 
 export function isHeroKind(kind: string): kind is 'azov' | 'hero' {

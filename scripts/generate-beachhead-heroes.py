@@ -2,11 +2,14 @@
 Builds the two Beachhead commanders in Blender and renders a looping sprite sheet for each.
 
 Run with Blender:  blender -b -P scripts/generate-beachhead-heroes.py
-The sheets land in static/assets/beachhead/heroes/; the game plays them with a CSS steps() animation.
-The models are deliberately low-poly and flat-coloured so they sit beside the canvas troops.
+The sheets land in static/assets/beachhead/heroes/*.webp (lossless WebP via ImageMagick); the game
+plays them with a CSS steps() animation. The models are deliberately low-poly and flat-coloured
+so they sit beside the canvas troops.
 """
 import math
 import os
+import shutil
+import subprocess
 
 import bpy
 from mathutils import Vector
@@ -262,11 +265,20 @@ def render_sheet(name, parts):
             pixels[offset:offset + W * 4] = src[row * W * 4:(row + 1) * W * 4]
         bpy.data.images.remove(image)
     sheet.pixels.foreach_set(pixels)
-    out = os.path.join(OUT_DIR, f"{name}.png")
-    sheet.filepath_raw = out
+    magick = os.environ.get("MAGICK_PATH") or shutil.which("magick") or shutil.which("convert")
+    if not magick:
+        raise RuntimeError("ImageMagick is required to write the WebP sprite sheets")
+    raw = os.path.join(OUT_DIR, f"{name}.tmp.png")
+    out = os.path.join(OUT_DIR, f"{name}.webp")
+    sheet.filepath_raw = raw
     sheet.file_format = "PNG"
     sheet.save()
     bpy.data.images.remove(sheet)
+    subprocess.run(
+        [magick, raw, "-strip", "-define", "webp:lossless=true", "-define", "webp:method=6", out],
+        check=True,
+    )
+    os.remove(raw)
     if os.path.exists(scratch):
         os.remove(scratch)
     return out

@@ -17,7 +17,7 @@ const toUrls = (entries: readonly { path: string }[]) =>
 const SHELL = toUrls([...immutable, ...prerendered]);
 // Files the game never loads: link-preview images for crawlers, the unused sticker pack, license
 // and readme texts. Precaching them would cost every player several megabytes on install
-const NOT_PLAYED = /\/(?:og\/|assets\/packs\/)|\/(?:og-image\.png|robots\.txt)$|\.(?:md|txt)$/;
+const NOT_PLAYED = /\/(?:og\/|assets\/packs\/)|\/(?:og-image\.webp|robots\.txt)$|\.(?:md|txt)$/;
 // Static assets (sprites, sounds, fonts) are cached one by one: a single failed download must not
 // abort the install, because without an active service worker the app is not installable
 const OPTIONAL = toUrls(assets).filter((url) => !NOT_PLAYED.test(url));

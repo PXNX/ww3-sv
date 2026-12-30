@@ -10,7 +10,7 @@ import { MODES } from '#lib/modes/registry.js';
 import { m } from '#lib/paraglide/messages.js';
 
 /** Shared by the start screen and the about page; each game has its own, see OG_GAME_IMAGE_DIR */
-export const OG_IMAGE_PATH = '/og-image.png';
+export const OG_IMAGE_PATH = '/og-image.webp';
 export const OG_GAME_IMAGE_DIR = '/og';
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
@@ -57,7 +57,7 @@ function buildPages(): Map<string, PageMeta> {
 		pages.set(mode.href, {
 			title: `${mode.name()} | ${APP_NAME}`,
 			description: shorten(mode.description()),
-			image: `${OG_GAME_IMAGE_DIR}/${mode.id}.png`
+			image: `${OG_GAME_IMAGE_DIR}/${mode.id}.webp`
 		});
 	}
 	return pages;
@@ -109,7 +109,7 @@ export function metaTags(meta: PageMeta, pathname: string, siteUrl?: string): st
 			`<link rel="canonical" href="${escapeAttribute(pageUrl)}" />`,
 			tag('property', 'og:url', pageUrl),
 			tag('property', 'og:image', imageUrl),
-			tag('property', 'og:image:type', 'image/png'),
+			tag('property', 'og:image:type', 'image/webp'),
 			tag('property', 'og:image:width', OG_IMAGE_WIDTH),
 			tag('property', 'og:image:height', OG_IMAGE_HEIGHT),
 			tag('property', 'og:image:alt', meta.image ? meta.title : `${APP_NAME}: ${APP_DESCRIPTION}`),

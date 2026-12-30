@@ -43,7 +43,7 @@ A new game is only half done when the page exists. Check every place the mode li
 - `src/lib/modes/styles.ts` (`STYLE_OF_MODE`)
 - `src/lib/game/avatar/unlocks.ts` (a look per game)
 - `messages/*.json` (`mode_<id>_name`, `mode_<id>_description`)
-- `static/og/<id>.png` (`bun scripts/generate-og-images.ts <id>`, needs a Chromium) and `src/lib/seo.test.ts`
+- `static/og/<id>.webp` (`bun scripts/generate-og-images.ts <id>`, needs a Chromium and ImageMagick) and `src/lib/seo.test.ts`
 
 ## Browser checks
 

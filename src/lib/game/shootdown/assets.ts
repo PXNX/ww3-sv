@@ -19,14 +19,14 @@ export type ShootdownAssetId =
 const DIRECTORY = '/assets/shootdown';
 
 const ASSET_FILES: Record<ShootdownAssetId, string> = {
-	commanderPointing: 'commander-pointing.png',
-	commanderWorried: 'commander-worried.png',
-	commanderSmug: 'commander-smug.png',
-	shahed: 'shahed.png',
-	shahedMega: 'shahed-mega.png',
-	missile: 'patriot-missile.png',
-	cloud: 'cloud.png',
-	blimp: 'mascot-blimp.png'
+	commanderPointing: 'commander-pointing.webp',
+	commanderWorried: 'commander-worried.webp',
+	commanderSmug: 'commander-smug.webp',
+	shahed: 'shahed.webp',
+	shahedMega: 'shahed-mega.webp',
+	missile: 'patriot-missile.webp',
+	cloud: 'cloud.webp',
+	blimp: 'mascot-blimp.webp'
 };
 
 /** Assets with a placeholder SVG file; anything else stays null until supplied */

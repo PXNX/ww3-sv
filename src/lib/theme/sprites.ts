@@ -18,7 +18,7 @@ const SPRITES: Record<SpriteId, SpriteSource> = {
 	mine: { placeholder: '/assets/sprites/mine.svg' },
 	patriotLauncher: {
 		placeholder: '/assets/shootdown/_placeholder-patriot-launcher.svg',
-		supplied: '/assets/shootdown/patriot-launcher.png'
+		supplied: '/assets/shootdown/patriot-launcher.webp'
 	}
 };
 
@@ -36,7 +36,7 @@ export function spriteSrc(id: SpriteId): string {
 /** Explosion animation frames; a single placeholder frame is scaled and faded until art arrives */
 export function explosionFrames(): string[] {
 	return EXPLOSION_FRAMES_SUPPLIED
-		? [1, 2, 3, 4].map((frame) => `/assets/shootdown/explosion-${frame}.png`)
+		? [1, 2, 3, 4].map((frame) => `/assets/shootdown/explosion-${frame}.webp`)
 		: [EXPLOSION_PLACEHOLDER];
 }
 

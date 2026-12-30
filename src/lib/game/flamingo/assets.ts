@@ -15,14 +15,14 @@ export type FlamingoAssetId =
 	| 'flareStack';
 
 const ASSET_FILES: Record<FlamingoAssetId, string> = {
-	flamingoFlap: '/assets/flamingo/flamingo-flap.png',
-	flamingoFall: '/assets/flamingo/flamingo-fall.png',
-	radarMast: '/assets/flamingo/radar-mast.png',
-	droneNet: '/assets/flamingo/drone-net.png',
-	pantsirTower: '/assets/flamingo/pantsir-tower.png',
-	tank: '/assets/flamingo/tank.png',
-	tankDestroyed: '/assets/flamingo/tank-destroyed.png',
-	flareStack: '/assets/flamingo/flare-stack.png'
+	flamingoFlap: '/assets/flamingo/flamingo-flap.webp',
+	flamingoFall: '/assets/flamingo/flamingo-fall.webp',
+	radarMast: '/assets/flamingo/radar-mast.webp',
+	droneNet: '/assets/flamingo/drone-net.webp',
+	pantsirTower: '/assets/flamingo/pantsir-tower.webp',
+	tank: '/assets/flamingo/tank.webp',
+	tankDestroyed: '/assets/flamingo/tank-destroyed.webp',
+	flareStack: '/assets/flamingo/flare-stack.webp'
 };
 
 const PLACEHOLDER_FILES: Record<FlamingoAssetId, string> = {
