@@ -60,11 +60,15 @@
 		render: () => {}
 	});
 
+	$effect(() => {
+		if (game.status === 'playing') loop.start();
+		else loop.pause();
+	});
+
 	onMount(() => {
 		game.load();
 		showTutorial = firstPlay('tycoon');
 		if (showTutorial) game.pause();
-		loop.start();
 
 		// A hidden tab stops drawing frames, so the loop stops by itself; on return the time away is
 		// credited like offline progress
@@ -74,7 +78,7 @@
 				game.away();
 			} else {
 				game.back();
-				loop.start();
+				if (game.status === 'playing') loop.start();
 			}
 		};
 		const onPageHide = () => game.save();
