@@ -224,17 +224,54 @@ export function entriesMarkdown(entries: ChangeEntries): string {
 		.join('\n\n');
 }
 
-/** Renders parsed days under the original header, matching the formatter's blank lines. */
-function renderDays(markdown: string, days: readonly ChangelogDay[]): string {
+function renderDay(day: ChangelogDay): string {
+	const summary = day.summary ? `\n${day.summary}\n` : '';
+	return `## ${day.date}\n${summary}\n${entriesMarkdown(day.entries)}\n`;
+}
+
+/** Replaces one day block or inserts a new date block, leaving other sections byte-identical. */
+function spliceDay(markdown: string, day: ChangelogDay): string {
 	const headerEnd = markdown.search(/^## /mu);
-	const header = headerEnd === -1 ? `${markdown.trimEnd()}\n\n` : markdown.slice(0, headerEnd);
-	const body = days
-		.map((day) => {
-			const summary = day.summary ? `\n${day.summary}\n` : '';
-			return `## ${day.date}\n${summary}\n${entriesMarkdown(day.entries)}\n`;
-		})
-		.join('\n');
-	return `${header}${body}`.replace(/\n{3,}/gu, '\n\n');
+	const header =
+		headerEnd === -1
+			? markdown.trim()
+				? `${markdown.trimEnd()}\n\n`
+				: ''
+			: markdown.slice(0, headerEnd);
+	const block = renderDay(day);
+	if (headerEnd === -1) return `${header}${block}`;
+	const starts = [...markdown.matchAll(/^## /gmu)].map((match) => match.index!);
+	const sections = starts.map((start, index) => {
+		const end = starts[index + 1] ?? markdown.length;
+		const raw = markdown.slice(start, end);
+		const heading = /^## ([^\n\r]*)/u.exec(raw)?.[1]?.trim() ?? '';
+		return { start, end, raw, heading };
+	});
+	const targetIndex = sections.findIndex((section) => section.heading === day.date);
+	if (targetIndex !== -1) {
+		const old = sections[targetIndex]!;
+		const trailing = /\n+$/u.exec(old.raw)?.[0] ?? '\n';
+		const replacement = `${block.trimEnd()}${trailing}`;
+		return (
+			header +
+			sections.map((section, index) => (index === targetIndex ? replacement : section.raw)).join('')
+		);
+	}
+	let insertAt = sections.length;
+	for (let index = 0; index < sections.length; index++) {
+		const heading = sections[index]!.heading;
+		if (isDay(heading) && heading.localeCompare(day.date) < 0) {
+			insertAt = index;
+			break;
+		}
+	}
+	const insertion = insertAt < sections.length ? `${block}\n` : block;
+	const parts: string[] = [];
+	for (let index = 0; index <= sections.length; index++) {
+		if (index === insertAt) parts.push(insertion);
+		if (index < sections.length) parts.push(sections[index]!.raw);
+	}
+	return `${header}${parts.join('')}`;
 }
 
 /** Merges two entry sets, keeping the first of any duplicate scope and text */
@@ -269,12 +306,7 @@ export function addCommits(markdown: string, date: string, subjects: readonly st
 		summary: existing?.summary || firstEntryText(entries),
 		entries
 	};
-	const days = parsed
-		.filter((day) => day.date !== date)
-		.concat(merged)
-		.sort((a, b) => b.date.localeCompare(a.date));
-
-	return renderDays(markdown, days);
+	return spliceDay(markdown, merged);
 }
 
 /** Replaces (or adds) the one-line summary of an existing day, never stacking a second one. */
@@ -283,9 +315,9 @@ export function setDaySummary(markdown: string, date: string, summary: string): 
 	const text = summary.trim();
 	if (!text) throw new ChangelogError('Empty summary');
 	const parsed = parseChangelog(markdown);
-	if (!parsed.some((day) => day.date === date)) throw new ChangelogError(`No day ${date}`);
-	const days = parsed.map((day) => (day.date === date ? { ...day, summary: text } : day));
-	return renderDays(markdown, days);
+	const day = parsed.find((entry) => entry.date === date);
+	if (!day) throw new ChangelogError(`No day ${date}`);
+	return spliceDay(markdown, { ...day, summary: text });
 }
 
 /** Days newer than the last one the player has opened the history for. */

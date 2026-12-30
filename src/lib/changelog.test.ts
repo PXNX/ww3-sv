@@ -246,6 +246,24 @@ describe('grouping by type and scope', () => {
 		);
 	});
 
+	it('preserves untouched days byte-for-byte and inserts new days in date order', () => {
+		const older =
+			'## 2026-11-05\n\nOlder.\n\n### Fixed\n\n- A wrapped\n  bullet line, with odd spacing   \n\n';
+		const markdown =
+			`# Changelog\n\n## 2026-11-12\n\nNew day.\n\n### New\n\n- One\n\n${older}` +
+			'## 2026-11-01\n\nLast.\n\n### Fixed\n\n- End\n';
+		const updated = addCommits(markdown, '2026-11-12', ['fix(maze): two']);
+		expect(updated).toContain(older);
+		expect(updated).toContain('#### maze\n\n- Two');
+		const inserted = addCommits(markdown, '2026-11-10', ['fix(maze): middle']);
+		expect(inserted.indexOf('## 2026-11-12')).toBeLessThan(inserted.indexOf('## 2026-11-10'));
+		expect(inserted.indexOf('## 2026-11-10')).toBeLessThan(inserted.indexOf('## 2026-11-05'));
+		expect(inserted).toContain(older);
+		const summarised = setDaySummary(markdown, '2026-11-12', 'Changed.');
+		expect(summarised).toContain(older);
+		expect(summarised).toContain('## 2026-11-12\n\nChanged.\n');
+	});
+
 	it('reads scope subheadings back per day', () => {
 		const [newest, older] = parseChangelog(
 			'## 2026-11-12\n\nHi.\n\n### New\n- General\n\n#### parking\n- Scoped\n\n' +
