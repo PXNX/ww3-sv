@@ -27,3 +27,15 @@ describe('estimateSecondsLeft', () => {
 		expect(estimateSecondsLeft(1, 1_000_000, 1)).toBe(599);
 	});
 });
+
+describe('recorded sound clips', () => {
+	it('points every clip at a file that exists in static', async () => {
+		const { existsSync } = await import('node:fs');
+		const { join } = await import('node:path');
+		const { CLIP_IDS, clipUrl } = await import('./clips.js');
+		const missing = CLIP_IDS.filter(
+			(id) => !existsSync(join(process.cwd(), 'static', clipUrl(id)))
+		);
+		expect(missing).toEqual([]);
+	});
+});

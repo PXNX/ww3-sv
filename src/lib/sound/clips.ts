@@ -22,15 +22,15 @@ export type ClipId =
 const DIRECTORY = '/assets/sounds';
 
 const CLIP_FILES: Record<ClipId, string> = {
-	'mine-explosion-1': 'mine-explosion-1.wav',
-	'mine-explosion-2': 'mine-explosion-2.wav',
-	'patriot-launch-1': 'patriot-launch-1.wav',
-	'patriot-launch-2': 'patriot-launch-2.wav',
-	'shahed-impact-1': 'shahed-impact-1.wav',
-	'shahed-impact-2': 'shahed-impact-2.wav',
-	'slava-ukraini': 'slava-ukraini.wav',
-	fart: 'fart.wav',
-	'fake-news': 'fake-news.wav',
+	'mine-explosion-1': 'mine-explosion-1.mp3',
+	'mine-explosion-2': 'mine-explosion-2.mp3',
+	'patriot-launch-1': 'patriot-launch-1.mp3',
+	'patriot-launch-2': 'patriot-launch-2.mp3',
+	'shahed-impact-1': 'shahed-impact-1.mp3',
+	'shahed-impact-2': 'shahed-impact-2.mp3',
+	'slava-ukraini': 'slava-ukraini.mp3',
+	fart: 'fart.mp3',
+	'fake-news': 'fake-news.mp3',
 	'welcome-to-ukraine': 'welcome-to-ukraine.mp3',
 	'putin-laugh': 'putin-laugh.mp3',
 	'drone-fpv': 'drone-fpv.mp3'
