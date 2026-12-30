@@ -65,6 +65,24 @@
 	onMount(() => {
 		let raf = 0;
 		let last = performance.now();
+		let observer: ResizeObserver | undefined;
+		const resize = () => {
+			if (!canvas) return;
+			const rect = canvas.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) return;
+			const ratio = Math.min(2, window.devicePixelRatio || 1);
+			const width = Math.max(1, Math.round(rect.width * ratio));
+			const height = Math.max(1, Math.round(rect.height * ratio));
+			if (canvas.width === width && canvas.height === height) return;
+			canvas.width = width;
+			canvas.height = height;
+			canvas.dataset.dirty = '1';
+		};
+		resize();
+		if (canvas) {
+			observer = new ResizeObserver(resize);
+			observer.observe(canvas);
+		}
 		const paint = (now: number) => {
 			raf = requestAnimationFrame(paint);
 			const dt = Math.min(0.05, (now - last) / 1000);
@@ -79,22 +97,26 @@
 			if (!alive && !canvas.dataset.dirty) return;
 			game.stepFx(dt);
 			context.clearRect(0, 0, canvas.width, canvas.height);
-			const scale = canvas.width / 100;
+			const scaleX = canvas.width / 100;
+			const scaleY = canvas.height / 60;
 			for (const particle of game.particles) {
 				context.globalAlpha = Math.max(0, particle.life / particle.span);
 				context.fillStyle = particle.color;
 				context.fillRect(
-					particle.x * scale,
-					particle.y * scale,
-					particle.size * scale * 0.6,
-					particle.size * scale * 0.6
+					particle.x * scaleX,
+					particle.y * scaleY,
+					particle.size * scaleX * 0.6,
+					particle.size * scaleY * 0.6
 				);
 			}
 			context.globalAlpha = 1;
 			canvas.dataset.dirty = game.particles.length > 0 ? '1' : '';
 		};
 		raf = requestAnimationFrame(paint);
-		return () => cancelAnimationFrame(raf);
+		return () => {
+			cancelAnimationFrame(raf);
+			observer?.disconnect();
+		};
 	});
 
 	const isFront = (from: RegionId, to: RegionId) => game.owner[from] !== game.owner[to];
