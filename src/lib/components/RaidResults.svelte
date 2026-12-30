@@ -21,11 +21,14 @@
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import type { RaidResult } from '#lib/stores/raidGame.svelte.js';
 	import Avatar from './Avatar.svelte';
+	import CoopJoinButton from './CoopJoinButton.svelte';
 	import Confetti from './Confetti.svelte';
 	import RaidCrystalIcon from './RaidCrystalIcon.svelte';
 	import RaidItemIcon from './RaidItemIcon.svelte';
 	import RaidQuestCard from './RaidQuestCard.svelte';
 	import ShareButton from './ShareButton.svelte';
+	import type { CoopOffer, CoopSession } from '#lib/game/coop/session.svelte.js';
+	import type { RaidAct, RaidInfo, RaidMe, RaidSnap } from '#lib/game/raid/online.js';
 	import {
 		crystalName,
 		ENEMY_NAMES,
@@ -48,6 +51,8 @@
 		modeName,
 		drawBoard,
 		reducedMotion = false,
+		coop,
+		onJoin,
 		onRetry,
 		onClose
 	}: {
@@ -56,6 +61,8 @@
 		modeName: string;
 		drawBoard?: ScoreCard['drawBoard'];
 		reducedMotion?: boolean;
+		coop: CoopSession<RaidInfo, RaidMe, RaidSnap, RaidAct>;
+		onJoin: (offer: CoopOffer<RaidInfo>) => void;
 		onRetry: () => void;
 		onClose: () => void;
 	} = $props();
@@ -360,6 +367,7 @@
 				{#if isNewBest}
 					<ShareButton {modeName} score={result.stars} {drawBoard} />
 				{/if}
+				<CoopJoinButton session={coop} onjoin={onJoin} class="max-w-xs" />
 				<button
 					type="button"
 					class="flex -skew-x-6 items-center gap-2 rounded-lg border-b-4 border-[#4b1d8f] bg-[#7a3fe0] px-4 py-2 font-display text-base font-black uppercase italic shadow-[0_3px_0_rgb(0_0_0/0.25)] active:translate-y-0.5"

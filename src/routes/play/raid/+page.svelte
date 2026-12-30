@@ -161,6 +161,8 @@
 			{modeName}
 			drawBoard={game.drawBoard}
 			reducedMotion={game.reducedMotion}
+			coop={game.coop}
+			onJoin={join}
 			onRetry={() => start()}
 			onClose={() => game.backToLobby()}
 		/>
