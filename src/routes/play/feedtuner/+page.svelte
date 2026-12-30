@@ -79,7 +79,7 @@
 </script>
 
 <GameShell title={modeName} score={game.score} {best}>
-	<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
+	<section class="mx-auto flex w-full max-w-xl flex-col gap-3" data-playfield>
 		<p class="text-sm leading-snug" dir="auto">
 			{m.feedtuner_goal({ low: MIN_REACH, high: MAX_OUTRAGE })}
 		</p>

@@ -1029,6 +1029,7 @@
 			class="absolute inset-0 touch-none overflow-hidden"
 			role="application"
 			aria-label={m.mode_grove_name()}
+			data-playfield
 			onpointerdown={onStickDown}
 			onpointermove={onStickMove}
 			onpointerup={onStickUp}

@@ -103,7 +103,7 @@
 </script>
 
 <GameShell title={modeName} score={game.score} {best}>
-	<section class="mx-auto flex w-full max-w-xl flex-col gap-3">
+	<section class="mx-auto flex w-full max-w-xl flex-col gap-3" data-playfield>
 		<!-- The lab itself: decoration, hidden on short screens where the game needs the room -->
 		<div class="lab-frame sticker overflow-hidden p-1" style:--tilt="-0.8deg">
 			<AlignmentLabScene class="block w-full rounded-[4px_2px_5px_3px]" />

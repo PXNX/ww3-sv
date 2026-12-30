@@ -189,7 +189,7 @@
 
 	{#if playing}
 		<!-- Played sideways: the island fills the screen and the HUD floats over it -->
-		<div data-tutorial="playfield" class="relative flex min-h-0 flex-1 flex-col">
+		<div data-tutorial="playfield" class="relative flex min-h-0 flex-1 flex-col" data-playfield>
 			<BeachheadCanvas {game} />
 			<!-- Bunting in the top corners, beach wire under the HUD -->
 			<BeachheadBattleTrim />
@@ -340,11 +340,11 @@
 			{/if}
 		</div>
 	{:else if game.screen === 'base'}
-		<div data-tutorial="base" class="flex min-h-0 flex-1 flex-col">
+		<div data-tutorial="base" class="flex min-h-0 flex-1 flex-col" data-playfield>
 			<BeachheadIsland {game} />
 		</div>
 	{:else}
-		<div data-tutorial="playfield" class="flex min-h-0 flex-1 flex-col">
+		<div data-tutorial="playfield" class="flex min-h-0 flex-1 flex-col" data-playfield>
 			<BeachheadMap {game} />
 		</div>
 	{/if}

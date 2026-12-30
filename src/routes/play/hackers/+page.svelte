@@ -174,7 +174,7 @@
 		{/if}
 	{/snippet}
 
-	<section class="hk-screen" aria-label={m.hackers_term_aria()}>
+	<section class="hk-screen" aria-label={m.hackers_term_aria()} data-playfield>
 		{#if game.status === 'ready'}
 			<HackersTerminal {game} />
 		{:else}
