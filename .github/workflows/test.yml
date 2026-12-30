@@ -28,7 +28,7 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-      - run: bun scripts/verify.ts --only=fmt,lint,check --no-lock
+      - run: bun scripts/verify.ts --only=fmt,lint,docs,scripts,check --no-lock
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -37,6 +37,7 @@ const readmeSection = readme.slice(
 for (const required of [
 	'verify',
 	'check:docs',
+	'check:scripts',
 	'dev:ready',
 	'dev:doctor',
 	'audit:layout',
@@ -72,6 +73,14 @@ for (const flag of ['--help', '--push', '--dry-run']) {
 		failures.push(`docs/agents/changelog.md does not mention ${flag}`);
 }
 if (!readme.includes('bun run verify')) failures.push('README does not mention bun run verify');
+if (!existsSync(join(root, 'tsconfig.scripts.json')))
+	failures.push('tsconfig.scripts.json is missing');
+const testWorkflow = read('.github/workflows/test.yml');
+const verifyLine = testWorkflow.match(/verify\.ts --only=([^\s"']+)/u)?.[1]?.split(',') ?? [];
+for (const step of ['docs', 'scripts']) {
+	if (!verifyLine.includes(step))
+		failures.push(`.github/workflows/test.yml checks job does not include the ${step} step`);
+}
 const devDependencies = (pkg as { devDependencies?: Record<string, string> }).devDependencies ?? {};
 if (
 	/\*\*Playwright\*\* for the smoke test/u.test(readme) &&

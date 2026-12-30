@@ -18,7 +18,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-type StepId = 'sync' | 'i18n' | 'fmt' | 'lint' | 'docs' | 'check' | 'test';
+type StepId = 'sync' | 'i18n' | 'fmt' | 'lint' | 'docs' | 'scripts' | 'check' | 'test';
 
 interface Step {
 	id: StepId;
@@ -58,7 +58,7 @@ const lockPath = join(tmpdir(), 'ww3-sv-heavy.lock');
 const lockToken = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const USAGE = `Usage: bun scripts/verify.ts [--only=step,...] [--list] [--min-free-mb=N] [--lock-wait=S] [--no-lock]
 
-Steps: sync, i18n, fmt, lint, docs, check, test (dependencies are added automatically).`;
+Steps: sync, i18n, fmt, lint, docs, scripts, check, test (dependencies are added automatically).`;
 
 const stripAnsi = (text: string) =>
 	text.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'gu'), '');
@@ -131,6 +131,13 @@ const STEPS: readonly Step[] = [
 		command: ['bun', '--smol', 'scripts/check-docs.ts'],
 		timeoutMs: 30_000,
 		validate: docsResult
+	},
+	{
+		id: 'scripts',
+		title: 'script type check',
+		command: ['bun', '--smol', 'x', 'tsc', '--noEmit', '-p', 'tsconfig.scripts.json'],
+		timeoutMs: 120_000,
+		minFreeMb: 500
 	},
 	{
 		id: 'check',

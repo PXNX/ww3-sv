@@ -7,7 +7,7 @@ with a 30 s per-test timeout for the heavy suites. `~icons/*` imports are stubbe
 ## Commands
 
 ```sh
-bun run verify                           # full check under one lock: sync, i18n, fmt, lint, docs, svelte-check, tests
+bun run verify                           # full check under one lock: sync, i18n, fmt, lint, docs, scripts, svelte-check, tests
 bun run verify --only=check,fmt          # selected steps plus their prerequisites
 bun run check:docs                       # README/config/script-table consistency
 bun run test:target src/lib/game/grove   # targeted tests; fails loudly if nothing matches
@@ -75,9 +75,9 @@ the geometry and runtime are sound.
 `.github/workflows/test.yml` runs on every push to `main`, on every pull request and on demand.
 It installs with `bun install --frozen-lockfile` (the bun package cache is restored from
 `actions/cache`, keyed on `bun.lock`), compiles the messages and runs the suite in three
-`--shard` jobs so the wall clock stays short, plus a `checks` job that runs formatting, lint and
-svelte-check. A red suite blocks nothing automatically, but pushing is only done when it is
-green.
+`--shard` jobs so the wall clock stays short, plus a `checks` job that runs formatting, lint,
+docs/script consistency, script type checks and svelte-check. A red suite blocks nothing
+automatically, but pushing is only done when it is green.
 
 The Rust crates have their own pipeline: `.github/workflows/rust.yml` runs `cargo fmt --check`, `cargo test --locked`
 and `cargo clippy --all-targets -- -D warnings` for `bot/`, `bot-rs/` and `services/botutil-rs/`
@@ -103,7 +103,8 @@ image.
 ## Static checks
 
 `bun run verify` runs the full sequence in one pass: `svelte-kit sync`, message compile,
-`bun fmt --check`, `bun lint --no-script`, `svelte-check` and `vitest`. `bun run check` runs only
-sync/compile/`svelte-check`; `bun run lint` runs Bun's built-in linter (it does not check
-formatting, so use `bun fmt --check` or `verify` for that). The lint baseline is zero warnings:
-`verify` fails on any lint warning.
+`bun fmt --check`, `bun lint --no-script`, docs consistency, script type checking,
+`svelte-check` and `vitest`. `bun run check` runs only sync/compile/`svelte-check`;
+`bun run check:scripts` type-checks `scripts/` with `tsconfig.scripts.json`; `bun run lint` runs
+Bun's built-in linter (it does not check formatting, so use `bun fmt --check` or `verify` for
+that). The lint baseline is zero warnings: `verify` fails on any lint warning.

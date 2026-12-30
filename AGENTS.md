@@ -18,7 +18,7 @@
 
 ## Running things
 
-- Use `bun run verify` for the full check sequence (sync, i18n, format check, lint, svelte-check, tests): it takes a host-wide lock, gives every step a timeout and treats empty check output or lint warnings as failures. For individual steps use `bun --smol run test` / `bun --smol run check` with `timeout`; check `free -h` before a full run. On this host memory is shared with several always-on services.
+- Use `bun run verify` for the full check sequence (sync, i18n, format check, lint, docs, script type check, svelte-check, tests): it takes a host-wide lock, gives every step a timeout and treats empty check output or lint warnings as failures. For individual steps use `bun --smol run test` / `bun --smol run check` with `timeout`; check `free -h` before a full run. On this host memory is shared with several always-on services.
 - Never run several full test/check/build jobs at once, not even across threads.
 - Dev server: fixed port **3021** (`server.port` + `strictPort` in `vite.config.ts`). Start it with `bun run dev` and wait with `bun run dev:ready` instead of sleeping or passing another port; if 3021 is taken, find and stop the old server first.
 - Format touched files with `bun fmt` and check with `bun fmt --check` before committing; lint with `bun lint`. `bun lint` does not check formatting, so run both (or `bun run verify`). The formatter's options live in `bunfig.toml` (`[fmt]`), and `.prettierignore` lists the paths it skips.
@@ -30,7 +30,7 @@
 
 ## Tests
 
-- CI (`.github/workflows/test.yml`) runs a checks job (`bun scripts/verify.ts --only=fmt,lint,check --no-lock`) and three sharded Vitest jobs on every push and pull request; keep the suite green before pushing.
+- CI (`.github/workflows/test.yml`) runs a checks job (`bun scripts/verify.ts --only=fmt,lint,docs,scripts,check --no-lock`) and three sharded Vitest jobs on every push and pull request; keep the suite green before pushing.
 - Many failures come from stale expectations after balance changes. Update tests to derive numbers from the exported constants (`producerDef(...).baseCps`, `CARD_MS`, `scareKindsAt(...)`, `maxConcurrent(...)`, `BOAT_CAPACITY`, …) instead of magic numbers.
 - Anything that depends on "now" needs a fixed clock (`now: () => …`) or a `new Date(...)` passed in; otherwise a test breaks when the day or season rolls over.
 - When a game's content grows (new upgrades, achievements, buildings, levels), message-coverage tests in the game's own test file will point at missing keys.
