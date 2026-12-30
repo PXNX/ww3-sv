@@ -189,8 +189,46 @@ function isFaVerbForm(word: string): boolean {
 const FA_BAD_COMPOUNDS = [
 	{ wrong: 'پیش بینی', right: 'پیش' + ZWNJ + 'بینی' },
 	{ wrong: 'جا خالی', right: 'جاخالی' },
-	{ wrong: 'بههمه', right: 'به همه' }
+	{ wrong: 'بههمه', right: 'به همه' },
+	{ wrong: 'قویتر', right: 'قوی' + ZWNJ + 'تر' },
+	{ wrong: 'سریعتر', right: 'سریع' + ZWNJ + 'تر' },
+	{ wrong: 'تراشههایمان', right: 'تراشه' + ZWNJ + 'هایمان' },
+	{ wrong: 'پروندهای', right: 'پرونده' + ZWNJ + 'ای' },
+	{ wrong: 'پاکسازی', right: 'پاک' + ZWNJ + 'سازی' },
+	{ wrong: 'بهگونهای', right: 'به' + ZWNJ + 'گونه' + ZWNJ + 'ای' },
+	{ wrong: 'لحظهای', right: 'لحظه' + ZWNJ + 'ای' },
+	{ wrong: 'مصالحهای', right: 'مصالحه' + ZWNJ + 'ای' },
+	{ wrong: 'ایدهای', right: 'ایده' + ZWNJ + 'ای' },
+	{ wrong: 'رهاسازی', right: 'رها' + ZWNJ + 'سازی' },
+	{ wrong: 'بازسازی', right: 'باز' + ZWNJ + 'سازی' },
+	{ wrong: 'خنککننده', right: 'خنک' + ZWNJ + 'کننده' },
+	{ wrong: 'آسیبپذیر', right: 'آسیب' + ZWNJ + 'پذیر' }
 ];
+
+// Words whose ending looks like a plural/comparative suffix but is part of the word
+const FA_LEXICAL_SUFFIX_WORDS = new Set([
+	'بهتر',
+	'بهترین',
+	'بیشتر',
+	'بیشترین',
+	'خاکستر',
+	'دیتاسنتر',
+	'فیلتر',
+	'هلیکوپتر',
+	'پوستر',
+	'کیلومتر',
+	'اینتر',
+	'دختر',
+	'دفتر',
+	'شاتر',
+	'انتها',
+	'انتهای',
+	'تنها',
+	'شانگهای'
+]);
+const FA_NON_JOINING_ENDINGS = /[ادذرزژو]$/u;
+const FA_PLURAL_SUFFIX =
+	/^(.+?)(هایمان|هایتان|هایشان|هاییم|هایید|هایند|هایی|های|هایم|هایت|هایش|ها)$/u;
 
 const LATIN_NAME_ALLOWLIST = new Set([
 	'beachhead_achievement_reward',
@@ -274,6 +312,33 @@ describe('Persian message quality', () => {
 		for (const [key, value] of Object.entries(fa)) {
 			for (const { wrong, right } of FA_BAD_COMPOUNDS) {
 				if (value.includes(wrong)) problems.push(`${key}: "${wrong}" -> "${right}"`);
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
+	it('uses half-spaces for plural and comparative suffixes', () => {
+		const problems: string[] = [];
+		for (const [key, value] of Object.entries(fa)) {
+			for (const word of value.match(/[\p{Script=Arabic}\u200c]+/gu) ?? []) {
+				if (word.includes(ZWNJ) || FA_LEXICAL_SUFFIX_WORDS.has(word)) continue;
+				const plural = FA_PLURAL_SUFFIX.exec(word);
+				if (plural && plural[1].length >= 2) {
+					const [, base, suffix] = plural;
+					const indefinitePlural = (suffix === 'های' || suffix === 'هایی') && base.endsWith('ه');
+					if (!FA_NON_JOINING_ENDINGS.test(base) && !indefinitePlural) {
+						problems.push(`${key}: "${word}" -> "${base}${ZWNJ}${suffix}"`);
+						continue;
+					}
+				}
+				const comparative = /^(.+?)(تر|ترین)$/u.exec(word);
+				if (
+					comparative &&
+					comparative[1].length >= 2 &&
+					!FA_NON_JOINING_ENDINGS.test(comparative[1])
+				) {
+					problems.push(`${key}: "${word}" -> "${comparative[1]}${ZWNJ}${comparative[2]}"`);
+				}
 			}
 		}
 		expect(problems).toEqual([]);
