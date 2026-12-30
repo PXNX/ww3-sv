@@ -6,7 +6,7 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-30
 
-Squad raid parity, gift looks and quieter idle canvases
+Gift looks follow your account, touch targets improve and assets get lighter
 
 ### New
 
@@ -24,6 +24,7 @@ Squad raid parity, gift looks and quieter idle canvases
 
 - Keep every game board left-to-right in RTL layouts
 - Mirror Grove HUD badges and pin fixed RTL scene compositions
+- Keep touch targets at least 32px on narrow and short screens
 
 #### raid
 
@@ -42,10 +43,20 @@ Squad raid parity, gift looks and quieter idle canvases
 #### avatar
 
 - Claim gifted looks and show pending gifts
+- Give gift claims dedicated copy in every locale
 
 #### i18n
 
 - Fix Persian spacing and leftover English fragments
+- Complete Persian half-spaces and guard them with tests
+
+#### gifts
+
+- Keep claimed look gifts across devices
+
+#### wordle
+
+- Reflow the on-screen keyboard on narrow phones
 
 ## 2026-12-23
 
