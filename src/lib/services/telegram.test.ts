@@ -9,6 +9,7 @@ import {
 	parseWebLogin,
 	inviteShareUrl,
 	isTelegramLaunch,
+	parseClaimGift,
 	parseMe,
 	startRoute,
 	telegramAppLink,
@@ -131,6 +132,25 @@ describe('the me endpoint', () => {
 		expect(me?.owned).toEqual(['look_tinfoil']);
 	});
 
+	it('keeps owned as SKU strings and reads pending look gifts', () => {
+		const me = parseMe({
+			...body,
+			owned: ['look_tinfoil', { part: 'hat', value: 'tinfoil' }, '', 7, null],
+			giftedLooks: [
+				{ code: 'Ab12Cd34', part: 'shirt', value: 'flamingo', from: 42 },
+				{ code: '', part: 'shirt', value: 'flamingo', from: 42 },
+				{ code: 'NoFrom', part: 'shirt', value: 'flamingo' },
+				{ code: 'BadFrom', part: 'shirt', value: 'flamingo', from: 1.5 },
+				null,
+				'gift'
+			]
+		});
+		expect(me?.owned).toEqual(['look_tinfoil']);
+		expect(me?.giftedLooks).toEqual([
+			{ code: 'Ab12Cd34', part: 'shirt', value: 'flamingo', from: 42 }
+		]);
+	});
+
 	it('treats a missing consent or catalogue as none', () => {
 		const bare = { user: USER, wallet: { revives: 0 }, pro_until: null, pro: false };
 		expect(parseMe(bare)).toMatchObject({ consented: false, catalogue: [] });
@@ -148,6 +168,38 @@ describe('the me endpoint', () => {
 		expect(parseMe({ ...body, user: { id: '1', first_name: 'A' } })).toBeNull();
 		expect(parseMe({ ...body, pro: 'yes' })).toBeNull();
 		expect(parseMe({ ...body, pro_until: 5 })).toBeNull();
+	});
+});
+
+describe('claiming a wrapped look', () => {
+	it('reads the claimed look and who sent it', () => {
+		expect(
+			parseClaimGift({
+				status: 'ok',
+				part: 'shirtColor',
+				value: '#00a8ff',
+				from: 42
+			})
+		).toEqual({ part: 'shirtColor', value: '#00a8ff', from: 42 });
+		expect(parseClaimGift({ status: 'ok', part: 'shirt', value: 'flamingo' })).toEqual({
+			part: 'shirt',
+			value: 'flamingo',
+			from: null
+		});
+	});
+
+	it('refuses answers that are not a claimed gift', () => {
+		const ok = { status: 'ok', part: 'shirt', value: 'flamingo', from: 42 };
+		expect(parseClaimGift(null)).toBeNull();
+		expect(parseClaimGift({ ...ok, status: 'used' })).toBeNull();
+		expect(parseClaimGift({ ...ok, status: undefined })).toBeNull();
+		expect(parseClaimGift({ ...ok, part: '' })).toBeNull();
+		expect(parseClaimGift({ ...ok, value: 3 })).toBeNull();
+		expect(parseClaimGift({ ...ok, from: '42' })).toEqual({
+			part: 'shirt',
+			value: 'flamingo',
+			from: null
+		});
 	});
 });
 

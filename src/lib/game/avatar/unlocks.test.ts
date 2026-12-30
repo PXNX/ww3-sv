@@ -11,6 +11,8 @@ import {
 	GIFT_LOOKS,
 	LOOK_UNLOCKS,
 	PAID_LOOKS,
+	giftCodeFor,
+	giftLookFor,
 	isPaid,
 	paidLookFor,
 	firstLockedPart,
@@ -407,5 +409,18 @@ describe('the wider cosmetic catalogue', () => {
 				isUnlocked(look.part, look.value, progress({ giftCodes: [look.requirement.code] }))
 			).toBe(true);
 		}
+	});
+
+	it('maps claimed gift part values to their local gift codes and back', () => {
+		for (const look of GIFT_LOOKS) {
+			if (look.requirement.kind !== 'gift') continue;
+			expect(giftCodeFor(look.part, look.value)).toBe(look.requirement.code);
+			expect(giftLookFor(look.part, look.value)).toBe(look);
+		}
+		expect(giftCodeFor('hat', 'tinfoil')).toBeNull();
+		expect(giftCodeFor('shirt', 'tee')).toBeNull();
+		expect(giftLookFor('shirtColor', '#00a8ff')).toBe(
+			GIFT_LOOKS.find((look) => look.requirement.kind === 'gift' && look.requirement.code === 'SKY')
+		);
 	});
 });

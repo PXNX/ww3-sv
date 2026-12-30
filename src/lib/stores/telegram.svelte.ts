@@ -11,6 +11,7 @@ import {
 	launchUser,
 	loadTelegram,
 	openInvoice,
+	parseClaimGift,
 	parseMe,
 	postContestBoard,
 	postGroupScore,
@@ -27,6 +28,7 @@ import {
 	type TelegramInvite,
 	type TelegramUser
 } from '#lib/services/telegram.js';
+import { giftCodeFor } from '#lib/game/avatar/unlocks.js';
 
 /** How a purchase ended, from the player's point of view */
 export type PurchaseResult =
@@ -40,6 +42,17 @@ export type PurchaseResult =
 	| 'consent'
 	/** Too many invoices in a minute */
 	| 'busy';
+
+/** How claiming a wrapped look ended; every outcome is shown to the player */
+export type LookGiftClaim =
+	/** A new gift look was added to the device's local gift codes */
+	| { status: 'ok'; part: string; value: string; from: number | null; giftCode: string }
+	/** Already claimed on the bot, not addressed to this player, or already redeemed here */
+	| { status: 'used' }
+	/** The bot claimed a look that has no local gift code, so it cannot be applied */
+	| { status: 'unknown' }
+	/** The bot could not be reached or answered with something unexpected */
+	| { status: 'error' };
 
 /** Tries after a paid invoice before saying the purchase is still being processed */
 const BOOKING_POLLS = 6;
@@ -56,6 +69,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The last list of looks the bot said this player owns */
 const OWNED_KEY = 'telegram:owned-looks';
+
+/** The gift codes redeemed on this device, shared with the career store and the avatar editor */
+const GIFT_CODES_KEY = 'career:gift-codes';
+
+const stringList = (value: unknown): value is string[] =>
+	Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 
 function storedOwned(): string[] {
 	const stored = localStore().read<unknown>(OWNED_KEY, []);
@@ -126,6 +145,8 @@ class TelegramStore {
 	contestOvertaken = $state<GroupOvertaken | null>(null);
 	/** The contest game the loaded board belongs to, so it is not fetched twice */
 	#contestBoardGame = '';
+	/** Claim codes already settled on the bot this visit, left out of a late `me` answer */
+	#claimedGiftCodes = new Set<string>();
 
 	#started = false;
 	/** Whether this visit was launched as a Mini App, which is what Telegram-only offers need */
@@ -314,11 +335,13 @@ class TelegramStore {
 		}
 	}
 
-	/** The outcome of an account gift code redeemed from a link, shown once in the supply depot */
 	/** Cosmetic gifts waiting to be claimed, from the bot */
 	giftedLooks = $state<PendingLookGift[]>([]);
+	/** The outcome of the last claimed cosmetic gift, for the dress-up screen to show */
+	giftClaimNotice = $state<LookGiftClaim | null>(null);
 	/** Whether the one-time Starter Pack has been bought */
 	starterBought = $state(false);
+	/** The outcome of an account gift code redeemed from a link, shown once in the supply depot */
 	giftNotice = $state<{ status: 'ok' | 'used'; revives: number; proUntil: string | null } | null>(
 		null
 	);
@@ -387,19 +410,44 @@ class TelegramStore {
 		}
 	}
 
-	/** Claims a cosmetic someone sent to this account */
-	async claimGift(code: string): Promise<{ part: string; value: string } | null> {
+	/** Claims a cosmetic someone sent to this account and unlocks it on this device */
+	async claimGift(code: string): Promise<LookGiftClaim> {
+		const result = await this.#claimGift(code);
+		this.giftClaimNotice = result;
+		return result;
+	}
+
+	async #claimGift(code: string): Promise<LookGiftClaim> {
 		try {
-			const result = await call<{ status?: unknown; part?: unknown; value?: unknown }>(
-				'claim_gift',
-				{ code }
-			);
-			if (typeof result?.part !== 'string' || typeof result?.value !== 'string') return null;
-			this.giftedLooks = this.giftedLooks.filter((gift) => gift.code !== code);
-			return { part: result.part, value: result.value };
-		} catch {
-			return null;
+			const claimed = parseClaimGift(await call<unknown>('claim_gift', { code }));
+			if (!claimed) return { status: 'error' };
+			this.#settleGift(code);
+			const giftCode = giftCodeFor(claimed.part, claimed.value);
+			if (!giftCode) return { status: 'unknown' };
+			if (!this.#applyGiftCode(giftCode)) return { status: 'used' };
+			return { status: 'ok', ...claimed, giftCode };
+		} catch (error) {
+			if (endpointCode(error) === 'GIFT_UNAVAILABLE') {
+				this.#settleGift(code);
+				return { status: 'used' };
+			}
+			return { status: 'error' };
 		}
+	}
+
+	#settleGift(code: string): void {
+		this.#claimedGiftCodes.add(code);
+		this.giftedLooks = this.giftedLooks.filter((gift) => gift.code !== code);
+	}
+
+	/** Adds the gift code this device redeemed, following the career store's list; false if already there */
+	#applyGiftCode(code: string): boolean {
+		const storage = localStore();
+		const stored: unknown = storage.read(GIFT_CODES_KEY, []);
+		const redeemed = stringList(stored) ? stored : [];
+		if (redeemed.some((entry) => entry.toUpperCase() === code.toUpperCase())) return false;
+		storage.write(GIFT_CODES_KEY, [...redeemed, code]);
+		return true;
 	}
 
 	/**
@@ -448,7 +496,7 @@ class TelegramStore {
 				this.user = { ...me.user, photoUrl: me.user.photoUrl ?? this.user?.photoUrl ?? null };
 				this.wallet = { revives: me.revives };
 				this.pro = me.pro;
-				this.giftedLooks = me.giftedLooks;
+				this.giftedLooks = me.giftedLooks.filter((gift) => !this.#claimedGiftCodes.has(gift.code));
 				this.starterBought = me.starterBought;
 				this.proUntil = me.proUntil;
 				this.consented = me.consented;

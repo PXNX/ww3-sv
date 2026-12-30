@@ -754,6 +754,32 @@ export interface PendingLookGift {
 	from: number;
 }
 
+/** The look wrapped by a successful `claim_gift` call */
+export interface ClaimedLookGift {
+	part: string;
+	value: string;
+	from: number | null;
+}
+
+/** Reads the look `claim_gift` returned, or null when the answer is not a claimed gift */
+export function parseClaimGift(value: unknown): ClaimedLookGift | null {
+	if (!isRecord(value) || value.status !== 'ok') return null;
+	const { part, value: lookValue, from } = value;
+	if (
+		typeof part !== 'string' ||
+		part === '' ||
+		typeof lookValue !== 'string' ||
+		lookValue === ''
+	) {
+		return null;
+	}
+	return {
+		part,
+		value: lookValue,
+		from: typeof from === 'number' && Number.isSafeInteger(from) ? from : null
+	};
+}
+
 const isCount = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
@@ -848,9 +874,13 @@ export function parseMe(value: unknown): TelegramMe | null {
 					(entry): entry is PendingLookGift =>
 						isRecord(entry) &&
 						typeof entry.code === 'string' &&
+						entry.code !== '' &&
 						typeof entry.part === 'string' &&
+						entry.part !== '' &&
 						typeof entry.value === 'string' &&
-						typeof entry.from === 'number'
+						entry.value !== '' &&
+						typeof entry.from === 'number' &&
+						Number.isSafeInteger(entry.from)
 				)
 			: []
 	};

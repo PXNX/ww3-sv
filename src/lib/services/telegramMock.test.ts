@@ -12,6 +12,18 @@ function mockWindow(search: string) {
 	);
 }
 
+function memoryStorage() {
+	const map = new Map<string, string>();
+	return {
+		map,
+		storage: {
+			getItem: (key: string) => map.get(key) ?? null,
+			setItem: (key: string, value: string) => void map.set(key, value),
+			removeItem: (key: string) => void map.delete(key)
+		}
+	};
+}
+
 describe('useMockTelegram', () => {
 	beforeEach(() => {
 		vi.resetModules();
@@ -137,5 +149,133 @@ describe('the mock Telegram login', () => {
 		expect(account.wallet.revives).toBe(4);
 		expect(await account.spendRevive('blocks')).toBe(true);
 		expect(account.wallet.revives).toBe(3);
+	});
+});
+
+describe('the mock look gifts', () => {
+	beforeEach(() => {
+		vi.resetModules();
+		mockWindow('?telegram=mock');
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('wraps, lists and claims a look once', async () => {
+		const { call, endpointCode, parseMe } = await import('./telegram.js');
+		const gift = await call<{ code: string; link: string }>('gift_look', {
+			to: null,
+			part: 'shirt',
+			value: 'flamingo'
+		});
+		expect(gift.code).toMatch(/^[A-Za-z0-9]{12}$/);
+		expect(gift.link).toContain(`gift_${gift.code}`);
+		expect(parseMe(await call('me'))?.giftedLooks).toEqual([
+			{ code: gift.code, part: 'shirt', value: 'flamingo', from: 1337 }
+		]);
+		expect(await call('claim_gift', { code: gift.code })).toEqual({
+			status: 'ok',
+			part: 'shirt',
+			value: 'flamingo',
+			from: 1337
+		});
+		expect(parseMe(await call('me'))?.giftedLooks).toEqual([]);
+
+		const again = await call('claim_gift', { code: gift.code }).catch((caught: unknown) => caught);
+		expect(endpointCode(again)).toBe('GIFT_UNAVAILABLE');
+		const unknown = await call('gift_look', { part: 'hat', value: 'tinfoil' }).catch(
+			(caught: unknown) => caught
+		);
+		expect(endpointCode(unknown)).toBe('UNKNOWN_LOOK');
+	});
+
+	it('claims through the store, unlocks the gift code locally and reports duplicates', async () => {
+		const { storage } = memoryStorage();
+		vi.stubGlobal('localStorage', storage);
+		const { call } = await import('./telegram.js');
+		const { telegram } = await import('../stores/telegram.svelte.ts');
+		const account = telegram();
+		await account.start();
+		expect(account.status).toBe('verified');
+
+		const gift = await call<{ code: string }>('gift_look', {
+			to: null,
+			part: 'shirtColor',
+			value: '#00a8ff'
+		});
+		await account.refresh();
+		expect(account.giftedLooks).toHaveLength(1);
+
+		const claimed = await account.claimGift(gift.code);
+		expect(claimed).toMatchObject({
+			status: 'ok',
+			part: 'shirtColor',
+			value: '#00a8ff',
+			from: 1337,
+			giftCode: 'SKY'
+		});
+		expect(account.giftedLooks).toEqual([]);
+		expect(account.giftClaimNotice).toEqual(claimed);
+		expect(JSON.parse(storage.getItem('ww3:career:gift-codes') ?? '[]')).toEqual(['SKY']);
+
+		const duplicate = await account.claimGift(gift.code);
+		expect(duplicate).toEqual({ status: 'used' });
+		expect(account.giftClaimNotice).toEqual({ status: 'used' });
+
+		vi.resetModules();
+		const { localStore } = await import('./storage.js');
+		const codes = localStore().read<string[]>('career:gift-codes', []);
+		expect(codes).toEqual(['SKY']);
+		const { isUnlocked } = await import('../game/avatar/unlocks.js');
+		expect(
+			isUnlocked('shirtColor', '#00a8ff', { level: 1, bestStreak: 0, modes: {}, giftCodes: codes })
+		).toBe(true);
+	});
+
+	it('reports a claimed look that has no local gift code as unknown', async () => {
+		const { map, storage } = memoryStorage();
+		map.set(
+			'ww3:telegram:mock:db',
+			JSON.stringify({
+				gifts: [
+					{
+						code: 'BADGIFT00001',
+						from: 55,
+						to: null,
+						part: 'hat',
+						value: 'tinfoil',
+						claimed: false
+					}
+				]
+			})
+		);
+		vi.stubGlobal('localStorage', storage);
+		const { telegram } = await import('../stores/telegram.svelte.ts');
+		const account = telegram();
+		await account.start();
+		expect(account.giftedLooks).toHaveLength(1);
+
+		const result = await account.claimGift('BADGIFT00001');
+		expect(result).toEqual({ status: 'unknown' });
+		expect(account.giftClaimNotice).toEqual({ status: 'unknown' });
+		expect(account.giftedLooks).toEqual([]);
+		expect(storage.getItem('ww3:career:gift-codes')).toBeNull();
+	});
+});
+
+describe('claiming a look gift without Telegram', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('reports the failure instead of ignoring it', async () => {
+		vi.resetModules();
+		vi.stubGlobal('window', { location: { hash: '', search: '' } });
+		const { telegram } = await import('../stores/telegram.svelte.ts');
+		const account = telegram();
+		const result = await account.claimGift('Ab12Cd34');
+		expect(result).toEqual({ status: 'error' });
+		expect(account.giftClaimNotice).toEqual({ status: 'error' });
 	});
 });

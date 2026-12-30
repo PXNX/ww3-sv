@@ -6,6 +6,7 @@
  * scores survive a reload. Nothing here reaches the network, and the flag is always opt-in.
  */
 import { localStore } from '#lib/services/storage.js';
+import { GIFT_LOOKS } from '#lib/game/avatar/unlocks.js';
 import type {
 	GroupBoardRow,
 	GroupGame,
@@ -95,6 +96,16 @@ const RIVALS = [
 	{ name: 'Chen', score: 60 }
 ];
 
+/** A wrapped look waiting for its recipient in the fake database */
+interface MockGift {
+	code: string;
+	from: number;
+	to: number | null;
+	part: string;
+	value: string;
+	claimed: boolean;
+}
+
 /** The fake account database, as the bot's `me` endpoint would describe it */
 interface MockDb {
 	revives: number;
@@ -103,6 +114,8 @@ interface MockDb {
 	consented: boolean;
 	/** Skus of the looks bought */
 	owned: string[];
+	/** Wrapped looks created through gift_look, claimed or still pending */
+	gifts: MockGift[];
 	streak: { streak: number; expires_at: number | null };
 	boards: Record<string, { name: string; score: number; me: boolean }[]>;
 }
@@ -116,6 +129,7 @@ function seedDb(): MockDb {
 		proUntil: null,
 		consented: false,
 		owned: [],
+		gifts: [],
 		streak: { streak: 0, expires_at: null },
 		boards: {}
 	};
@@ -132,7 +146,8 @@ function loadDb(): MockDb {
 		...stored,
 		streak: { ...seedDb().streak, ...(stored.streak ?? {}) },
 		boards: (stored.boards ?? {}) as MockDb['boards'],
-		owned: Array.isArray(stored.owned) ? stored.owned : []
+		owned: Array.isArray(stored.owned) ? stored.owned : [],
+		gifts: Array.isArray(stored.gifts) ? stored.gifts : []
 	};
 	return db;
 }
@@ -182,6 +197,20 @@ function endpointError(code: string): Error {
 const isCount = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
+/** The pending look gifts `me` lists for the mock player */
+function pendingGifts(db: MockDb): Record<string, unknown>[] {
+	return db.gifts
+		.filter((gift) => !gift.claimed && (gift.to === null || gift.to === MOCK_USER.id))
+		.slice()
+		.reverse()
+		.map((gift) => ({
+			code: gift.code,
+			part: gift.part,
+			value: gift.value,
+			from: gift.from
+		}));
+}
+
 /** The `me` answer for the current state of the fake database */
 function mePayload(db: MockDb): Record<string, unknown> {
 	return {
@@ -198,7 +227,8 @@ function mePayload(db: MockDb): Record<string, unknown> {
 		consent: CONSENT,
 		catalogue: CATALOGUE,
 		owned: db.owned,
-		invite: INVITE
+		invite: INVITE,
+		giftedLooks: pendingGifts(db)
 	};
 }
 
@@ -234,6 +264,43 @@ export async function mockCall(name: string, input: unknown): Promise<unknown> {
 			db.revives -= 1;
 			saveDb();
 			return { wallet: { revives: db.revives } };
+		}
+		case 'gift_look': {
+			const { to, part, value } = (input ?? {}) as {
+				to?: unknown;
+				part?: unknown;
+				value?: unknown;
+			};
+			if (
+				typeof part !== 'string' ||
+				typeof value !== 'string' ||
+				!GIFT_LOOKS.some((look) => look.part === part && look.value === value)
+			) {
+				throw endpointError('UNKNOWN_LOOK');
+			}
+			const recipient = typeof to === 'number' && Number.isSafeInteger(to) && to > 0 ? to : null;
+			const code = `MOCKGIFT${String(db.gifts.length + 1).padStart(4, '0')}`;
+			db.gifts.push({
+				code,
+				from: MOCK_USER.id,
+				to: recipient,
+				part,
+				value,
+				claimed: false
+			});
+			saveDb();
+			return { code, link: `https://t.me/game_ww3_bot?start=gift_${code}` };
+		}
+		case 'claim_gift': {
+			const { code } = (input ?? {}) as { code?: unknown };
+			const gift =
+				typeof code === 'string' ? db.gifts.find((entry) => entry.code === code) : undefined;
+			if (!gift || gift.claimed || (gift.to !== null && gift.to !== MOCK_USER.id)) {
+				throw endpointError('GIFT_UNAVAILABLE');
+			}
+			gift.claimed = true;
+			saveDb();
+			return { status: 'ok', part: gift.part, value: gift.value, from: gift.from };
 		}
 		case 'streak': {
 			const { streak, expires_at } = (input ?? {}) as { streak?: unknown; expires_at?: unknown };

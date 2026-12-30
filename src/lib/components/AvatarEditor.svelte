@@ -32,6 +32,8 @@
 	import {
 		firstLockedPart,
 		GIFT_LOOKS,
+		giftCodeFor,
+		giftLookFor,
 		isUnlocked,
 		LOOK_UNLOCKS,
 		unlockFor,
@@ -42,7 +44,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
 	import { paidLookName, paidSku, requirementText } from './unlockText.js';
-	import { telegramAppLink } from '#lib/services/telegram.js';
+	import { telegramAppLink, type PendingLookGift } from '#lib/services/telegram.js';
+	import type { LookGiftClaim } from '#lib/stores/telegram.svelte.js';
 	import Avatar from './Avatar.svelte';
 	import StarsOffer from './StarsOffer.svelte';
 	import IconStar from '~icons/lucide/star';
@@ -98,13 +101,20 @@
 	const tycoonAchievements = Array.isArray(tycoonSave?.achievements)
 		? tycoonSave.achievements.filter((id): id is string => typeof id === 'string')
 		: [];
-	const redeemedCodes = localStore().read<string[]>(
-		'career:gift-codes',
-		[],
-		(value): value is string[] =>
-			Array.isArray(value) && value.every((entry) => typeof entry === 'string')
-	);
+	function readRedeemedCodes(): string[] {
+		return localStore().read<string[]>(
+			'career:gift-codes',
+			[],
+			(value): value is string[] =>
+				Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+		);
+	}
+	let redeemedCodes = $state<string[]>(readRedeemedCodes());
 	const account = telegram();
+	// A gift link claimed while this screen is already open updates the local codes from the store
+	$effect(() => {
+		if (account.giftClaimNotice?.status === 'ok') redeemedCodes = readRedeemedCodes();
+	});
 	const referralCount = $derived(account.invite?.friends ?? 0);
 	// Every mode played is recorded locally, also the ones the career does not reward
 	const playedModes = playStats.modes().map((entry) => entry.mode);
@@ -130,6 +140,50 @@
 		friend: ''
 	});
 	let giftLink = $state('');
+	/** The gift claim code currently waiting for the bot */
+	let claiming = $state<string | null>(null);
+
+	async function claim(gift: PendingLookGift) {
+		if (claiming) return;
+		claiming = gift.code;
+		const result = await account.claimGift(gift.code);
+		claiming = null;
+		redeemedCodes = readRedeemedCodes();
+		if (result.status === 'ok') {
+			const look = giftLookFor(gift.part, gift.value);
+			if (look) part = look.part;
+			soundManager().play('chime');
+		} else {
+			soundManager().play('ui-error');
+		}
+	}
+
+	function giftName(part: string, value: string): string {
+		const code = giftCodeFor(part, value);
+		if (code) return paidLookName(code);
+		const label = part in PART_LABELS ? PART_LABELS[part as LookPart]() : part;
+		return `${label}: ${value}`;
+	}
+
+	function senderName(from: number): string {
+		const friend = squad().friends.find((entry) => Number(entry.id) === from);
+		if (friend) return friend.name;
+		return Number.isFinite(from) && from > 0 ? String(from) : m.gift_friend_generic();
+	}
+
+	function claimNoticeText(notice: LookGiftClaim | null): string {
+		if (!notice) return '';
+		switch (notice.status) {
+			case 'ok':
+				return m.shop_gift_done_look({ name: paidLookName(notice.giftCode) });
+			case 'used':
+				return m.shop_gift_used();
+			case 'unknown':
+				return m.shop_gift_unknown();
+			case 'error':
+				return m.shop_gift_unavailable();
+		}
+	}
 
 	async function sendGift(look: LookUnlock, friendId: number | null, friendName = '') {
 		const result = await account.giftLook(friendId, look.part, look.value);
@@ -438,6 +492,44 @@
 					{/if}
 				{/if}
 			</div>
+		{/if}
+
+		{#if account.giftedLooks.length}
+			<div class="flex flex-col gap-2 rounded-xl border-3 border-ink bg-sand/50 p-3">
+				<h3 class="font-display text-sm font-bold">{m.shop_gift_title()}</h3>
+				<ul class="flex flex-col gap-1.5">
+					{#each account.giftedLooks as gift (gift.code)}
+						<li class="flex flex-wrap items-center gap-2">
+							<span class="min-w-0 flex-1 text-xs leading-snug">
+								<span class="block font-bold">{giftName(gift.part, gift.value)}</span>
+								<span class="block opacity-70">
+									{m.crossover_from({ game: senderName(gift.from) })}
+								</span>
+							</span>
+							<button
+								type="button"
+								class="btn-chunky bg-explosion-yellow px-2 py-1 text-xs"
+								disabled={claiming !== null}
+								aria-busy={claiming === gift.code}
+								onclick={() => claim(gift)}
+							>
+								{m.raid_quest_claim()}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+
+		{#if account.giftClaimNotice}
+			<p
+				role="status"
+				class="text-xs leading-snug font-bold {account.giftClaimNotice.status === 'ok'
+					? 'text-khaki'
+					: 'text-tie-red'}"
+			>
+				{claimNoticeText(account.giftClaimNotice)}
+			</p>
 		{/if}
 
 		{#if GIFT_LOOKS.length}

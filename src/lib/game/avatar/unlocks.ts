@@ -718,6 +718,17 @@ export function paidLookFor(sku: string): LookUnlock | undefined {
 	);
 }
 
+/** The free gift look for a part and value, or undefined when it is not one of the gift looks */
+export function giftLookFor(part: string, value: string): LookUnlock | undefined {
+	return GIFT_LOOKS.find((look) => look.part === part && look.value === value);
+}
+
+/** The local gift code that unlocks a part and value, or null when no gift code does */
+export function giftCodeFor(part: string, value: string): string | null {
+	const look = giftLookFor(part, value);
+	return look?.requirement.kind === 'gift' ? look.requirement.code : null;
+}
+
 /** True for a look that is bought rather than earned */
 export function isPaid(unlock: LookUnlock): boolean {
 	return unlock.requirement.kind === 'stars';
