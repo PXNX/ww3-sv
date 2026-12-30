@@ -24,6 +24,7 @@ if (args.includes('--help') || args.includes('-h')) {
   --viewports=320x568,375x667,...      CSS viewports (default: the project's standard six)
   --strict                             also fail on tiny tap targets, off-screen controls and errors
   --json=<path>                        write full results as JSON
+  --locale=<en|de|fa|ar|uk|ru>         seed the app locale before navigation (RTL checks)
   --wait=<seconds>                     hydration wait per page (default: 30)
   --url=<url>                          dev server base URL (default: http://localhost:3021)`);
 	process.exit(0);
@@ -45,6 +46,10 @@ if (!Number.isFinite(rawWaitSec) || rawWaitSec < 0)
 const waitMs = Math.max(1, rawWaitSec) * 1000;
 const strict = args.includes('--strict');
 const jsonPath = option('json', '');
+const locale = option('locale', '');
+const LOCALES = ['en', 'de', 'fa', 'ar', 'uk', 'ru'];
+if (locale && !LOCALES.includes(locale))
+	throw new Error(`--locale must be one of: ${LOCALES.join(', ')}`);
 
 const DEFAULT_VIEWPORTS = [
 	[320, 568],
@@ -347,6 +352,9 @@ async function main(): Promise<number> {
 				if (state?.title && /^Error \d{3}/u.test(state.title)) {
 					return { ok: false, reason: `error page: ${state.title}` };
 				}
+				if (exceptions.length > 0 && Date.now() - started > 1000) {
+					return { ok: false, reason: exceptions[0]! };
+				}
 			}
 			return {
 				ok: false,
@@ -357,11 +365,16 @@ async function main(): Promise<number> {
 		await send('Page.enable');
 		await send('Runtime.enable');
 		await setViewport(1280, 800);
-		// Mark every tutorial as seen before any route script reads it
+		// Mark every tutorial as seen and optionally seed the locale before any route script reads it
 		await send('Page.addScriptToEvaluateOnNewDocument', {
-			source: available
-				.map((id) => `try { localStorage.setItem('ww3:tutorial:${id}', 'true'); } catch {}`)
-				.join('\n')
+			source: [
+				...available.map(
+					(id) => `try { localStorage.setItem('ww3:tutorial:${id}', 'true'); } catch {}`
+				),
+				...(locale
+					? [`try { localStorage.setItem('PARAGLIDE_LOCALE', '${locale}'); } catch {}`]
+					: [])
+			].join('\n')
 		});
 
 		const results: CheckResult[] = [];
@@ -369,7 +382,12 @@ async function main(): Promise<number> {
 			for (const viewport of viewports) {
 				const viewportLabel = `${viewport.width}x${viewport.height}`;
 				await setViewport(viewport.width, viewport.height);
-				const loaded = await loadRoute(route);
+				let loaded = await loadRoute(route);
+				// A dev server reloading after an optimize/recompile can fail one navigation; retry once.
+				if (!loaded.ok) {
+					await sleep(500);
+					loaded = await loadRoute(route);
+				}
 				const failures: string[] = [];
 				const warnings: string[] = [];
 				let audit: AuditValue | null = null;

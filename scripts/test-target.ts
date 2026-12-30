@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -32,9 +32,15 @@ function main(args: string[]): number {
 	};
 	const matched = new Set<string>();
 	const missing: string[] = [];
+	const outside: string[] = [];
 	for (const arg of args) {
 		if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`);
 		const target = resolve(root, arg);
+		const inside = relative(root, target);
+		if (!inside || inside.startsWith('..') || isAbsolute(inside)) {
+			outside.push(arg);
+			continue;
+		}
 		if (!existsSync(target)) {
 			missing.push(arg);
 			continue;
@@ -43,6 +49,10 @@ function main(args: string[]): number {
 		const tests = found.filter((file) => file.endsWith('.test.ts'));
 		if (tests.length === 0) missing.push(arg);
 		else for (const file of tests) matched.add(file);
+	}
+	if (outside.length > 0) {
+		console.error(`Path(s) outside the repository are not allowed: ${outside.join(', ')}`);
+		return 1;
 	}
 	if (missing.length > 0) {
 		console.error(`No matching *.test.ts files for: ${missing.join(', ')}`);

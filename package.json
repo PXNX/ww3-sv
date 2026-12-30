@@ -7,6 +7,7 @@
 	"scripts": {
 		"dev": "bun --smol x vite dev --host",
 		"dev:ready": "bun --smol scripts/dev-ready.ts",
+		"dev:doctor": "bun --smol scripts/dev-doctor.ts",
 		"build": "bun --smol x vite build",
 		"build:static": "ADAPTER=static bun --smol x vite build",
 		"preview": "bun --smol x vite preview",
@@ -19,6 +20,7 @@
 		"audit:layout": "bun --smol scripts/layout-audit.ts",
 		"test:target": "bun --smol scripts/test-target.ts",
 		"test:deploy": "bun --smol scripts/check-deploy.ts",
+		"test:bot": "bun --smol scripts/test-bot-db.ts",
 		"format": "bun fmt",
 		"lint": "bun lint --no-script",
 		"test": "bun --smol run i18n:compile && bun --smol x vitest run",

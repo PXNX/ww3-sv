@@ -36,10 +36,13 @@ const readmeSection = readme.slice(
 );
 for (const required of [
 	'verify',
+	'check:docs',
 	'dev:ready',
+	'dev:doctor',
 	'audit:layout',
 	'test:target',
 	'test:deploy',
+	'test:bot',
 	'check',
 	'lint',
 	'format',
@@ -81,9 +84,7 @@ if (existsSync(pageLinksPath)) {
 	const links = read('docs/page-links.md');
 	const absent = routeIds.filter((id) => !links.includes(`/play/${id}`));
 	if (absent.length > 0)
-		console.warn(
-			`Warning: docs/page-links.md lacks route entries: ${absent.join(', ')} (known stale; regenerate)`
-		);
+		failures.push(`docs/page-links.md lacks route entries: ${absent.join(', ')}`);
 }
 
 if (failures.length > 0) {

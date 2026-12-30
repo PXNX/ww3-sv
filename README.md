@@ -31,23 +31,26 @@ The development server runs on <http://localhost:3021> (fixed in `vite.config.ts
 
 ## Scripts
 
-| Script                 | Purpose                                                                 |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `bun run dev`          | Development server on port 3021                                         |
-| `bun run dev:ready`    | Waits for the dev server to answer with real HTML                       |
-| `bun run verify`       | Locked full check: sync, i18n, fmt, lint, svelte-check, tests (guarded) |
-| `bun run check`        | Compiles messages when changed, then type-checks Svelte and TypeScript  |
-| `bun run audit:layout` | Headless-Chromium geometry audit across standard viewports              |
-| `bun run lint`         | Bun's built-in linter (`bun lint --no-script`; not a format check)      |
-| `bun run format`       | Formats all files with `bun fmt` (`bun fmt --check` to verify)          |
-| `bun run test`         | Vitest unit tests (single run)                                          |
-| `bun run test:target`  | Runs specific test files/folders; fails when a path matches nothing     |
-| `bun run test:watch`   | Vitest in watch mode                                                    |
-| `bun run test:deploy`  | Checks a deployed URL's routes and `vercel.json` security headers       |
-| `bun run build`        | Production build using the Vercel adapter                               |
-| `bun run build:static` | Static build (`ADAPTER=static`)                                         |
-| `bun run preview`      | Serves the production build locally                                     |
-| `bun run i18n:compile` | Compiles `messages/` to `src/lib/paraglide/` only when inputs changed   |
+| Script                 | Purpose                                                                |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `bun run dev`          | Development server on port 3021                                        |
+| `bun run dev:ready`    | Waits for the dev server to answer with real HTML                      |
+| `bun run dev:doctor`   | Checks the dev server and its generated Paraglide modules are healthy  |
+| `bun run verify`       | Locked full check: sync, i18n, fmt, lint, docs, svelte-check, tests    |
+| `bun run check`        | Compiles messages when changed, then type-checks Svelte and TypeScript |
+| `bun run check:docs`   | Checks README/script/config/doc consistency                            |
+| `bun run audit:layout` | Headless-Chromium geometry audit across standard viewports             |
+| `bun run lint`         | Bun's built-in linter (`bun lint --no-script`; not a format check)     |
+| `bun run format`       | Formats all files with `bun fmt` (`bun fmt --check` to verify)         |
+| `bun run test`         | Vitest unit tests (single run)                                         |
+| `bun run test:target`  | Runs specific test files/folders; fails when a path matches nothing    |
+| `bun run test:watch`   | Vitest in watch mode                                                   |
+| `bun run test:deploy`  | Checks a deployed URL's routes and `vercel.json` security headers      |
+| `bun run test:bot`     | Runs Rust bot tests against a throwaway Postgres container             |
+| `bun run build`        | Production build using the Vercel adapter                              |
+| `bun run build:static` | Static build (`ADAPTER=static`)                                        |
+| `bun run preview`      | Serves the production build locally                                    |
+| `bun run i18n:compile` | Compiles `messages/` to `src/lib/paraglide/` only when inputs changed  |
 
 On a memory-constrained or shared machine prefer `bun run verify` (host lock, memory guard and
 timeouts built in) or `bun --smol run test` / `bun --smol run check` under a `timeout`.

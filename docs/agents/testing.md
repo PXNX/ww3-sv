@@ -34,6 +34,10 @@ files. Prefer it over an unchecked `vitest run <path>`, which can match nothing 
 deployed site's routes and the security headers declared in `vercel.json`; the URL is always
 supplied explicitly.
 
+`bun run test:bot` starts a throwaway Postgres (`postgres:17-alpine`) with podman or docker,
+runs `cargo test --locked` in `bot/` with `TEST_DATABASE_URL` set, and removes the container, so
+the DB-backed bot tests run locally instead of being skipped.
+
 Use `--smol` and a `timeout` on this host: several always-on services share its memory, and a
 full suite can get large. Check `free -h` before a full run, and never run two full suites at
 once.
@@ -47,6 +51,7 @@ The dev server lives at `http://localhost:3021` (`vite.config.ts` fixes the port
 ```sh
 bun run dev:ready                        # waits up to 30s for a real HTML page on port 3021
 bun run dev:ready --path=/play/steelarena --wait=60
+bun run dev:doctor                       # checks page + Paraglide module responses (stale plugin/ENOENT)
 ```
 
 For layout checks across the project's standard viewports (320×568, 375×667, 667×375, 768×1024,
@@ -56,6 +61,7 @@ For layout checks across the project's standard viewports (320×568, 375×667, 6
 bun run audit:layout --routes=steelarena,grove             # subset, fast
 bun run audit:layout --routes=all --json=/tmp/layout.json  # whole catalog
 bun run audit:layout --routes=grove --strict               # also fail on tiny targets/offscreen controls
+bun run audit:layout --routes=grove,firewall --locale=fa --strict  # RTL layout check
 ```
 
 It starts its own headless Chromium, measures horizontal overflow, tap targets under 32 px,
