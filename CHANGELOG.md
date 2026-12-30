@@ -6,7 +6,13 @@ section. The in-app version history and public `/changelog` page read this file.
 
 ## 2026-12-30
 
-Grove card priority, RTL boards and clearer shared-raid pause
+Squad raid parity, gift looks and quieter idle canvases
+
+### New
+
+#### bot
+
+- Implement look gifts and fix owned looks and pending gifts
 
 ### Fixed
 
@@ -23,6 +29,7 @@ Grove card priority, RTL boards and clearer shared-raid pause
 
 - Say the shared raid keeps running and enlarge the weapon link
 - Let players join a squad mate's raid from the results screen
+- Mirror squad effects and events and drain queued acts
 
 #### ui
 
@@ -31,6 +38,14 @@ Grove card priority, RTL boards and clearer shared-raid pause
 #### warroom
 
 - Render the map canvas at device resolution
+
+#### avatar
+
+- Claim gifted looks and show pending gifts
+
+#### i18n
+
+- Fix Persian spacing and leftover English fragments
 
 ## 2026-12-23
 
