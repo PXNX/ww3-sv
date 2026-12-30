@@ -11,7 +11,7 @@
  * step returns events for sounds and effects.
  */
 import { pickWeighted, randomInt, type Random, createRandom } from '#lib/game/random.js';
-import { updateSandstorms, type Flung, type Tornado } from './sandstorm';
+import { updateFlung, updateSandstorms, type Flung, type Tornado } from './sandstorm';
 import {
 	ARCHETYPE_CAP,
 	ALLY_ATTACK_MS,
@@ -356,6 +356,13 @@ export interface Mate {
 	graceMs: number;
 	/** How many shots the mate reported so far, to draw the new ones */
 	shots: number;
+	/** Keeper only: last reported velocity, for a short, bounded extrapolation */
+	vx: number;
+	vy: number;
+	/** Keeper only: time since the mate's position was last reported */
+	ageMs: number;
+	/** Keeper only: time until this mate's jammer helmet can fire again */
+	jammerMs: number;
 }
 
 /** What the keeper's world owes a mate: a hit taken, a kill credited, a piece of loot picked up */
@@ -370,7 +377,17 @@ export type CoopNote =
 			x: number;
 			y: number;
 	  }
-	| { type: 'loot'; to: string; drop: LootDrop; x: number; y: number };
+	| { type: 'loot'; to: string; drop: LootDrop; x: number; y: number }
+	| {
+			type: 'storm';
+			to: string;
+			kind: 'catch' | 'spit';
+			ms: number;
+			x: number;
+			y: number;
+			vx: number;
+			vy: number;
+	  };
 
 /** Damage a mirroring player dealt to one enemy, for the keeper to apply */
 export interface HitRecord {
@@ -401,6 +418,10 @@ export interface Coop {
 	glide: Map<number, { x: number; y: number }>;
 	/** Mirror: loot this player walked onto, hidden until the keeper settles it (age by id) */
 	claimed: Map<number, number>;
+	/** Mirror: jammer triggers waiting to be sent to the keeper */
+	jams: { e: number; v: number | null }[];
+	/** Mirror: quake and revive knockbacks waiting to be sent to the keeper */
+	knocks: ('quake' | 'revive')[];
 	/** Shots of the mates, drawn only: the hits are settled where they were fired */
 	tracers: Bullet[];
 	/** Mirror: shells that already burst here, so a late snapshot does not drop them again */
@@ -419,6 +440,8 @@ export function newCoop(mirror: boolean): Coop {
 		acks: {},
 		glide: new Map(),
 		claimed: new Map(),
+		jams: [],
+		knocks: [],
 		tracers: [],
 		spent: new Set(),
 		bosses: new Set()
@@ -606,6 +629,10 @@ export interface Defense {
 	/** Everyone who gets a vote (the local player first) */
 	voters: string[];
 	cashedOut: boolean;
+	/** The newest wave whose clear was announced (0 before the first) */
+	lastClearedWave: number;
+	/** The last vote outcome, cleared when the next vote opens */
+	lastVoteResult: VoteChoice | null;
 }
 
 export type CampaignObjectiveKind = 'collect' | 'clear' | 'terminal';
@@ -793,8 +820,8 @@ export type RaidEvent =
 	| { type: 'warcry' }
 	| { type: 'tower'; x: number; y: number }
 	| { type: 'smoke'; x: number; y: number }
-	| { type: 'tornado-catch'; x: number; y: number; player: boolean }
-	| { type: 'tornado-spit'; x: number; y: number; player: boolean }
+	| { type: 'tornado-catch'; x: number; y: number; player: boolean; mate?: string }
+	| { type: 'tornado-spit'; x: number; y: number; player: boolean; mate?: string }
 	| { type: 'over' };
 
 /** How far the raid has come, in minutes of a hunt; a defense counts its waves instead */
@@ -1087,7 +1114,9 @@ export function createRaid(
 						pot: { xp: 0, gold: 0, scrap: 0, crystals: [], gear: [] },
 						vote: null,
 						voters: [SELF],
-						cashedOut: false
+						cashedOut: false,
+						lastClearedWave: 0,
+						lastVoteResult: null
 					}
 				: null,
 		campaign: mode === 'campaign' ? createCampaign(map) : null,
@@ -1496,6 +1525,7 @@ const SKILLS: Record<SkillId, (state: RaidState, events: RaidEvent[]) => void> =
 			damageEnemy(state, enemy, damage, false, events);
 		}
 		state.enemies = state.enemies.filter((enemy) => enemy.hp > 0);
+		if (state.coop?.mirror) state.coop.knocks.push('quake');
 		events.push({ type: 'quake', x: player.x, y: player.y });
 	},
 	warcry(state, events) {
@@ -1583,6 +1613,7 @@ export function revive(state: RaidState): RaidEvent[] {
 		damageEnemy(state, enemy, enemy.maxHp * share, false, events);
 	}
 	state.enemies = state.enemies.filter((enemy) => enemy.hp > 0);
+	if (state.coop?.mirror) state.coop.knocks.push('revive');
 	return events;
 }
 
@@ -1616,6 +1647,7 @@ function closeVote(state: RaidState, events: RaidEvent[]) {
 	const stay = votes.filter((choice) => choice === 'stay').length;
 	const choice: VoteChoice = stay > votes.length - stay ? 'stay' : 'leave';
 	defense.vote = null;
+	defense.lastVoteResult = choice;
 	events.push({ type: 'vote-result', choice });
 	if (choice === 'stay') {
 		defense.breakMs = DEFENSE_BREAK_MS;
@@ -1834,6 +1866,7 @@ export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEv
 	updateFires(state, dtMs, events);
 	if (mirroring(state)) {
 		// The world itself comes from the keeper's snapshots; between them it only glides on
+		updateMirrorJammer(state, random, events);
 		glideWorld(state, dtMs, events);
 		updateCampaign(state, dtMs, events);
 		return events;
@@ -1854,14 +1887,36 @@ export function stepRaid(state: RaidState, random: Random, dtMs: number): RaidEv
 // ---------------------------------------------------------------------------------------------
 // Squad play
 
-/** Mates glide towards their reported spot; the keeper counts down their grace after a hit */
+/** How long a mate's last reported velocity is trusted, and how far it may move them */
+const MATE_LAG_MS = 240;
+const MATE_EXTRAP_DISTANCE = 200;
+
+/** Mates glide towards their reported spot, extrapolated a little along their last velocity */
 function updateMates(state: RaidState, dtMs: number) {
 	const dt = dtMs / 1000;
 	const k = Math.min(1, dt * 12);
+	const { map } = state;
 	for (const mate of state.mates) {
-		const far = Math.hypot(mate.tx - mate.x, mate.ty - mate.y) > 160;
-		mate.x = far ? mate.tx : mate.x + (mate.tx - mate.x) * k;
-		mate.y = far ? mate.ty : mate.y + (mate.ty - mate.y) * k;
+		mate.ageMs = Math.min(MATE_LAG_MS * 2, mate.ageMs + dtMs);
+		mate.jammerMs = Math.max(0, mate.jammerMs - dtMs);
+		let tx = mate.tx;
+		let ty = mate.ty;
+		if (!mate.down && !mate.safe && (mate.vx !== 0 || mate.vy !== 0)) {
+			const lag = Math.min(mate.ageMs, MATE_LAG_MS) / 1000;
+			let ox = mate.vx * lag;
+			let oy = mate.vy * lag;
+			const distance = Math.hypot(ox, oy);
+			if (distance > MATE_EXTRAP_DISTANCE) {
+				const clamp = MATE_EXTRAP_DISTANCE / distance;
+				ox *= clamp;
+				oy *= clamp;
+			}
+			tx = Math.max(0, Math.min(map.width, tx + ox));
+			ty = Math.max(0, Math.min(map.height, ty + oy));
+		}
+		const far = Math.hypot(tx - mate.x, ty - mate.y) > 160;
+		mate.x = far ? tx : mate.x + (tx - mate.x) * k;
+		mate.y = far ? ty : mate.y + (ty - mate.y) * k;
 		if (mate.moving) mate.stepPhase += dt * 9;
 		mate.graceMs = Math.max(0, mate.graceMs - dtMs);
 	}
@@ -1938,6 +1993,7 @@ function glideWorld(state: RaidState, dtMs: number, events: RaidEvent[]) {
 		tornado.y += tornado.vy * dt;
 		tornado.ageMs += dtMs;
 	}
+	updateFlung(state, dtMs);
 	// Loot under the player's feet waits for the keeper's word: whoever got there first takes it
 	const { player } = state;
 	for (const [id, ms] of coop.claimed) {
@@ -2025,6 +2081,129 @@ export function applyMateHits(
 	return events;
 }
 
+/** Mirror: jammer triggers and knockbacks waiting for the keeper */
+export function takeJams(state: RaidState): { e: number; v: number | null }[] {
+	const coop = state.coop;
+	if (!coop?.mirror) return [];
+	const jams = coop.jams;
+	coop.jams = [];
+	return jams;
+}
+
+export function takeKnocks(state: RaidState): ('quake' | 'revive')[] {
+	const coop = state.coop;
+	if (!coop?.mirror) return [];
+	const knocks = coop.knocks;
+	coop.knocks = [];
+	return knocks;
+}
+
+/** How close a mate's reported spot has to be for a jammer or crash target (with a little wire slack) */
+const JAM_TARGET_RANGE = 420;
+const JAM_SLACK = 24;
+
+/** Keeper: a mate's jammer helmet threw a drone off course */
+export function applyMateJam(
+	state: RaidState,
+	from: string,
+	enemyId: number,
+	targetId: number | null,
+	random: Random
+): RaidEvent[] {
+	const coop = state.coop;
+	if (!coop || coop.mirror || state.over) return [];
+	const mate = state.mates.find((candidate) => candidate.id === from);
+	if (!mate || mate.down || mate.jammerMs > 0) return [];
+	const drone = state.enemies.find(
+		(enemy) => enemy.id === enemyId && enemy.hp > 0 && enemy.flying && !enemy.jammed
+	);
+	if (!drone) return [];
+	if (Math.hypot(drone.x - mate.x, drone.y - mate.y) > JAMMER_RADIUS + JAM_SLACK) return [];
+	let victim: Enemy | null = null;
+	if (targetId !== null) {
+		victim =
+			state.enemies.find(
+				(enemy) => enemy.id === targetId && enemy.id !== drone.id && enemy.hp > 0 && !enemy.flying
+			) ?? null;
+		if (
+			!victim ||
+			Math.hypot(victim.x - drone.x, victim.y - drone.y) > JAM_TARGET_RANGE + JAM_SLACK
+		)
+			return [];
+	}
+	mate.jammerMs = JAMMER_COOLDOWN_MS;
+	startJam(drone, victim, random);
+	return [{ type: 'jammed', x: drone.x, y: drone.y }];
+}
+
+/** Keeper: a mate's quake or revive blast shoved the enemies around their reported spot */
+export function applyMateKnock(
+	state: RaidState,
+	from: string,
+	kind: 'quake' | 'revive'
+): RaidEvent[] {
+	const coop = state.coop;
+	if (!coop || coop.mirror || state.over) return [];
+	const mate = state.mates.find((candidate) => candidate.id === from);
+	if (!mate || mate.down) return [];
+	const { map } = state;
+	if (!Number.isFinite(mate.x) || !Number.isFinite(mate.y)) return [];
+	if (mate.x < 0 || mate.x > map.width || mate.y < 0 || mate.y > map.height) return [];
+	let moved = false;
+	for (const enemy of state.enemies) {
+		if (enemy.hp <= 0 || enemy.archetype === 'boss') continue;
+		const dx = enemy.x - mate.x;
+		const dy = enemy.y - mate.y;
+		const distance = Math.hypot(dx, dy);
+		if (kind === 'quake') {
+			if (distance > QUAKE_RADIUS + enemy.radius) continue;
+			if (distance <= 0.001) continue;
+			enemy.x += (dx / distance) * QUAKE_PUSH;
+			enemy.y += (dy / distance) * QUAKE_PUSH;
+		} else {
+			if (distance > REVIVE_BLAST_RADIUS) continue;
+			const push = REVIVE_BLAST_RADIUS - distance + 40;
+			if (distance > 0.001) {
+				enemy.x += (dx / distance) * push;
+				enemy.y += (dy / distance) * push;
+			}
+		}
+		keepInside(state, enemy);
+		moved = true;
+	}
+	if (!moved) return [];
+	const events: RaidEvent[] = [
+		kind === 'quake'
+			? { type: 'quake', x: mate.x, y: mate.y }
+			: { type: 'revive', x: mate.x, y: mate.y }
+	];
+	return events;
+}
+
+/** Mirror: the keeper's dust devil caught or spat out this player */
+export function applyStormAct(
+	state: RaidState,
+	act: {
+		k: 'catch' | 'spit';
+		ms: number;
+		x: number;
+		y: number;
+		vx: number;
+		vy: number;
+	}
+): RaidEvent[] {
+	const coop = state.coop;
+	if (!coop?.mirror || state.over) return [];
+	const { player } = state;
+	if (act.k === 'catch') {
+		player.stunMs = Math.max(player.stunMs, act.ms);
+		return [{ type: 'tornado-catch', x: act.x, y: act.y, player: true }];
+	}
+	player.stunMs = act.ms;
+	state.flung.push({ target: 'player', vx: act.vx, vy: act.vy, ms: act.ms });
+	return [{ type: 'tornado-spit', x: act.x, y: act.y, player: true }];
+}
+
 /**
  * The keeper left and this device takes over the world from the last snapshot: from now on it
  * runs the enemies. Enemies this player had already brought down (only waiting for the old
@@ -2038,6 +2217,8 @@ export function takeOver(state: RaidState): RaidEvent[] {
 	coop.pending = [];
 	coop.glide = new Map();
 	coop.claimed = new Map();
+	coop.jams = [];
+	coop.knocks = [];
 	coop.spent = new Set();
 	coop.acks = {};
 	coop.notes = [];
@@ -2066,6 +2247,8 @@ export function handBack(state: RaidState) {
 	coop.mirror = true;
 	coop.notes = [];
 	coop.acks = {};
+	coop.jams = [];
+	coop.knocks = [];
 	for (const enemy of state.enemies) coop.glide.set(enemy.id, { x: enemy.x, y: enemy.y });
 }
 
@@ -3064,6 +3247,41 @@ function keepInside(state: RaidState, enemy: Enemy) {
 	resolveCircle(enemy, enemy.radius, enemy.flying ? [] : map.obstacles, map.width, map.height);
 }
 
+/** Nearest drone a jammer helmet can throw off course from (x, y) */
+function jammerDrone(state: RaidState, x: number, y: number): Enemy | null {
+	let drone: Enemy | null = null;
+	let best = JAMMER_RADIUS;
+	for (const enemy of state.enemies) {
+		if (!enemy.flying || enemy.jammed || enemy.hp <= 0) continue;
+		const distance = Math.hypot(enemy.x - x, enemy.y - y);
+		if (distance < best) {
+			best = distance;
+			drone = enemy;
+		}
+	}
+	return drone;
+}
+
+function jamVictim(state: RaidState, drone: Enemy): Enemy | null {
+	return (
+		state.enemies.find(
+			(enemy) =>
+				enemy.id !== drone.id &&
+				!enemy.flying &&
+				enemy.hp > 0 &&
+				Math.hypot(enemy.x - drone.x, enemy.y - drone.y) < JAM_TARGET_RANGE
+		) ?? null
+	);
+}
+
+function startJam(drone: Enemy, victim: Enemy | null, random: Random) {
+	drone.jammed = true;
+	drone.jamTargetId = victim?.id ?? null;
+	drone.jamMs = 1100;
+	// With nobody to crash into it veers off sideways, away from the player
+	drone.facing += (random() < 0.5 ? 1 : -1) * (Math.PI * 0.6 + random() * 0.4);
+}
+
 /**
  * Jammer helmet: every so often the nearest drone in range is thrown off course. It turns on the
  * nearest other enemy and crashes into it, or spins away and crashes on its own.
@@ -3071,27 +3289,26 @@ function keepInside(state: RaidState, enemy: Enemy) {
 function updateJammer(state: RaidState, random: Random, events: RaidEvent[]) {
 	const { player } = state;
 	if (perkOf(state.loadout.helmet) !== 'jammer' || player.jammerMs > 0) return;
-	let drone: Enemy | null = null;
-	let best = JAMMER_RADIUS;
-	for (const enemy of state.enemies) {
-		if (!enemy.flying || enemy.jammed || enemy.hp <= 0) continue;
-		const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
-		if (distance < best) {
-			best = distance;
-			drone = enemy;
-		}
-	}
+	const drone = jammerDrone(state, player.x, player.y);
 	if (!drone) return;
 	player.jammerMs = JAMMER_COOLDOWN_MS;
-	drone.jammed = true;
-	const victim = state.enemies.find(
-		(enemy) =>
-			!enemy.flying && enemy.hp > 0 && Math.hypot(enemy.x - drone.x, enemy.y - drone.y) < 420
-	);
-	drone.jamTargetId = victim?.id ?? null;
-	drone.jamMs = 1100;
-	// With nobody to crash into it veers off sideways, away from the player
-	drone.facing += (random() < 0.5 ? 1 : -1) * (Math.PI * 0.6 + random() * 0.4);
+	const victim = jamVictim(state, drone);
+	startJam(drone, victim, random);
+	events.push({ type: 'jammed', x: drone.x, y: drone.y });
+}
+
+/** Mirror: this player's own jammer helmet sees a drone in range and asks the keeper to jam it */
+function updateMirrorJammer(state: RaidState, random: Random, events: RaidEvent[]) {
+	const coop = state.coop;
+	const { player } = state;
+	if (!coop?.mirror || state.down || state.over) return;
+	if (perkOf(state.loadout.helmet) !== 'jammer' || player.jammerMs > 0) return;
+	const drone = jammerDrone(state, player.x, player.y);
+	if (!drone) return;
+	player.jammerMs = JAMMER_COOLDOWN_MS;
+	const victim = jamVictim(state, drone);
+	startJam(drone, victim, random);
+	coop.jams.push({ e: drone.id, v: victim?.id ?? null });
 	events.push({ type: 'jammed', x: drone.x, y: drone.y });
 }
 
@@ -3847,9 +4064,11 @@ function spawnDefense(state: RaidState, random: Random, dtMs: number, events: Ra
 		);
 		defense.pot.gear.push(rollGear(random, 1.5 + defense.wave * 0.15, level, 'rare'));
 		defense.vote = { ms: VOTE_MS, votes: {} };
+		defense.lastVoteResult = null;
 	} else {
 		defense.breakMs = DEFENSE_BREAK_MS;
 	}
+	defense.lastClearedWave = defense.wave;
 	events.push({ type: 'wave-cleared', wave: defense.wave, vote: checkpoint });
 }
 

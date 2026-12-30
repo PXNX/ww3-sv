@@ -107,6 +107,9 @@ import { dateAt, type SeasonReward } from '#lib/game/raid/season.js';
 import { drawRaidPreview, type Effect, type SceneExtras } from '#lib/game/raid/render.js';
 import {
 	applyMateHits,
+	applyMateJam,
+	applyMateKnock,
+	applyStormAct,
 	castVote,
 	collectDrop,
 	creditKill,
@@ -130,6 +133,8 @@ import {
 	swapWeapon,
 	takeHit,
 	takeHits,
+	takeJams,
+	takeKnocks,
 	takeOver,
 	useSkill,
 	spreadPlayer,
@@ -504,6 +509,7 @@ export class RaidGame {
 		// A new day (or season) may have started during the raid
 		this.#setProfile(withToday(this.profile, dateAt(this.#now())));
 		this.#stopLinger();
+		if (this.#inSharedRaid() && this.coop.shared) this.#flushQueuedActs();
 		this.coop.leave();
 		this.status = 'lobby';
 		this.result = null;
@@ -558,6 +564,7 @@ export class RaidGame {
 	/** Stops listening and leaves any shared raid; call on page destroy */
 	closeSquad() {
 		this.#stopLinger();
+		if (this.#inSharedRaid() && this.coop.shared) this.#flushQueuedActs();
 		this.coop.close();
 	}
 
@@ -752,15 +759,17 @@ export class RaidGame {
 		this.#flushOutbox(dtMs);
 		this.#hitsMs += dtMs;
 		const keeper = this.coop.keeper;
-		if (
-			coop.mirror &&
-			keeper !== null &&
-			keeper !== this.coop.you &&
-			this.#hitsMs >= HITS_EVERY_MS
-		) {
-			this.#hitsMs = 0;
-			const batch = takeHits(state);
-			if (batch) this.coop.send(hitsAct(batch.seq, batch.hits), keeper);
+		if (coop.mirror && keeper !== null && keeper !== this.coop.you) {
+			for (const jam of takeJams(state)) this.coop.send({ t: 'j', e: jam.e, v: jam.v }, keeper);
+			for (const knock of takeKnocks(state)) this.coop.send({ t: 'p', k: knock }, keeper);
+			if (this.#hitsMs >= HITS_EVERY_MS) {
+				this.#hitsMs = 0;
+				const batch = takeHits(state);
+				if (batch) this.coop.send(hitsAct(batch.seq, batch.hits), keeper);
+			}
+		} else if (coop.mirror) {
+			takeJams(state);
+			takeKnocks(state);
 		}
 		// Joined, but the raid's keeper is gone and nobody else is there: carry on alone
 		if (coop.mirror && !this.coop.synced && this.coop.peers.length === 0) {
@@ -803,6 +812,23 @@ export class RaidGame {
 						act: { t: 'l', d: note.drop, x: Math.round(note.x), y: Math.round(note.y) },
 						to
 					});
+					break;
+				case 'storm':
+					// A stun or throw must arrive at once, not behind a burst of kill and loot acts
+					if (this.coop.peers.includes(to)) {
+						this.coop.send(
+							{
+								t: 's',
+								k: note.kind,
+								ms: Math.round(note.ms),
+								x: Math.round(note.x),
+								y: Math.round(note.y),
+								vx: Math.round(note.vx),
+								vy: Math.round(note.vy)
+							},
+							to
+						);
+					}
 					break;
 			}
 		}
@@ -851,6 +877,15 @@ export class RaidGame {
 			case 'v':
 				if (keeping) this.#apply(castVote(state, from, act.c));
 				break;
+			case 'j':
+				if (keeping) this.#apply(applyMateJam(state, from, act.e, act.v, this.#random));
+				break;
+			case 'p':
+				if (keeping) this.#apply(applyMateKnock(state, from, act.k));
+				break;
+			case 's':
+				if (!keeping) this.#apply(applyStormAct(state, act));
+				break;
 		}
 	}
 
@@ -874,18 +909,25 @@ export class RaidGame {
 	}
 
 	/**
-	 * This player's raid ended. A keeper whose world ended for everyone (a defense lost or cashed
-	 * out, a boss fight over) keeps sending a moment longer so the end reaches the mates; otherwise
-	 * the player just leaves and the mates play on (one of them keeps the world from now on).
+	 * This player's raid ended. A keeper who shares the raid lingers long enough to flush notes and
+	 * queued acts to the mates; a world end also needs a moment so the end snapshot reaches them.
+	 * A mirror simply leaves and the remaining mates keep playing.
 	 */
 	#leaveShared() {
 		if (!this.#inSharedRaid()) return;
 		const coop = this.state.coop!;
-		if (coop.mirror || worldEnd(this.state) === 0 || !this.coop.shared) {
+		if (coop.mirror || !this.coop.shared || !this.coop.keeping) {
 			this.coop.leave();
 			return;
 		}
 		const state = this.state;
+		const pending = coop.notes.length > 0 || this.#outbox.length > 0;
+		this.#drainNotes();
+		const end = worldEnd(state);
+		if (end === 0 && !pending && this.#outbox.length === 0) {
+			this.coop.leave();
+			return;
+		}
 		const you = this.coop.you;
 		let ticks = 0;
 		const tick = () => {
@@ -893,15 +935,14 @@ export class RaidGame {
 				this.#stopLinger();
 				return;
 			}
-			this.#queueNotes(coop.notes);
-			coop.notes = [];
+			this.#drainNotes();
 			this.#flushOutbox(HITS_EVERY_MS);
 			this.coop.tick(
 				() => meOf(state, this.#shots),
 				() => snapshotOf(state, you)
 			);
 			ticks += 1;
-			const done = ticks * HITS_EVERY_MS >= LINGER_MS && this.#outbox.length === 0;
+			const done = this.#outbox.length === 0 && ticks * HITS_EVERY_MS >= LINGER_MS;
 			if (done || ticks * HITS_EVERY_MS >= LINGER_MAX_MS) {
 				this.#stopLinger();
 				this.coop.leave();
@@ -910,6 +951,36 @@ export class RaidGame {
 			this.#linger = setTimeout(tick, HITS_EVERY_MS);
 		};
 		this.#linger = setTimeout(tick, 0);
+	}
+
+	#drainNotes() {
+		const coop = this.state.coop;
+		if (!coop || coop.notes.length === 0) return;
+		this.#queueNotes(coop.notes);
+		coop.notes = [];
+	}
+
+	/** Best effort before an unmount or lobby return: hand everything queued to the session at once */
+	#flushQueuedActs() {
+		const coop = this.state.coop;
+		if (!coop) return;
+		if (!coop.mirror) {
+			this.#drainNotes();
+			const waiting = this.#outbox;
+			this.#outbox = [];
+			this.#outboxMs = 0;
+			for (const { act, to } of waiting) {
+				if (this.coop.peers.includes(to)) this.coop.send(act, to);
+			}
+		}
+		if (this.coop.keeping) {
+			const state = this.state;
+			const you = this.coop.you;
+			this.coop.tick(
+				() => meOf(state, this.#shots),
+				() => snapshotOf(state, you)
+			);
+		}
 	}
 
 	#stopLinger() {

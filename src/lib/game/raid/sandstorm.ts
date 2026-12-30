@@ -30,8 +30,18 @@ const RISE_DISTANCE = 360;
 /** Enemies larger than this are too heavy to be lifted */
 const HEAVIEST = 36;
 
-/** Who a dust devil holds or threw: the player, or an enemy by id */
-export type TornadoTarget = 'player' | number;
+/** Who a dust devil holds or threw: the player, an enemy by id, or a squad mate by id */
+export type TornadoTarget = 'player' | number | { mate: string };
+
+const isMateTarget = (target: TornadoTarget): target is { mate: string } =>
+	typeof target === 'object';
+
+function sameTarget(a: TornadoTarget, b: TornadoTarget): boolean {
+	if (isMateTarget(a) || isMateTarget(b)) {
+		return isMateTarget(a) && isMateTarget(b) && a.mate === b.mate;
+	}
+	return a === b;
+}
 
 export interface Tornado {
 	id: number;
@@ -128,12 +138,12 @@ function wander(state: RaidState, tornado: Tornado, random: Random, dt: number) 
 function busy(state: RaidState, target: TornadoTarget): boolean {
 	return (
 		state.tornadoes.some((tornado) =>
-			tornado.captives.some((captive) => captive.target === target)
-		) || state.flung.some((flung) => flung.target === target)
+			tornado.captives.some((captive) => sameTarget(captive.target, target))
+		) || state.flung.some((flung) => sameTarget(flung.target, target))
 	);
 }
 
-/** Catches everyone inside at once: the player, and any enemy on foot that is light enough */
+/** Catches everyone inside at once: the player, squad mates and any enemy on foot that is light enough */
 function catchAll(state: RaidState, tornado: Tornado, random: Random, events: RaidEvent[]) {
 	const reach = (radius: number) => TORNADO_RADIUS + radius * 0.5;
 	const catchTarget = (target: TornadoTarget, x: number, y: number, radius: number) => {
@@ -145,11 +155,40 @@ function catchAll(state: RaidState, tornado: Tornado, random: Random, events: Ra
 			angle: random() * Math.PI * 2,
 			orbit: 8 + random() * 14
 		});
-		events.push({ type: 'tornado-catch', x: tornado.x, y: tornado.y, player: target === 'player' });
+		if (isMateTarget(target)) {
+			events.push({
+				type: 'tornado-catch',
+				x: tornado.x,
+				y: tornado.y,
+				player: false,
+				mate: target.mate
+			});
+			state.coop?.notes.push({
+				type: 'storm',
+				to: target.mate,
+				kind: 'catch',
+				ms: TORNADO_TRAP_MS + TORNADO_SPIT_MS,
+				x: tornado.x,
+				y: tornado.y,
+				vx: 0,
+				vy: 0
+			});
+		} else {
+			events.push({
+				type: 'tornado-catch',
+				x: tornado.x,
+				y: tornado.y,
+				player: target === 'player'
+			});
+		}
 	};
 	const { player } = state;
 	if (!state.over && !state.down && player.dashMs <= 0)
 		catchTarget('player', player.x, player.y, PLAYER_RADIUS);
+	for (const mate of state.mates) {
+		if (mate.down || mate.safe) continue;
+		catchTarget({ mate: mate.id }, mate.x, mate.y, PLAYER_RADIUS);
+	}
 	for (const enemy of state.enemies) {
 		if (enemy.flying || enemy.archetype === 'boss' || isElite(enemy.archetype)) continue;
 		if (enemy.radius > HEAVIEST) continue;
@@ -184,26 +223,48 @@ function spin(
 		}
 		// Out of the funnel they go, pushed on in the direction they were spun
 		const heading = captive.angle + (random() - 0.5) * 0.5;
+		const vx = Math.cos(heading) * TORNADO_SPIT_SPEED;
+		const vy = Math.sin(heading) * TORNADO_SPIT_SPEED;
 		state.flung.push({
 			target: captive.target,
-			vx: Math.cos(heading) * TORNADO_SPIT_SPEED,
-			vy: Math.sin(heading) * TORNADO_SPIT_SPEED,
+			vx,
+			vy,
 			ms: TORNADO_SPIT_MS
 		});
 		released = true;
-		events.push({
-			type: 'tornado-spit',
-			x: tornado.x,
-			y: tornado.y,
-			player: captive.target === 'player'
-		});
+		if (isMateTarget(captive.target)) {
+			events.push({
+				type: 'tornado-spit',
+				x: tornado.x,
+				y: tornado.y,
+				player: false,
+				mate: captive.target.mate
+			});
+			state.coop?.notes.push({
+				type: 'storm',
+				to: captive.target.mate,
+				kind: 'spit',
+				ms: TORNADO_SPIT_MS,
+				x: tornado.x,
+				y: tornado.y,
+				vx,
+				vy
+			});
+		} else {
+			events.push({
+				type: 'tornado-spit',
+				x: tornado.x,
+				y: tornado.y,
+				player: captive.target === 'player'
+			});
+		}
 	}
 	tornado.captives = kept;
 	if (released) tornado.restMs = TORNADO_REST_MS;
 }
 
 /** Thrown ones fly out, slowing down, and stop at cover and the edge of the map */
-function updateFlung(state: RaidState, dtMs: number) {
+export function updateFlung(state: RaidState, dtMs: number) {
 	const { map } = state;
 	const dt = dtMs / 1000;
 	const kept: Flung[] = [];
@@ -228,7 +289,8 @@ function bodyOf(
 	target: TornadoTarget
 ): { x: number; y: number; vx: number; vy: number; radius?: number } | null {
 	if (target === 'player') return state.player;
-	return state.enemies.find((enemy) => enemy.id === target) ?? null;
+	if (typeof target === 'number') return state.enemies.find((enemy) => enemy.id === target) ?? null;
+	return state.mates.find((mate) => mate.id === target.mate) ?? null;
 }
 
 /** Keeps a captive from walking and shooting (the stun) or attacking while it spins and flies */
@@ -237,6 +299,8 @@ function hold(state: RaidState, target: TornadoTarget, ms: number) {
 		state.player.stunMs = Math.max(state.player.stunMs, ms);
 		return;
 	}
-	const enemy = state.enemies.find((entry) => entry.id === target);
-	if (enemy) enemy.attackMs = Math.max(enemy.attackMs, ms);
+	if (typeof target === 'number') {
+		const enemy = state.enemies.find((entry) => entry.id === target);
+		if (enemy) enemy.attackMs = Math.max(enemy.attackMs, ms);
+	}
 }

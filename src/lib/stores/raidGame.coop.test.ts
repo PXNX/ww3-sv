@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CoopLink } from '#lib/game/coop/session.svelte.js';
 import { spawnEnemy } from '#lib/game/raid/state.js';
 import { createRandom } from '#lib/game/random.js';
@@ -126,5 +126,90 @@ describe('RaidGame squad play', () => {
 		expect(mate.state.kills).toBe(1);
 		expect(keeper.state.kills).toBe(0);
 		expect(keeper.state.enemies).toHaveLength(0);
+	});
+
+	it('lets a player join a squad raid from the results (over) screen', () => {
+		const { games, run } = squadOf('a', 'b');
+		const [keeper, mate] = games;
+		keeper.start('sunflower', 'hunt');
+		keeper.state.spawnMs = Infinity;
+		keeper.state.nextBossMs = Infinity;
+		run(200);
+		mate.join(mate.coop.bestOffer()!);
+		run(300);
+		// End the shared raid for both: the keeper leaves, the mate takes over, then also leaves
+		keeper.leave();
+		run(200);
+		expect(keeper.status).toBe('over');
+		expect(mate.status).toBe('playing');
+		mate.leave();
+		expect(mate.status).toBe('over');
+
+		// The keeper starts a fresh raid; the mate can join it right from their results screen
+		keeper.start('sunflower', 'hunt');
+		keeper.state.spawnMs = Infinity;
+		keeper.state.nextBossMs = Infinity;
+		run(200);
+		const offer = mate.coop.bestOffer();
+		expect(offer).not.toBeNull();
+		mate.join(offer!);
+		run(300);
+		expect(mate.status).toBe('playing');
+		expect(mate.coop.keeper).toBe('a');
+		expect(mate.state.coop?.mirror).toBe(true);
+	});
+
+	it('drains queued keeper notes and acts to mates before leaving, once each', async () => {
+		vi.useFakeTimers();
+		try {
+			const { games, run } = squadOf('a', 'b');
+			const [keeper, mate] = games;
+			keeper.start('sunflower', 'hunt');
+			keeper.state.spawnMs = Infinity;
+			keeper.state.nextBossMs = Infinity;
+			run(200);
+			mate.join(mate.coop.bestOffer()!);
+			run(400);
+			const goldBefore = mate.state.gold;
+			const killsBefore = mate.state.kills;
+			const gruntKillsBefore = mate.state.killsBy.grunt;
+			const notes = keeper.state.coop!.notes;
+			let expectedGold = 0;
+			for (let i = 1; i <= 14; i++) {
+				expectedGold += i;
+				notes.push({
+					type: 'loot',
+					to: 'b',
+					drop: { type: 'gold', amount: i },
+					x: keeper.state.player.x,
+					y: keeper.state.player.y
+				});
+			}
+			for (let i = 0; i < 5; i++) {
+				notes.push({
+					type: 'kill',
+					to: 'b',
+					archetype: 'grunt',
+					variant: 'normal',
+					xp: 3,
+					x: keeper.state.player.x,
+					y: keeper.state.player.y
+				});
+			}
+			keeper.leave();
+			expect(keeper.status).toBe('over');
+			// Interleave the fake timers with the shared raid clock so the linger drains every batch
+			for (let t = 0; t < 1500 && keeper.coop.inMatch; t += STEP) {
+				run(STEP);
+				await vi.advanceTimersByTimeAsync(STEP);
+			}
+			expect(keeper.coop.inMatch).toBe(false);
+			expect(mate.state.gold).toBe(goldBefore + expectedGold);
+			expect(mate.state.kills).toBe(killsBefore + 5);
+			expect(mate.state.killsBy.grunt).toBe(gruntKillsBefore + 5);
+			expect(mate.status).toBe('playing');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

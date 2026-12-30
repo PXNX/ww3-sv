@@ -154,6 +154,11 @@ export interface WireMe {
 	k: 0 | 1;
 	/** Shots fired so far (wraps), to draw a mate's new ones */
 	n: number;
+	/** Velocity, units per second */
+	vx: number;
+	vy: number;
+	/** The raid clock when this report was built, for estimating report lag */
+	ts: number;
 }
 
 export interface RaidMe {
@@ -170,6 +175,9 @@ export interface RaidMe {
 	safe: boolean;
 	smoke: boolean;
 	shots: number;
+	vx: number;
+	vy: number;
+	ts: number;
 }
 
 /** Shot counters wrap here */
@@ -193,19 +201,25 @@ export function meOf(state: RaidState, shots: number): WireMe {
 		d: state.down || state.over ? 1 : 0,
 		s: player.dashMs > 0 || player.invulnerableMs > 0 ? 1 : 0,
 		k: player.smokeMs > 0 ? 1 : 0,
-		n: shots % SHOTS_WRAP
+		n: shots % SHOTS_WRAP,
+		vx: round1(player.vx),
+		vy: round1(player.vy),
+		ts: Math.round(state.timeMs)
 	};
 }
 
 function parseMe(value: unknown): RaidMe | null {
 	if (!isRecord(value)) return null;
-	const { x, y, a, hp, mh, l, w, r, m, d, s, k, n } = value;
+	const { x, y, a, hp, mh, l, w, r, m, d, s, k, n, vx, vy, ts } = value;
 	if (!isCoord(x) || !isCoord(y) || !within(a, -100, 100)) return null;
 	if (!within(mh, 1, 1e6) || !within(hp, 0, mh)) return null;
 	if (!isInt(l) || l < 1 || l > 1000) return null;
 	if (!(WEAPON_KINDS as readonly unknown[]).includes(w)) return null;
 	if (!(RARITIES as readonly unknown[]).includes(r)) return null;
 	if (!isInt(n) || n < 0 || n >= SHOTS_WRAP) return null;
+	if (!isSpeed(vx) || !isSpeed(vy) || !isMs(ts)) return null;
+	if ((m !== 0 && m !== 1) || (d !== 0 && d !== 1) || (s !== 0 && s !== 1) || (k !== 0 && k !== 1))
+		return null;
 	return {
 		x,
 		y,
@@ -219,8 +233,17 @@ function parseMe(value: unknown): RaidMe | null {
 		down: d === 1,
 		safe: s === 1,
 		smoke: k === 1,
-		shots: n
+		shots: n,
+		vx,
+		vy,
+		ts
 	};
+}
+
+/** How stale a mate's report looks on this raid clock, ignoring clock jump outliers */
+function reportAgeMs(state: RaidState, ts: number): number {
+	const age = state.timeMs - ts;
+	return age > 0 && age <= 1000 ? age : 0;
 }
 
 /** How far a mate's shot is drawn, and how fast */
@@ -232,6 +255,9 @@ const TRACER_RANGE = 380;
  * glide there. New shots are drawn as tracers; their hits are settled on the mate's own device.
  */
 export function applyMe(state: RaidState, me: RaidMe, id: string, name: string) {
+	const vx = Number.isFinite(me.vx) ? me.vx : 0;
+	const vy = Number.isFinite(me.vy) ? me.vy : 0;
+	const ageMs = Number.isFinite(me.ts) ? reportAgeMs(state, me.ts) : 0;
 	let mate = state.mates.find((candidate) => candidate.id === id);
 	if (!mate) {
 		mate = {
@@ -253,7 +279,11 @@ export function applyMe(state: RaidState, me: RaidMe, id: string, name: string) 
 			safe: me.safe,
 			smoke: me.smoke,
 			graceMs: 0,
-			shots: me.shots
+			shots: me.shots,
+			vx,
+			vy,
+			ageMs,
+			jammerMs: 0
 		} satisfies Mate;
 		state.mates.push(mate);
 		const defense = state.defense;
@@ -277,7 +307,10 @@ export function applyMe(state: RaidState, me: RaidMe, id: string, name: string) 
 		down: me.down,
 		safe: me.safe,
 		smoke: me.smoke,
-		shots: me.shots
+		shots: me.shots,
+		vx,
+		vy,
+		ageMs
 	});
 	const coop = state.coop;
 	if (!coop || fired === 0 || me.down) return;
@@ -361,6 +394,9 @@ export interface WireDefense {
 	/** Who votes, by player id */
 	vs: string[];
 	c: 0 | 1;
+	/** The newest cleared wave (0 if none) and the last vote outcome */
+	lw: number;
+	vr: 'l' | 's' | null;
 }
 
 /** The world on the wire */
@@ -576,7 +612,9 @@ export function snapshotOf(state: RaidState, you: string): WireSnap {
 							}
 						: null,
 					vs: defense.voters.map(asId),
-					c: defense.cashedOut ? 1 : 0
+					c: defense.cashedOut ? 1 : 0,
+					lw: defense.lastClearedWave,
+					vr: defense.lastVoteResult === null ? null : voteCode(defense.lastVoteResult)
 				}
 			: null,
 		k: { ...(state.coop?.acks ?? {}) },
@@ -668,7 +706,7 @@ function parseLoot(value: unknown): WireLoot | null {
 
 function parseDefense(value: unknown): WireDefense | null {
 	if (!isRecord(value)) return null;
-	const { h, w, ts, br, p, v, vs, c } = value;
+	const { h, w, ts, br, p, v, vs, c, lw, vr } = value;
 	if (!isAmount(h) || !isInt(w) || w < 0 || w > 100_000) return null;
 	if (!isInt(ts) || ts < 0 || ts > 10_000 || !isMs(br)) return null;
 	if (!isRecord(p) || !isAmount(p.x) || !isAmount(p.g) || !isAmount(p.s)) return null;
@@ -677,6 +715,9 @@ function parseDefense(value: unknown): WireDefense | null {
 	if (!crystals || !gear || !crystals.every(isCrystal) || !gear.every(isGear)) return null;
 	const voters = list(vs, 3);
 	if (!voters || !voters.every(isPeerId)) return null;
+	if (!isInt(lw) || lw < 0 || lw > 100_000) return null;
+	if (vr !== null && vr !== 'l' && vr !== 's') return null;
+	const vrCode: 'l' | 's' | null = vr === 'l' ? 'l' : vr === 's' ? 's' : null;
 	let vote: WireDefense['v'] = null;
 	if (v !== null) {
 		if (!isRecord(v) || !isMs(v.ms) || !isRecord(v.v)) return null;
@@ -701,7 +742,9 @@ function parseDefense(value: unknown): WireDefense | null {
 		},
 		v: vote,
 		vs: voters as string[],
-		c: c === 1 ? 1 : 0
+		c: c === 1 ? 1 : 0,
+		lw,
+		vr: vrCode
 	};
 }
 
@@ -919,6 +962,22 @@ export function applySnapshot(state: RaidState, snap: RaidSnap, you: string): Ra
 	if (defense && snap.d) {
 		const asLocal = (voter: string) => (voter === you ? SELF : voter);
 		defense.objective.hp = Math.min(defense.objective.maxHp, snap.d.h);
+		if (snap.d.lw > defense.lastClearedWave) {
+			for (let wave = defense.lastClearedWave + 1; wave <= snap.d.lw; wave++) {
+				events.push({
+					type: 'wave-cleared',
+					wave,
+					vote: wave % DEFENSE_CHECKPOINT === 0
+				});
+			}
+			defense.lastClearedWave = snap.d.lw;
+		}
+		const voteResult: VoteChoice | null =
+			snap.d.vr === null ? null : snap.d.vr === 'l' ? 'leave' : 'stay';
+		if (voteResult !== null && voteResult !== defense.lastVoteResult) {
+			events.push({ type: 'vote-result', choice: voteResult });
+		}
+		defense.lastVoteResult = voteResult;
 		if (snap.d.w > defense.wave) {
 			events.push({ type: 'wave', wave: snap.d.w, boss: snap.d.w % DEFENSE_CHECKPOINT === 0 });
 		}
@@ -981,7 +1040,13 @@ export type RaidAct =
 	/** The keeper's world hands this player a piece of loot */
 	| { t: 'l'; d: LootDrop; x: number; y: number }
 	/** A vote on cashing out a defense */
-	| { t: 'v'; c: VoteChoice };
+	| { t: 'v'; c: VoteChoice }
+	/** A mirroring player's jammer helmet threw enemy drone e at target v (or nowhere) */
+	| { t: 'j'; e: number; v: number | null }
+	/** A mirroring player's quake or revive blast shoved enemies around their reported spot */
+	| { t: 'p'; k: 'quake' | 'revive' }
+	/** A keeper's dust devil caught or spat out this player */
+	| { t: 's'; k: 'catch' | 'spit'; ms: number; x: number; y: number; vx: number; vy: number };
 
 /** A batch never holds more enemies than a world has */
 const MAX_HITS = MAX_ENEMIES;
@@ -1051,6 +1116,21 @@ function parseAct(value: unknown): RaidAct | null {
 		}
 		case 'v':
 			return value.c === 'leave' || value.c === 'stay' ? { t: 'v', c: value.c } : null;
+		case 'j': {
+			const e = value.e;
+			const v = value.v;
+			if (!isId(e) || (v !== null && !isId(v))) return null;
+			return { t: 'j', e, v: v === null ? null : isId(v) ? v : null };
+		}
+		case 'p':
+			return value.k === 'quake' || value.k === 'revive' ? { t: 'p', k: value.k } : null;
+		case 's': {
+			const { k, ms, x, y, vx, vy } = value;
+			if (k !== 'catch' && k !== 'spit') return null;
+			if (!isMs(ms) || ms <= 0 || !isCoord(x) || !isCoord(y) || !isSpeed(vx) || !isSpeed(vy))
+				return null;
+			return { t: 's', k, ms, x, y, vx, vy };
+		}
 		default:
 			return null;
 	}
