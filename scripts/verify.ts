@@ -235,9 +235,15 @@ function killTree(child: ReturnType<typeof spawn>, signal: NodeJS.Signals): void
 	}
 }
 
-function runStep(
-	step: Step
-): Promise<{ code: number | null; timedOut: boolean; output: string; durationMs: number }> {
+interface StepRun {
+	code: number | null;
+	signal: NodeJS.Signals | null;
+	timedOut: boolean;
+	output: string;
+	durationMs: number;
+}
+
+function runStep(step: Step): Promise<StepRun> {
 	const started = Date.now();
 	const chunks: Buffer[] = [];
 	return new Promise((done) => {
@@ -268,17 +274,19 @@ function runStep(
 			collect(Buffer.from(`${error.message}\n`));
 			done({
 				code: null,
+				signal: null,
 				timedOut,
 				output: Buffer.concat(chunks).toString('utf8'),
 				durationMs: Date.now() - started
 			});
 		});
-		child.on('close', (code) => {
+		child.on('close', (code, signal) => {
 			if (settled) return;
 			settled = true;
 			cleanup();
 			done({
 				code,
+				signal,
 				timedOut,
 				output: Buffer.concat(chunks).toString('utf8'),
 				durationMs: Date.now() - started
@@ -304,13 +312,15 @@ async function main(): Promise<number> {
 		for (const step of steps) {
 			const logPath = join(logDir, `${step.id}.log`);
 			console.log(`-> ${step.title}...`);
-			const { code, timedOut, output, durationMs } = await runStep(step);
+			const { code, signal, timedOut, output, durationMs } = await runStep(step);
 			writeFileSync(logPath, output);
 			let error: string | null = timedOut
 				? `timed out after ${step.timeoutMs / 1000}s (process group killed)`
-				: code !== 0
-					? `exit code ${code}`
-					: null;
+				: code === 0
+					? null
+					: signal
+						? `killed by ${signal} (often out of memory or an external kill)`
+						: `exit code ${code}`;
 			if (!error && step.validate) error = step.validate(output, code);
 			const ok = error === null;
 			results.push({
