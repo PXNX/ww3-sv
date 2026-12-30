@@ -4,6 +4,32 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2026-12-30
+
+Grove card priority, RTL boards and clearer shared-raid pause
+
+### Fixed
+
+#### grove
+
+- Prefer harvesting a card in reach over opening a nearby shop
+
+#### games
+
+- Keep every game board left-to-right in RTL layouts
+
+#### raid
+
+- Say the shared raid keeps running and enlarge the weapon link
+
+#### ui
+
+- Return focus after the interactive tutorial
+
+#### warroom
+
+- Render the map canvas at device resolution
+
 ## 2026-12-23
 
 Purr Pentagram grows grooming, wards and charms; Silicon Grove adds a find streak and region rewards
