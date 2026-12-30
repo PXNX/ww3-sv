@@ -11,13 +11,29 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { addCommits, parseChangelog, setDaySummary, utcDay } from '../src/lib/changelog.js';
 
 if (import.meta.main) {
+	// A closed pipe (e.g. piping the script through `head`) must not abort the side effects.
+	process.stdout.on('error', (error: Error) => {
+		if ((error as NodeJS.ErrnoException).code === 'EPIPE') process.exit(0);
+		throw error;
+	});
 	const args = process.argv.slice(2);
 	const dryRun = args.includes('--dry-run');
 	const push = args.includes('--push');
 	const summary = args.find((arg) => !arg.startsWith('--'))?.trim() ?? '';
 	const date = utcDay();
-	const git = (commandArgs: string[]) =>
-		execFileSync('git', commandArgs, { encoding: 'utf8', stdio: dryRun ? 'pipe' : 'inherit' });
+	const git = (gitArgs: string[]) => {
+		try {
+			return execFileSync('git', gitArgs, {
+				encoding: 'utf8',
+				stdio: ['ignore', 'pipe', 'pipe']
+			});
+		} catch (error) {
+			const failure = error as { stderr?: string; message?: string };
+			throw new Error((failure.stderr || failure.message || String(error)).trim(), {
+				cause: error
+			});
+		}
+	};
 	if (
 		execFileSync('git', ['status', '--porcelain', '--', 'CHANGELOG.md'], {
 			encoding: 'utf8'
@@ -38,14 +54,24 @@ if (import.meta.main) {
 	if (summary) next = setDaySummary(next, date, summary);
 
 	if (dryRun) {
-		console.log(next.slice(0, next.indexOf('## ', 3) > 0 ? next.indexOf('## ', 3) : undefined));
+		const day = parseChangelog(next).find((entry) => entry.date === date);
+		const start = day ? next.indexOf(`## ${day.date}`) : -1;
+		if (start === -1) {
+			console.log(next);
+		} else {
+			const after = next.slice(start + 1);
+			const nextDay = after.search(/^## /mu);
+			const section = nextDay === -1 ? next.slice(start) : next.slice(start, start + 1 + nextDay);
+			console.log(section.trimEnd());
+		}
 	} else {
 		writeFileSync('CHANGELOG.md', next);
 		git(['add', 'CHANGELOG.md']);
-		git(['commit', '-m', `docs(changelog): ${date}`]);
+		// --only commits just CHANGELOG.md and leaves any unrelated staged files alone
+		git(['commit', '--only', '-m', `docs(changelog): ${date}`, '--', 'CHANGELOG.md']);
 		if (push) git(['push', 'origin', 'HEAD']);
-		// Print only after all side effects succeeded, so piping through `head` cannot cut the
-		// script short after writing or committing but before the push.
+		// Print only after all side effects succeeded, so a closed pipe cannot cut the script
+		// short after writing or committing but before the push.
 		console.log(
 			push
 				? `Committed and pushed docs(changelog): ${date}`

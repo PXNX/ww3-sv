@@ -98,6 +98,12 @@ A day.
 			'scope outside a section'
 		);
 		expect(() => parseChangelog('## 2026-11-12\n## 2026-11-12')).toThrow('duplicate day');
+		expect(() =>
+			parseChangelog('## 2026-11-12\n\nFirst summary\nSecond summary\n\n### New\n- x')
+		).toThrow('unexpected text');
+		expect(() => parseChangelog('## 2026-11-12\n\n### New\nstray line\n- x')).toThrow(
+			'outside an entry'
+		);
 	});
 
 	it('finds unseen days and names anchors', () => {

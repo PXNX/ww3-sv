@@ -158,6 +158,10 @@ export function parseChangelog(markdown: string): ChangelogDay[] {
 			lastEntry = null;
 		} else if (line.trim() && !section && !current.summary) {
 			current.summary = line.trim();
+		} else if (!section) {
+			throw new ChangelogError(`${at}: unexpected text after the day summary`);
+		} else {
+			throw new ChangelogError(`${at}: text outside an entry`);
 		}
 	}
 	const dates = days.map((day) => day.date);
