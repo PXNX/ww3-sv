@@ -6,7 +6,7 @@
  * scores survive a reload. Nothing here reaches the network, and the flag is always opt-in.
  */
 import { localStore } from '#lib/services/storage.js';
-import { GIFT_LOOKS } from '#lib/game/avatar/unlocks.js';
+import { GIFT_LOOKS, giftCodeFor } from '#lib/game/avatar/unlocks.js';
 import type {
 	GroupBoardRow,
 	GroupGame,
@@ -200,7 +200,7 @@ const isCount = (value: unknown): value is number =>
 /** The pending look gifts `me` lists for the mock player */
 function pendingGifts(db: MockDb): Record<string, unknown>[] {
 	return db.gifts
-		.filter((gift) => !gift.claimed && (gift.to === null || gift.to === MOCK_USER.id))
+		.filter((gift) => !gift.claimed && gift.to === MOCK_USER.id)
 		.slice()
 		.reverse()
 		.map((gift) => ({
@@ -209,6 +209,17 @@ function pendingGifts(db: MockDb): Record<string, unknown>[] {
 			value: gift.value,
 			from: gift.from
 		}));
+}
+
+/** Gift codes earned by looks the mock player has claimed */
+function claimedGiftCodes(db: MockDb): string[] {
+	const codes = new Set<string>();
+	for (const gift of db.gifts) {
+		if (!gift.claimed) continue;
+		const code = giftCodeFor(gift.part, gift.value);
+		if (code) codes.add(code);
+	}
+	return [...codes].sort();
 }
 
 /** The `me` answer for the current state of the fake database */
@@ -227,6 +238,7 @@ function mePayload(db: MockDb): Record<string, unknown> {
 		consent: CONSENT,
 		catalogue: CATALOGUE,
 		owned: db.owned,
+		giftCodes: claimedGiftCodes(db),
 		invite: INVITE,
 		giftedLooks: pendingGifts(db)
 	};

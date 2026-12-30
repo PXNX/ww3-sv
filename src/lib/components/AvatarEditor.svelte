@@ -113,7 +113,9 @@
 	const account = telegram();
 	// A gift link claimed while this screen is already open updates the local codes from the store
 	$effect(() => {
-		if (account.giftClaimNotice?.status === 'ok') redeemedCodes = readRedeemedCodes();
+		const codes = account.giftCodes;
+		if (codes.length || account.giftClaimNotice?.status === 'ok')
+			redeemedCodes = readRedeemedCodes();
 	});
 	const referralCount = $derived(account.invite?.friends ?? 0);
 	// Every mode played is recorded locally, also the ones the career does not reward

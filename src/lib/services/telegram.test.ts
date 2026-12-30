@@ -90,6 +90,7 @@ describe('the me endpoint', () => {
 				{ ...REVIVE, look: null, weekly: false, oneTime: false, gift: false, proDays: 0 }
 			],
 			owned: [],
+			giftCodes: [],
 			invite: null,
 			giftedLooks: [],
 			starterBought: false
@@ -132,10 +133,11 @@ describe('the me endpoint', () => {
 		expect(me?.owned).toEqual(['look_tinfoil']);
 	});
 
-	it('keeps owned as SKU strings and reads pending look gifts', () => {
+	it('keeps owned as SKU strings and reads pending look gifts and claimed gift codes', () => {
 		const me = parseMe({
 			...body,
 			owned: ['look_tinfoil', { part: 'hat', value: 'tinfoil' }, '', 7, null],
+			giftCodes: ['SKY', 3, '', null],
 			giftedLooks: [
 				{ code: 'Ab12Cd34', part: 'shirt', value: 'flamingo', from: 42 },
 				{ code: '', part: 'shirt', value: 'flamingo', from: 42 },
@@ -146,6 +148,7 @@ describe('the me endpoint', () => {
 			]
 		});
 		expect(me?.owned).toEqual(['look_tinfoil']);
+		expect(me?.giftCodes).toEqual(['SKY']);
 		expect(me?.giftedLooks).toEqual([
 			{ code: 'Ab12Cd34', part: 'shirt', value: 'flamingo', from: 42 }
 		]);

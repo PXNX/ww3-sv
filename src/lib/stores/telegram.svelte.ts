@@ -83,6 +83,11 @@ function storedOwned(): string[] {
 		: [];
 }
 
+function storedGiftCodes(): string[] {
+	const stored = localStore().read<unknown>(GIFT_CODES_KEY, []);
+	return stringList(stored) ? stored : [];
+}
+
 /** Set once Telegram's "allow messages" dialog was shown on this device, so it is asked only once */
 const WRITE_ACCESS_KEY = 'telegram:write-access-asked';
 
@@ -128,6 +133,8 @@ class TelegramStore {
 	 * open while the bot cannot be reached; the bot's list replaces it on every check.
 	 */
 	owned = $state<string[]>(storedOwned());
+	/** Gift codes earned by claiming wrapped looks, included in the account on every device */
+	giftCodes = $state<string[]>(storedGiftCodes());
 	/** The invite link and how many friends joined through it */
 	invite = $state<TelegramInvite | null>(null);
 	/** True while an invoice is open or a payment is being booked */
@@ -443,11 +450,29 @@ class TelegramStore {
 	/** Adds the gift code this device redeemed, following the career store's list; false if already there */
 	#applyGiftCode(code: string): boolean {
 		const storage = localStore();
-		const stored: unknown = storage.read(GIFT_CODES_KEY, []);
-		const redeemed = stringList(stored) ? stored : [];
-		if (redeemed.some((entry) => entry.toUpperCase() === code.toUpperCase())) return false;
-		storage.write(GIFT_CODES_KEY, [...redeemed, code]);
+		const retrieved: unknown = storage.read(GIFT_CODES_KEY, []);
+		const redeemed = stringList(retrieved) ? retrieved : [];
+		if (redeemed.some((entry) => entry.toUpperCase() === code.toUpperCase())) {
+			this.giftCodes = redeemed;
+			return false;
+		}
+		const next = [...redeemed, code];
+		storage.write(GIFT_CODES_KEY, next);
+		this.giftCodes = next;
 		return true;
+	}
+
+	/** Merges the gift codes claimed on the account into the device list and the reactive state */
+	#syncGiftCodes(codes: readonly string[]): void {
+		const storage = localStore();
+		const retrieved: unknown = storage.read(GIFT_CODES_KEY, []);
+		const redeemed = stringList(retrieved) ? retrieved : [];
+		const merged = [...redeemed];
+		for (const code of codes) {
+			if (!merged.some((entry) => entry.toUpperCase() === code.toUpperCase())) merged.push(code);
+		}
+		if (merged.length !== redeemed.length) storage.write(GIFT_CODES_KEY, merged);
+		this.giftCodes = merged;
 	}
 
 	/**
@@ -505,6 +530,7 @@ class TelegramStore {
 				this.catalogue = me.catalogue;
 				this.owned = me.owned;
 				localStore().write(OWNED_KEY, me.owned);
+				this.#syncGiftCodes(me.giftCodes);
 				this.invite = me.invite;
 				this.status = 'verified';
 				this.problem = null;

@@ -162,18 +162,25 @@ describe('the mock look gifts', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('wraps, lists and claims a look once', async () => {
+	it('wraps, lists addressed gifts and claims a look once', async () => {
 		const { call, endpointCode, parseMe } = await import('./telegram.js');
-		const gift = await call<{ code: string; link: string }>('gift_look', {
+		const linkOnly = await call<{ code: string }>('gift_look', {
 			to: null,
+			part: 'shirtColor',
+			value: '#78909c'
+		});
+		const gift = await call<{ code: string; link: string }>('gift_look', {
+			to: 1337,
 			part: 'shirt',
 			value: 'flamingo'
 		});
 		expect(gift.code).toMatch(/^[A-Za-z0-9]{12}$/);
 		expect(gift.link).toContain(`gift_${gift.code}`);
-		expect(parseMe(await call('me'))?.giftedLooks).toEqual([
+		const pending = parseMe(await call('me'));
+		expect(pending?.giftedLooks).toEqual([
 			{ code: gift.code, part: 'shirt', value: 'flamingo', from: 1337 }
 		]);
+		expect(pending?.giftCodes).toEqual([]);
 		expect(await call('claim_gift', { code: gift.code })).toEqual({
 			status: 'ok',
 			part: 'shirt',
@@ -181,6 +188,9 @@ describe('the mock look gifts', () => {
 			from: 1337
 		});
 		expect(parseMe(await call('me'))?.giftedLooks).toEqual([]);
+		expect(parseMe(await call('me'))?.giftCodes).toEqual(['FLAMINGO']);
+		expect(await call('claim_gift', { code: linkOnly.code })).toMatchObject({ status: 'ok' });
+		expect(parseMe(await call('me'))?.giftCodes).toEqual(['FLAMINGO', 'SLATE']);
 
 		const again = await call('claim_gift', { code: gift.code }).catch((caught: unknown) => caught);
 		expect(endpointCode(again)).toBe('GIFT_UNAVAILABLE');
@@ -200,7 +210,7 @@ describe('the mock look gifts', () => {
 		expect(account.status).toBe('verified');
 
 		const gift = await call<{ code: string }>('gift_look', {
-			to: null,
+			to: 1337,
 			part: 'shirtColor',
 			value: '#00a8ff'
 		});
@@ -217,6 +227,13 @@ describe('the mock look gifts', () => {
 		});
 		expect(account.giftedLooks).toEqual([]);
 		expect(account.giftClaimNotice).toEqual(claimed);
+		expect(JSON.parse(storage.getItem('ww3:career:gift-codes') ?? '[]')).toEqual(['SKY']);
+		expect(account.giftCodes).toEqual(['SKY']);
+
+		// A new device has no local code list; `me` restores the claimed gift from the account
+		storage.removeItem('ww3:career:gift-codes');
+		await account.refresh();
+		expect(account.giftCodes).toEqual(['SKY']);
 		expect(JSON.parse(storage.getItem('ww3:career:gift-codes') ?? '[]')).toEqual(['SKY']);
 
 		const duplicate = await account.claimGift(gift.code);
@@ -242,7 +259,7 @@ describe('the mock look gifts', () => {
 					{
 						code: 'BADGIFT00001',
 						from: 55,
-						to: null,
+						to: 1337,
 						part: 'hat',
 						value: 'tinfoil',
 						claimed: false

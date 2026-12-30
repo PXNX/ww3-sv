@@ -740,6 +740,8 @@ export interface TelegramMe {
 	catalogue: CatalogueItem[];
 	/** Skus of the cosmetics bought, which stay unlocked on every device */
 	owned: string[];
+	/** Gift codes earned by claiming wrapped looks, kept on the account across devices */
+	giftCodes: string[];
 	invite: TelegramInvite | null;
 	/** Cosmetics waiting to be claimed from a friend */
 	giftedLooks: PendingLookGift[];
@@ -840,7 +842,7 @@ export function parseMe(value: unknown): TelegramMe | null {
 	if (!isRecord(value) || !isRecord(value.user) || !isRecord(value.wallet)) return null;
 	const { id, username, first_name: firstName } = value.user;
 	const { revives } = value.wallet;
-	const { pro, pro_until: proUntil, consented, catalogue, giftedLooks } = value;
+	const { pro, pro_until: proUntil, consented, catalogue, giftedLooks, giftCodes } = value;
 	if (typeof id !== 'number' || !Number.isSafeInteger(id) || typeof firstName !== 'string') {
 		return null;
 	}
@@ -866,6 +868,9 @@ export function parseMe(value: unknown): TelegramMe | null {
 		catalogue: items as CatalogueItem[],
 		owned: Array.isArray(value.owned)
 			? value.owned.filter((sku): sku is string => typeof sku === 'string' && sku !== '')
+			: [],
+		giftCodes: Array.isArray(giftCodes)
+			? giftCodes.filter((code): code is string => typeof code === 'string' && code !== '')
 			: [],
 		invite: toInvite(value.invite),
 		starterBought: value.starterBought === true,

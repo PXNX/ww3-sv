@@ -987,6 +987,28 @@ async fn owned_looks(db: &PgPool, user_id: i64) -> Result<Vec<String>> {
         .collect())
 }
 
+async fn claimed_gift_codes(db: &PgPool, user_id: i64) -> Result<Vec<String>> {
+    let rows = sqlx::query(
+        "SELECT DISTINCT part, value FROM look_gifts \
+         WHERE claimed_by=$1 AND claimed_at IS NOT NULL",
+    )
+    .bind(user_id)
+    .fetch_all(db)
+    .await?;
+    let mut codes = Vec::new();
+    for row in rows {
+        let part: String = row.try_get("part")?;
+        let value: String = row.try_get("value")?;
+        if let Some(code) = gift_code_for_look(&part, &value) {
+            if !codes.iter().any(|entry: &String| entry == code) {
+                codes.push(code.to_string());
+            }
+        }
+    }
+    codes.sort();
+    Ok(codes)
+}
+
 async fn spend_revive(db: &PgPool, user_id: i64, reason: &str) -> Result<Option<(i64, bool)>> {
     // The balance is read and the spend written under a per-player lock, so parallel requests
     // cannot all pass the check and spend the same token twice
@@ -1250,6 +1272,7 @@ async fn ep_me(state: &AppState, _data: &Value, init_data: &Value) -> Result<Val
     let invite = invite_stats(&state.db, uid, &state.cfg.bot_username).await?;
     let pro_until_str = pro_until.map(iso_time);
     let owned = owned_looks(&state.db, uid).await?;
+    let gift_codes = claimed_gift_codes(&state.db, uid).await?;
     let starter_bought =
         sqlx::query("SELECT 1 FROM purchases WHERE user_id=$1 AND sku='starter_pack' LIMIT 1")
             .bind(uid)
@@ -1299,6 +1322,7 @@ async fn ep_me(state: &AppState, _data: &Value, init_data: &Value) -> Result<Val
         "invite": invite,
         "consent": {"version":"v1", "text": consent_text, "terms": terms, "withdrawal": withdrawal},
         "giftedLooks": pending_gifts,
+        "giftCodes": gift_codes,
         "catalogue": catalogue,
         "owned": owned,
         "starterBought": starter_bought
@@ -3083,15 +3107,22 @@ async fn ep_rival(state: &AppState, name: &str, data: &Value, init_data: &Value)
     rivals::endpoint(&state.db, name, uid, data).await
 }
 
-const GIFTABLE_LOOKS: [(&str, &[&str]); 2] = [
-    ("shirt", &["flamingo"]),
-    ("shirtColor", &["#00a8ff", "#fa983a", "#78909c"]),
+const GIFT_LOOK_CODES: [(&str, &str, &str); 4] = [
+    ("shirt", "flamingo", "FLAMINGO"),
+    ("shirtColor", "#00a8ff", "SKY"),
+    ("shirtColor", "#fa983a", "ORANGE"),
+    ("shirtColor", "#78909c", "SLATE"),
 ];
 
-fn is_giftable_look(part: &str, value: &str) -> bool {
-    GIFTABLE_LOOKS
+fn gift_code_for_look(part: &str, value: &str) -> Option<&'static str> {
+    GIFT_LOOK_CODES
         .iter()
-        .any(|(p, values)| *p == part && values.contains(&value))
+        .find(|(p, v, _)| *p == part && *v == value)
+        .map(|(_, _, code)| *code)
+}
+
+fn is_giftable_look(part: &str, value: &str) -> bool {
+    gift_code_for_look(part, value).is_some()
 }
 
 const GIFT_CODE_PREFIX: &str = "gift_";

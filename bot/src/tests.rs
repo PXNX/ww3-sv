@@ -3203,6 +3203,7 @@ async fn me_owned_lists_purchased_cosmetic_skus_as_strings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["result"]["owned"], json!(["look_tinfoil"]));
     assert_eq!(body["result"]["giftedLooks"], json!([]));
+    assert_eq!(body["result"]["giftCodes"], json!(["FLAMINGO"]));
 }
 
 #[tokio::test]
@@ -3251,6 +3252,7 @@ async fn gift_look_wraps_and_claims_once_for_recipient() {
         body["result"]["giftedLooks"],
         json!([{"code": code, "part": "shirt", "value": "flamingo", "from": sender_id}])
     );
+    assert_eq!(body["result"]["giftCodes"], json!([]));
     let (_, _, body) = call(
         &state,
         "POST",
@@ -3261,6 +3263,7 @@ async fn gift_look_wraps_and_claims_once_for_recipient() {
     )
     .await;
     assert_eq!(body["result"]["giftedLooks"], json!([]));
+    assert_eq!(body["result"]["giftCodes"], json!([]));
 
     // Someone else cannot take a gift addressed to the recipient
     let (status, _, body) = call(
@@ -3313,6 +3316,22 @@ async fn gift_look_wraps_and_claims_once_for_recipient() {
     .await;
     assert_eq!(body["result"]["giftedLooks"], json!([]));
     assert_eq!(body["result"]["owned"], json!([]));
+    assert_eq!(
+        body["result"]["giftCodes"],
+        json!(["FLAMINGO"]),
+        "a claimed gift is returned by /api/me on every device"
+    );
+    let second_device_init = signed_init_data(TEST_TOKEN, &recipient, now());
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&second_device_init),
+        None,
+    )
+    .await;
+    assert_eq!(body["result"]["giftCodes"], json!(["FLAMINGO"]));
 }
 
 #[tokio::test]
@@ -3381,6 +3400,16 @@ async fn gift_look_to_anyone_can_be_claimed_by_anyone() {
                 "from": sender_id
             })
         );
+        let (_, _, me) = call(
+            &state,
+            "POST",
+            "/api/me",
+            Some(json!({})),
+            Some(claimer_init),
+            None,
+        )
+        .await;
+        assert_eq!(me["result"]["giftCodes"].as_array().unwrap().len(), 1);
     }
 }
 
