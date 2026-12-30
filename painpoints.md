@@ -4,7 +4,9 @@ Deep-research retrospective of the World War 3 agent work, 2026-12-20 → 2026-1
 supersedes the first draft committed as `e186cd26`; several claims in that draft were corrected by
 the evidence audit (see "Corrections to the first draft" below).
 
-Companion docs: [AGENTS.md](AGENTS.md), [docs/agents/testing.md](docs/agents/testing.md),
+Companion docs: [implementation-plan.md](implementation-plan.md) (deep investigation of where
+results stopped and the remaining fix plan), [AGENTS.md](AGENTS.md),
+[docs/agents/testing.md](docs/agents/testing.md),
 [docs/agents/changelog.md](docs/agents/changelog.md), [docs/agents/i18n.md](docs/agents/i18n.md),
 [docs/agents/ui-and-motion.md](docs/agents/ui-and-motion.md).
 
