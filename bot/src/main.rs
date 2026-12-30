@@ -999,10 +999,11 @@ async fn claimed_gift_codes(db: &PgPool, user_id: i64) -> Result<Vec<String>> {
     for row in rows {
         let part: String = row.try_get("part")?;
         let value: String = row.try_get("value")?;
-        if let Some(code) = gift_code_for_look(&part, &value) {
-            if !codes.iter().any(|entry: &String| entry == code) {
-                codes.push(code.to_string());
-            }
+        let Some(code) = gift_code_for_look(&part, &value) else {
+            continue;
+        };
+        if !codes.iter().any(|entry: &String| entry == code) {
+            codes.push(code.to_string());
         }
     }
     codes.sort();
