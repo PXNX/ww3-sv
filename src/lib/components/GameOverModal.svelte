@@ -381,13 +381,13 @@
 		style:transition={dragOffset === null ? undefined : 'none'}
 		class="result-sheet sticker modal-box {wide
 			? 'sm:max-w-3xl'
-			: ''} flex max-h-[92dvh] flex-col items-center overflow-y-auto rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper px-4 pt-2 pb-4 text-center shadow-(--shadow-hard) sm:px-6 sm:pb-5"
+			: ''} flex max-h-[calc(100dvh_-_var(--top-inset)_-_env(safe-area-inset-bottom)_-_0.75rem)] flex-col items-center overflow-y-auto overscroll-contain rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center shadow-(--shadow-hard) sm:max-h-[92dvh] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pb-5"
 		style:--tilt="-1deg"
 	>
 		<div class="relative -mt-1 flex h-8 w-full shrink-0 items-center justify-center">
 			<button
 				type="button"
-				class="flex h-8 w-full cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing"
+				class="group flex h-8 w-full cursor-grab touch-none items-center justify-center rounded-md border-0 bg-transparent p-0 active:cursor-grabbing"
 				aria-label={peeked ? m.gameover_peek_show() : m.gameover_peek_hide()}
 				aria-expanded={!peeked}
 				onpointerdown={startDrag}
@@ -396,7 +396,9 @@
 				onpointercancel={endDrag}
 				onclick={togglePeek}
 			>
-				<span class="h-1.5 w-14 rounded-full bg-ink/40"></span>
+				<span
+					class="h-1.5 w-14 rounded-full bg-ink/40 transition-colors group-hover:bg-ink/65 group-focus-visible:bg-ink/70 motion-reduce:transition-none"
+				></span>
 			</button>
 			<!-- A quiet share of a new best, tucked into the top corner instead of the action row -->
 			{#if isNewBest && !groupGame && !terminal && score > 0}
@@ -424,12 +426,16 @@
 			{/if}
 
 			<!-- One hero block: how it went, how much it scored, and who reacts to it -->
-			<header class="flex w-full flex-col items-center gap-1">
-				<h2 id="game-over-title" class="font-display text-xl leading-tight font-bold opacity-75">
+			<header class="flex w-full flex-col items-center gap-1.5">
+				<h2
+					id="game-over-title"
+					dir="auto"
+					class="font-display text-lg leading-tight font-extrabold opacity-75 sm:text-xl"
+				>
 					{title ?? m.gameover_title()}
 				</h2>
 				{#if !terminal}
-					<div class="flex items-center justify-center gap-4">
+					<div class="flex max-w-full flex-wrap items-center justify-center gap-3 sm:gap-4">
 						{#if withCharacter && open}
 							<ResultCharacter {mode} {outcome} class="w-16 shrink-0 sm:w-20" />
 						{:else}
@@ -439,8 +445,10 @@
 								class="shrink-0 drop-shadow-[2px_2px_0_var(--color-ink)]"
 							/>
 						{/if}
-						<div class="flex flex-col items-center">
-							<span class="text-[0.65rem] font-bold tracking-wider uppercase opacity-60">
+						<div
+							class="flex flex-col items-center rounded-[14px_8px_12px_6px] border-2 border-ink bg-sand px-4 py-1.5 shadow-(--shadow-hard-small)"
+						>
+							<span class="text-[0.65rem] font-bold tracking-wider uppercase opacity-70">
 								{m.gameover_final_score()}
 							</span>
 							<span
@@ -489,12 +497,12 @@
 						onerror={() => (portraitFailed = true)}
 					/>
 					<figcaption class="flex min-w-0 flex-col gap-0.5">
-						<span class="text-[0.65rem] font-bold tracking-wide uppercase opacity-60">
+						<span class="text-[0.65rem] font-bold tracking-wide uppercase opacity-70">
 							{cameoLabel}
 						</span>
-						<span class="text-sm leading-snug">{cameoMessage}</span>
+						<span class="text-sm leading-snug" dir="auto">{cameoMessage}</span>
 						{#if news}
-							<span class="text-xs leading-snug italic opacity-70">{news}</span>
+							<span class="text-xs leading-snug italic opacity-70" dir="auto">{news}</span>
 						{/if}
 					</figcaption>
 				</figure>
@@ -502,7 +510,7 @@
 
 			{#if nearBest}
 				<p
-					class="pop-in flex w-full items-center justify-center gap-2 rounded-lg border-2 border-ink bg-explosion-yellow px-2 py-1.5 text-sm font-bold"
+					class="pop-in flex w-full items-center justify-center gap-2 rounded-lg border-2 border-ink bg-explosion-yellow px-3 py-2 text-sm leading-snug font-bold"
 				>
 					<IconHeartPulse class="size-4 shrink-0" aria-hidden="true" />
 					{m.gameover_near_best({ gap: nearBestGap, best: previousBest ?? 0 })}
@@ -572,13 +580,13 @@
 					{#if !isCareerMode(mode) || revivesLeft > 0}
 						<button
 							type="button"
-							class="btn-chunky revive-pulse px-6 text-base {nearBest
+							class="btn-chunky revive-pulse min-h-11 w-full max-w-xs justify-center px-5 text-center text-base {nearBest
 								? 'bg-explosion-yellow'
 								: 'bg-khaki'}"
 							disabled={reviving}
 							onclick={revive}
 						>
-							<IconHeartPulse class="size-5" aria-hidden="true" />
+							<IconHeartPulse class="size-5 shrink-0" aria-hidden="true" />
 							{#if isCareerMode(mode)}
 								{m.gameover_revive_left({ count: revivesLeft })}
 							{:else}
@@ -589,10 +597,12 @@
 						{#if !adContinueUsed}
 							<button
 								type="button"
-								class="btn-chunky w-full text-base {nearBest ? 'bg-explosion-yellow' : 'bg-khaki'}"
+								class="btn-chunky min-h-11 w-full max-w-xs justify-center px-5 text-center text-base {nearBest
+									? 'bg-explosion-yellow'
+									: 'bg-khaki'}"
 								onclick={() => openAd('continue')}
 							>
-								<IconTv class="size-5" aria-hidden="true" />
+								<IconTv class="size-5 shrink-0" aria-hidden="true" />
 								{m.gameover_continue_ad()}
 							</button>
 						{/if}
@@ -600,8 +610,11 @@
 							<!-- One tap inside Telegram: once the revival arrives, the button above takes over -->
 							<StarsOffer item={account.reviveItem} compact />
 						{:else if !groupGame}
-							<a href={resolve('/shop')} class="btn-chunky w-full bg-khaki text-base">
-								<IconHeartPulse class="size-5" aria-hidden="true" />
+							<a
+								href={resolve('/shop')}
+								class="btn-chunky min-h-11 w-full max-w-xs justify-center bg-khaki px-5 text-center text-base"
+							>
+								<IconHeartPulse class="size-5 shrink-0" aria-hidden="true" />
 								{m.gameover_revive_none()}
 							</a>
 						{/if}
@@ -614,15 +627,18 @@
 					<!-- svelte-ignore a11y_autofocus -->
 					<button
 						type="button"
-						class="btn-chunky bg-tie-red px-3 py-1.5 text-sm focus-visible:outline-none sm:px-4"
+						class="btn-chunky min-h-10 min-w-32 bg-tie-red px-4 py-1.5 text-sm sm:px-5 sm:text-base"
 						autofocus
 						onclick={retry}
 					>
-						<IconRotate class="size-4" aria-hidden="true" />
+						<IconRotate class="size-4 shrink-0" aria-hidden="true" />
 						{m.gameover_try_again()}
 					</button>
 					{#if !groupGame}
-						<a href={resolve('/')} class="btn-chunky px-3 py-1.5 text-sm">
+						<a
+							href={resolve('/')}
+							class="btn-chunky min-h-10 min-w-28 px-4 py-1.5 text-sm sm:text-base"
+						>
 							{m.gameover_next()}
 						</a>
 					{/if}
@@ -633,10 +649,10 @@
 						{#if outcome === 'won' && reward && careerState.adsLeft > 0}
 							<button
 								type="button"
-								class="inline-flex items-center gap-1 underline decoration-2 underline-offset-2"
+								class="inline-flex min-h-8 items-center gap-1 rounded-md px-1 underline decoration-2 underline-offset-2"
 								onclick={() => openAd('coins')}
 							>
-								<IconTv class="size-4" aria-hidden="true" />
+								<IconTv class="size-4 shrink-0" aria-hidden="true" />
 								{m.gameover_double({ coins: AD_COINS })}
 							</button>
 						{/if}
@@ -703,11 +719,11 @@
 	@keyframes revive-pulse {
 		0%,
 		100% {
-			transform: translateY(0) scale(1);
+			transform: translateY(0);
 			box-shadow: 4px 4px 0 var(--color-ink);
 		}
 		50% {
-			transform: translateY(-2px) scale(1.03);
+			transform: translateY(-2px);
 			box-shadow: 6px 6px 0 var(--color-ink);
 		}
 	}

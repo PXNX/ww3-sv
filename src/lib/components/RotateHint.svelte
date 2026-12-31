@@ -56,22 +56,34 @@
 
 {#if portrait}
 	<div
-		class="fixed inset-0 z-100 flex flex-col items-center justify-center gap-4 bg-banner-slate p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]"
+		class="fixed inset-0 z-100 overflow-y-auto overscroll-contain bg-banner-slate pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(1rem+var(--top-inset))] pb-[calc(1rem+env(safe-area-inset-bottom))]"
 		style:touch-action="none"
 		role="alertdialog"
 		aria-modal="true"
 		aria-labelledby="rotate-hint-title"
 		aria-describedby="rotate-hint-body"
 	>
-		<div class="sticker flex max-w-xs flex-col items-center gap-3 p-5 text-center">
-			<IconRotate class="rotate-hint size-14" aria-hidden="true" />
-			<h2 id="rotate-hint-title" dir="auto" class="font-display text-2xl font-bold">{title}</h2>
-			<p id="rotate-hint-body" dir="auto" class="text-sm">{body}</p>
+		<div class="flex min-h-full flex-col items-center justify-center gap-4">
+			<div
+				class="sticker flex max-h-[min(70dvh,26rem)] w-full max-w-xs flex-col items-center gap-3 overflow-y-auto overscroll-contain p-5 text-center"
+				style:--tilt="-1deg"
+			>
+				<span
+					class="grid size-16 shrink-0 place-items-center rounded-full border-3 border-ink bg-explosion-yellow text-ink shadow-(--shadow-hard-small)"
+					aria-hidden="true"
+				>
+					<IconRotate class="rotate-hint size-9" />
+				</span>
+				<h2 id="rotate-hint-title" dir="auto" class="font-display text-2xl leading-tight font-bold">
+					{title}
+				</h2>
+				<p id="rotate-hint-body" dir="auto" class="text-sm leading-snug">{body}</p>
+			</div>
+			<a href={resolve('/')} class="btn-chunky min-h-10 shrink-0 bg-paper px-4 py-2 text-sm">
+				<IconArrowLeft class="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+				{m.game_back()}
+			</a>
 		</div>
-		<a href={resolve('/')} class="btn-chunky bg-paper px-3 py-1 text-sm">
-			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
-			{m.game_back()}
-		</a>
 	</div>
 {/if}
 

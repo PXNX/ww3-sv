@@ -10,6 +10,7 @@
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import '#lib/styles/hackers.css';
+	import IconPause from '~icons/lucide/pause';
 	import IconPlay from '~icons/lucide/play';
 
 	let {
@@ -77,7 +78,7 @@
 
 <div
 	bind:this={overlay}
-	class="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center rounded-[inherit] p-4 {terminal
+	class="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center overflow-y-auto overscroll-contain rounded-[inherit] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pt-[max(1rem,env(safe-area-inset-top))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] {terminal
 		? 'hk-theme bg-black/90'
 		: cover
 			? 'bg-banner-slate'
@@ -89,24 +90,71 @@
 	onkeydown={onKeyDown}
 >
 	<div
-		class="sticker pop-in flex max-w-xs flex-col items-center gap-3 p-5 text-center"
+		class="sticker pause-card my-auto flex max-h-full w-full max-w-xs flex-col items-center gap-3 overflow-y-auto overscroll-contain p-5 text-center sm:max-w-sm"
 		style:--tilt="-1.5deg"
 	>
-		<h2 id="pause-overlay-title" dir="auto" class="font-display text-3xl font-bold">
+		<span
+			class="pause-badge grid size-11 shrink-0 place-items-center rounded-full border-2 border-ink bg-explosion-yellow shadow-(--shadow-hard-small)"
+			aria-hidden="true"
+		>
+			<IconPause class="size-5" />
+		</span>
+		<h2
+			id="pause-overlay-title"
+			dir="auto"
+			class="font-display text-2xl leading-tight font-bold sm:text-3xl"
+		>
 			{title ?? m.game_paused()}
 		</h2>
 		{#if shownHint}
-			<p dir="auto" class="text-sm leading-snug">{shownHint}</p>
+			<p dir="auto" class="text-sm leading-snug opacity-90">{shownHint}</p>
 		{/if}
 		<button
 			bind:this={resumeButton}
 			type="button"
-			class="btn-chunky min-w-44 bg-explosion-yellow text-lg"
+			class="btn-chunky min-h-10 w-full max-w-56 bg-explosion-yellow px-5 py-2 text-base sm:text-lg"
 			onclick={onResume}
 		>
-			<IconPlay class="size-5" aria-hidden="true" />
+			<IconPlay class="size-5 shrink-0 rtl:-scale-x-100" aria-hidden="true" />
 			{resumeLabel ?? m.game_resume()}
 		</button>
-		{@render children?.()}
+		{#if children}
+			<div
+				class="flex w-full flex-col items-center gap-2 [&_.btn-chunky]:min-h-10 [&_.btn-chunky]:max-w-full"
+			>
+				{@render children()}
+			</div>
+		{/if}
 	</div>
 </div>
+
+<style>
+	.pause-card .pause-badge {
+		color: #16213a;
+	}
+
+	.hk-theme .pause-card .pause-badge {
+		color: var(--hk-green, var(--color-ink));
+	}
+
+	.pause-card {
+		animation: pause-card-in 220ms ease-out both;
+	}
+
+	@keyframes pause-card-in {
+		from {
+			opacity: 0;
+			translate: 0 8px;
+		}
+		to {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.pause-card {
+			animation: none;
+		}
+	}
+</style>

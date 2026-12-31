@@ -1,24 +1,26 @@
 <!--
-	Shared frame for every game page: a back link to the start screen and a slate header banner
-	with the mode name and the current score. The game itself goes in the default slot. While a
-	game is running (`confirmLeave`) the back link asks once more before throwing it away, unless
-	the page passes `onQuit`: then the back link ends the run as a loss, showing the game over
-	screen the game already has. Whatever sound is still playing stops when the page is left. Immersive games fill the whole
-	viewport instead: the controls and a small score badge float above the playfield, and the
-	`--hud-top` variable tells the game how far down its own overlays start to stay clear of them;
-	`--hud-left` and `--hud-right` keep overlays along the top edge clear of the corners, where
-	Telegram's full screen puts its own buttons. Landscape games also go full screen on phones while immersive, hiding the browser bars.
-	`fitKeyboard` keeps an immersive page with a text field inside the area the on-screen keyboard leaves.
-	A `compact` page puts the back link and the actions into the banner, one row instead of two, for
-	games whose board needs the height; `back={false}` drops the back link, for a game opened from a
-	chat's game message that has nowhere to go back to. A game with its own level or difficulty
-	choice passes `backTo` while playing, so the back link returns to that choice instead of the
-	start screen. `backStyle="terminal"` draws the back link as a green-on-black terminal button
-	(`< menu`, always with its text) for games with their own full-screen look.
-	A page opened from a chat's game message runs in Telegram's game browser, where every pixel of
-	height counts and there is no start screen: it always gets the slim banner and no back link.
+	Shared frame for every game page: a Field HQ top bar with the game title, score/best chips and
+	the page's actions, plus the playfield itself. While a game is running (`confirmLeave`) the back
+	link asks once more before throwing it away, unless the page passes `onQuit`: then the back link
+	ends the run as a loss, showing the game over screen the game already has. Whatever sound is
+	still playing stops when the page is left. Immersive games fill the whole viewport instead: the
+	controls and compact score/best chips float above the playfield, and the `--hud-top` variable
+	tells the game how far down its own overlays start to stay clear of them; `--hud-left` and
+	`--hud-right` keep overlays along the top edge clear of the corners, where Telegram's full
+	screen puts its own buttons. Landscape games also go full screen on phones while immersive,
+	hiding the browser bars. `fitKeyboard` keeps an immersive page with a text field inside the area
+	the on-screen keyboard leaves.
+	A `compact` page uses the same top bar with tighter spacing for games whose board needs the
+	height; `back={false}` drops the back link, for a game opened from a chat's game message that
+	has nowhere to go back to. A game with its own level or difficulty choice passes `backTo` while
+	playing, so the back link returns to that choice instead of the start screen.
+	`backStyle="terminal"` draws the back link as a green-on-black terminal button (`< menu`,
+	always with its text) for games with their own full-screen look. A page opened from a chat's
+	game message runs in Telegram's game browser, where every pixel of height counts and there is
+	no start screen: it always gets the slim header and no back link. On short sideways screens a
+	wide page drops the title and score chips and keeps just the controls above the playfield.
 	The game area is a size container, so a playfield with a fixed aspect ratio can cap its width
-	with `100cqh` and always fit the height that is left under the banner.
+	with `100cqh` and always fit the height that is left under the header.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -65,7 +67,7 @@
 		immersive?: boolean;
 		/** Played sideways: while immersive, phones go full screen and lock to landscape */
 		landscape?: boolean;
-		/** Not immersive: the back link and the actions sit in a slimmer banner instead of a row above it */
+		/** Not immersive: the top bar uses tighter spacing for boards that need the height */
 		compact?: boolean;
 		/** Shows the back link to the start screen */
 		back?: boolean;
@@ -100,7 +102,9 @@
 	// its own level or difficulty choice goes back there, which is not a loss
 	const terminalBack = $derived(backStyle === 'terminal');
 	const backClass = $derived(
-		terminalBack ? 'hk-back' : 'btn-chunky min-h-8 min-w-8 px-2 py-1 text-sm sm:px-3'
+		terminalBack
+			? 'hk-back shrink-0'
+			: 'btn-chunky min-h-9 min-w-9 shrink-0 justify-center px-1.5 py-1 text-sm sm:px-3'
 	);
 	const labelClass = (confirming: boolean) =>
 		terminalBack ? '' : confirming ? '' : 'hidden sm:inline';
@@ -185,7 +189,7 @@
 				{#if terminalBack}
 					<span class="hk-back-arrow" aria-hidden="true">&lt;</span>
 				{:else}
-					<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
+					<IconArrowLeft class="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
 				{/if}
 				<span class={labelClass(false)}>{m.game_back()}</span>
 			</button>
@@ -201,7 +205,7 @@
 				{#if terminalBack}
 					<span class="hk-back-arrow" aria-hidden="true">&lt;</span>
 				{:else}
-					<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
+					<IconArrowLeft class="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
 				{/if}
 				<span class={labelClass(confirmingLeave)}>
 					{confirmingLeave ? m.game_back_confirm() : m.game_back()}
@@ -219,7 +223,7 @@
 				{#if terminalBack}
 					<span class="hk-back-arrow" aria-hidden="true">&lt;</span>
 				{:else}
-					<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
+					<IconArrowLeft class="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
 				{/if}
 				<span class={labelClass(confirmingLeave)}>
 					{confirmingLeave ? m.game_back_confirm() : m.game_back()}
@@ -227,6 +231,55 @@
 			</a>
 		{/if}
 	{/if}
+{/snippet}
+
+{#snippet scoreChips(small: boolean)}
+	<div
+		class="flex max-w-full flex-wrap items-center {small
+			? 'gap-1'
+			: 'gap-1.5'} font-display leading-none"
+	>
+		<span
+			class="inline-flex {small
+				? 'min-h-7 gap-1 px-1.5 py-0.5'
+				: 'min-h-8 gap-1.5 px-2.5 py-1'} items-center rounded-full border-2 border-ink bg-paper text-ink shadow-(--shadow-hard-small)"
+		>
+			<span
+				class="{small ? 'text-[0.55rem]' : 'text-[0.6rem]'} font-extrabold uppercase opacity-70"
+			>
+				{m.game_score()}
+			</span>
+			{#key score}
+				<span
+					class="pop-in {small
+						? 'text-sm'
+						: 'text-lg sm:text-xl'} leading-none font-bold tabular-nums"
+				>
+					{score}
+				</span>
+			{/key}
+		</span>
+		{#if best}
+			<span
+				class="inline-flex {small
+					? 'min-h-7 gap-1 px-1.5 py-0.5'
+					: 'min-h-8 gap-1.5 px-2.5 py-1'} items-center rounded-full border-2 border-ink bg-explosion-yellow text-ink shadow-(--shadow-hard-small)"
+			>
+				<span
+					class="{small ? 'text-[0.55rem]' : 'text-[0.6rem]'} font-extrabold uppercase opacity-70"
+				>
+					{m.game_best()}
+				</span>
+				{#key best}
+					<span
+						class="pop-in {small ? 'text-xs' : 'text-base'} leading-none font-bold tabular-nums"
+					>
+						{best}
+					</span>
+				{/key}
+			</span>
+		{/if}
+	</div>
 {/snippet}
 
 <svelte:head>
@@ -239,90 +292,59 @@
 	style:bottom={viewport ? 'auto' : undefined}
 	class={immersive
 		? 'juice-shake fixed inset-0 overflow-hidden [--hud-left:calc(0.5rem+var(--top-left-inset))] [--hud-right:calc(0.5rem+var(--top-right-inset))] [--hud-top:calc(3.25rem+var(--top-inset))]'
-		: `juice-shake mx-auto flex h-dvh ${wide ? 'max-w-none' : 'max-w-3xl'} flex-col gap-2 overflow-hidden px-2 pt-[calc(0.5rem+var(--top-inset))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] [--hud-left:0.5rem] [--hud-right:0.5rem] [--hud-top:0.5rem] sm:gap-3 sm:px-3 sm:pt-[calc(0.75rem+var(--top-inset))] sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]`}
+		: `juice-shake mx-auto flex h-dvh w-full ${wide ? 'max-w-none' : 'max-w-3xl'} flex-col gap-2 overflow-hidden pt-[calc(0.5rem+var(--top-inset))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] [--hud-left:0.5rem] [--hud-right:0.5rem] [--hud-top:0.5rem] sm:gap-3 sm:pt-[calc(0.75rem+var(--top-inset))] sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(0.75rem,env(safe-area-inset-right))]`}
 >
-	<!-- Without a back link or actions the row above the banner would only be empty space -->
-	{#if immersive || (!compact && (back || actions))}
+	{#if immersive}
 		<div
-			class={immersive
-				? 'pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-2 pt-[calc(0.5rem+var(--top-inset))] pr-(--hud-right) pl-(--hud-left) *:pointer-events-auto'
-				: 'flex items-center justify-between gap-2 pr-(--top-right-inset) pl-(--top-left-inset)'}
+			class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-2 pt-[calc(0.5rem+var(--top-inset))] pr-(--hud-right) pl-(--hud-left) *:pointer-events-auto"
 		>
-			<div class="flex items-center gap-2">
+			<div class="flex min-w-0 items-center gap-2">
 				{@render backLink()}
-				{#if immersive && score !== undefined}
-					<div
-						class="flex items-baseline gap-2 rounded-[10px_6px_12px_8px] border-3 border-ink bg-banner-slate px-2 py-1 font-display leading-none font-bold text-paper shadow-[3px_3px_0_var(--color-ink)]"
-					>
-						<span class="sr-only">{m.game_score()}</span>
-						{#key score}
-							<span class="pop-in text-lg tabular-nums">{score}</span>
-						{/key}
-						{#if best}
-							{#key best}
-								<span class="pop-in text-xs opacity-90">{m.game_best()}: {best}</span>
-							{/key}
-						{/if}
-					</div>
+				{#if score !== undefined}
+					{@render scoreChips(true)}
 				{/if}
 			</div>
-			<!-- Header buttons stay at least 32px, a comfortable tap on a small phone -->
-			<div class="flex items-center gap-2 [&_.btn-chunky]:min-h-8 [&_.btn-chunky]:min-w-8">
+			<div class="game-actions flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
 				{@render actions?.()}
 			</div>
 		</div>
-	{/if}
-
-	{#if immersive}
-		<h1 class="sr-only">{title}</h1>
-	{:else if compact}
-		<header
-			class="game-banner ms-(--top-left-inset) me-(--top-right-inset) flex items-center gap-2 [&_.btn-chunky]:min-h-8 [&_.btn-chunky]:min-w-8 rounded-[14px_8px_16px_10px] border-3 border-ink bg-banner-slate ps-1.5 pe-3 pt-2.5 pb-1 text-paper shadow-[4px_4px_0_var(--color-ink)] sm:gap-3 sm:ps-2 sm:pe-4 sm:pt-3"
-		>
-			{@render backLink()}
-			<h1
-				class="min-w-0 flex-1 truncate text-lg leading-tight font-bold sm:text-2xl {back
-					? ''
-					: 'ps-1.5'}"
-			>
-				{title}
-			</h1>
-			{@render actions?.()}
-			{#if score !== undefined}
-				<div class="score-pod flex-row items-baseline gap-2 font-display leading-none">
-					{#if best}
-						{#key best}
-							<span class="pop-in text-xs font-bold opacity-90">{m.game_best()}: {best}</span>
-						{/key}
-					{/if}
-					<span class="sr-only">{m.game_score()}</span>
-					{#key score}
-						<span class="pop-in text-2xl font-bold tabular-nums sm:text-3xl">{score}</span>
-					{/key}
-				</div>
-			{/if}
-		</header>
+		<h1 class="sr-only" dir="auto">{title}</h1>
 	{:else}
-		<header
-			class="game-banner {wide
-				? '[@media(max-height:520px)]:hidden'
-				: ''} flex items-center justify-between gap-3 rounded-[14px_8px_16px_10px] border-3 border-ink bg-banner-slate px-3 pt-2.5 pb-1.5 text-paper shadow-[4px_4px_0_var(--color-ink)] sm:px-4 sm:pt-3 sm:pb-2"
-		>
-			<h1 class="text-xl leading-tight font-bold sm:text-2xl lg:text-3xl">{title}</h1>
-			{#if score !== undefined}
-				<div class="score-pod font-display leading-none">
-					<span class="eyebrow">{m.game_score()}</span>
-					{#key score}
-						<span class="pop-in text-3xl font-bold tabular-nums">{score}</span>
-					{/key}
-					{#if best}
-						{#key best}
-							<span class="pop-in text-xs font-bold opacity-90">{m.game_best()}: {best}</span>
-						{/key}
-					{/if}
-				</div>
-			{/if}
-		</header>
+		<div class="game-bar-frame flex w-full shrink-0 justify-center">
+			<header
+				class="game-banner game-bar relative z-20 flex w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-3 border-ink bg-banner-slate text-paper shadow-(--shadow-hard) {compact
+					? 'gap-y-1.5 px-2 pt-2.5 pb-2 sm:gap-x-3 sm:px-3 sm:pt-3.5 sm:pb-2.5'
+					: 'px-2.5 pt-3.5 pb-2.5 sm:gap-x-3 sm:px-4 sm:pt-4 sm:pb-3'} {wide && !compact
+					? 'game-bar-wide'
+					: ''}"
+			>
+				{#if back}
+					{@render backLink()}
+				{/if}
+				<h1
+					dir="auto"
+					class="game-bar-title grow font-display leading-tight font-bold text-balance break-words {compact
+						? 'min-w-16 basis-0 text-base sm:text-xl'
+						: 'min-w-0 basis-24 text-lg sm:text-2xl'}"
+				>
+					{title}
+				</h1>
+				{#if actions}
+					<div
+						class="game-actions ms-auto flex max-w-full min-w-0 shrink-0 flex-wrap items-center justify-end gap-1.5"
+					>
+						{@render actions()}
+					</div>
+				{/if}
+				{#if score !== undefined}
+					<div
+						class="game-bar-score ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5"
+					>
+						{@render scoreChips(compact)}
+					</div>
+				{/if}
+			</header>
+		</div>
 	{/if}
 
 	<div
@@ -333,3 +355,73 @@
 		{@render children()}
 	</div>
 </main>
+
+<style>
+	.game-bar-frame {
+		padding-left: max(0px, calc(var(--top-left-inset) - env(safe-area-inset-left)));
+		padding-right: max(0px, calc(var(--top-right-inset) - env(safe-area-inset-right)));
+	}
+
+	.game-bar {
+		border-radius: var(--panel-radius, 16px 10px 18px 8px);
+		animation: game-bar-in 240ms ease-out both;
+	}
+
+	@keyframes game-bar-in {
+		from {
+			opacity: 0;
+			translate: 0 -6px;
+		}
+		to {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+
+	.game-actions :global(.btn-chunky) {
+		min-height: 2.25rem;
+		min-width: 2.25rem;
+		gap: 0.375rem;
+		padding: 0.25rem 0.375rem;
+		font-size: 0.875rem;
+	}
+
+	@media (min-width: 40rem) {
+		.game-actions :global(.btn-chunky) {
+			padding-inline: 0.75rem;
+		}
+	}
+
+	@media (max-height: 520px) {
+		.game-bar-wide {
+			padding: 0;
+			border-width: 0;
+			border-radius: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+
+		.game-bar-wide::before {
+			display: none;
+		}
+
+		.game-bar-wide .game-bar-title {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			white-space: nowrap;
+			clip-path: inset(50%);
+		}
+
+		.game-bar-wide .game-bar-score {
+			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.game-bar {
+			animation: none;
+		}
+	}
+</style>

@@ -26,10 +26,11 @@
 
 	let index = $state(0);
 	const step = $derived(steps[index]);
-	let viewport = $state({ w: 0, h: 0 });
+	let viewport = $state({ w: 0, h: 0, x: 0, y: 0 });
 	let spot = $state<DOMRect | null>(null);
 	let cardHeight = $state(210);
 	let card: HTMLElement | undefined = $state();
+	let root: HTMLElement | undefined = $state();
 
 	// A fresh visit always starts at the first step, whether it came from firstPlay or the help button
 	$effect(() => {
@@ -37,7 +38,13 @@
 	});
 
 	function measure() {
-		viewport = { w: window.innerWidth, h: window.innerHeight };
+		const box = root?.getBoundingClientRect();
+		viewport = {
+			w: box?.width ?? window.innerWidth,
+			h: box?.height ?? window.innerHeight,
+			x: box?.left ?? 0,
+			y: box?.top ?? 0
+		};
 		const selector = open ? step?.target : undefined;
 		const target = selector ? document.querySelector<HTMLElement>(selector) : null;
 		spot = target ? target.getBoundingClientRect() : null;
@@ -72,12 +79,14 @@
 			};
 		}
 		const pad = 6;
+		const spotLeft = spot.left - viewport.x;
+		const spotTop = spot.top - viewport.y;
 		const left = Math.min(
-			Math.max(12, spot.left + spot.width / 2 - width / 2),
+			Math.max(12, spotLeft + spot.width / 2 - width / 2),
 			Math.max(12, viewport.w - width - 12)
 		);
-		const below = spot.bottom + pad + 12;
-		const above = spot.top - cardHeight - pad - 12;
+		const below = spotTop + spot.height + pad + 12;
+		const above = spotTop - cardHeight - pad - 12;
 		const top =
 			below + cardHeight < viewport.h - 12
 				? below
@@ -173,12 +182,12 @@
 </script>
 
 {#if open && step}
-	<div class="fixed inset-0 z-[9990]" data-interactive-tutorial>
+	<div bind:this={root} class="fixed inset-0 z-[9990]" data-interactive-tutorial>
 		{#if spot}
 			<div
-				class="pointer-events-none fixed z-[9991] rounded-[16px_10px_14px_8px] border-3 border-explosion-yellow transition-[top,left,width,height] duration-200"
-				style:left="{spot.left - 6}px"
-				style:top="{spot.top - 6}px"
+				class="pointer-events-none fixed z-[9991] rounded-[16px_10px_14px_8px] border-3 border-explosion-yellow transition-[top,left,width,height] duration-200 motion-reduce:transition-none"
+				style:left="{spot.left - viewport.x - 6}px"
+				style:top="{spot.top - viewport.y - 6}px"
 				style:width="{spot.width + 12}px"
 				style:height="{spot.height + 12}px"
 				style:box-shadow="0 0 0 9999px rgb(17 17 17 / 62%)"
@@ -194,49 +203,69 @@
 			tabindex="-1"
 			role="dialog"
 			aria-label={title}
-			class="sticker fixed z-[9992] flex flex-col gap-2 rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-4 shadow-(--shadow-hard) outline-none"
+			class="tutorial-card sticker fixed z-[9992] flex flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-[18px_10px_16px_8px] border-3 border-ink bg-paper p-4 text-start text-ink shadow-(--shadow-hard) outline-none"
 			style:left="{placement.left}px"
 			style:top="{placement.top}px"
 			style:width="{placement.width}px"
 		>
-			<div
-				class="flex items-center justify-between gap-2 font-display text-xs font-bold tracking-wide opacity-70"
-			>
-				<span dir="auto">{title}</span>
-				<span class="tabular-nums"
-					>{m.tutorial_step_counter({ current: index + 1, total: steps.length })}</span
+			<div class="flex items-center justify-between gap-2 font-display">
+				<span dir="auto" class="min-w-0 text-[0.68rem] font-extrabold uppercase opacity-75">
+					{title}
+				</span>
+				<span
+					class="shrink-0 rounded-full border-2 border-ink bg-sand px-2 py-0.5 text-[0.62rem] font-extrabold tabular-nums"
 				>
+					{m.tutorial_step_counter({ current: index + 1, total: steps.length })}
+				</span>
 			</div>
-			<div class="h-1.5 overflow-hidden rounded-full bg-ink/15" aria-hidden="true">
+			<div
+				class="h-2.5 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-sand"
+				aria-hidden="true"
+			>
 				<div
-					class="h-full rounded-full bg-explosion-yellow transition-all"
+					class="h-full rounded-full bg-explosion-yellow transition-[width] motion-reduce:transition-none"
 					style:width="{((index + 1) / steps.length) * 100}%"
 				></div>
 			</div>
-			<h2 class="text-xl leading-tight font-bold" dir="auto">{step.title}</h2>
+			<h2 class="text-lg leading-tight font-bold sm:text-xl" dir="auto">{step.title}</h2>
 			<p class="text-sm leading-snug" dir="auto">{step.text}</p>
 			{#if step.keys?.length}
 				<p class="flex flex-wrap items-center gap-1" aria-label={m.tutorial_keys()}>
-					{#each step.keys as key (key)}<kbd class="kbd kbd-sm">{key}</kbd>{/each}
+					{#each step.keys as key (key)}
+						<kbd
+							class="kbd kbd-sm border-2 border-ink bg-sand font-display text-xs font-bold text-ink"
+							>{key}</kbd
+						>
+					{/each}
 				</p>
 			{/if}
 			{#if step.action === 'tap' && step.target}
-				<p class="text-xs font-bold text-tie-red" dir="auto">{m.tutorial_tap_target()}</p>
+				<p class="text-xs leading-snug font-bold text-tie-red" dir="auto">
+					{m.tutorial_tap_target()}
+				</p>
 			{/if}
-			<div class="mt-1 flex items-center justify-between gap-2">
-				<div class="flex items-center gap-1">
+			<div class="mt-1 flex flex-wrap items-center justify-between gap-2">
+				<div class="flex flex-wrap items-center gap-1.5">
 					{#if index > 0}
-						<button type="button" class="btn-chunky min-h-8 px-2 py-1 text-xs" onclick={back}>
+						<button
+							type="button"
+							class="btn-chunky min-h-9 px-3 py-1 text-xs sm:text-sm"
+							onclick={back}
+						>
 							{m.tutorial_back()}
 						</button>
 					{/if}
-					<button type="button" class="btn-chunky min-h-8 px-2 py-1 text-xs" onclick={finish}>
+					<button
+						type="button"
+						class="btn-chunky min-h-9 px-3 py-1 text-xs sm:text-sm"
+						onclick={finish}
+					>
 						{m.tutorial_skip()}
 					</button>
 				</div>
 				<button
 					type="button"
-					class="btn-chunky min-h-8 bg-explosion-yellow px-3 py-1 text-sm"
+					class="btn-chunky min-h-9 bg-explosion-yellow px-4 py-1 text-sm"
 					onclick={advance}
 				>
 					{index === steps.length - 1 ? closeLabel : m.tutorial_next()}
@@ -245,3 +274,9 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.tutorial-card {
+		max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1.5rem);
+	}
+</style>
