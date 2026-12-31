@@ -5,7 +5,7 @@
 	draws once (the big one in the map overlay, while the raid stands still).
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Archetype } from '#lib/game/raid/config.js';
 	import { drawMinimap } from '#lib/game/raid/render.js';
 	import type { RaidState } from '#lib/game/raid/state.js';
@@ -33,6 +33,8 @@
 	} = $props();
 
 	let canvas: HTMLCanvasElement | undefined = $state();
+	let visible = $state(true);
+	let hidden = $state(typeof document !== 'undefined' && document.visibilityState === 'hidden');
 
 	function draw() {
 		const context = canvas?.getContext('2d');
@@ -44,11 +46,29 @@
 		drawMinimap(context, raid(), width, height, markScale, questTargets?.() ?? []);
 	}
 
-	onMount(() => {
-		draw();
-		if (!live) return;
+	$effect(() => {
+		if (!live || hidden || !visible) return;
+		untrack(draw);
 		const timer = setInterval(draw, 120);
 		return () => clearInterval(timer);
+	});
+
+	onMount(() => {
+		draw();
+		const observer = new IntersectionObserver(([entry]) => {
+			visible = entry?.isIntersecting ?? true;
+			if (visible) draw();
+		});
+		if (canvas) observer.observe(canvas);
+		const onVisibility = () => {
+			hidden = document.visibilityState === 'hidden';
+			if (!hidden) draw();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+		return () => {
+			observer.disconnect();
+			document.removeEventListener('visibilitychange', onVisibility);
+		};
 	});
 </script>
 

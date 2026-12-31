@@ -101,6 +101,7 @@
 	import { firstPlay } from '#lib/services/tutorial.js';
 	import { openTelegramLink, telegramAppLink, telegramShareUrl } from '#lib/services/telegram.js';
 	import { GROVE_INVITE_EVENT, groveStartParam } from '#lib/services/groveWorld.js';
+	import { createRestingLoop } from '#lib/game/loop.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { GroveGame } from '#lib/stores/groveGame.svelte.js';
 	import IconCloudFog from '~icons/lucide/cloud-fog';
@@ -682,6 +683,23 @@
 		drawGrove(context, game.world, view, art);
 	}
 
+	let last = 0;
+	let visible = true;
+	const loop = createRestingLoop(
+		(now) => {
+			const dt = last ? now - last : 0;
+			last = now;
+			game.step(dt);
+			draw();
+		},
+		() => visible && document.visibilityState !== 'hidden'
+	);
+
+	function wake() {
+		if (loop.resting) last = 0;
+		loop.wake();
+	}
+
 	onMount(() => {
 		showTutorial = firstPlay('grove');
 		if (import.meta.env.DEV) {
@@ -708,21 +726,31 @@
 		}
 		const observer = new ResizeObserver(resize);
 		if (canvas) observer.observe(canvas);
-		resize();
-		let last = performance.now();
-		let frame = requestAnimationFrame(function loop(now: number) {
-			const dt = now - last;
-			last = now;
-			game.step(dt);
-			draw();
-			frame = requestAnimationFrame(loop);
+		const intersect = new IntersectionObserver(([entry]) => {
+			visible = entry?.isIntersecting ?? true;
+			if (visible) {
+				draw();
+				wake();
+			} else {
+				loop.stop();
+			}
 		});
+		if (canvas) intersect.observe(canvas);
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') loop.stop();
+			else if (visible) wake();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+		resize();
+		wake();
 		return () => {
-			cancelAnimationFrame(frame);
+			loop.stop();
 			clearTimeout(bannerTimer);
 			clearTimeout(caveTimer);
 			clearTimeout(takenTimer);
 			observer.disconnect();
+			intersect.disconnect();
+			document.removeEventListener('visibilitychange', onVisibility);
 			window.removeEventListener(GROVE_INVITE_EVENT, onInvite);
 			// Friends stop seeing the player at once; the room is joined again on the next visit
 			game.disconnect();

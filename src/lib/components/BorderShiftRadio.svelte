@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { createRestingLoop } from '#lib/game/loop.js';
 	import { voiceBar } from '#lib/game/bordershift/visuals.js';
 	import type { BorderShiftGame } from '#lib/stores/bordershiftGame.svelte.js';
 
@@ -19,11 +20,11 @@
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 		const element = canvas;
-		let raf = 0;
 		let phase = 0.7;
-		let last = performance.now();
+		let last = 0;
 		let spike = 0;
 		let seenShake = game.shakeCount;
+		let visible = true;
 
 		const draw = () => {
 			const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -57,22 +58,50 @@
 			}
 		};
 
-		const loop = (now: number) => {
-			const dt = Math.min(0.06, (now - last) / 1000);
-			last = now;
-			phase += dt;
-			if (game.shakeCount !== seenShake) {
-				seenShake = game.shakeCount;
-				spike = 1;
-			}
-			spike *= Math.exp(-2.2 * dt);
+		if (reducedMotion) {
 			draw();
-			raf = requestAnimationFrame(loop);
-		};
+			return;
+		}
 
-		if (reducedMotion) draw();
-		else raf = requestAnimationFrame(loop);
-		return () => cancelAnimationFrame(raf);
+		const loop = createRestingLoop(
+			(now) => {
+				const dt = Math.min(0.06, last ? (now - last) / 1000 : 0);
+				last = now;
+				phase += dt;
+				if (game.shakeCount !== seenShake) {
+					seenShake = game.shakeCount;
+					spike = 1;
+				}
+				spike *= Math.exp(-2.2 * dt);
+				draw();
+			},
+			() => visible && document.visibilityState !== 'hidden'
+		);
+
+		function wake() {
+			if (loop.resting) last = 0;
+			loop.wake();
+		}
+
+		const observer = new IntersectionObserver(([entry]) => {
+			visible = entry?.isIntersecting ?? true;
+			if (visible) wake();
+			else loop.stop();
+		});
+		observer.observe(element);
+
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') loop.stop();
+			else if (visible) wake();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+		wake();
+
+		return () => {
+			loop.stop();
+			observer.disconnect();
+			document.removeEventListener('visibilitychange', onVisibility);
+		};
 	});
 </script>
 

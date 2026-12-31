@@ -596,7 +596,7 @@
 					raid={() => game.state}
 					width={minimap.width}
 					height={minimap.height}
-					live
+					live={(game.status === 'playing' && !mapOpen) || game.worldLive}
 					questTargets={() => game.questTargets()}
 					label={m.raid_hud_minimap()}
 					class="rounded-lg"

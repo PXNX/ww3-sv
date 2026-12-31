@@ -34,7 +34,7 @@
 	} from '#lib/game/dragonstack/state.js';
 	import { WATER_BOTTOM } from '#lib/game/dragonstack/scene.js';
 	import { juice } from '#lib/game/juice.svelte.js';
-	import { prefersReducedMotion } from '#lib/game/loop.js';
+	import { prefersReducedMotion, createRestingLoop } from '#lib/game/loop.js';
 	import { createRandom, randomSeed } from '#lib/game/random.js';
 	import { dailyModifier, twistOf } from '#lib/game/runModifiers.js';
 	import { haptic } from '#lib/haptic/haptic.svelte.js';
@@ -86,16 +86,41 @@
 	/** The painted scene drops its motion when the system asks for less of it */
 	let reduced = $state(false);
 
+	let last = 0;
+	const playing = $derived(game.status === 'playing');
+
+	const loop = createRestingLoop(
+		(now) => {
+			const elapsed = last ? now - last : 0;
+			last = now;
+			game = stepCrane(game, elapsed);
+		},
+		() => playing && document.visibilityState !== 'hidden'
+	);
+
+	function wake() {
+		if (loop.resting) last = 0;
+		loop.wake();
+	}
+
+	$effect(() => {
+		// A new shift wakes the crane; over or on the result screen the loop rests
+		if (playing) wake();
+	});
+
 	onMount(() => {
 		best = highscores().get(KEY);
 		reduced = prefersReducedMotion();
-		let last = performance.now();
-		let frame = requestAnimationFrame(function loop(now) {
-			game = stepCrane(game, now - last);
-			last = now;
-			frame = requestAnimationFrame(loop);
-		});
-		return () => cancelAnimationFrame(frame);
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') loop.stop();
+			else if (playing) wake();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+		wake();
+		return () => {
+			loop.stop();
+			document.removeEventListener('visibilitychange', onVisibility);
+		};
 	});
 
 	const stacked = $derived(stackedLayers(game));

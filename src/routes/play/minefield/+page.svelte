@@ -62,8 +62,9 @@
 		return game.phase === 'ready' ? m.minefield_status_start() : '';
 	});
 
-	// The timer only needs a few updates per second; Minefield is not a real-time game
+	// The timer only ticks while a run is live; picking, pausing and the end screens cost no timer
 	$effect(() => {
+		if (game.phase !== 'playing' || game.paused) return;
 		const timer = setInterval(() => game.tick(), 250);
 		return () => clearInterval(timer);
 	});
