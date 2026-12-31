@@ -17,6 +17,22 @@ screen should reuse them instead of inventing its own style.
 - `btn-chunky` - the pressable button with a 4px offset shadow.
 - `pop-in`, `board-shake`, `board-settle` and other small animations.
 
+## App shell
+
+Every page outside a running game sits inside the shared shell from `src/routes/+layout.svelte`:
+`AppRail` (desktop navigation, 64rem and up), `AppTopbar` (mobile/tablet header with a native
+popover menu), `AppFooter` (brand, navigation and legal links) and `PageHeader` (page masthead
+with an optional actions snippet). `src/lib/styles/shell.css` provides the layout and component
+classes (`page-shell`, `page-shell-wide`, `panel`, `panel-pad`, `panel-muted`, `panel-flat`,
+`section-heading`, `stat-chip`, `eyebrow`, `app-nav-link`, ...).
+
+Play pages opt out of the shell and use `GameShell` full-screen instead: its default/compact modes
+share the Field HQ header bar, immersive games float their HUD over the whole viewport, and
+overlays (`PauseOverlay`, `GameOverModal`, `InteractiveTutorial`, `RotateHint`) share the same
+paper-card look. Legal pages use `LegalPage` for the shared side navigation and article frame.
+Prefer these shared pieces over page-local layout CSS, and keep `panel` variants layered below
+Tailwind utilities (avoid unlayered `background` rules that override `bg-*`).
+
 ## Writing a component
 
 - Prefer Tailwind utilities and daisyUI components over new custom CSS. Keep a `<style>` block for what utilities cannot express (hand-drawn SVG art, keyframes, complex pseudo-elements), and put a keyframe shared by several components in `playful.css` once instead of copying it.

@@ -23,6 +23,9 @@
 	import { appearance } from '#lib/stores/appearance.svelte.js';
 	import { cloudSave } from '#lib/stores/cloudSave.svelte.js';
 	import CloudImportDialog from '#lib/components/CloudImportDialog.svelte';
+	import AppFooter from '#lib/components/AppFooter.svelte';
+	import AppRail from '#lib/components/AppRail.svelte';
+	import AppTopbar from '#lib/components/AppTopbar.svelte';
 	import CrossoverToast from '#lib/components/CrossoverToast.svelte';
 	import JuiceLayer from '#lib/components/JuiceLayer.svelte';
 	import SquadInviteToast from '#lib/components/SquadInviteToast.svelte';
@@ -32,6 +35,8 @@
 	import { telemetry } from '#lib/services/telemetry.js';
 
 	let { children } = $props();
+
+	const inPlay = $derived(page.url.pathname.startsWith('/play'));
 
 	// The registry already type-checks every href against RouteId, one route at a time
 	const resolveRoute = resolve as (route: RouteId) => ResolvedPathname;
@@ -199,9 +204,22 @@
 	<title>{APP_NAME}</title>
 </svelte:head>
 
-<div class="min-h-dvh">
-	{@render children()}
-</div>
+{#if inPlay}
+	<div class="min-h-dvh">
+		{@render children()}
+	</div>
+{:else}
+	<div class="app-shell">
+		<AppRail />
+		<div class="app-frame">
+			<AppTopbar />
+			<div class="app-content">
+				{@render children()}
+				<AppFooter />
+			</div>
+		</div>
+	</div>
+{/if}
 
 <CloudImportDialog />
 <CrossoverToast />
