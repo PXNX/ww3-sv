@@ -361,6 +361,76 @@ describe('Persian message quality', () => {
 	});
 });
 
+describe('message hygiene', () => {
+	it('has no zero-width non-joiner in Arabic messages', () => {
+		const problems = Object.entries(loadMessages('ar'))
+			.filter(([, value]) => value.includes(ZWNJ))
+			.map(([key]) => key);
+		expect(problems).toEqual([]);
+	});
+
+	it('separates Latin words from Persian text with a half-space or space', () => {
+		const problems = Object.entries(loadMessages('fa'))
+			.filter(([, value]) => /\p{Script=Latin}\p{Script=Arabic}/u.test(value))
+			.map(([key]) => key);
+		expect(problems).toEqual([]);
+	});
+
+	it('has no parenthesized grammatical suffixes in the translated text', () => {
+		const problems: string[] = [];
+		for (const locale of ['ar', 'fa', 'ru', 'uk']) {
+			for (const [key, value] of Object.entries(loadMessages(locale))) {
+				if (/\p{L}\([\p{L}]\)/u.test(value)) problems.push(`${locale}:${key}`);
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
+	it('has no missing space after sentence punctuation', () => {
+		const problems: string[] = [];
+		for (const locale of translations) {
+			for (const [key, value] of Object.entries(loadMessages(locale))) {
+				const cleaned = value
+					.replace(/\{[^}]*\}/g, '')
+					.replace(/\.exe\b/g, '')
+					.replace(/غ\.ب/g, '');
+				if (/[.,!?;:،؛؟](?=\p{L})/u.test(cleaned)) problems.push(`${locale}:${key}`);
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+
+	it('has no comma glued to an em dash', () => {
+		const problems: string[] = [];
+		for (const locale of translations) {
+			for (const [key, value] of Object.entries(loadMessages(locale))) {
+				if (/—\s*,/.test(value)) problems.push(`${locale}:${key}`);
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+});
+
+describe('German message quality', () => {
+	const de = loadMessages('de');
+
+	it('has no leftover English words or truncated copy', () => {
+		const bad = [
+			/\bMaze\b/u,
+			/\bFoundry\b/u,
+			/\bAds\b/u,
+			/\bKills\b/u,
+			/\bTo the moon\b/u,
+			/\bZiel erreich\b/u
+		];
+		const problems: string[] = [];
+		for (const [key, value] of Object.entries(de)) {
+			for (const pattern of bad) if (pattern.test(value)) problems.push(`${key}: ${pattern}`);
+		}
+		expect(problems).toEqual([]);
+	});
+});
+
 describe('translation script coverage', () => {
 	it.each(['fa', 'ar', 'ru', 'uk'])('%s is translated or an allowlisted Latin name', (locale) => {
 		const script = locale === 'fa' || locale === 'ar' ? /\p{Script=Arabic}/u : /[\u0400-\u04FF]/u;
