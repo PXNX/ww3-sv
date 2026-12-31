@@ -108,16 +108,23 @@
 	}
 </script>
 
-<section class="sticker flex flex-col gap-3 p-4" aria-labelledby="shop-gift">
-	<h2 id="shop-gift" class="flex items-center gap-2 font-display text-xl font-bold">
-		<IconGift class="size-5 text-flag-blue" aria-hidden="true" />
-		{m.shop_gift_title()}
-	</h2>
-	<p class="text-sm leading-snug">{m.shop_gift_body()}</p>
-	<form class="flex gap-2" onsubmit={redeem}>
+<section class="panel panel-pad flex h-full flex-col gap-4" aria-labelledby="shop-gift">
+	<header class="flex flex-col gap-1.5">
+		<h2 id="shop-gift" class="section-title flex items-center gap-2">
+			<span
+				class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-paper"
+				aria-hidden="true"
+			>
+				<IconGift class="size-5 text-flag-blue" />
+			</span>
+			{m.shop_gift_title()}
+		</h2>
+		<p class="text-sm leading-snug opacity-80">{m.shop_gift_body()}</p>
+	</header>
+	<form class="flex flex-col gap-2 sm:flex-row" onsubmit={redeem}>
 		<input
 			type="text"
-			class="input min-w-0 flex-1 font-display text-base tracking-widest uppercase"
+			class="input min-h-10 w-full min-w-0 font-display text-base tracking-widest uppercase sm:w-auto sm:flex-1"
 			placeholder={m.shop_gift_placeholder()}
 			aria-label={m.shop_gift_title()}
 			autocomplete="off"
@@ -128,7 +135,7 @@
 		/>
 		<button
 			type="submit"
-			class="btn-chunky bg-explosion-yellow px-4"
+			class="btn-chunky min-h-10 bg-explosion-yellow px-4 disabled:cursor-not-allowed disabled:opacity-55"
 			disabled={busy || code.trim() === ''}
 		>
 			{m.shop_gift_redeem()}
@@ -137,7 +144,9 @@
 	{#if notice}
 		<p
 			role="status"
-			class="text-sm font-bold {notice.ok ? 'text-khaki' : 'text-tie-red'}"
+			class="pop-in rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold {notice.ok
+				? 'bg-khaki text-paper'
+				: 'bg-tie-red text-paper'}"
 			dir="auto"
 		>
 			{notice.text}

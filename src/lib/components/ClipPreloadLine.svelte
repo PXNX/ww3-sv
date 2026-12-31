@@ -18,7 +18,7 @@
 	>
 		<span>{m.sound_preload({ percent: preload.percent, eta })}</span>
 		<span
-			class="block h-1.5 w-full overflow-hidden rounded-full border-2 border-ink bg-paper"
+			class="block h-1.5 w-full overflow-hidden rounded-full border-2 border-ink bg-sand"
 			aria-hidden="true"
 		>
 			<span

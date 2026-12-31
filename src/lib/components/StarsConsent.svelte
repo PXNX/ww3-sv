@@ -15,21 +15,35 @@
 </script>
 
 {#if account.consent}
-	<label class="flex items-start gap-2 text-xs leading-snug">
-		<input type="checkbox" class="checkbox mt-0.5 checkbox-sm" bind:checked={agreed} />
-		<span class="flex flex-col gap-0.5">
-			<span class="font-semibold opacity-70">{m.stars_consent_hint()}</span>
+	<label class="panel-muted flex items-start gap-2.5 px-3 py-2 text-xs leading-snug">
+		<input type="checkbox" class="checkbox checkbox-sm mt-0.5 shrink-0" bind:checked={agreed} />
+		<span class="flex min-w-0 flex-col gap-1">
+			<span class="font-semibold opacity-75">{m.stars_consent_hint()}</span>
 			<span class="flex flex-wrap gap-x-3">
-				<a href={LEGAL_HREFS.privacy} class="underline">{m.legal_privacy_title()}</a>
+				<a
+					href={LEGAL_HREFS.privacy}
+					class="inline-flex min-h-8 items-center underline underline-offset-2"
+					>{m.legal_privacy_title()}</a
+				>
 				{#if account.consent.terms}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external page -->
-					<a href={account.consent.terms} target="_blank" rel="noopener" class="underline">
+					<a
+						href={account.consent.terms}
+						target="_blank"
+						rel="noopener"
+						class="inline-flex min-h-8 items-center underline underline-offset-2"
+					>
 						{m.stars_terms()}
 					</a>
 				{/if}
 				{#if account.consent.withdrawal}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external page -->
-					<a href={account.consent.withdrawal} target="_blank" rel="noopener" class="underline">
+					<a
+						href={account.consent.withdrawal}
+						target="_blank"
+						rel="noopener"
+						class="inline-flex min-h-8 items-center underline underline-offset-2"
+					>
 						{m.stars_withdrawal()}
 					</a>
 				{/if}

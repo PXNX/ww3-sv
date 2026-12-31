@@ -1,19 +1,17 @@
 <!--
-	The service record: the career's numbers and the local play statistics merged into one page.
-	The career knows runs, streaks and per-mode bests; the play stats know time and sessions per
-	mode. Together they answer what the profile's two little boxes could not: what is played most,
-	how long a session lasts, which modes were never touched. Everything stays on this device.
+	The service record: the career's numbers and the local play statistics merged into one
+	dashboard. Summary cards cover play time, streaks and coverage; the mode list shows time,
+	share, sessions, runs, bests and when each mode was last played. Everything stays on this device.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { APP_NAME } from '#lib/config.js';
 	import { career } from '#lib/game/career/store.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { MODES } from '#lib/modes/registry.js';
 	import { playStats, type ModePlayStat } from '#lib/services/playStats.js';
-	import IconArrowLeft from '~icons/lucide/arrow-left';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import IconChartColumn from '~icons/lucide/chart-column';
 	import IconClock from '~icons/lucide/clock';
 	import IconFlame from '~icons/lucide/flame';
@@ -108,130 +106,173 @@
 	<title>{m.profile_stats()} | {APP_NAME}</title>
 </svelte:head>
 
-<main
-	class="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-[calc(1rem+var(--top-inset))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
->
-	<div class="flex items-center justify-between gap-2 pr-(--top-right-inset) pl-(--top-left-inset)">
-		<a href={resolve('/profile')} class="btn-chunky px-3 py-1 text-sm">
-			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
-			{m.profile_title()}
-		</a>
-	</div>
+<main class="page-shell">
+	<PageHeader
+		title={m.profile_stats()}
+		eyebrow={m.profile_title()}
+		description={m.stats_subtitle()}
+	/>
 
-	<h1
-		class="inline-block self-start rounded-[16px_8px_14px_10px] border-3 border-ink bg-banner-slate px-4 py-2 text-3xl font-bold text-paper shadow-[4px_4px_0_var(--color-ink)]"
-	>
-		{m.profile_stats()}
-	</h1>
-
-	<section class="sticker flex flex-col gap-3 p-4" style:--tilt="-0.3deg">
-		<h2 class="flex items-center gap-2 font-display text-xl font-bold">
-			<IconChartColumn class="size-5 text-flag-blue" aria-hidden="true" />
-			{m.stats_glance()}
-		</h2>
-		<p class="-mt-2 text-sm leading-snug opacity-70">{m.stats_subtitle()}</p>
-
-		<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-			<!-- Total play time -->
-			<div class="rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/60 p-2">
-				<IconClock class="size-5 opacity-70" aria-hidden="true" />
-				<div class="font-display text-2xl leading-none font-bold tabular-nums">
-					{formatDuration(totalPlayMs)}
-				</div>
-				<div class="text-xs font-bold uppercase opacity-70">{m.telemetry_total_play()}</div>
-				<div class="text-xs tabular-nums opacity-60">
-					{m.telemetry_sessions()}: {totalSessions}
-				</div>
-			</div>
-			<!-- Favourite mode -->
-			<div class="rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/60 p-2">
-				<IconStar class="size-5 opacity-70" aria-hidden="true" />
-				<div
-					class="font-display text-lg leading-tight font-bold [overflow-wrap:anywhere] hyphens-auto"
+	<section class="flex flex-col gap-4" aria-labelledby="stats-glance">
+		<div class="section-heading">
+			<h2 id="stats-glance" class="section-title flex items-center gap-2">
+				<span
+					class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-explosion-yellow"
+					aria-hidden="true"
 				>
-					{favourite ? favourite.name : '–'}
-				</div>
-				<div class="text-xs font-bold uppercase opacity-70">{m.stats_favourite()}</div>
-				<div class="text-xs tabular-nums opacity-60">
-					{#if favourite}
-						{m.stats_share({ percent: share(favourite) })}
-					{:else}
-						{m.telemetry_no_play()}
-					{/if}
-				</div>
-			</div>
-			<!-- Average session -->
-			<div class="rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/60 p-2">
-				<IconRepeat class="size-5 opacity-70" aria-hidden="true" />
-				<div class="font-display text-2xl leading-none font-bold tabular-nums">
-					{formatDuration(averageSessionMs)}
-				</div>
-				<div class="text-xs font-bold uppercase opacity-70">{m.stats_avg_session()}</div>
-			</div>
-			<!-- Runs -->
-			<div class="rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/60 p-2">
-				<IconGamepad class="size-5 opacity-70" aria-hidden="true" />
-				<div class="font-display text-2xl leading-none font-bold tabular-nums">
-					{careerState.profile.runs}
-				</div>
-				<div class="text-xs font-bold uppercase opacity-70">{m.profile_runs()}</div>
-			</div>
-			<!-- Streak -->
-			<div class="rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/60 p-2">
-				<IconFlame class="size-5 opacity-70" aria-hidden="true" />
-				<div class="font-display text-2xl leading-none font-bold tabular-nums">
-					{careerState.profile.streak}
-				</div>
-				<div class="text-xs font-bold uppercase opacity-70">{m.profile_streak()}</div>
-				<div class="text-xs tabular-nums opacity-60">
-					{m.stats_streak_best({ best: careerState.profile.bestStreak })}
-				</div>
-			</div>
-			<!-- Coverage -->
-			<div class="rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/60 p-2">
-				<IconTrophy class="size-5 opacity-70" aria-hidden="true" />
-				<div class="font-display text-2xl leading-none font-bold tabular-nums">
-					{tried}
-					<span class="text-base opacity-60">/ {MODES.length}</span>
-				</div>
-				<div class="text-xs font-bold uppercase opacity-70">{m.stats_modes_tried()}</div>
-			</div>
+					<IconChartColumn class="size-5" />
+				</span>
+				{m.stats_glance()}
+			</h2>
 		</div>
+
+		<dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<div class="panel panel-pad flex flex-col gap-2">
+				<dt class="flex items-center gap-2 text-xs font-bold tracking-wide uppercase opacity-75">
+					<IconClock class="size-4 shrink-0" aria-hidden="true" />
+					{m.telemetry_total_play()}
+				</dt>
+				<dd class="flex flex-col gap-1">
+					<span class="font-display text-2xl leading-none font-bold tabular-nums">
+						{formatDuration(totalPlayMs)}
+					</span>
+					<span class="text-xs tabular-nums opacity-70">
+						{m.telemetry_sessions()}: {totalSessions}
+					</span>
+				</dd>
+			</div>
+
+			<div class="panel panel-pad flex flex-col gap-2">
+				<dt class="flex items-center gap-2 text-xs font-bold tracking-wide uppercase opacity-75">
+					<IconStar class="size-4 shrink-0" aria-hidden="true" />
+					{m.stats_favourite()}
+				</dt>
+				<dd class="flex flex-col gap-1">
+					<span
+						class="font-display text-lg leading-tight font-bold [overflow-wrap:anywhere] hyphens-auto"
+					>
+						{favourite ? favourite.name : '–'}
+					</span>
+					<span class="text-xs tabular-nums opacity-70">
+						{#if favourite}
+							{m.stats_share({ percent: share(favourite) })}
+						{:else}
+							{m.telemetry_no_play()}
+						{/if}
+					</span>
+				</dd>
+			</div>
+
+			<div class="panel panel-pad flex flex-col gap-2">
+				<dt class="flex items-center gap-2 text-xs font-bold tracking-wide uppercase opacity-75">
+					<IconRepeat class="size-4 shrink-0" aria-hidden="true" />
+					{m.stats_avg_session()}
+				</dt>
+				<dd class="flex flex-col gap-1">
+					<span class="font-display text-2xl leading-none font-bold tabular-nums">
+						{formatDuration(averageSessionMs)}
+					</span>
+				</dd>
+			</div>
+
+			<div class="panel panel-pad flex flex-col gap-2">
+				<dt class="flex items-center gap-2 text-xs font-bold tracking-wide uppercase opacity-75">
+					<IconGamepad class="size-4 shrink-0" aria-hidden="true" />
+					{m.profile_runs()}
+				</dt>
+				<dd class="flex flex-col gap-1">
+					<span class="font-display text-2xl leading-none font-bold tabular-nums">
+						{careerState.profile.runs}
+					</span>
+				</dd>
+			</div>
+
+			<div class="panel panel-pad flex flex-col gap-2">
+				<dt class="flex items-center gap-2 text-xs font-bold tracking-wide uppercase opacity-75">
+					<IconFlame class="size-4 shrink-0" aria-hidden="true" />
+					{m.profile_streak()}
+				</dt>
+				<dd class="flex flex-col gap-1">
+					<span class="font-display text-2xl leading-none font-bold tabular-nums">
+						{careerState.profile.streak}
+					</span>
+					<span class="text-xs tabular-nums opacity-70">
+						{m.stats_streak_best({ best: careerState.profile.bestStreak })}
+					</span>
+				</dd>
+			</div>
+
+			<div class="panel panel-pad flex flex-col gap-2">
+				<dt class="flex items-center gap-2 text-xs font-bold tracking-wide uppercase opacity-75">
+					<IconTrophy class="size-4 shrink-0" aria-hidden="true" />
+					{m.stats_modes_tried()}
+				</dt>
+				<dd class="flex flex-col gap-1">
+					<span class="font-display text-2xl leading-none font-bold tabular-nums">
+						{tried}
+						<span class="text-base opacity-60">/ {MODES.length}</span>
+					</span>
+				</dd>
+			</div>
+		</dl>
 	</section>
 
-	<section class="sticker flex flex-col gap-3 p-4" style:--tilt="0.35deg">
-		<h2 class="font-display text-xl font-bold">{m.stats_every_mode()}</h2>
+	<section class="panel panel-pad flex flex-col gap-4" aria-labelledby="stats-modes">
+		<div class="section-heading">
+			<h2 id="stats-modes" class="section-title">{m.stats_every_mode()}</h2>
+			<p class="section-hint tabular-nums">{m.stats_modes_tried()}: {tried} / {MODES.length}</p>
+		</div>
 
 		{#if empty}
-			<p
-				class="rounded-xl border-3 border-dashed border-ink/40 bg-paper/60 p-6 text-center text-sm"
-			>
-				{m.stats_empty()}
-			</p>
+			<div class="panel-muted flex flex-col items-center gap-3 p-6 text-center sm:p-8">
+				<span
+					class="grid size-12 place-items-center rounded-2xl border-2 border-ink bg-paper"
+					aria-hidden="true"
+				>
+					<IconGamepad class="size-6 opacity-70" />
+				</span>
+				<p class="max-w-md text-sm leading-relaxed opacity-80">{m.stats_empty()}</p>
+			</div>
 		{:else if rows.length === 0}
-			<p class="text-sm opacity-70">{m.telemetry_no_play()}</p>
+			<p class="panel-muted p-4 text-sm opacity-75">{m.telemetry_no_play()}</p>
 		{:else}
-			<ul class="flex flex-col gap-2">
+			<ul class="grid gap-3 lg:grid-cols-2" aria-label={m.stats_every_mode()}>
 				{#each rows as row, index (row.id)}
-					<li class="rounded-[12px_6px_10px_8px] border-2 border-ink bg-paper p-3">
-						<div class="flex items-baseline justify-between gap-2">
+					<li class="panel-muted flex flex-col gap-2.5 p-4">
+						<div class="flex items-start justify-between gap-3">
 							<span class="flex min-w-0 items-baseline gap-2">
-								<span class="shrink-0 font-display text-xs font-bold tabular-nums opacity-50"
-									>{index + 1}.</span
+								<span
+									class="grid size-6 shrink-0 place-items-center rounded-md border-2 border-ink bg-paper font-display text-xs font-bold tabular-nums"
+									aria-hidden="true">{index + 1}</span
 								>
-								<span class="truncate font-bold">{row.name}</span>
+								<span
+									class="min-w-0 font-display text-lg leading-tight font-bold [overflow-wrap:anywhere]"
+								>
+									{row.name}
+								</span>
 							</span>
-							<span class="shrink-0 font-display text-sm font-bold tabular-nums">
+							<span class="shrink-0 font-display text-base font-bold tabular-nums">
 								{formatDuration(row.playMs)}
 							</span>
 						</div>
-						<div
-							class="mt-1.5 h-2 overflow-hidden rounded-full border-2 border-ink bg-sand"
-							aria-hidden="true"
-						>
-							<div class="h-full bg-khaki" style:width="{share(row)}%"></div>
+
+						<div class="flex flex-col gap-1">
+							<div
+								class="h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand"
+								role="progressbar"
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={share(row)}
+								aria-label={`${row.name}: ${m.stats_share({ percent: share(row) })}`}
+							>
+								<div class="h-full bg-khaki" style:width="{share(row)}%"></div>
+							</div>
+							<span class="text-xs tabular-nums opacity-70">
+								{m.stats_share({ percent: share(row) })}
+							</span>
 						</div>
-						<div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs opacity-75">
+
+						<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs opacity-75">
 							<span class="tabular-nums">{m.telemetry_sessions()}: {row.sessions}</span>
 							{#if row.plays > 0}
 								<span class="tabular-nums">{m.profile_runs()}: {row.plays}</span>
@@ -240,7 +281,10 @@
 								<span class="tabular-nums">{m.game_best()}: {row.best}</span>
 							{/if}
 							{#if row.lastAt > 0}
-								<span>{m.stats_last_played()}: {stamp(row.lastAt)}</span>
+								<span>
+									{m.stats_last_played()}:
+									<time datetime={new Date(row.lastAt).toISOString()}>{stamp(row.lastAt)}</time>
+								</span>
 							{/if}
 						</div>
 					</li>

@@ -18,8 +18,10 @@
 		type WebLogin
 	} from '#lib/services/telegram.js';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import IconArrowLeft from '~icons/lucide/arrow-left';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import IconLoaderCircle from '~icons/lucide/loader-circle';
 	import IconSend from '~icons/lucide/send';
+	import IconTriangleAlert from '~icons/lucide/triangle-alert';
 
 	/** How often the page asks whether the player confirmed yet */
 	const POLL_MS = 2000;
@@ -127,90 +129,128 @@
 
 <svelte:document onvisibilitychange={onVisible} />
 
-<main class="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-4 py-8">
-	<header class="flex items-center gap-2">
-		<a
-			href={resolve('/')}
-			class="btn-chunky min-h-8 min-w-8 px-2 py-1"
-			aria-label={m.game_back()}
-			title={m.game_back()}
-		>
-			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
-		</a>
-		<h1 class="font-display text-2xl leading-none font-bold">{m.login_title()}</h1>
-	</header>
+<main class="page-shell page-shell-narrow grow justify-center">
+	<div class="mx-auto flex w-full max-w-xl flex-col gap-5">
+		<div class="login-intro">
+			<PageHeader title={m.login_title()} description={m.login_body()} />
+		</div>
 
-	<div class="sticker flex flex-col items-center gap-4 p-5 text-center" style:--tilt="-0.8deg">
-		<span
-			class="shrink-0 -rotate-3 rounded-[10px_5px_9px_6px] border-3 border-ink bg-flag-blue/25 p-1"
+		<div
+			class="panel panel-pad mx-auto flex w-full max-w-md flex-col items-center gap-4 text-center"
 		>
-			<Avatar size={64} />
-		</span>
+			<span
+				class="shrink-0 -rotate-3 rounded-[10px_5px_9px_6px] border-3 border-ink bg-flag-blue/25 p-1.5 shadow-[2px_2px_0_var(--color-ink)]"
+			>
+				<Avatar size={72} />
+			</span>
 
-		{#if signedIn && account.user}
-			<p class="font-display text-lg leading-tight font-bold" dir="auto">
-				{m.login_signed_in({ name: account.user.firstName })}
-			</p>
-			<a href={resolve('/')} class="btn-chunky bg-explosion-yellow px-4 py-2 text-base font-bold">
-				{m.login_continue()}
-			</a>
-		{:else if phase === 'waiting' && login}
-			<p class="text-sm leading-snug font-semibold" dir="auto" role="status">
-				{m.login_waiting()}
-			</p>
-			<div class="flex flex-wrap items-center justify-center gap-2">
-				<a
-					href={login.link}
-					target="_blank"
-					rel="noopener"
-					class="btn-chunky flex items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold"
-				>
-					<IconSend class="size-4" aria-hidden="true" />
-					{m.login_open_again()}
-				</a>
-				<button type="button" class="btn-chunky px-4 py-2 text-base font-bold" onclick={cancel}>
-					{m.login_cancel()}
-				</button>
-			</div>
-		{:else}
-			<p class="text-sm leading-snug font-semibold" dir="auto">{m.login_body()}</p>
-			{#if phase === 'expired'}
-				<p class="text-sm leading-snug font-semibold text-tie-red" dir="auto" role="alert">
-					{m.login_expired()}
+			{#if signedIn && account.user}
+				<p class="font-display text-xl leading-tight font-bold" dir="auto">
+					{m.login_signed_in({ name: account.user.firstName })}
 				</p>
-			{:else if phase === 'failed'}
-				<p class="text-sm leading-snug font-semibold text-tie-red" dir="auto" role="alert">
-					{m.login_failed()}
-				</p>
-			{/if}
-			{#if phase === 'ready' && login}
 				<a
-					href={login.link}
-					target="_blank"
-					rel="noopener"
-					onclick={opened}
-					class="btn-chunky flex items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold"
+					href={resolve('/')}
+					class="btn-chunky min-h-11 bg-explosion-yellow px-5 py-2 text-base font-bold"
 				>
-					<IconSend class="size-4" aria-hidden="true" />
-					{m.login_telegram()}
+					{m.login_continue()}
 				</a>
-			{:else if phase === 'expired' || phase === 'failed'}
-				<button
-					type="button"
-					class="btn-chunky bg-explosion-yellow px-4 py-2 text-base font-bold"
-					onclick={() => void prepare()}
+			{:else if phase === 'waiting' && login}
+				<p
+					class="flex items-start justify-center gap-2 text-sm leading-snug font-semibold"
+					dir="auto"
+					role="status"
 				>
-					{m.login_retry()}
-				</button>
+					<IconLoaderCircle
+						class="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none"
+						aria-hidden="true"
+					/>
+					<span>{m.login_waiting()}</span>
+				</p>
+				<div class="flex flex-wrap items-center justify-center gap-2">
+					<a
+						href={login.link}
+						target="_blank"
+						rel="noopener"
+						class="btn-chunky min-h-11 items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414]"
+					>
+						<IconSend class="size-4" aria-hidden="true" />
+						{m.login_open_again()}
+					</a>
+					<button
+						type="button"
+						class="btn-chunky min-h-11 px-4 py-2 text-base font-bold"
+						onclick={cancel}
+					>
+						{m.login_cancel()}
+					</button>
+				</div>
 			{:else}
-				<span
-					class="btn-chunky flex items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold opacity-60"
-					aria-disabled="true"
-				>
-					<IconSend class="size-4" aria-hidden="true" />
-					{m.login_telegram()}
-				</span>
+				{#if phase === 'expired'}
+					<p
+						class="flex items-start justify-center gap-2 text-sm leading-snug font-semibold text-tie-red"
+						dir="auto"
+						role="alert"
+					>
+						<IconTriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+						<span>{m.login_expired()}</span>
+					</p>
+				{:else if phase === 'failed'}
+					<p
+						class="flex items-start justify-center gap-2 text-sm leading-snug font-semibold text-tie-red"
+						dir="auto"
+						role="alert"
+					>
+						<IconTriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+						<span>{m.login_failed()}</span>
+					</p>
+				{/if}
+				{#if phase === 'ready' && login}
+					<a
+						href={login.link}
+						target="_blank"
+						rel="noopener"
+						onclick={opened}
+						class="btn-chunky min-h-11 items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414]"
+					>
+						<IconSend class="size-4" aria-hidden="true" />
+						{m.login_telegram()}
+					</a>
+				{:else if phase === 'expired' || phase === 'failed'}
+					<button
+						type="button"
+						class="btn-chunky min-h-11 bg-explosion-yellow px-4 py-2 text-base font-bold"
+						onclick={() => void prepare()}
+					>
+						{m.login_retry()}
+					</button>
+				{:else}
+					<button
+						type="button"
+						disabled
+						aria-busy={phase === 'preparing'}
+						class="btn-chunky min-h-11 items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414] opacity-60 disabled:cursor-wait"
+					>
+						<IconLoaderCircle
+							class="size-4 animate-spin motion-reduce:animate-none"
+							aria-hidden="true"
+						/>
+						{m.login_telegram()}
+					</button>
+				{/if}
 			{/if}
-		{/if}
+		</div>
 	</div>
 </main>
+
+<style>
+	.login-intro :global(.page-intro) {
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+	}
+
+	.login-intro :global(.page-intro-copy) {
+		align-items: center;
+		text-align: center;
+	}
+</style>

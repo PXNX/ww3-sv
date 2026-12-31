@@ -5,18 +5,42 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { APP_NAME } from '#lib/config.js';
-	import { utcDay } from '#lib/changelog.js';
+	import { dayAnchor, dayTitle, utcDay } from '#lib/changelog.js';
 	import { markDaySeen } from '#lib/changelogSeen.js';
 	import { days } from '#lib/releases.js';
 	import ChangelogList from '#lib/components/ChangelogList.svelte';
-	import IconArrowLeft from '~icons/lucide/arrow-left';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+
+	function dayLabel(date: string): string {
+		return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
+			day: 'numeric',
+			month: 'short',
+			year: 'numeric',
+			timeZone: 'UTC'
+		});
+	}
+
+	function openDay(date: string) {
+		const target = document.getElementById(dayAnchor(date));
+		if (target instanceof HTMLDetailsElement) target.open = true;
+	}
 
 	onMount(() => {
 		const newest = days[0];
 		if (newest) markDaySeen(newest.date);
+
+		function openFromHash() {
+			const id = location.hash.slice(1);
+			if (!id.startsWith('day-')) return;
+			const target = document.getElementById(id);
+			if (target instanceof HTMLDetailsElement) target.open = true;
+		}
+
+		openFromHash();
+		window.addEventListener('hashchange', openFromHash);
+		return () => window.removeEventListener('hashchange', openFromHash);
 	});
 </script>
 
@@ -24,27 +48,81 @@
 	<title>{m.changelog_page_title()} | {APP_NAME}</title>
 </svelte:head>
 
-<main
-	class="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-[calc(1rem+var(--top-inset))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
->
-	<div class="flex items-center justify-between gap-2 pr-(--top-right-inset) pl-(--top-left-inset)">
-		<a href={resolve('/')} class="btn-chunky px-3 py-1 text-sm">
-			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
-			{m.game_back()}
-		</a>
-	</div>
+<main class="page-shell">
+	<PageHeader
+		eyebrow={m.changelog_title()}
+		title={m.changelog_page_title()}
+		description={m.changelog_intro()}
+	/>
 
-	<h1
-		class="inline-block self-start rounded-[16px_8px_14px_10px] border-3 border-ink bg-banner-slate px-4 py-2 text-3xl font-bold text-paper shadow-[4px_4px_0_var(--color-ink)]"
+	<div
+		class="grid gap-6 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] lg:items-start lg:gap-5 xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] xl:gap-8"
 	>
-		{m.changelog_page_title()}
-	</h1>
+		<aside
+			class="hidden min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto lg:pe-1"
+		>
+			{#if days[0]}
+				<div class="panel-flat p-4">
+					<p class="page-kicker">{m.changelog_title()}</p>
+					<p class="mt-1.5 font-display text-lg leading-tight font-bold" lang="en" dir="ltr">
+						{dayTitle(days[0])}
+					</p>
+					<p class="mt-1 text-xs font-bold opacity-60" lang="en" dir="ltr">
+						{dayLabel(days[0].date)}
+					</p>
+				</div>
+			{/if}
 
-	<p class="leading-relaxed">{m.changelog_intro()}</p>
+			<nav class="panel-flat overflow-hidden" aria-labelledby="changelog-index-heading">
+				<div class="section-heading border-b-2 border-ink/10 px-4 py-3">
+					<h2 id="changelog-index-heading" class="section-title text-base">
+						{m.changelog_all()}
+					</h2>
+				</div>
+				<ol class="flex flex-col divide-y-2 divide-ink/10">
+					{#each days as day (day.date)}
+						<li>
+							<a
+								href={`#${dayAnchor(day.date)}`}
+								onclick={() => openDay(day.date)}
+								class="flex flex-col gap-0.5 px-4 py-2.5 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+								lang="en"
+								dir="ltr"
+							>
+								<span class="text-[0.68rem] font-bold tracking-wide uppercase opacity-60">
+									{dayLabel(day.date)}
+								</span>
+								<span class="text-sm leading-snug font-semibold">{dayTitle(day)}</span>
+							</a>
+						</li>
+					{/each}
+				</ol>
+			</nav>
+		</aside>
 
-	<ChangelogList {days} today={utcDay()} />
-
-	<p class="text-center text-xs font-semibold opacity-60">
-		{APP_NAME}
-	</p>
+		<div class="timeline min-w-0 max-w-4xl border-s-2 border-ink/15 ps-3 sm:ps-5">
+			<ChangelogList {days} today={utcDay()} />
+		</div>
+	</div>
 </main>
+
+<style>
+	.timeline :global(details) {
+		scroll-margin-top: 6rem;
+		border: var(--outline);
+		border-radius: var(--panel-radius);
+		background: var(--color-paper);
+		padding: 1rem 1rem 1.1rem;
+		box-shadow: var(--shadow-hard-small);
+	}
+
+	@media (min-width: 640px) {
+		.timeline :global(details) {
+			padding: 1.15rem 1.35rem 1.3rem;
+		}
+	}
+
+	.timeline :global(details[open]) {
+		box-shadow: var(--shadow-hard);
+	}
+</style>

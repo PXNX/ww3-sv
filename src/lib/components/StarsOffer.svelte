@@ -65,22 +65,23 @@
 	}
 </script>
 
-<div class="flex flex-col gap-2" class:text-sm={compact}>
+<div class="flex min-w-0 flex-col gap-2" class:text-sm={compact}>
 	{#if needsConsent && showConsent}
 		<StarsConsent bind:agreed />
 	{/if}
 
 	<button
 		type="button"
-		class="btn-chunky bg-explosion-yellow"
+		class="btn-chunky max-w-full bg-explosion-yellow text-start disabled:cursor-not-allowed disabled:opacity-60"
 		class:text-sm={compact}
 		disabled={account.busy}
+		aria-busy={account.busy}
 		onclick={buy}
 	>
 		{#if account.busy}
-			<IconLoader class="size-5 animate-spin" aria-hidden="true" />
+			<IconLoader class="size-5 shrink-0 animate-spin" aria-hidden="true" />
 		{:else}
-			<IconStar class="size-5" aria-hidden="true" />
+			<IconStar class="size-5 shrink-0" aria-hidden="true" />
 		{/if}
 		{item.subscription
 			? m.stars_subscribe({ stars: item.stars })
@@ -92,7 +93,10 @@
 	{#if notice}
 		<p
 			role="status"
-			class="pop-in text-center text-xs font-bold {notice.ok ? 'text-khaki' : 'text-tie-red'}"
+			class="pop-in rounded-lg border-2 border-ink px-2 py-1 text-center text-xs leading-snug font-bold {notice.ok
+				? 'bg-khaki text-paper'
+				: 'bg-tie-red text-paper'}"
+			dir="auto"
 		>
 			{notice.text}
 		</p>

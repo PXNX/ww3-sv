@@ -292,7 +292,7 @@
 	}
 </script>
 
-<div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+<div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
 	<div class="flex shrink-0 flex-col items-center gap-2">
 		<div class="relative">
 			{#key wobble}
@@ -327,14 +327,14 @@
 		</button>
 	</div>
 
-	<div class="flex min-w-0 flex-1 flex-col gap-2">
+	<div class="flex min-w-0 flex-1 flex-col gap-2.5">
 		<div class="flex flex-wrap gap-1.5" role="tablist" aria-label={m.avatar_title()}>
 			{#each PARTS as entry (entry)}
 				<button
 					type="button"
 					role="tab"
 					aria-selected={part === entry}
-					class="rounded-[8px_4px_7px_5px] border-2 border-ink px-2 py-0.5 text-xs font-bold transition-transform active:scale-95 {part ===
+					class="min-h-8 rounded-[8px_4px_7px_5px] border-2 border-ink px-2.5 py-1 text-xs font-bold transition-transform active:scale-95 {part ===
 					entry
 						? '-rotate-2 bg-explosion-yellow'
 						: 'bg-paper'}"
@@ -346,9 +346,7 @@
 		</div>
 
 		{#if showUnlocks}
-			<div
-				class="flex items-center gap-2 rounded-[8px_4px_7px_5px] border-2 border-ink bg-paper px-2 py-1"
-			>
+			<div class="panel-muted flex items-center gap-2 px-2.5 py-2">
 				<IconSparkles class="size-4 shrink-0 text-mustard" aria-hidden="true" />
 				<p class="min-w-0 flex-1 text-xs leading-tight font-bold" aria-live="polite">
 					{collected === TOTAL_UNLOCKS
@@ -369,7 +367,7 @@
 						{@const blocked = firstLockedPart(preset.look, progress)}
 						<button
 							type="button"
-							class="flex items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink px-1.5 py-1 text-xs font-bold transition-transform active:scale-95 {wearing(
+							class="flex min-h-8 items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink px-1.5 py-1 text-xs font-bold transition-transform active:scale-95 {wearing(
 								preset.look
 							)
 								? '-rotate-1 bg-explosion-yellow'
@@ -471,10 +469,7 @@
 		</div>
 
 		{#if offer && offerSku}
-			<div
-				class="pop-in flex flex-col gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand p-2"
-				aria-live="polite"
-			>
+			<div class="panel-muted pop-in flex flex-col gap-2 p-3" aria-live="polite">
 				<p class="flex items-center gap-1.5 text-sm font-bold">
 					<IconStar class="size-4 shrink-0 text-mustard" aria-hidden="true" />
 					{m.avatar_paid_title({ name: paidLookName(offerSku) })}
@@ -497,9 +492,9 @@
 		{/if}
 
 		{#if account.giftedLooks.length}
-			<div class="flex flex-col gap-2 rounded-xl border-3 border-ink bg-sand/50 p-3">
+			<div class="panel-muted flex flex-col gap-2 p-3">
 				<h3 class="font-display text-sm font-bold">{m.avatar_gift_pending_title()}</h3>
-				<ul class="flex flex-col gap-1.5">
+				<ul class="flex flex-col gap-2">
 					{#each account.giftedLooks as gift (gift.code)}
 						<li class="flex flex-wrap items-center gap-2">
 							<span class="min-w-0 flex-1 text-xs leading-snug">
@@ -510,7 +505,7 @@
 							</span>
 							<button
 								type="button"
-								class="btn-chunky bg-explosion-yellow px-2 py-1 text-xs"
+								class="btn-chunky min-h-8 bg-explosion-yellow px-2.5 py-1 text-xs"
 								disabled={claiming !== null}
 								aria-busy={claiming === gift.code}
 								onclick={() => claim(gift)}
@@ -535,7 +530,7 @@
 		{/if}
 
 		{#if GIFT_LOOKS.length}
-			<div class="flex flex-col gap-2 rounded-xl border-3 border-ink bg-sand/50 p-3">
+			<div class="panel-muted flex flex-col gap-2 p-3">
 				<h3 class="font-display text-sm font-bold">{m.avatar_gift_title()}</h3>
 				<p class="text-xs leading-snug opacity-80">{m.avatar_gift_hint()}</p>
 				<div class="flex flex-wrap gap-1.5">
@@ -543,7 +538,7 @@
 						{@const unlocked = isUnlocked(look.part, look.value, progress)}
 						<button
 							type="button"
-							class="btn-chunky px-2 py-1 text-xs {unlocked
+							class="btn-chunky min-h-8 px-2.5 py-1 text-xs {unlocked
 								? 'bg-explosion-yellow'
 								: 'bg-paper opacity-50'}"
 							disabled={!unlocked || account.status !== 'verified'}
@@ -557,7 +552,7 @@
 					<div class="flex flex-wrap gap-1.5" role="group" aria-label={m.avatar_gift_title()}>
 						<button
 							type="button"
-							class="btn-chunky bg-paper px-2 py-1 text-xs"
+							class="btn-chunky min-h-8 bg-paper px-2.5 py-1 text-xs"
 							onclick={() => sendGift(giftTarget!, null)}
 						>
 							{m.avatar_gift_anyone()}
@@ -565,7 +560,7 @@
 						{#each squad().friends as friend (friend.id)}
 							<button
 								type="button"
-								class="btn-chunky bg-paper px-2 py-1 text-xs"
+								class="btn-chunky min-h-8 bg-paper px-2.5 py-1 text-xs"
 								onclick={() => sendGift(giftTarget!, Number(friend.id), friend.name)}
 							>
 								{friend.name}
@@ -576,7 +571,7 @@
 				{#if giftLink}
 					<button
 						type="button"
-						class="btn-chunky self-start bg-flag-blue px-2 py-1 text-xs"
+						class="btn-chunky min-h-8 self-start bg-flag-blue px-2.5 py-1 text-xs"
 						onclick={() => navigator.clipboard?.writeText(giftLink)}
 					>
 						{m.avatar_gift_link()}

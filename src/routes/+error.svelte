@@ -14,31 +14,51 @@
 	<title>{m.error_status({ status: page.status })} · {APP_NAME}</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-5 px-4 py-8">
-	<div class="sticker w-full overflow-hidden p-0" style:--tilt="-1.5deg">
-		<ErrorScene kind={lost ? 'lost' : 'broken'} />
-	</div>
+<main class="page-shell page-shell-narrow grow justify-center">
+	<section class="panel mx-auto w-full max-w-3xl overflow-hidden" aria-labelledby="error-title">
+		<div class="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+			<div class="border-b-3 border-ink/15 md:border-e-3 md:border-b-0">
+				<ErrorScene kind={lost ? 'lost' : 'broken'} />
+			</div>
 
-	<div class="flex flex-col items-center gap-2 text-center">
-		<span
-			class="pop-in rotate-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-banner-slate px-3 pt-1 font-display text-lg font-bold text-paper shadow-[3px_3px_0_var(--color-ink)]"
-		>
-			{m.error_status({ status: page.status })}
-		</span>
-		<h1 class="text-4xl font-bold">{lost ? m.error_lost_title() : m.error_broken_title()}</h1>
-		<p class="text-lg">{lost ? m.error_lost_body() : m.error_broken_body()}</p>
-	</div>
+			<div class="flex flex-col gap-4 p-5 sm:p-7 md:justify-center">
+				<div>
+					<span
+						class="pop-in inline-block rotate-2 rounded-[12px_6px_14px_8px] border-3 border-ink bg-banner-slate px-3 py-1 font-display text-sm font-bold text-paper shadow-[3px_3px_0_var(--color-ink)]"
+					>
+						{m.error_status({ status: page.status })}
+					</span>
+				</div>
 
-	<div class="flex flex-wrap justify-center gap-3">
-		<a href={resolve('/')} class="btn-chunky bg-flag-blue text-lg">
-			<IconHome class="size-5" aria-hidden="true" />
-			{m.error_home()}
-		</a>
-		{#if !lost}
-			<button type="button" class="btn-chunky text-lg" onclick={() => location.reload()}>
-				<IconRotate class="size-5" aria-hidden="true" />
-				{m.error_retry()}
-			</button>
-		{/if}
-	</div>
+				<div class="flex flex-col gap-2">
+					<h1 id="error-title" class="page-title">
+						{lost ? m.error_lost_title() : m.error_broken_title()}
+					</h1>
+					<p class="page-description">
+						{lost ? m.error_lost_body() : m.error_broken_body()}
+					</p>
+				</div>
+
+				<div class="page-intro-actions pt-1">
+					<a
+						href={resolve('/')}
+						class="btn-chunky min-h-11 bg-flag-blue px-4 py-2 text-base font-bold"
+					>
+						<IconHome class="size-5" aria-hidden="true" />
+						{m.error_home()}
+					</a>
+					{#if !lost}
+						<button
+							type="button"
+							class="btn-chunky min-h-11 px-4 py-2 text-base font-bold"
+							onclick={() => location.reload()}
+						>
+							<IconRotate class="size-5" aria-hidden="true" />
+							{m.error_retry()}
+						</button>
+					{/if}
+				</div>
+			</div>
+		</div>
+	</section>
 </main>

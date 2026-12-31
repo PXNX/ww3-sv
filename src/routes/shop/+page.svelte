@@ -1,11 +1,10 @@
 <!--
-	The supply depot. A short wallet strip on top, then one card per thing the player can get:
-	revival tokens (with every way to pay in one place: Fake News, a crate of five, or Telegram Stars
-	inside the Mini App), the Pro subscription (Stars), looks for the agent (Stars, bought once),
-	free Fake News from the sponsor break, and a gift code. Outside Telegram the Stars offers are replaced by one note that points to Telegram.
+	The supply depot: a wallet overview on top, then the storefront cards for revival tokens,
+	Telegram Stars offers (Pro, starter pack, gifted Pro), agent looks, the sponsor break and the
+	gift code. Outside Telegram the Stars offers are replaced by one note that points to Telegram,
+	while the starter pack and gift card still explain where they can be bought.
 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { APP_NAME } from '#lib/config.js';
 	import {
 		AD_COINS,
@@ -17,9 +16,10 @@
 	import { career } from '#lib/game/career/store.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
-	import GiftCodeCard from '#lib/components/GiftCodeCard.svelte';
-	import RewardedAdModal from '#lib/components/RewardedAdModal.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import GiftCodeCard from '#lib/components/GiftCodeCard.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import RewardedAdModal from '#lib/components/RewardedAdModal.svelte';
 	import StarsConsent from '#lib/components/StarsConsent.svelte';
 	import StarsOffer from '#lib/components/StarsOffer.svelte';
 	import { paidLookName } from '#lib/components/unlockText.js';
@@ -28,15 +28,15 @@
 	import type { CatalogueItem } from '#lib/services/telegram.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import IconArrowLeft from '~icons/lucide/arrow-left';
 	import IconCheck from '~icons/lucide/check';
-	import IconShirt from '~icons/lucide/shirt';
 	import IconHeartPulse from '~icons/lucide/heart-pulse';
 	import IconNewspaper from '~icons/lucide/newspaper';
 	import IconSend from '~icons/lucide/send';
+	import IconShirt from '~icons/lucide/shirt';
 	import IconSparkles from '~icons/lucide/sparkles';
 	import IconStar from '~icons/lucide/star';
 	import IconTv from '~icons/lucide/tv';
+	import IconWallet from '~icons/lucide/wallet';
 
 	const careerState = career();
 	const account = telegram();
@@ -112,55 +112,64 @@
 	<title>{m.shop_title()} | {APP_NAME}</title>
 </svelte:head>
 
-<main
-	class="mx-auto flex max-w-2xl flex-col gap-5 px-4 pt-[calc(1rem+var(--top-inset))] pb-[calc(3rem+env(safe-area-inset-bottom))]"
->
-	<div class="flex items-center gap-2 pr-(--top-right-inset) pl-(--top-left-inset)">
-		<a href={resolve('/')} class="btn-chunky px-3 py-1 text-sm">
-			<IconArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
-			{m.game_back()}
-		</a>
-	</div>
+<main class="page-shell page-shell-wide">
+	<PageHeader title={m.shop_title()} description={m.shop_intro()} />
 
-	<div class="flex flex-col items-center gap-2 text-center">
-		<h1
-			class="inline-block rounded-[16px_8px_14px_10px] border-3 border-ink bg-banner-slate px-4 py-2 text-3xl font-bold text-paper shadow-[4px_4px_0_var(--color-ink)] sm:text-4xl"
-		>
-			{m.shop_title()}
-		</h1>
-		<p class="max-w-xl text-sm leading-snug">{m.shop_intro()}</p>
-	</div>
+	<!-- Wallet strip: everything there is to spend today, one cell per currency -->
+	<section class="panel panel-pad flex flex-col gap-4" aria-labelledby="shop-wallet-title">
+		<div class="section-heading">
+			<h2 id="shop-wallet-title" class="section-title flex items-center gap-2">
+				<span
+					class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-paper"
+					aria-hidden="true"
+				>
+					<IconWallet class="size-5 text-flag-blue" />
+				</span>
+				{m.shop_wallet_label()}
+			</h2>
+		</div>
 
-	<!-- One wallet strip: what there is to spend today. Pro has its own card further down. -->
-	<div
-		role="group"
-		class="flex flex-wrap items-center justify-around gap-3 rounded-2xl border-3 border-ink bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
-		aria-label={m.shop_wallet_label()}
-	>
-		<div class="flex items-center gap-2">
-			<IconNewspaper class="size-6 shrink-0" aria-hidden="true" />
-			<span class="font-display text-lg leading-tight font-bold tabular-nums">
-				{m.career_coins({ count: careerState.profile.coins })}
-			</span>
+		<div class="grid gap-3 sm:grid-cols-3">
+			<div class="panel-muted flex items-center gap-3 p-3">
+				<span
+					class="grid size-10 shrink-0 place-items-center rounded-[12px_6px_10px_7px] border-2 border-ink bg-paper"
+					aria-hidden="true"
+				>
+					<IconNewspaper class="size-5" />
+				</span>
+				<span class="font-display text-base leading-tight font-bold tabular-nums sm:text-lg">
+					{m.career_coins({ count: careerState.profile.coins })}
+				</span>
+			</div>
+			<div class="panel-muted flex items-center gap-3 p-3">
+				<span
+					class="grid size-10 shrink-0 place-items-center rounded-[12px_6px_10px_7px] border-2 border-ink bg-paper"
+					aria-hidden="true"
+				>
+					<IconHeartPulse class="size-5 text-tie-red" />
+				</span>
+				<span class="font-display text-base leading-tight font-bold tabular-nums sm:text-lg">
+					{m.career_revives({ count: revives })}
+				</span>
+			</div>
+			<div class="panel-muted flex items-center gap-3 p-3">
+				<span
+					class="grid size-10 shrink-0 place-items-center rounded-[12px_6px_10px_7px] border-2 border-ink bg-paper"
+					aria-hidden="true"
+				>
+					<IconTv class="size-5" />
+				</span>
+				<span class="font-display text-base leading-tight font-bold tabular-nums sm:text-lg">
+					{m.shop_wallet_ads({ left: careerState.adsLeft, max: ADS_PER_DAY })}
+				</span>
+			</div>
 		</div>
-		<div class="flex items-center gap-2">
-			<IconHeartPulse class="size-6 shrink-0 text-tie-red" aria-hidden="true" />
-			<span class="font-display text-lg leading-tight font-bold tabular-nums">
-				{m.career_revives({ count: revives })}
-			</span>
-		</div>
-		<div class="flex items-center gap-2">
-			<IconTv class="size-6 shrink-0" aria-hidden="true" />
-			<span class="font-display text-lg leading-tight font-bold tabular-nums">
-				{m.shop_wallet_ads({ left: careerState.adsLeft, max: ADS_PER_DAY })}
-			</span>
-		</div>
-	</div>
+	</section>
 
 	{#if notice}
 		<p
 			role="status"
-			class="pop-in self-center rounded-xl border-3 border-ink px-3 py-1 text-sm font-bold {notice.ok
+			class="pop-in flex items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2 text-center text-sm font-bold {notice.ok
 				? 'bg-khaki text-paper'
 				: 'bg-tie-red text-paper'}"
 		>
@@ -168,237 +177,285 @@
 		</p>
 	{/if}
 
-	<!-- Revival tokens: described once, every way to get them as a row -->
-	<section class="sticker flex flex-col gap-3 p-4" aria-labelledby="shop-revive">
-		<h2 id="shop-revive" class="flex items-center gap-2 font-display text-xl font-bold">
-			<IconHeartPulse class="size-5 text-tie-red" aria-hidden="true" />
-			{m.shop_revive_name()}
-		</h2>
-		<p class="text-sm leading-snug">{m.shop_revive_body()}</p>
-
-		<ul class="flex flex-col gap-2">
-			<li class="flex items-center gap-3 rounded-xl border-2 border-ink bg-sand/70 px-3 py-2">
-				<span class="shrink-0 font-bold" dir="ltr">×1</span>
-				<button
-					type="button"
-					class="btn-chunky ms-auto bg-khaki px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-55"
-					disabled={!singleAffordable}
-					onclick={() => buy(1)}
-				>
-					<IconNewspaper class="size-4" aria-hidden="true" />
-					{m.shop_buy({ cost: m.career_coins({ count: REVIVE_COST }) })}
-				</button>
-			</li>
-			<!-- The button moves under the text when both do not fit, instead of crushing the text -->
-			<li
-				class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-ink bg-sand/70 px-3 py-2"
-			>
-				<span class="flex min-w-0 flex-[1_1_9rem] flex-col">
-					<span class="font-bold">{m.shop_pack_name()}</span>
-					<span class="text-xs leading-snug opacity-75">{m.shop_pack_body()}</span>
-				</span>
-				<button
-					type="button"
-					class="btn-chunky ms-auto bg-explosion-yellow px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-55"
-					disabled={!packAffordable}
-					onclick={() => buy(REVIVE_PACK_SIZE)}
-				>
-					<IconNewspaper class="size-4" aria-hidden="true" />
-					{m.shop_pack_buy({
-						count: REVIVE_PACK_SIZE,
-						cost: m.career_coins({ count: REVIVE_PACK_COST })
-					})}
-				</button>
-			</li>
-			{#if verified && account.reviveItem}
-				<li class="flex flex-col gap-2 rounded-xl border-2 border-ink bg-sand/70 px-3 py-2">
-					<span class="flex items-center gap-1.5 font-bold">
-						<IconStar class="size-4 text-mustard" aria-hidden="true" />
-						{m.stars_title()}
-					</span>
-					{#if account.revivePackItem}
-						<!-- One consent box for the single token and the pack -->
-						{#if !account.consented && account.consent !== null}
-							<StarsConsent bind:agreed={reviveAgreed} />
-						{/if}
-						{#each [account.reviveItem, account.revivePackItem] as item (item.sku)}
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<span class="text-sm font-semibold">
-									{m.shop_stars_revives({ count: item.revives })}
-								</span>
-								<StarsOffer {item} showConsent={false} bind:agreed={reviveAgreed} />
-							</div>
-						{/each}
-					{:else}
-						<StarsOffer item={account.reviveItem} />
-					{/if}
-					<span class="text-xs leading-snug opacity-75">{m.stars_intro()}</span>
-				</li>
-			{/if}
-		</ul>
-		{#if !singleAffordable}
-			<p class="text-xs font-semibold text-tie-red">{m.shop_not_enough()}</p>
-		{/if}
-	</section>
-
-	{#if starter && !account.starterBought}
-		<section class="sticker flex flex-col gap-2 p-4" aria-labelledby="shop-starter">
-			<h2 id="shop-starter" class="font-display text-xl font-bold">{m.shop_starter_name()}</h2>
-			<p class="text-sm leading-snug">{m.shop_starter_body()}</p>
-			{#if verified}
-				<StarsOffer item={starter} compact agreed={reviveAgreed} showConsent={false} />
-			{:else}
-				<p class="text-xs leading-snug">{m.avatar_paid_browser()}</p>
-			{/if}
-		</section>
-	{/if}
-
-	{#if proGift}
-		<section class="sticker flex flex-col gap-2 p-4" aria-labelledby="shop-pro-gift">
-			<h2 id="shop-pro-gift" class="font-display text-xl font-bold">{m.shop_pro_gift_name()}</h2>
-			<p class="text-sm leading-snug">{m.shop_pro_gift_body()}</p>
-			{#if verified}
-				<StarsOffer item={proGift} compact />
-			{:else}
-				<p class="text-xs leading-snug">{m.avatar_paid_browser()}</p>
-			{/if}
-		</section>
-	{/if}
-
-	<!-- Pro, or the one note about Telegram Stars when they cannot be used here -->
-	{#if verified}
-		{#if account.proItem}
-			<section class="sticker flex flex-col gap-3 p-4" aria-labelledby="shop-pro">
-				<h2 id="shop-pro" class="flex items-center gap-2 font-display text-xl font-bold">
-					<IconSparkles class="size-5 text-mustard" aria-hidden="true" />
-					{m.shop_pro_name()}
-				</h2>
-				<p class="text-sm leading-snug">{m.shop_pro_body()}</p>
-				{#if account.pro}
-					<p
-						class="rounded-xl border-2 border-ink bg-khaki px-2 py-1 text-center text-sm font-bold text-paper"
+	<div class="grid gap-5 lg:grid-cols-12 lg:items-start">
+		<!-- Revival tokens: described once, every way to get them in one card -->
+		<section
+			class="panel panel-pad flex flex-col gap-4 lg:col-span-7"
+			aria-labelledby="shop-revive"
+		>
+			<header class="flex flex-col gap-1.5">
+				<h2 id="shop-revive" class="section-title flex items-center gap-2">
+					<span
+						class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-paper"
+						aria-hidden="true"
 					>
-						{m.stars_pro_active({ date: proDate })}
-					</p>
-				{:else}
-					<StarsOffer item={account.proItem} />
+						<IconHeartPulse class="size-5 text-tie-red" />
+					</span>
+					{m.shop_revive_name()}
+				</h2>
+				<p class="text-sm leading-snug opacity-80">{m.shop_revive_body()}</p>
+			</header>
+
+			<ul class="flex flex-col gap-3">
+				<li class="panel-muted flex flex-wrap items-center gap-3 p-3">
+					<span
+						class="grid size-9 shrink-0 place-items-center rounded-lg border-2 border-ink bg-paper font-display text-sm font-bold"
+						dir="ltr">×1</span
+					>
+					<button
+						type="button"
+						class="btn-chunky ms-auto max-w-full bg-khaki px-3 py-1.5 text-start text-sm whitespace-normal disabled:cursor-not-allowed disabled:opacity-55"
+						disabled={!singleAffordable}
+						onclick={() => buy(1)}
+					>
+						<IconNewspaper class="size-4 shrink-0" aria-hidden="true" />
+						{m.shop_buy({ cost: m.career_coins({ count: REVIVE_COST }) })}
+					</button>
+				</li>
+				<!-- The button moves under the text when both do not fit, instead of crushing the text -->
+				<li class="panel-muted flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+					<span class="flex min-w-0 flex-[1_1_10rem] flex-col">
+						<span class="font-display text-base leading-tight font-bold">{m.shop_pack_name()}</span>
+						<span class="text-xs leading-snug opacity-75">{m.shop_pack_body()}</span>
+					</span>
+					<button
+						type="button"
+						class="btn-chunky ms-auto max-w-full bg-explosion-yellow px-3 py-1.5 text-start text-sm whitespace-normal disabled:cursor-not-allowed disabled:opacity-55"
+						disabled={!packAffordable}
+						onclick={() => buy(REVIVE_PACK_SIZE)}
+					>
+						<IconNewspaper class="size-4 shrink-0" aria-hidden="true" />
+						{m.shop_pack_buy({
+							count: REVIVE_PACK_SIZE,
+							cost: m.career_coins({ count: REVIVE_PACK_COST })
+						})}
+					</button>
+				</li>
+				{#if verified && account.reviveItem}
+					<li class="panel-muted flex flex-col gap-2.5 p-3">
+						<span class="flex items-center gap-1.5 font-display text-base font-bold">
+							<IconStar class="size-4 shrink-0 text-mustard" aria-hidden="true" />
+							{m.stars_title()}
+						</span>
+						{#if account.revivePackItem}
+							<!-- One consent box for the single token and the pack -->
+							{#if !account.consented && account.consent !== null}
+								<StarsConsent bind:agreed={reviveAgreed} />
+							{/if}
+							{#each [account.reviveItem, account.revivePackItem] as item (item.sku)}
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<span class="text-sm font-semibold">
+										{m.shop_stars_revives({ count: item.revives })}
+									</span>
+									<StarsOffer {item} showConsent={false} bind:agreed={reviveAgreed} />
+								</div>
+							{/each}
+						{:else}
+							<StarsOffer item={account.reviveItem} />
+						{/if}
+						<span class="text-xs leading-snug opacity-75">{m.stars_intro()}</span>
+					</li>
 				{/if}
-				<p class="text-xs leading-snug opacity-70">{m.stars_pro_renews()}</p>
-			</section>
-		{/if}
-		{#if looks.length > 0}
-			<section class="sticker flex flex-col gap-3 p-4" aria-labelledby="shop-looks">
-				<h2 id="shop-looks" class="flex items-center gap-2 font-display text-xl font-bold">
-					<IconShirt class="size-5 text-mustard" aria-hidden="true" />
+			</ul>
+
+			{#if !singleAffordable}
+				<p class="text-xs font-semibold text-tie-red">{m.shop_not_enough()}</p>
+			{/if}
+		</section>
+
+		<!-- Telegram Stars: Pro, starter pack and gifted Pro, or the note pointing to Telegram -->
+		<section class="panel panel-pad flex flex-col gap-4 lg:col-span-5" aria-labelledby="shop-stars">
+			<header class="flex flex-col gap-1.5">
+				<h2 id="shop-stars" class="section-title flex items-center gap-2">
+					<span
+						class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-paper"
+						aria-hidden="true"
+					>
+						<IconStar class="size-5 text-mustard" />
+					</span>
+					{m.stars_title()}
+				</h2>
+			</header>
+
+			{#if verified}
+				{#if account.proItem}
+					<div class="panel-muted flex flex-col gap-3 p-3.5">
+						<div class="flex flex-col gap-1">
+							<h3 class="flex items-center gap-2 font-display text-lg leading-tight font-bold">
+								<IconSparkles class="size-4 shrink-0 text-mustard" aria-hidden="true" />
+								{m.shop_pro_name()}
+							</h3>
+							<p class="text-sm leading-snug opacity-80">{m.shop_pro_body()}</p>
+						</div>
+						{#if account.pro}
+							<p
+								class="flex items-center gap-2 rounded-xl border-2 border-ink bg-khaki px-3 py-2 text-sm font-bold text-paper"
+							>
+								<IconCheck class="size-4 shrink-0" aria-hidden="true" />
+								{m.stars_pro_active({ date: proDate })}
+							</p>
+						{:else}
+							<StarsOffer item={account.proItem} />
+						{/if}
+						<p class="text-xs leading-snug opacity-70">{m.stars_pro_renews()}</p>
+					</div>
+				{/if}
+			{:else}
+				<div class="panel-muted flex flex-col gap-3 p-3.5">
+					{#if account.status === 'checking'}
+						<p class="text-sm font-semibold opacity-75">{m.profile_telegram_checking()}</p>
+					{:else if account.inTelegram}
+						<p class="text-sm font-semibold text-tie-red">{m.stars_unavailable()}</p>
+						<button
+							type="button"
+							class="btn-chunky self-start bg-paper px-3 py-1.5 text-sm"
+							onclick={() => account.refresh()}
+						>
+							{m.profile_telegram_retry()}
+						</button>
+					{:else}
+						<p class="text-sm leading-snug opacity-80">{m.profile_telegram_browser()}</p>
+						<a
+							href="https://t.me/game_ww3_bot?startapp=shop"
+							target="_blank"
+							rel="noopener"
+							class="btn-chunky self-start bg-flag-blue px-3 py-1.5 text-sm"
+						>
+							<IconSend class="size-4 shrink-0" aria-hidden="true" />
+							{m.profile_telegram_open()}
+						</a>
+					{/if}
+				</div>
+			{/if}
+
+			{#if starter && !account.starterBought}
+				<div class="panel-muted flex flex-col gap-2 p-3.5">
+					<h3 class="font-display text-lg leading-tight font-bold">{m.shop_starter_name()}</h3>
+					<p class="text-sm leading-snug opacity-80">{m.shop_starter_body()}</p>
+					{#if verified}
+						<StarsOffer item={starter} compact agreed={reviveAgreed} showConsent={false} />
+					{:else}
+						<p class="text-xs leading-snug opacity-75">{m.avatar_paid_browser()}</p>
+					{/if}
+				</div>
+			{/if}
+
+			{#if proGift}
+				<div class="panel-muted flex flex-col gap-2 p-3.5">
+					<h3 class="font-display text-lg leading-tight font-bold">{m.shop_pro_gift_name()}</h3>
+					<p class="text-sm leading-snug opacity-80">{m.shop_pro_gift_body()}</p>
+					{#if verified}
+						<StarsOffer item={proGift} compact />
+					{:else}
+						<p class="text-xs leading-snug opacity-75">{m.avatar_paid_browser()}</p>
+					{/if}
+				</div>
+			{/if}
+		</section>
+	</div>
+
+	{#if verified && looks.length > 0}
+		<section class="panel panel-pad flex flex-col gap-4" aria-labelledby="shop-looks">
+			<header class="flex flex-col gap-1.5">
+				<h2 id="shop-looks" class="section-title flex items-center gap-2">
+					<span
+						class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-paper"
+						aria-hidden="true"
+					>
+						<IconShirt class="size-5 text-mustard" />
+					</span>
 					{m.shop_looks_name()}
 				</h2>
-				<p class="text-sm leading-snug">{m.shop_looks_body()}</p>
-				{#if lookConsent}
-					<StarsConsent bind:agreed={lookAgreed} />
-				{/if}
-				<ul class="grid gap-2 sm:grid-cols-2">
-					{#each looks as item (item.sku)}
-						{@const look = item.look!}
-						<li class="flex items-center gap-3 rounded-xl border-2 border-ink bg-sand/70 p-2">
-							<span class="shrink-0 rounded-lg border-2 border-ink bg-flag-blue/25 p-0.5">
-								<Avatar
-									look={withPart(avatarState.look, look.part as LookPart, look.value)}
-									size={56}
-								/>
-							</span>
-							<span class="flex min-w-0 flex-1 flex-col gap-1.5">
-								<span class="font-bold">{paidLookName(item.sku)}</span>
-								{#if account.owns(item.sku)}
-									{#if wearing(item)}
-										<span
-											class="inline-flex items-center gap-1 self-start rounded-md border-2 border-ink bg-khaki px-2 py-0.5 text-xs font-bold text-paper"
-										>
-											<IconCheck class="size-3.5" aria-hidden="true" />
-											{m.shop_look_worn()}
-										</span>
-									{:else}
-										<button
-											type="button"
-											class="btn-chunky self-start bg-khaki px-3 py-1 text-sm"
-											onclick={() => wear(item)}
-										>
-											<IconShirt class="size-4" aria-hidden="true" />
-											{m.shop_look_wear()}
-										</button>
-									{/if}
-								{:else}
-									<StarsOffer
-										{item}
-										compact
-										showConsent={false}
-										bind:agreed={lookAgreed}
-										onDone={() => wear(item)}
-									/>
-								{/if}
-							</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-	{:else}
-		<section class="sticker flex flex-col gap-3 p-4" aria-labelledby="shop-stars">
-			<h2 id="shop-stars" class="flex items-center gap-2 font-display text-xl font-bold">
-				<IconStar class="size-5 text-mustard" aria-hidden="true" />
-				{m.stars_title()}
-			</h2>
-			{#if account.status === 'checking'}
-				<p class="text-sm font-semibold opacity-70">{m.profile_telegram_checking()}</p>
-			{:else if account.inTelegram}
-				<p class="text-sm font-semibold text-tie-red">{m.stars_unavailable()}</p>
-				<button
-					type="button"
-					class="btn-chunky self-start bg-paper"
-					onclick={() => account.refresh()}
-				>
-					{m.profile_telegram_retry()}
-				</button>
-			{:else}
-				<p class="text-sm leading-snug">{m.profile_telegram_browser()}</p>
-				<a
-					href="https://t.me/game_ww3_bot?startapp=shop"
-					class="btn-chunky self-start bg-flag-blue"
-				>
-					<IconSend class="size-5" aria-hidden="true" />
-					{m.profile_telegram_open()}
-				</a>
+				<p class="text-sm leading-snug opacity-80">{m.shop_looks_body()}</p>
+			</header>
+			{#if lookConsent}
+				<StarsConsent bind:agreed={lookAgreed} />
 			{/if}
+			<ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+				{#each looks as item (item.sku)}
+					{@const look = item.look!}
+					<li class="panel-muted flex items-center gap-3 p-3">
+						<span class="shrink-0 rounded-xl border-2 border-ink bg-flag-blue/25 p-1">
+							<Avatar
+								look={withPart(avatarState.look, look.part as LookPart, look.value)}
+								size={56}
+							/>
+						</span>
+						<span class="flex min-w-0 flex-1 flex-col items-start gap-2">
+							<span class="font-display text-base leading-tight font-bold">
+								{paidLookName(item.sku)}
+							</span>
+							{#if account.owns(item.sku)}
+								{#if wearing(item)}
+									<span
+										class="inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-khaki px-2 py-1 text-xs font-bold text-paper"
+									>
+										<IconCheck class="size-3.5 shrink-0" aria-hidden="true" />
+										{m.shop_look_worn()}
+									</span>
+								{:else}
+									<button
+										type="button"
+										class="btn-chunky min-h-8 bg-khaki px-3 py-1 text-sm"
+										onclick={() => wear(item)}
+									>
+										<IconShirt class="size-4 shrink-0" aria-hidden="true" />
+										{m.shop_look_wear()}
+									</button>
+								{/if}
+							{:else}
+								<StarsOffer
+									{item}
+									compact
+									showConsent={false}
+									bind:agreed={lookAgreed}
+									onDone={() => wear(item)}
+								/>
+							{/if}
+						</span>
+					</li>
+				{/each}
+			</ul>
 		</section>
 	{/if}
 
-	<!-- Free Fake News -->
-	<section class="sticker flex flex-col gap-3 p-4" aria-labelledby="shop-ad">
-		<h2 id="shop-ad" class="flex items-center gap-2 font-display text-xl font-bold">
-			<IconTv class="size-5" aria-hidden="true" />
-			{m.shop_ad_name()}
-		</h2>
-		<p class="text-sm leading-snug">
-			{m.shop_ad_body({ coins: AD_COINS, left: careerState.adsLeft, max: ADS_PER_DAY })}
-		</p>
-		{#if careerState.adsLeft > 0}
-			<button
-				type="button"
-				class="btn-chunky self-start bg-flag-blue"
-				onclick={() => (adOpen = true)}
-			>
-				<IconTv class="size-5" aria-hidden="true" />
-				{m.shop_ad_button()}
-			</button>
-		{:else}
-			<p
-				class="rounded-xl border-2 border-dashed border-ink/50 px-3 py-1 text-center text-sm font-bold opacity-70"
-			>
-				{m.shop_ad_limit()}
-			</p>
-		{/if}
-	</section>
+	<!-- Free Fake News and the gift code side by side on wide screens -->
+	<div class="grid gap-5 md:grid-cols-2">
+		<section class="panel panel-pad flex flex-col gap-4" aria-labelledby="shop-ad">
+			<header class="flex flex-col gap-1.5">
+				<h2 id="shop-ad" class="section-title flex items-center gap-2">
+					<span
+						class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink bg-paper"
+						aria-hidden="true"
+					>
+						<IconTv class="size-5" />
+					</span>
+					{m.shop_ad_name()}
+				</h2>
+				<p class="text-sm leading-snug opacity-80">
+					{m.shop_ad_body({ coins: AD_COINS, left: careerState.adsLeft, max: ADS_PER_DAY })}
+				</p>
+			</header>
+			{#if careerState.adsLeft > 0}
+				<button
+					type="button"
+					class="btn-chunky self-start bg-flag-blue px-3 py-1.5 text-sm"
+					onclick={() => (adOpen = true)}
+				>
+					<IconTv class="size-4 shrink-0" aria-hidden="true" />
+					{m.shop_ad_button()}
+				</button>
+			{:else}
+				<p
+					class="rounded-xl border-2 border-dashed border-ink/50 px-3 py-2 text-center text-sm font-bold opacity-70"
+				>
+					{m.shop_ad_limit()}
+				</p>
+			{/if}
+		</section>
 
-	<GiftCodeCard />
+		<GiftCodeCard />
+	</div>
 
 	<p class="text-center text-xs leading-snug opacity-75">{m.shop_demo()}</p>
 </main>

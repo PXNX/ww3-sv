@@ -48,24 +48,25 @@
 </script>
 
 {#if deferredPrompt && !dismissed}
-	<div
-		class="sticky z-50 mb-4 inline-block w-full rounded-[14px_8px_12px_9px] border-3 border-ink bg-mustard px-3 py-2 text-sm font-semibold shadow-[4px_4px_0_var(--color-ink)]"
-		style:--tilt="-1deg"
+	<aside
+		class="panel-muted flex w-full min-w-0 flex-wrap items-center gap-2 p-3 text-sm"
+		aria-label={m.install_app_hint()}
 	>
-		<p class="font-semibold">{m.install_app_hint()}</p>
-		<div class="flex shrink-0 items-center gap-2">
-			<button type="button" class="btn-chunky px-3 py-1 text-sm" onclick={install}>
+		<p class="min-w-0 flex-[1_1_11rem] leading-snug font-semibold">{m.install_app_hint()}</p>
+		<div class="ms-auto flex shrink-0 items-center gap-2">
+			<button type="button" class="btn-chunky min-h-8 px-3 py-1 text-sm" onclick={install}>
 				<IconDownload class="size-4" aria-hidden="true" />
 				{m.install_app_button()}
 			</button>
 			<button
 				type="button"
-				class="btn-chunky px-2 py-1 text-sm"
+				class="btn-chunky grid min-h-8 min-w-8 place-items-center p-1.5 text-sm"
 				aria-label={m.install_app_dismiss()}
+				title={m.install_app_dismiss()}
 				onclick={dismiss}
 			>
 				<IconX class="size-4" aria-hidden="true" />
 			</button>
 		</div>
-	</div>
+	</aside>
 {/if}
