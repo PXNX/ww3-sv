@@ -27,6 +27,7 @@ import {
 	WORLD_H,
 	WORLD_W
 } from './config';
+import { cachedGradient } from '../gradients';
 import { sealWobble, type Fx } from './fx';
 import { speedOf } from './physics';
 import type { CurlState, Stone } from './state';
@@ -404,10 +405,13 @@ const FLOES: Floe[] = (() => {
 })();
 
 function drawSea(ctx: CanvasRenderingContext2D, fx: Fx) {
-	const gradient = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-	gradient.addColorStop(0, '#1b5279');
-	gradient.addColorStop(0.45, '#1d5f8a');
-	gradient.addColorStop(1, '#0f3049');
+	const gradient = cachedGradient(ctx, `curling:sea:${WORLD_W}x${WORLD_H}`, (c) => {
+		const g = c.createLinearGradient(0, 0, 0, WORLD_H);
+		g.addColorStop(0, '#1b5279');
+		g.addColorStop(0.45, '#1d5f8a');
+		g.addColorStop(1, '#0f3049');
+		return g;
+	});
 	ctx.fillStyle = gradient;
 	ctx.fillRect(-40, -40, WORLD_W + 80, WORLD_H + 80);
 
@@ -499,10 +503,13 @@ function drawBerg(ctx: CanvasRenderingContext2D, berg: Berg, fx: Fx) {
 		else ctx.lineTo(px, py);
 	}
 	ctx.closePath();
-	const top = ctx.createLinearGradient(0, -12, 0, 8);
-	top.addColorStop(0, '#f4fdff');
-	top.addColorStop(0.7, '#d8f0fb');
-	top.addColorStop(1, '#a9d8ec');
+	const top = cachedGradient(ctx, 'curling:berg-top', (c) => {
+		const g = c.createLinearGradient(0, -12, 0, 8);
+		g.addColorStop(0, '#f4fdff');
+		g.addColorStop(0.7, '#d8f0fb');
+		g.addColorStop(1, '#a9d8ec');
+		return g;
+	});
 	ctx.fillStyle = top;
 	ctx.fill();
 	ctx.lineWidth = 1;
@@ -573,10 +580,13 @@ function drawDrift(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx) {
 	ctx.beginPath();
 	ctx.rect(SHEET_L + 2, DRIFT_Y0, SHEET_R - SHEET_L - 4, DRIFT_Y1 - DRIFT_Y0);
 	ctx.clip();
-	const band = ctx.createLinearGradient(0, DRIFT_Y0, 0, DRIFT_Y1);
-	band.addColorStop(0, 'rgba(48, 120, 175, 0.05)');
-	band.addColorStop(0.5, 'rgba(48, 120, 175, 0.2)');
-	band.addColorStop(1, 'rgba(48, 120, 175, 0.05)');
+	const band = cachedGradient(ctx, 'curling:drift-band', (c) => {
+		const g = c.createLinearGradient(0, DRIFT_Y0, 0, DRIFT_Y1);
+		g.addColorStop(0, 'rgba(48, 120, 175, 0.05)');
+		g.addColorStop(0.5, 'rgba(48, 120, 175, 0.2)');
+		g.addColorStop(1, 'rgba(48, 120, 175, 0.05)');
+		return g;
+	});
 	ctx.fillStyle = band;
 	ctx.fillRect(SHEET_L, DRIFT_Y0, SHEET_R - SHEET_L, DRIFT_Y1 - DRIFT_Y0);
 	ctx.strokeStyle = 'rgba(40, 110, 170, 0.3)';
@@ -814,16 +824,19 @@ function drawHouse(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx, labe
 	for (let i = RINGS.length - 1; i >= 0; i--) {
 		const radius = RINGS[i].r;
 		const [light, dark] = colors[i];
-		const fill = ctx.createRadialGradient(
-			HOUSE.x - radius * 0.45,
-			HOUSE.y - radius * 0.55,
-			Math.max(0.5, radius * 0.08),
-			HOUSE.x,
-			HOUSE.y,
-			radius
-		);
-		fill.addColorStop(0, light);
-		fill.addColorStop(1, dark);
+		const fill = cachedGradient(ctx, `curling:house-ring:${i}`, (c) => {
+			const g = c.createRadialGradient(
+				HOUSE.x - radius * 0.45,
+				HOUSE.y - radius * 0.55,
+				Math.max(0.5, radius * 0.08),
+				HOUSE.x,
+				HOUSE.y,
+				radius
+			);
+			g.addColorStop(0, light);
+			g.addColorStop(1, dark);
+			return g;
+		});
 		ctx.beginPath();
 		ctx.arc(HOUSE.x, HOUSE.y, radius, 0, TAU);
 		ctx.fillStyle = fill;
@@ -841,16 +854,19 @@ function drawHouse(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx, labe
 	// A soft inner shadow at the rim, then a sweep of gloss across the whole house
 	ctx.beginPath();
 	ctx.arc(HOUSE.x, HOUSE.y, HOUSE_RADIUS, 0, TAU);
-	const inset = ctx.createRadialGradient(
-		HOUSE.x,
-		HOUSE.y,
-		HOUSE_RADIUS * 0.7,
-		HOUSE.x,
-		HOUSE.y,
-		HOUSE_RADIUS
-	);
-	inset.addColorStop(0, 'rgba(20, 50, 80, 0)');
-	inset.addColorStop(1, 'rgba(20, 50, 80, 0.22)');
+	const inset = cachedGradient(ctx, 'curling:house-inset', (c) => {
+		const g = c.createRadialGradient(
+			HOUSE.x,
+			HOUSE.y,
+			HOUSE_RADIUS * 0.7,
+			HOUSE.x,
+			HOUSE.y,
+			HOUSE_RADIUS
+		);
+		g.addColorStop(0, 'rgba(20, 50, 80, 0)');
+		g.addColorStop(1, 'rgba(20, 50, 80, 0.22)');
+		return g;
+	});
 	ctx.fillStyle = inset;
 	ctx.fill();
 
@@ -858,15 +874,18 @@ function drawHouse(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx, labe
 	ctx.beginPath();
 	ctx.arc(HOUSE.x, HOUSE.y, HOUSE_RADIUS, 0, TAU);
 	ctx.clip();
-	const gloss = ctx.createLinearGradient(
-		HOUSE.x - HOUSE_RADIUS,
-		HOUSE.y - HOUSE_RADIUS,
-		HOUSE.x + HOUSE_RADIUS * 0.4,
-		HOUSE.y + HOUSE_RADIUS * 0.5
-	);
-	gloss.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
-	gloss.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)');
-	gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+	const gloss = cachedGradient(ctx, 'curling:house-gloss', (c) => {
+		const g = c.createLinearGradient(
+			HOUSE.x - HOUSE_RADIUS,
+			HOUSE.y - HOUSE_RADIUS,
+			HOUSE.x + HOUSE_RADIUS * 0.4,
+			HOUSE.y + HOUSE_RADIUS * 0.5
+		);
+		g.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+		g.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)');
+		g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+		return g;
+	});
 	ctx.fillStyle = gloss;
 	ctx.fillRect(HOUSE.x - HOUSE_RADIUS, HOUSE.y - HOUSE_RADIUS, HOUSE_RADIUS * 2, HOUSE_RADIUS * 2);
 	ctx.restore();
@@ -1054,10 +1073,13 @@ function drawSeal(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx, index
 	ctx.stroke();
 
 	// Body with a glossy back
-	const body = ctx.createRadialGradient(-4, -6, 2, 0, 0, SEAL_R * 1.4);
-	body.addColorStop(0, '#b6c3cf');
-	body.addColorStop(0.6, '#8a98a6');
-	body.addColorStop(1, '#5b6874');
+	const body = cachedGradient(ctx, 'curling:seal-body', (c) => {
+		const g = c.createRadialGradient(-4, -6, 2, 0, 0, SEAL_R * 1.4);
+		g.addColorStop(0, '#b6c3cf');
+		g.addColorStop(0.6, '#8a98a6');
+		g.addColorStop(1, '#5b6874');
+		return g;
+	});
 	ctx.fillStyle = body;
 	ctx.beginPath();
 	ctx.ellipse(0, 0, SEAL_R * 1.2, SEAL_R * 0.78, 0, 0, TAU);
@@ -1092,9 +1114,12 @@ function drawSeal(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx, index
 
 	// Head
 	const surprised = (fx.sealReact[index] ?? 0) > 0;
-	const head = ctx.createRadialGradient(SEAL_R * 0.8, -4, 1, SEAL_R * 0.95, -1, SEAL_R * 0.7);
-	head.addColorStop(0, '#b0bdc9');
-	head.addColorStop(1, '#8795a3');
+	const head = cachedGradient(ctx, 'curling:seal-head', (c) => {
+		const g = c.createRadialGradient(SEAL_R * 0.8, -4, 1, SEAL_R * 0.95, -1, SEAL_R * 0.7);
+		g.addColorStop(0, '#b0bdc9');
+		g.addColorStop(1, '#8795a3');
+		return g;
+	});
 	ctx.fillStyle = head;
 	ctx.beginPath();
 	ctx.arc(SEAL_R * 0.95, -1, SEAL_R * 0.55, 0, TAU);
@@ -1167,9 +1192,12 @@ function drawPenguin(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx) {
 	ctx.fill();
 
 	// Body, belly and wings
-	const body = ctx.createRadialGradient(-3, -4, 2, 0, 0, PENGUIN_R * 1.2);
-	body.addColorStop(0, '#3c4854');
-	body.addColorStop(1, '#1d252d');
+	const body = cachedGradient(ctx, 'curling:penguin-body', (c) => {
+		const g = c.createRadialGradient(-3, -4, 2, 0, 0, PENGUIN_R * 1.2);
+		g.addColorStop(0, '#3c4854');
+		g.addColorStop(1, '#1d252d');
+		return g;
+	});
 	ctx.fillStyle = body;
 	ctx.beginPath();
 	ctx.ellipse(0, 0, PENGUIN_R * 0.85, PENGUIN_R, 0, 0, TAU);
@@ -1271,10 +1299,13 @@ function drawStone(ctx: CanvasRenderingContext2D, state: CurlState, fx: Fx, ston
 	}
 
 	// Granite body
-	const body = ctx.createRadialGradient(-4, -5, 1, 0, 0, STONE_R);
-	body.addColorStop(0, '#b8bfc6');
-	body.addColorStop(0.45, '#8a9198');
-	body.addColorStop(1, '#454b52');
+	const body = cachedGradient(ctx, 'curling:stone-body', (c) => {
+		const g = c.createRadialGradient(-4, -5, 1, 0, 0, STONE_R);
+		g.addColorStop(0, '#b8bfc6');
+		g.addColorStop(0.45, '#8a9198');
+		g.addColorStop(1, '#454b52');
+		return g;
+	});
 	ctx.fillStyle = body;
 	ctx.beginPath();
 	ctx.arc(0, 0, STONE_R, 0, TAU);
@@ -1738,16 +1769,19 @@ function drawPopups(ctx: CanvasRenderingContext2D, fx: Fx) {
 }
 
 function drawVignette(ctx: CanvasRenderingContext2D) {
-	const vignette = ctx.createRadialGradient(
-		WORLD_W / 2,
-		WORLD_H / 2,
-		WORLD_H * 0.35,
-		WORLD_W / 2,
-		WORLD_H / 2,
-		WORLD_H * 0.8
-	);
-	vignette.addColorStop(0, 'rgba(6, 20, 35, 0)');
-	vignette.addColorStop(1, 'rgba(6, 20, 35, 0.28)');
+	const vignette = cachedGradient(ctx, `curling:vignette:${WORLD_W}x${WORLD_H}`, (c) => {
+		const g = c.createRadialGradient(
+			WORLD_W / 2,
+			WORLD_H / 2,
+			WORLD_H * 0.35,
+			WORLD_W / 2,
+			WORLD_H / 2,
+			WORLD_H * 0.8
+		);
+		g.addColorStop(0, 'rgba(6, 20, 35, 0)');
+		g.addColorStop(1, 'rgba(6, 20, 35, 0.28)');
+		return g;
+	});
 	ctx.fillStyle = vignette;
 	ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 }

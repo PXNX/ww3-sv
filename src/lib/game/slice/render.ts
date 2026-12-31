@@ -5,6 +5,7 @@
  * its sparks, and short effects (score popups, puffs, juice, shockwaves, wave banners).
  * Bloodless: pieces just tumble apart.
  */
+import { cachedGradient } from '../gradients';
 import { HALF_LIFE_MS, WORLD_HEIGHT, WORLD_WIDTH, isPickup, specOf } from './config';
 import {
 	FLAG_BLUE,
@@ -463,15 +464,18 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect) {
 			ctx.lineWidth = 6;
 			ctx.strokeStyle = INK;
 			ctx.strokeText(effect.text, 0, 0);
-			const fill = ctx.createLinearGradient(0, -12, 0, 12);
-			if (effect.big) {
-				fill.addColorStop(0, '#fff3b0');
-				fill.addColorStop(0.55, YELLOW);
-				fill.addColorStop(1, MUSTARD);
-			} else {
-				fill.addColorStop(0, PAPER);
-				fill.addColorStop(1, SAND);
-			}
+			const fill = cachedGradient(ctx, `slice:popup-fill:${effect.big}`, (c) => {
+				const g = c.createLinearGradient(0, -12, 0, 12);
+				if (effect.big) {
+					g.addColorStop(0, '#fff3b0');
+					g.addColorStop(0.55, YELLOW);
+					g.addColorStop(1, MUSTARD);
+				} else {
+					g.addColorStop(0, PAPER);
+					g.addColorStop(1, SAND);
+				}
+				return g;
+			});
 			ctx.fillStyle = fill;
 			ctx.fillText(effect.text, 0, 0);
 			ctx.restore();
@@ -686,16 +690,12 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect) {
 function drawVignette(ctx: CanvasRenderingContext2D) {
 	const cx = WORLD_WIDTH / 2;
 	const cy = WORLD_HEIGHT * 0.45;
-	const vignette = ctx.createRadialGradient(
-		cx,
-		cy,
-		WORLD_HEIGHT * 0.28,
-		cx,
-		cy,
-		WORLD_HEIGHT * 0.8
-	);
-	vignette.addColorStop(0, 'rgba(17, 17, 17, 0)');
-	vignette.addColorStop(1, 'rgba(17, 17, 17, 0.14)');
+	const vignette = cachedGradient(ctx, `slice:vignette:${WORLD_WIDTH}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createRadialGradient(cx, cy, WORLD_HEIGHT * 0.28, cx, cy, WORLD_HEIGHT * 0.8);
+		g.addColorStop(0, 'rgba(17, 17, 17, 0)');
+		g.addColorStop(1, 'rgba(17, 17, 17, 0.14)');
+		return g;
+	});
 	ctx.fillStyle = vignette;
 	ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 }

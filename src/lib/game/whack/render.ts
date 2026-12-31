@@ -1118,16 +1118,19 @@ function drawComboPill(ctx: CanvasRenderingContext2D, state: WhackState) {
 	const hot = multiplier >= 3;
 
 	if (hot) {
-		const glow = ctx.createRadialGradient(
-			x + width / 2,
-			y + height / 2,
-			6,
-			x + width / 2,
-			y + height / 2,
-			width * 0.75
-		);
-		glow.addColorStop(0, 'rgba(229, 72, 77, 0.4)');
-		glow.addColorStop(1, 'rgba(229, 72, 77, 0)');
+		const glow = cachedGradient(ctx, 'whack:combo-glow', (c) => {
+			const g = c.createRadialGradient(
+				x + width / 2,
+				y + height / 2,
+				6,
+				x + width / 2,
+				y + height / 2,
+				width * 0.75
+			);
+			g.addColorStop(0, 'rgba(229, 72, 77, 0.4)');
+			g.addColorStop(1, 'rgba(229, 72, 77, 0)');
+			return g;
+		});
 		ctx.fillStyle = glow;
 		ctx.fillRect(x - 20, y - 20, width + 40, height + 40);
 	}
@@ -1253,16 +1256,19 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: Effect) {
 
 /** Ages the paper towards the edges, so the bright stage sits in a darker room */
 function drawVignette(ctx: CanvasRenderingContext2D) {
-	const gradient = ctx.createRadialGradient(
-		WORLD_WIDTH / 2,
-		WORLD_HEIGHT * 0.42,
-		WORLD_WIDTH * 0.35,
-		WORLD_WIDTH / 2,
-		WORLD_HEIGHT * 0.45,
-		WORLD_WIDTH * 0.8
-	);
-	gradient.addColorStop(0, 'rgba(17, 17, 17, 0)');
-	gradient.addColorStop(1, 'rgba(17, 17, 17, 0.2)');
+	const gradient = cachedGradient(ctx, `whack:vignette:${WORLD_WIDTH}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createRadialGradient(
+			WORLD_WIDTH / 2,
+			WORLD_HEIGHT * 0.42,
+			WORLD_WIDTH * 0.35,
+			WORLD_WIDTH / 2,
+			WORLD_HEIGHT * 0.45,
+			WORLD_WIDTH * 0.8
+		);
+		g.addColorStop(0, 'rgba(17, 17, 17, 0)');
+		g.addColorStop(1, 'rgba(17, 17, 17, 0.2)');
+		return g;
+	});
 	ctx.fillStyle = gradient;
 	ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 }

@@ -5,6 +5,7 @@
  * the mud gripping the hull, the wake of a freed ship, and short effects. Everything is original
  * cartoon art: the ship is a made-up design with no real vessel's livery or branding.
  */
+import { cachedGradient } from '../gradients';
 import { ENDS, endPoint, type Body, type End } from './body';
 import { contactsFor, type Canal } from './canal';
 import {
@@ -594,10 +595,13 @@ function drawShip(ctx: CanvasRenderingContext2D, state: SuezState, timeMs: numbe
 
 	// Hull
 	hullPath(ctx, half, side);
-	const paint = ctx.createLinearGradient(0, -side, 0, side);
-	paint.addColorStop(0, '#45b878');
-	paint.addColorStop(0.5, HULL);
-	paint.addColorStop(1, '#1e6a3f');
+	const paint = cachedGradient(ctx, `suez:hull:${side}`, (c) => {
+		const g = c.createLinearGradient(0, -side, 0, side);
+		g.addColorStop(0, '#45b878');
+		g.addColorStop(0.5, HULL);
+		g.addColorStop(1, '#1e6a3f');
+		return g;
+	});
 	ctx.fillStyle = paint;
 	ctx.fill();
 	ctx.lineWidth = 3;

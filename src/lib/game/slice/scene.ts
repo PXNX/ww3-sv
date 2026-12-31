@@ -4,6 +4,7 @@
  * patrol boat rides the swell at the launch point under the radar sweep. Everything here is
  * scenery; render.ts draws the flyers, halves and effects over it.
  */
+import { cachedGradient } from '../gradients';
 import { SEA_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from './config';
 import { FLAG_BLUE, INK, MUSTARD, OLIVE, PAPER, SAND, SLATE, STEEL, TIE_RED, YELLOW } from './art';
 
@@ -253,20 +254,26 @@ function drawRadar(ctx: CanvasRenderingContext2D, timeMs: number, calm: boolean)
 
 /** The sky: gradient, sun, clouds, birds, coast and the radar overlay */
 export function drawSky(ctx: CanvasRenderingContext2D, timeMs: number, calm: boolean) {
-	const sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
-	sky.addColorStop(0, SKY_TOP);
-	sky.addColorStop(0.62, SKY_MID);
-	sky.addColorStop(1, SKY_LOW);
+	const sky = cachedGradient(ctx, 'slice:sky', (c) => {
+		const g = c.createLinearGradient(0, 0, 0, HORIZON);
+		g.addColorStop(0, SKY_TOP);
+		g.addColorStop(0.62, SKY_MID);
+		g.addColorStop(1, SKY_LOW);
+		return g;
+	});
 	ctx.fillStyle = sky;
 	ctx.fillRect(0, 0, WORLD_WIDTH, HORIZON + 2);
 
 	// A low sun with a wide warm halo
 	const sunX = 66;
 	const sunY = 104;
-	const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 96);
-	halo.addColorStop(0, 'rgba(255, 248, 214, 0.95)');
-	halo.addColorStop(0.35, 'rgba(255, 240, 190, 0.45)');
-	halo.addColorStop(1, 'rgba(255, 240, 190, 0)');
+	const halo = cachedGradient(ctx, 'slice:sun-halo', (c) => {
+		const g = c.createRadialGradient(sunX, sunY, 8, sunX, sunY, 96);
+		g.addColorStop(0, 'rgba(255, 248, 214, 0.95)');
+		g.addColorStop(0.35, 'rgba(255, 240, 190, 0.45)');
+		g.addColorStop(1, 'rgba(255, 240, 190, 0)');
+		return g;
+	});
 	ctx.fillStyle = halo;
 	ctx.fillRect(sunX - 100, sunY - 100, 200, 200);
 	ctx.beginPath();
@@ -458,10 +465,13 @@ function drawBoat(ctx: CanvasRenderingContext2D, timeMs: number, calm: boolean) 
 
 /** The sea: horizon foam, rolling wave bands, glitter, buoys and the launch boat */
 export function drawSea(ctx: CanvasRenderingContext2D, timeMs: number, calm: boolean) {
-	const sea = ctx.createLinearGradient(0, HORIZON, 0, WORLD_HEIGHT);
-	sea.addColorStop(0, '#4a93bd');
-	sea.addColorStop(0.5, '#3a83ad');
-	sea.addColorStop(1, '#2f6f99');
+	const sea = cachedGradient(ctx, `slice:sea:${WORLD_WIDTH}x${WORLD_HEIGHT}`, (c) => {
+		const g = c.createLinearGradient(0, HORIZON, 0, WORLD_HEIGHT);
+		g.addColorStop(0, '#4a93bd');
+		g.addColorStop(0.5, '#3a83ad');
+		g.addColorStop(1, '#2f6f99');
+		return g;
+	});
 	ctx.fillStyle = sea;
 	ctx.fillRect(0, HORIZON, WORLD_WIDTH, SEA_HEIGHT);
 
@@ -520,9 +530,12 @@ export function drawSea(ctx: CanvasRenderingContext2D, timeMs: number, calm: boo
 	drawBoat(ctx, timeMs, calm);
 
 	// A soft vignette along the bottom edge anchors the scene
-	const bottom = ctx.createLinearGradient(0, WORLD_HEIGHT - 16, 0, WORLD_HEIGHT);
-	bottom.addColorStop(0, 'rgba(17, 17, 17, 0)');
-	bottom.addColorStop(1, 'rgba(17, 17, 17, 0.18)');
+	const bottom = cachedGradient(ctx, `slice:sea-bottom:${WORLD_HEIGHT}`, (c) => {
+		const g = c.createLinearGradient(0, WORLD_HEIGHT - 16, 0, WORLD_HEIGHT);
+		g.addColorStop(0, 'rgba(17, 17, 17, 0)');
+		g.addColorStop(1, 'rgba(17, 17, 17, 0.18)');
+		return g;
+	});
 	ctx.fillStyle = bottom;
 	ctx.fillRect(0, WORLD_HEIGHT - 16, WORLD_WIDTH, 16);
 }

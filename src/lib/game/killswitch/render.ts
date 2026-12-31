@@ -8,6 +8,7 @@
  * and a vignette finish the screen. All purely decorative motion (parallax, pings, packets, sweep,
  * waves) stands still when reduced motion is on.
  */
+import { cachedGradient } from '../gradients';
 import { createRandom } from '#lib/game/random.js';
 import {
 	FENCE_CHARGE,
@@ -184,10 +185,13 @@ function drawAurora(context: CanvasRenderingContext2D, ambientMs: number) {
 		{ y: 150, amp: 11, color: '#37d4ff', alpha: 0.08, speed: 9 }
 	];
 	for (const band of bands) {
-		const gradient = context.createLinearGradient(0, band.y - 26, 0, band.y + 34);
-		gradient.addColorStop(0, 'rgba(0,0,0,0)');
-		gradient.addColorStop(0.55, band.color);
-		gradient.addColorStop(1, 'rgba(0,0,0,0)');
+		const gradient = cachedGradient(context, `killswitch:aurora:${band.y}:${band.color}`, (c) => {
+			const g = c.createLinearGradient(0, band.y - 26, 0, band.y + 34);
+			g.addColorStop(0, 'rgba(0,0,0,0)');
+			g.addColorStop(0.55, band.color);
+			g.addColorStop(1, 'rgba(0,0,0,0)');
+			return g;
+		});
 		context.globalAlpha = band.alpha;
 		context.fillStyle = gradient;
 		context.beginPath();
@@ -206,10 +210,13 @@ function drawAurora(context: CanvasRenderingContext2D, ambientMs: number) {
 }
 
 function drawBackground(context: CanvasRenderingContext2D, ambientMs: number) {
-	const sky = context.createLinearGradient(0, 0, 0, 320);
-	sky.addColorStop(0, '#05081c');
-	sky.addColorStop(0.55, '#16234f');
-	sky.addColorStop(1, '#3d4b8f');
+	const sky = cachedGradient(context, 'killswitch:sky', (c) => {
+		const g = c.createLinearGradient(0, 0, 0, 320);
+		g.addColorStop(0, '#05081c');
+		g.addColorStop(0.55, '#16234f');
+		g.addColorStop(1, '#3d4b8f');
+		return g;
+	});
 	context.fillStyle = sky;
 	context.fillRect(-20, -20, WORLD_WIDTH + 40, 350);
 
@@ -299,9 +306,12 @@ function drawBackground(context: CanvasRenderingContext2D, ambientMs: number) {
 	}
 
 	// Lake, with rows of waves that move faster the nearer they are
-	const lake = context.createLinearGradient(0, LAKE_Y, 0, WORLD_HEIGHT);
-	lake.addColorStop(0, '#1b5a8c');
-	lake.addColorStop(1, '#0d2a4d');
+	const lake = cachedGradient(context, 'killswitch:lake', (c) => {
+		const g = c.createLinearGradient(0, LAKE_Y, 0, WORLD_HEIGHT);
+		g.addColorStop(0, '#1b5a8c');
+		g.addColorStop(1, '#0d2a4d');
+		return g;
+	});
 	context.fillStyle = lake;
 	context.fillRect(-20, LAKE_Y, WORLD_WIDTH + 40, WORLD_HEIGHT - LAKE_Y + 20);
 	for (let row = 0; row < 3; row++) {
@@ -374,9 +384,12 @@ function drawSatellite(
 	context.save();
 	context.translate(x, y);
 	// Motion trail, fading out behind
-	const trail = context.createLinearGradient(-46, 0, -4, 0);
-	trail.addColorStop(0, 'rgba(55,212,255,0)');
-	trail.addColorStop(1, 'rgba(55,212,255,0.28)');
+	const trail = cachedGradient(context, 'killswitch:satellite-trail', (c) => {
+		const g = c.createLinearGradient(-46, 0, -4, 0);
+		g.addColorStop(0, 'rgba(55,212,255,0)');
+		g.addColorStop(1, 'rgba(55,212,255,0.28)');
+		return g;
+	});
 	context.strokeStyle = trail;
 	context.lineWidth = 1;
 	context.beginPath();
