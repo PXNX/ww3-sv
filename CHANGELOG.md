@@ -4,6 +4,24 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2026-12-31
+
+Hardened gifts, smoother idle boards and cleaner translations
+
+### Fixed
+
+#### bot
+
+- Harden session errors, gift recipients and init data validation
+
+#### i18n
+
+- Correct remaining Arabic, German, Persian, Russian and Ukrainian copy
+
+#### a11y
+
+- Keep Blocks and Sondage cells at 32px on small screens
+
 ## 2026-12-30
 
 Gift looks follow your account, touch targets improve and assets get lighter
