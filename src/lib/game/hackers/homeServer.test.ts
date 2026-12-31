@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newSave, type HarvestRecord } from '#lib/game/grove/state.js';
 import { GROVE_SAVE_KEY } from '#lib/game/grove/storage.js';
-import { localStore } from '#lib/services/storage.js';
-import { HOME_SERVER_MS_PER_POWER, homeServerBonusMs } from './homeServer.js';
 
 function memoryStorage() {
 	const map = new Map<string, string>();
@@ -22,8 +20,15 @@ const hardware = (card: string): HarvestRecord => ({
 });
 
 describe('the home server bonus', () => {
-	beforeEach(() => {
+	let storage: typeof import('#lib/services/storage.js');
+	let homeServer: typeof import('./homeServer.js');
+
+	beforeEach(async () => {
 		vi.stubGlobal('localStorage', memoryStorage());
+		// The app-wide store keeps the storage it was first created with, so every test loads its own
+		vi.resetModules();
+		storage = await import('#lib/services/storage.js');
+		homeServer = await import('./homeServer.js');
 	});
 
 	afterEach(() => {
@@ -31,7 +36,7 @@ describe('the home server bonus', () => {
 	});
 
 	it('adds nothing without a grove save', () => {
-		expect(homeServerBonusMs()).toBe(0);
+		expect(homeServer.homeServerBonusMs()).toBe(0);
 	});
 
 	it('pays a second per point of installed hardware power', () => {
@@ -39,7 +44,7 @@ describe('the home server bonus', () => {
 		// A common card is one point of power
 		save.homeServer[0] = hardware('gtx-480');
 		save.homeServer[2] = hardware('gtx-480');
-		localStore().write(GROVE_SAVE_KEY, save);
-		expect(homeServerBonusMs()).toBe(2 * HOME_SERVER_MS_PER_POWER);
+		storage.localStore().write(GROVE_SAVE_KEY, save);
+		expect(homeServer.homeServerBonusMs()).toBe(2 * homeServer.HOME_SERVER_MS_PER_POWER);
 	});
 });

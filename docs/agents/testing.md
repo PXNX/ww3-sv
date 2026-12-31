@@ -91,6 +91,9 @@ image.
 
 ## Writing tests that do not go stale
 
+- Test files share their modules within a worker (`isolate: false`). A test that depends on the
+  state of a module, such as the shared `localStore()`, calls `vi.resetModules()` and imports it
+  again; see `hackers/homeServer.test.ts`. Undo every `vi.stubGlobal` in `afterEach`.
 - Derive numbers from exported constants: `producerDef('tanker').baseCps`, `CARD_MS`,
   `scareKindsAt(difficulty)`, `maxConcurrent(d)`, `BOAT_CAPACITY`. A test that hard-codes a
   balance number breaks on every tuning pass.
