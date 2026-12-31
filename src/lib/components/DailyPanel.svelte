@@ -86,13 +86,10 @@
 	}
 </script>
 
-<section class="panel flex flex-col gap-2.5 p-3" aria-labelledby="daily-title">
+<section class="sticker flex flex-col gap-2 bg-sand p-3" style:--tilt="-0.6deg">
 	<!-- On a narrow phone the streak and timer move to a second row instead of cutting the title -->
 	<div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-		<h2
-			id="daily-title"
-			class="flex min-w-0 grow items-center gap-1.5 font-display text-lg leading-none font-bold"
-		>
+		<h2 class="flex min-w-0 grow items-center gap-1.5 font-display text-lg leading-none font-bold">
 			<IconCalendarDays class="size-5 shrink-0" aria-hidden="true" />
 			<span>{m.daily_title()}</span>
 		</h2>
@@ -125,7 +122,7 @@
 					? 'bg-khaki text-[#141414]'
 					: active
 						? 'bg-explosion-yellow'
-						: 'bg-sand/60'}"
+						: 'bg-paper/70'}"
 				aria-current={active ? 'step' : undefined}
 			>
 				<span class="text-[0.6rem] font-bold opacity-60">{index + 1}</span>
@@ -146,7 +143,7 @@
 
 	<!-- The button moves under the text when both do not fit, instead of cutting the text -->
 	<div
-		class="flex flex-wrap items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink bg-sand/70 px-2 py-1.5"
+		class="flex flex-wrap items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink bg-paper px-2 py-1.5"
 	>
 		<span
 			class="tile-icon grid size-8 shrink-0 place-items-center rounded-[7px_4px_6px_5px] border-2 border-ink {challenge.tileClass}"

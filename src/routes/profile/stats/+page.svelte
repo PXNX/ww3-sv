@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { APP_NAME } from '#lib/config.js';
 	import { career } from '#lib/game/career/store.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -111,6 +112,8 @@
 		title={m.profile_stats()}
 		eyebrow={m.profile_title()}
 		description={m.stats_subtitle()}
+		backHref={resolve('/profile')}
+		backLabel={m.profile_title()}
 	/>
 
 	<section class="flex flex-col gap-4" aria-labelledby="stats-glance">

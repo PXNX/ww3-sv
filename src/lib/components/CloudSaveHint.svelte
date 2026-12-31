@@ -15,14 +15,18 @@
 </script>
 
 {#if !account.inTelegram && cloud.hasLocalProgress && !cloud.hintDismissed}
-	<aside class="panel-muted flex min-w-0 items-start gap-2.5 p-3" aria-label={m.cloud_hint_title()}>
-		<IconCloud class="mt-0.5 size-6 shrink-0" aria-hidden="true" />
-		<div class="flex min-w-0 flex-1 flex-col gap-1.5">
-			<p class="font-display text-base leading-tight font-bold">{m.cloud_hint_title()}</p>
-			<p class="text-sm leading-snug opacity-80">{m.cloud_hint_body()}</p>
+	<aside
+		class="sticker flex items-start gap-3 border-ink bg-sand p-3"
+		style:--tilt="-0.5deg"
+		aria-label={m.cloud_hint_title()}
+	>
+		<IconCloud class="mt-0.5 size-7 shrink-0" aria-hidden="true" />
+		<div class="flex min-w-0 flex-1 flex-col gap-2">
+			<p class="font-bold">{m.cloud_hint_title()}</p>
+			<p class="text-sm leading-snug">{m.cloud_hint_body()}</p>
 			<button
 				type="button"
-				class="btn-chunky min-h-8 w-fit max-w-full bg-explosion-yellow px-3 py-1 text-start text-sm disabled:cursor-not-allowed disabled:opacity-60"
+				class="btn-chunky w-fit bg-explosion-yellow px-3 py-1 text-sm"
 				disabled={cloud.transferring}
 				onclick={() => void cloud.moveToTelegram()}
 			>
@@ -31,7 +35,7 @@
 		</div>
 		<button
 			type="button"
-			class="btn-chunky grid min-h-8 min-w-8 shrink-0 place-items-center p-1.5"
+			class="btn-chunky min-h-8 min-w-8 shrink-0 px-2 py-1"
 			aria-label={m.cloud_hint_dismiss()}
 			title={m.cloud_hint_dismiss()}
 			onclick={() => cloud.dismissHint()}

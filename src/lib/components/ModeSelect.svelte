@@ -14,7 +14,6 @@
 	import IconHourglass from '~icons/lucide/hourglass';
 	import IconShuffle from '~icons/lucide/shuffle';
 	import IconTrophy from '~icons/lucide/trophy';
-	import CameoLineup from './CameoLineup.svelte';
 
 	// resolve() has one overload per route, and TypeScript gives up on matching a union of more than
 	// 25 routes against them. The registry already type-checks every href against RouteId.
@@ -24,7 +23,15 @@
 
 	const careerState = career();
 
-	const cards = $derived(MODES.filter((mode) => leader === null || mode.leaders.includes(leader)));
+	// Varied, slight tilts so the cards read like a sticker sheet rather than a dashboard
+	const TILTS = [-2.5, 1.8, -1.2, 2.6, -1.9, 1.1, -2.2, 1.6];
+
+	// Tilt follows the card, not its position in the filtered list, so cards do not jiggle on filter
+	const cards = $derived(
+		MODES.map((mode, index) => ({ mode, tilt: TILTS[index % TILTS.length] })).filter(
+			({ mode }) => leader === null || mode.leaders.includes(leader)
+		)
+	);
 
 	// One formatter for the whole roster instead of one per card render
 	const listFormat = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
@@ -50,7 +57,7 @@
 	const groups = $derived(
 		PLAY_STYLES.map((style) => ({
 			style,
-			cards: cards.filter((mode) => STYLE_OF_MODE[mode.id] === style)
+			cards: cards.filter(({ mode }) => STYLE_OF_MODE[mode.id] === style)
 		})).filter((group) => group.cards.length > 0)
 	);
 
@@ -65,27 +72,17 @@
 	}
 </script>
 
-<div class="catalog-toolbar panel-muted">
-	<div class="catalog-toolbar-head">
-		<p class="eyebrow catalog-filter-label">{m.home_filter_label()}</p>
-		<button
-			type="button"
-			class="btn-chunky ms-auto min-h-8 shrink-0 bg-explosion-yellow px-3 py-1 text-sm"
-			onclick={surprise}
-		>
-			<IconShuffle class="size-4" aria-hidden="true" />
-			{m.home_surprise()}
-		</button>
-	</div>
-	<CameoLineup bind:selected={leader} />
+<div class="mb-4 flex flex-wrap items-center gap-2">
+	<button type="button" class="btn-chunky bg-explosion-yellow px-3 py-1 text-sm" onclick={surprise}>
+		<IconShuffle class="size-4 text-white dark:text-white" aria-hidden="true" />
+		{m.home_surprise()}
+	</button>
 </div>
 
-{#snippet item(mode: (typeof MODES)[number])}
+{#snippet item(mode: (typeof MODES)[number], tilt: number)}
 	{@const Icon = mode.icon}
 	{@const progress = progressFor(mode.id)}
-	{@const playable = mode.status === 'playable'}
-	{@const contest = mode.id === contestModeId}
-	<li class="flex min-w-0">
+	<li class="flex">
 		{#snippet card()}
 			<!-- The mode's own colour stays visible under the screenshot, so a slow or failed image
 			     still leaves every card with a background -->
@@ -109,78 +106,70 @@
 				}}
 			/>
 			<span
-				class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-t from-stage via-stage/65 to-stage/20"
+				class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-r from-stage/85 via-stage/45 to-transparent"
 				aria-hidden="true"
 			></span>
-
-			<span class="relative z-[2] flex w-full flex-wrap items-start justify-between gap-1">
-				<span class="flex min-w-0 flex-wrap items-center gap-1">
-					{#if progress && progress.best > 0}
-						<span
-							class="inline-flex shrink-0 items-center gap-1 rounded-md border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 text-xs leading-none font-bold tabular-nums"
-							aria-label={m.career_best({ score: progress.best })}
-						>
-							<IconTrophy class="size-3.5" aria-hidden="true" />
-							{progress.best}
-						</span>
-					{/if}
-				</span>
-				{#if mode.leaders.length > 0}
-					<span class="flex shrink-0 flex-wrap justify-end gap-1" aria-hidden="true">
-						{#each mode.leaders as id (id)}
-							<img
-								src={leaderById(id).flag}
-								alt=""
-								class="h-4 w-6 rounded-sm border-2 border-ink object-cover shadow-[1px_1px_0_rgb(0_0_0/0.4)]"
-								loading="lazy"
-								decoding="async"
-								draggable="false"
-							/>
-						{/each}
-					</span>
-				{/if}
-			</span>
 			{#if mode.leaders.length > 0}
+				<span class="absolute top-2 right-2 flex flex-wrap justify-end gap-1" aria-hidden="true">
+					{#each mode.leaders as id (id)}
+						<img
+							src={leaderById(id).flag}
+							alt=""
+							class="h-4 w-6 rounded-sm border-2 border-ink object-cover"
+							loading="lazy"
+							decoding="async"
+							draggable="false"
+						/>
+					{/each}
+				</span>
 				<span class="sr-only">{m.mode_features({ names: featured(mode.leaders) })}</span>
 			{/if}
-
+			{#if progress && progress.best > 0}
+				<span
+					class="absolute start-2 top-2 inline-flex items-center gap-1 rounded-md border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 text-xs font-bold tabular-nums"
+					aria-label={m.career_best({ score: progress.best })}
+				>
+					<IconTrophy class="size-3.5 text-white dark:text-white" aria-hidden="true" />
+					{progress.best}
+				</span>
+			{/if}
 			<span
-				class="tile-icon mt-auto rounded-xl border-3 border-ink p-2.5 {mode.tileClass}"
+				class="tile-icon mt-auto rounded-xl border-3 border-ink p-3 {mode.tileClass}"
 				aria-hidden="true"
 			>
-				<Icon class="card-icon size-10" stroke-width="2.5" />
+				<Icon class="card-icon size-12" stroke-width="2.5" />
 			</span>
 			<h4
-				class="text-base leading-tight font-bold [overflow-wrap:anywhere] hyphens-auto text-paper [text-shadow:0_2px_0_rgb(0_0_0/0.65)] sm:text-lg"
+				class="text-lg leading-tight font-bold [overflow-wrap:anywhere] hyphens-auto text-paper [text-shadow:0_2px_0_rgb(0_0_0/0.65)]"
 			>
 				{mode.name()}
 			</h4>
-			{#if !playable}
-				<span
-					class="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sand px-1.5 py-0.5 text-[0.68rem] leading-none font-bold text-ink"
-				>
-					<IconHourglass class="size-3" aria-hidden="true" />
-					{m.mode_coming_soon()}
-				</span>
-			{/if}
 		{/snippet}
-		{#if playable}
+		{#if mode.status === 'playable'}
 			<a
 				href={resolveRoute(mode.href)}
-				class="sticker sticker-interactive card-sheen mode-card relative isolate flex h-full min-h-[10rem] w-full flex-col items-start gap-2 overflow-hidden bg-stage p-3 active:scale-95{contest
-					? ' ring-4 ring-explosion-yellow ring-offset-2 ring-offset-paper'
+				class="sticker sticker-interactive card-sheen relative isolate flex min-h-40 w-full flex-col items-start gap-2 overflow-hidden bg-stage p-3 active:scale-95{mode.id ===
+				contestModeId
+					? ' ring-4 ring-explosion-yellow ring-offset-2'
 					: ''}"
 				onclick={() => telemetry.track('mode_select', { mode: mode.id })}
+				style:--tilt="{tilt}deg">{@render card()}</a
 			>
-				{@render card()}
-			</a>
 		{:else}
 			<div
-				class="sticker mode-card relative isolate flex h-full min-h-[10rem] w-full flex-col items-start gap-2 overflow-hidden bg-stage p-3 opacity-80{contest
-					? ' ring-4 ring-explosion-yellow ring-offset-2 ring-offset-paper'
+				class="sticker relative isolate flex min-h-40 w-full flex-col items-start gap-2 overflow-hidden bg-stage p-3 opacity-80{mode.id ===
+				contestModeId
+					? ' ring-4 ring-explosion-yellow ring-offset-2'
 					: ''}"
+				style:--tilt="{tilt}deg"
 			>
 				{@render card()}
+				<span
+					class="mt-auto inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sand px-2 py-0.5 text-xs font-bold"
+				>
+					<IconHourglass class="size-3.5 text-white dark:text-white" aria-hidden="true" />
+					{m.mode_coming_soon()}
+				</span>
 			</div>
 		{/if}
 	</li>
@@ -188,142 +177,34 @@
 
 {#if leader === null}
 	<!-- Grouped by how the games are played -->
-	<div class="catalog-groups">
+	<div class="flex flex-col gap-8">
 		{#each groups as group, index (group.style)}
 			<section
-				class="catalog-group rise-in"
+				class="rise-in flex flex-col gap-3"
 				style:--i={Math.min(index, 6)}
 				aria-labelledby="style-{group.style}"
 			>
-				<div class="catalog-group-head">
-					<div class="catalog-group-title-row">
-						<h3 id="style-{group.style}" class="catalog-group-title sketch-underline">
-							{STYLE_TEXT[group.style].name()}
-						</h3>
-						<span class="catalog-count" aria-hidden="true">{group.cards.length}</span>
-					</div>
-					<p class="section-hint">{STYLE_TEXT[group.style].hint()}</p>
+				<div class="flex flex-col gap-0.5">
+					<h3
+						id="style-{group.style}"
+						class="sketch-underline flex items-baseline gap-2 font-display text-xl leading-tight font-bold"
+					>
+						{STYLE_TEXT[group.style].name()}
+					</h3>
+					<p class="text-sm leading-snug opacity-75">{STYLE_TEXT[group.style].hint()}</p>
 				</div>
-				<ul class="mode-grid">
-					{#each group.cards as mode (mode.id)}
-						{@render item(mode)}
+				<ul class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+					{#each group.cards as { mode, tilt } (mode.id)}
+						{@render item(mode, tilt)}
 					{/each}
 				</ul>
 			</section>
 		{/each}
 	</div>
 {:else}
-	<ul class="mode-grid">
-		{#each cards as mode (mode.id)}
-			{@render item(mode)}
+	<ul class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+		{#each cards as { mode, tilt } (mode.id)}
+			{@render item(mode, tilt)}
 		{/each}
 	</ul>
 {/if}
-
-<style>
-	.catalog-toolbar {
-		display: flex;
-		min-width: 0;
-		flex-direction: column;
-		gap: 0.5rem;
-		padding: 0.65rem 0.75rem;
-	}
-
-	.catalog-toolbar-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
-
-	.catalog-filter-label {
-		min-width: 0;
-		margin: 0;
-	}
-
-	.catalog-groups {
-		display: flex;
-		min-width: 0;
-		flex-direction: column;
-		gap: 1.35rem;
-	}
-
-	.catalog-group {
-		display: flex;
-		min-width: 0;
-		flex-direction: column;
-		gap: 0.65rem;
-	}
-
-	.catalog-group-head {
-		display: flex;
-		min-width: 0;
-		flex-direction: column;
-		gap: 0.15rem;
-	}
-
-	.catalog-group-title-row {
-		display: flex;
-		min-width: 0;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.catalog-group-title {
-		margin: 0;
-		font-family: var(--font-display);
-		font-size: clamp(1.1rem, 1.6vw, 1.3rem);
-		font-weight: 800;
-		line-height: 1.1;
-	}
-
-	.catalog-count {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 1.5rem;
-		border: 2px solid var(--panel-border);
-		border-radius: 999px;
-		background: var(--color-paper);
-		padding: 0.1rem 0.4rem;
-		font-family: var(--font-display);
-		font-size: 0.7rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-		line-height: 1;
-	}
-
-	.mode-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.9rem;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	@container (min-width: 32rem) {
-		.mode-grid {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: 1rem;
-		}
-	}
-
-	@container (min-width: 44rem) {
-		.mode-grid {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-		}
-	}
-
-	@container (min-width: 58rem) {
-		.mode-grid {
-			grid-template-columns: repeat(5, minmax(0, 1fr));
-		}
-	}
-
-	.mode-card {
-		border-radius: var(--panel-radius);
-	}
-</style>
