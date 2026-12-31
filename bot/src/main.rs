@@ -23,6 +23,8 @@ mod rivals;
 type HmacSha256 = Hmac<Sha256>;
 
 const MAX_AGE: i64 = 24 * 3600;
+/// Clock skew allowance for an init data timestamp slightly ahead of the server
+const MAX_FUTURE_SKEW: i64 = 300;
 /// Invoices one player may open per minute
 const INVOICES_PER_MINUTE: i64 = 5;
 /// The largest request body the Mini App API reads
@@ -298,7 +300,8 @@ fn verify_init_data(raw: Option<&str>, token: &str) -> Option<Value> {
         return None;
     }
     let auth_date: i64 = fields.get("auth_date")?.parse().ok()?;
-    if now() - auth_date > MAX_AGE {
+    let current = now();
+    if auth_date > current + MAX_FUTURE_SKEW || current.saturating_sub(auth_date) > MAX_AGE {
         return None;
     }
     let user: Value =
@@ -1113,7 +1116,21 @@ async fn endpoint_handler(
                     .get("x-session-token")
                     .and_then(|v| v.to_str().ok())
                     .unwrap_or("");
-                session_identity(&state, session).await
+                match session_identity(&state, session).await {
+                    Ok(identity) => identity,
+                    Err(e) => {
+                        tracing::error!(error=%format!("{e:#}"), "session lookup failed");
+                        return with_cors(
+                            api_error(
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                "UNKNOWN",
+                                "Internal error",
+                                None,
+                            ),
+                            cors,
+                        );
+                    }
+                }
             }
         };
         if identity.is_none() {
@@ -1312,7 +1329,7 @@ async fn ep_me(state: &AppState, _data: &Value, init_data: &Value) -> Result<Val
     let consent_text = legal_text("datenschutz");
     let terms = page_url(&state.cfg.app_url, "agb");
     let withdrawal = page_url(&state.cfg.app_url, "widerruf");
-    let pending_gifts = pending_look_gifts(&state.db, uid).await.unwrap_or_default();
+    let pending_gifts = pending_look_gifts(&state.db, uid).await?;
     Ok(json!({
         "user": {"id": uid, "username": user.get("username").and_then(Value::as_str), "first_name": user.get("first_name").and_then(Value::as_str).unwrap_or("")},
         "wallet": {"revives": revives},
@@ -1847,6 +1864,7 @@ async fn ep_avatar_set(state: &AppState, data: &Value, init_data: &Value) -> Res
         .get("look")
         .and_then(rivals::parse_look)
         .ok_or_else(|| api_err("BAD_LOOK", "Unknown look"))?;
+    upsert_account(&state.db, user_of(init_data)).await?;
     sqlx::query("UPDATE accounts SET avatar=$1 WHERE user_id=$2")
         .bind(&look)
         .bind(user_id(init_data))
@@ -1881,9 +1899,9 @@ fn token_hash(token: &str) -> String {
 
 /// The identity behind a session token, in the shape the endpoints read from initData; the
 /// session is renewed on the way. None when the token is empty, unknown or expired.
-async fn session_identity(state: &AppState, token: &str) -> Option<Value> {
+async fn session_identity(state: &AppState, token: &str) -> Result<Option<Value>> {
     if token.is_empty() {
-        return None;
+        return Ok(None);
     }
     let t = now();
     let row = sqlx::query(
@@ -1893,10 +1911,12 @@ async fn session_identity(state: &AppState, token: &str) -> Option<Value> {
     .bind(t + SESSION_TTL)
     .bind(token_hash(token))
     .fetch_optional(&state.db)
-    .await
-    .ok()??;
-    let id: i64 = row.try_get("user_id").ok()?;
-    let (first, username, _) = account_info(&state.db, id).await.ok()?;
+    .await?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let id: i64 = row.try_get("user_id")?;
+    let (first, username, _, language) = account_info(&state.db, id).await?;
     let mut user = json!({"id": id});
     if let Some(first) = first {
         user["first_name"] = json!(first);
@@ -1904,7 +1924,10 @@ async fn session_identity(state: &AppState, token: &str) -> Option<Value> {
     if let Some(username) = username {
         user["username"] = json!(username);
     }
-    Some(json!({ "user": user }))
+    if let Some(language) = language {
+        user["language_code"] = json!(language);
+    }
+    Ok(Some(json!({ "user": user })))
 }
 
 /// The session of this device: the token it already has is renewed, or a new one is made, so the
@@ -2196,24 +2219,31 @@ async fn make_friends(db: &PgPool, a: i64, b: i64) -> Result<()> {
 async fn account_info(
     db: &PgPool,
     id: i64,
-) -> Result<(Option<String>, Option<String>, Option<Value>)> {
-    let row = sqlx::query("SELECT first_name, username, avatar FROM accounts WHERE user_id=$1")
-        .bind(id)
-        .fetch_optional(db)
-        .await?;
+) -> Result<(
+    Option<String>,
+    Option<String>,
+    Option<Value>,
+    Option<String>,
+)> {
+    let row =
+        sqlx::query("SELECT first_name, username, avatar, language FROM accounts WHERE user_id=$1")
+            .bind(id)
+            .fetch_optional(db)
+            .await?;
     match row {
         Some(row) => Ok((
             row.try_get("first_name")?,
             row.try_get("username")?,
             row.try_get("avatar")?,
+            row.try_get("language")?,
         )),
-        None => Ok((None, None, None)),
+        None => Ok((None, None, None, None)),
     }
 }
 
 /// A player as the client's `Friend` reads them, presence included
 async fn friend_json(state: &AppState, id: i64) -> Result<Value> {
-    let (first, username, look) = account_info(&state.db, id).await?;
+    let (first, username, look, _) = account_info(&state.db, id).await?;
     let (online, in_raid) = state.presence_of(id, now());
     Ok(friend_entry(
         id,
@@ -2252,7 +2282,7 @@ async fn squad_members(db: &PgPool, squad_id: &str) -> Result<Vec<i64>> {
 async fn squad_json(state: &AppState, squad: &SquadRow) -> Result<Value> {
     let mut members = Vec::new();
     for id in squad_members(&state.db, &squad.id).await? {
-        let (first, username, look) = account_info(&state.db, id).await?;
+        let (first, username, look, _) = account_info(&state.db, id).await?;
         let mut entry = rivals::player_entry(id, first.as_deref(), username.as_deref());
         entry = with_userpic(entry, username.as_deref());
         if let Some(look) = look {
@@ -3177,6 +3207,15 @@ async fn create_look_gift(
     Err(anyhow!("could not allocate a gift code"))
 }
 
+fn gift_recipient(data: &Value) -> Result<Option<i64>> {
+    match data.get("to") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => rivals::parse_user_id(value)
+            .map(Some)
+            .ok_or_else(|| api_err("INVALID_INPUT", "Invalid recipient")),
+    }
+}
+
 async fn ep_gift_look(state: &AppState, data: &Value, init_data: &Value) -> Result<Value> {
     let uid = user_id(init_data);
     let part = data.get("part").and_then(Value::as_str).unwrap_or("");
@@ -3184,7 +3223,8 @@ async fn ep_gift_look(state: &AppState, data: &Value, init_data: &Value) -> Resu
     if !is_giftable_look(part, value) {
         return Err(api_err("UNKNOWN_LOOK", "That look cannot be gifted"));
     }
-    let to_user = data.get("to").and_then(Value::as_i64).filter(|id| *id > 0);
+    let to_user = gift_recipient(data)?;
+    upsert_account(&state.db, user_of(init_data)).await?;
     let code = create_look_gift(&state.db, uid, to_user, part, value).await?;
     Ok(json!({
         "code": code,
@@ -3201,6 +3241,7 @@ async fn ep_claim_gift(state: &AppState, data: &Value, init_data: &Value) -> Res
             "That gift is gone or not yours",
         ));
     }
+    upsert_account(&state.db, user_of(init_data)).await?;
     let row = sqlx::query(
         "UPDATE look_gifts SET claimed_at=$2, claimed_by=$3 \
          WHERE code=$1 AND claimed_at IS NULL AND (to_user IS NULL OR to_user=$3) \
@@ -3816,6 +3857,8 @@ async fn squad_socket(mut socket: WebSocket, state: AppState) {
             Some(identity) => Some(user_id(&identity)),
             None => session_identity(&state, session)
                 .await
+                .ok()
+                .flatten()
                 .map(|identity| user_id(&identity)),
         };
         break;

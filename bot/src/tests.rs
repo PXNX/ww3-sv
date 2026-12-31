@@ -207,6 +207,17 @@ fn verify_init_data_rejects_old_and_malformed_payloads() {
     let user = json!({"id": 1001});
     let old = signed_init_data(TEST_TOKEN, &user, now() - MAX_AGE - 5);
     assert!(verify_init_data(Some(&old), TEST_TOKEN).is_none());
+    let future = signed_init_data(TEST_TOKEN, &user, now() + MAX_AGE);
+    assert!(verify_init_data(Some(&future), TEST_TOKEN).is_none());
+    let extreme = signed_fields(
+        TEST_TOKEN,
+        &[
+            ("auth_date", i64::MIN.to_string()),
+            ("query_id", "x".to_string()),
+            ("user", user.to_string()),
+        ],
+    );
+    assert!(verify_init_data(Some(&extreme), TEST_TOKEN).is_none());
 
     // Hash must be 64 hex characters
     let mut data = signed_init_data(TEST_TOKEN, &user, now());
@@ -387,6 +398,36 @@ async fn gift_look_refuses_non_giftable_looks() {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
         assert_eq!(body["parameters"]["code"], json!("UNKNOWN_LOOK"), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn gift_look_rejects_malformed_recipients() {
+    let state = test_state();
+    let user = unique_user();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    for to in [
+        json!(0),
+        json!(-5),
+        json!(""),
+        json!("0"),
+        json!("abc"),
+        json!("-12"),
+        json!(1.5),
+        json!(true),
+        json!({"id": 5}),
+    ] {
+        let (status, _, body) = call(
+            &state,
+            "POST",
+            "/api/gift_look",
+            Some(json!({"to": to, "part": "shirt", "value": "flamingo"})),
+            Some(&init),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(body["parameters"]["code"], json!("INVALID_INPUT"), "{body}");
     }
 }
 
@@ -3051,6 +3092,74 @@ async fn a_session_keeps_a_player_signed_in() {
 }
 
 #[tokio::test]
+async fn a_session_lookup_failure_is_not_auth_failure() {
+    let pool = PgPoolOptions::new()
+        .acquire_timeout(std::time::Duration::from_millis(100))
+        .connect_lazy("postgres://postgres:postgres@127.0.0.1:1/ww3_test")
+        .unwrap();
+    let state = AppState::new(test_config(), pool, reqwest::Client::new());
+    // The lazy test pool cannot connect, so the session lookup hits a database error
+    let (status, body) = call_with_session(&state, "/api/me", json!({}), "not-a-session").await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{body}");
+    assert_eq!(body["type"], json!("UNKNOWN"), "{body}");
+    // An empty token is still rejected without touching the database
+    let (status, _) = call_with_session(&state, "/api/me", json!({}), "").await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn a_session_keeps_the_account_language() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let mut user = unique_user();
+    user["language_code"] = json!("de");
+    let uid = user["id"].as_i64().unwrap();
+    let init = signed_init_data(TEST_TOKEN, &user, now());
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/me",
+        Some(json!({})),
+        Some(&init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["result"]["catalogue"][0]["title"],
+        json!("Revival-Token")
+    );
+
+    let (_, _, body) = call(
+        &state,
+        "POST",
+        "/api/session",
+        Some(json!({"token": ""})),
+        Some(&init),
+        None,
+    )
+    .await;
+    let token = body["result"]["token"].as_str().unwrap().to_string();
+    let (status, body) = call_with_session(&state, "/api/me", json!({}), &token).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["result"]["catalogue"][0]["title"],
+        json!("Revival-Token"),
+        "a session call keeps the account's German catalogue"
+    );
+    let row = sqlx::query("SELECT language FROM accounts WHERE user_id=$1")
+        .bind(uid)
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        row.try_get::<Option<String>, _>("language").unwrap(),
+        Some("de".to_string())
+    );
+}
+
+#[tokio::test]
 async fn a_web_sign_in_is_confirmed_in_telegram() {
     let Some(state) = db_state().await else {
         return;
@@ -3439,4 +3548,83 @@ async fn claim_gift_rejects_unknown_or_malformed_codes() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
         assert_eq!(body["parameters"]["code"], json!("GIFT_UNAVAILABLE"));
     }
+}
+
+#[tokio::test]
+async fn gift_and_avatar_endpoints_record_new_accounts() {
+    let Some(state) = db_state().await else {
+        return;
+    };
+    let sender = unique_user();
+    let recipient = unique_user();
+    let avatar_user = unique_user();
+    let sender_id = sender["id"].as_i64().unwrap();
+    let recipient_id = recipient["id"].as_i64().unwrap();
+    let avatar_id = avatar_user["id"].as_i64().unwrap();
+    let sender_init = signed_init_data(TEST_TOKEN, &sender, now());
+    let recipient_init = signed_init_data(TEST_TOKEN, &recipient, now());
+    let avatar_init = signed_init_data(TEST_TOKEN, &avatar_user, now());
+
+    // A recipient id as a decimal string is accepted, like the other player-id calls
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/gift_look",
+        Some(json!({"to": recipient_id.to_string(), "part": "shirt", "value": "flamingo"})),
+        Some(&sender_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let code = body["result"]["code"].as_str().unwrap().to_string();
+    let sender_row = sqlx::query("SELECT 1 FROM accounts WHERE user_id=$1")
+        .bind(sender_id)
+        .fetch_optional(&state.db)
+        .await
+        .unwrap();
+    assert!(sender_row.is_some(), "gift_look records the sender account");
+
+    // A brand-new recipient can claim directly, without visiting /api/me first
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/claim_gift",
+        Some(json!({"code": code})),
+        Some(&recipient_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let recipient_row = sqlx::query("SELECT 1 FROM accounts WHERE user_id=$1")
+        .bind(recipient_id)
+        .fetch_optional(&state.db)
+        .await
+        .unwrap();
+    assert!(
+        recipient_row.is_some(),
+        "claim_gift records the claiming account"
+    );
+
+    // An avatar set as the first call stores instead of updating zero rows
+    let look = json!({"version": 1, "shirt": "tee"});
+    let (status, _, body) = call(
+        &state,
+        "POST",
+        "/api/avatar_set",
+        Some(json!({"look": look})),
+        Some(&avatar_init),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let avatar_row = sqlx::query("SELECT avatar FROM accounts WHERE user_id=$1")
+        .bind(avatar_id)
+        .fetch_optional(&state.db)
+        .await
+        .unwrap();
+    let avatar_row = avatar_row.expect("avatar_set records the account");
+    assert_eq!(
+        avatar_row.try_get::<Option<Value>, _>("avatar").unwrap(),
+        Some(look)
+    );
 }
