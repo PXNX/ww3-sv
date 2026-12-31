@@ -179,7 +179,7 @@
 	class="mx-auto w-full rounded-[16px_10px_18px_12px] border-3 border-ink bg-khaki p-2 shadow-[4px_4px_0_var(--color-ink)] transition-shadow duration-300 {danger
 		? 'shadow-[4px_4px_0_var(--color-ink),0_0_0_3px_var(--color-tie-red)]'
 		: ''}"
-	style:max-width="max(15rem, min(34rem, calc((100cqh - 6rem) * 0.73)))"
+	style:max-width="max(18.75rem, min(34rem, calc((100cqh - 6rem) * 0.73)))"
 >
 	<!-- The cells are the accessible controls; the container only maps pointer positions to cells
 	     (so a finger can slide to aim) and moves the keyboard focus between cells with arrow keys -->

@@ -91,9 +91,9 @@
 		<span class="screw absolute right-1 bottom-1"></span>
 	</div>
 
-	<div class="relative p-1.5 sm:p-2">
+	<div class="relative p-1 sm:p-2">
 		<div
-			class="relative grid gap-1 select-none sm:gap-1.5"
+			class="relative grid gap-0.5 select-none sm:gap-1.5"
 			style:grid-template-columns="repeat({cols}, minmax(0, 1fr))"
 			data-playfield
 			style:touch-action="none"
