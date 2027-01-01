@@ -4,6 +4,40 @@ All notable changes to the game, one section per UTC day. Entries are grouped by
 the part of the game they touch; `scripts/changelog.ts` folds the day's Conventional Commits into its
 section. The in-app version history and public `/changelog` page read this file.
 
+## 2027-01-01
+
+Stop opening the version history automatically after updates
+
+### Fixed
+
+#### maginot
+
+- Keep the start card readable on short landscape screens
+
+#### ui
+
+- Restore the settings back link on legal pages
+- Improve admin and telemetry dashboard accessibility
+
+#### games
+
+- Tighten the compact header on short landscape screens
+- Harden focus management in game overlays
+
+#### a11y
+
+- Improve shop and profile accessibility
+- Improve settings, legal and login accessibility
+- Improve restored home page accessibility
+
+#### storage
+
+- Skip change notifications when storage is unavailable
+
+#### changelog
+
+- Stop opening version history automatically after updates
+
 ## 2026-12-31
 
 Hardened gifts, smoother idle boards and cleaner translations
