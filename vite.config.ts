@@ -46,6 +46,11 @@ export default defineConfig({
 		// A fixed port of this project's own: 3021 is not used by the sibling projects or their bots,
 		// and strictPort makes a clash fail loudly instead of silently drifting to someone else's port
 		port: 3021,
-		strictPort: true
+		strictPort: true,
+		watch: {
+			ignored: (path) =>
+				/[\\/](node_modules|\.git|build|dist|\.vercel)[\\/]/.test(path) ||
+				(path.includes('.svelte-kit') && !path.includes('paraglide'))
+		}
 	}
 });
