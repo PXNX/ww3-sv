@@ -74,7 +74,13 @@
 		</aside>
 
 		<div class="flex min-w-0 max-w-[70ch] flex-col gap-5">
-			<PageHeader eyebrow={APP_NAME} title={page.title()} description={page.summary()} />
+			<PageHeader
+				eyebrow={APP_NAME}
+				title={page.title()}
+				description={page.summary()}
+				backHref={resolve('/settings')}
+				backLabel={m.settings_title()}
+			/>
 
 			<aside
 				class="legal-warning flex items-start gap-3 rounded-[14px_8px_12px_9px] border-3 border-ink bg-mustard px-4 py-3 text-sm font-semibold"
