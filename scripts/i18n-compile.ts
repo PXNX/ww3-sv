@@ -9,7 +9,6 @@
  * --force rebuilds even when the stamp matches; --check exits 1 if the output is stale/missing.
  */
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -31,7 +30,7 @@ if (unknown) {
 	const stampPath = join(root, 'node_modules/.cache/ww3-i18n-stamp.json');
 
 	function inputHash(): string {
-		const hash = createHash('sha256');
+		const hash = new Bun.CryptoHasher('sha256');
 		hash.update(
 			`paraglide:${readFileSync(join(root, 'package.json'), 'utf8').match(/"@inlang\/paraglide-js":\s*"([^"]+)"/u)?.[1] ?? 'unknown'}\n`
 		);
