@@ -109,7 +109,7 @@
 			{#if ready && session}
 				<span class="stat-chip max-w-full">
 					<IconRadar class="size-4 shrink-0" aria-hidden="true" />
-					<span class="max-w-[16rem] truncate font-mono text-xs" dir="ltr" title={session}
+					<span class="min-w-0 max-w-[16rem] truncate font-mono text-xs" dir="ltr" title={session}
 						>{session}</span
 					>
 				</span>
@@ -141,7 +141,9 @@
 				<dt class="text-[11px] leading-tight font-bold uppercase tracking-wide opacity-75">
 					{m.telemetry_events()}
 				</dt>
-				<dd class="font-display text-3xl leading-none font-bold tabular-nums">
+				<dd
+					class="font-display text-2xl leading-none font-bold tabular-nums break-words sm:text-3xl"
+				>
 					{insights?.events ?? events.length}
 				</dd>
 			</div>
@@ -149,7 +151,9 @@
 				<dt class="text-[11px] leading-tight font-bold uppercase tracking-wide opacity-75">
 					{m.telemetry_sessions()}
 				</dt>
-				<dd class="font-display text-3xl leading-none font-bold tabular-nums">
+				<dd
+					class="font-display text-2xl leading-none font-bold tabular-nums break-words sm:text-3xl"
+				>
 					{insights?.sessions ?? 0}
 				</dd>
 			</div>
@@ -157,7 +161,9 @@
 				<dt class="text-[11px] leading-tight font-bold uppercase tracking-wide opacity-75">
 					{m.telemetry_active_days()}
 				</dt>
-				<dd class="font-display text-3xl leading-none font-bold tabular-nums">
+				<dd
+					class="font-display text-2xl leading-none font-bold tabular-nums break-words sm:text-3xl"
+				>
 					{insights?.activeDays ?? 0}
 				</dd>
 			</div>
@@ -165,7 +171,9 @@
 				<dt class="text-[11px] leading-tight font-bold uppercase tracking-wide opacity-75">
 					{m.telemetry_events_per_session()}
 				</dt>
-				<dd class="font-display text-3xl leading-none font-bold tabular-nums">
+				<dd
+					class="font-display text-2xl leading-none font-bold tabular-nums break-words sm:text-3xl"
+				>
 					{insights?.avgEventsPerSession ?? 0}
 				</dd>
 			</div>
@@ -180,7 +188,7 @@
 				<div
 					class="flex h-32 items-end gap-0.5 border-b-2 border-ink/40"
 					role="img"
-					aria-label={m.telemetry_hours()}
+					aria-label={`${m.telemetry_hours()}, ${m.telemetry_events()}: ${insights?.events ?? 0}`}
 				>
 					{#each insights?.hours ?? [] as count, hour (hour)}
 						<div
@@ -188,15 +196,27 @@
 							title={`${String(hour).padStart(2, '0')}:00 · ${count}`}
 						>
 							<div
-								class="w-full rounded-t-[4px] bg-flag-blue transition-colors group-hover:bg-ink"
+								class="w-full rounded-t-[4px] bg-banner-slate transition-colors group-hover:bg-ink dark:bg-flag-blue"
 								style:height="{peak > 0 && count > 0 ? Math.max(3, (count / peak) * 100) : 0}%"
 							></div>
 						</div>
 					{/each}
 				</div>
-				<div class="flex justify-between text-[10px] font-bold tabular-nums opacity-75">
-					<span>0</span><span>6</span><span>12</span><span>18</span><span>23</span>
+				<div
+					class="flex justify-between text-[11px] font-bold tabular-nums opacity-75"
+					aria-hidden="true"
+				>
+					<span dir="ltr">0</span><span dir="ltr">6</span><span dir="ltr">12</span><span dir="ltr"
+						>18</span
+					><span dir="ltr">23</span>
 				</div>
+				{#if insights?.hours?.length}
+					<ul class="sr-only" aria-label={m.telemetry_hours()}>
+						{#each insights?.hours ?? [] as count, hour (hour)}
+							<li>{String(hour).padStart(2, '0')}:00 · {count}</li>
+						{/each}
+					</ul>
+				{/if}
 			</section>
 
 			<section class="panel panel-pad flex min-w-0 flex-col gap-3">
@@ -211,25 +231,36 @@
 						{m.telemetry_no_play()}
 					</p>
 				{:else}
-					<div class="overflow-x-auto">
+					<div class="min-w-0 overflow-x-auto">
 						<table class="w-full text-xs tabular-nums sm:text-sm">
+							<caption class="sr-only">{m.telemetry_play_stats()}</caption>
 							<thead>
 								<tr class="border-b-2 border-ink/30 text-start">
-									<th class="py-2 pe-2 text-start font-bold">{m.telemetry_mode()}</th>
-									<th class="py-2 pe-2 text-start font-bold">{m.telemetry_play_time()}</th>
-									<th class="py-2 pe-2 text-start font-bold">{m.telemetry_sessions()}</th>
-									<th class="py-2 text-start font-bold">{m.telemetry_last_played()}</th>
+									<th scope="col" class="py-2 pe-2 text-start font-bold">{m.telemetry_mode()}</th>
+									<th scope="col" class="py-2 pe-2 text-start font-bold"
+										>{m.telemetry_play_time()}</th
+									>
+									<th scope="col" class="py-2 pe-2 text-start font-bold"
+										>{m.telemetry_sessions()}</th
+									>
+									<th scope="col" class="py-2 text-start font-bold">{m.telemetry_last_played()}</th>
 								</tr>
 							</thead>
 							<tbody>
 								{#each modes as mode (mode.mode)}
 									<tr class="border-b border-ink/15">
-										<td class="py-2 pe-2 font-mono text-xs break-words">{mode.mode}</td>
+										<th
+											scope="row"
+											class="py-2 pe-2 font-mono text-xs text-start font-normal break-words"
+											>{mode.mode}</th
+										>
 										<td class="py-2 pe-2 font-bold whitespace-nowrap">
 											{formatDuration(mode.totalMs)}
 										</td>
-										<td class="py-2 pe-2 tabular-nums">{mode.sessions}</td>
-										<td class="py-2 text-xs tabular-nums opacity-75">{stamp(mode.lastAt)}</td>
+										<td class="py-2 pe-2 tabular-nums whitespace-nowrap">{mode.sessions}</td>
+										<td class="py-2 text-xs tabular-nums opacity-75 whitespace-nowrap"
+											>{stamp(mode.lastAt)}</td
+										>
 									</tr>
 								{/each}
 							</tbody>
@@ -268,23 +299,33 @@
 
 				{#if insights && insights.modes.length > 0}
 					<div class="border-t-2 border-dashed border-ink/20 pt-3">
-						<div class="overflow-x-auto">
+						<div class="min-w-0 overflow-x-auto">
 							<table class="w-full text-xs tabular-nums sm:text-sm">
+								<caption class="sr-only">{m.telemetry_summary()}</caption>
 								<thead>
 									<tr class="border-b-2 border-ink/30 text-start">
-										<th class="py-2 pe-2 text-start font-bold">{m.telemetry_mode()}</th>
-										<th class="py-2 pe-2 text-start font-bold">{m.telemetry_mode_opens()}</th>
-										<th class="py-2 pe-2 text-start font-bold">{m.telemetry_mode_ends()}</th>
-										<th class="py-2 text-start font-bold">{m.telemetry_mode_best()}</th>
+										<th scope="col" class="py-2 pe-2 text-start font-bold">{m.telemetry_mode()}</th>
+										<th scope="col" class="py-2 pe-2 text-start font-bold"
+											>{m.telemetry_mode_opens()}</th
+										>
+										<th scope="col" class="py-2 pe-2 text-start font-bold"
+											>{m.telemetry_mode_ends()}</th
+										>
+										<th scope="col" class="py-2 text-start font-bold">{m.telemetry_mode_best()}</th>
 									</tr>
 								</thead>
 								<tbody>
 									{#each insights.modes as mode (mode.mode)}
 										<tr class="border-b border-ink/15">
-											<td class="py-2 pe-2 font-mono text-xs break-words">{mode.mode}</td>
-											<td class="py-2 pe-2 tabular-nums">{mode.opens}</td>
-											<td class="py-2 pe-2 tabular-nums">{mode.ends}</td>
-											<td class="py-2 font-bold tabular-nums">{mode.bestScore}</td>
+											<th
+												scope="row"
+												class="py-2 pe-2 font-mono text-xs text-start font-normal break-words"
+												>{mode.mode}</th
+											>
+											<td class="py-2 pe-2 tabular-nums whitespace-nowrap">{mode.opens}</td>
+											<td class="py-2 pe-2 tabular-nums whitespace-nowrap">{mode.ends}</td>
+											<td class="py-2 font-bold tabular-nums whitespace-nowrap">{mode.bestScore}</td
+											>
 										</tr>
 									{/each}
 								</tbody>
@@ -303,7 +344,7 @@
 							class="btn-chunky min-h-9 bg-flag-blue px-3 py-1.5 text-sm"
 							onclick={copy}
 						>
-							<IconClipboard class="size-4" aria-hidden="true" />
+							<IconClipboard class="size-4 shrink-0" aria-hidden="true" />
 							{m.telemetry_export()}
 						</button>
 						<button
@@ -311,7 +352,7 @@
 							class="btn-chunky min-h-9 bg-tie-red px-3 py-1.5 text-sm"
 							onclick={clear}
 						>
-							<IconEraser class="size-4" aria-hidden="true" />
+							<IconEraser class="size-4 shrink-0" aria-hidden="true" />
 							{m.telemetry_clear()}
 						</button>
 					</div>

@@ -223,37 +223,49 @@
 	{@const top = Math.max(1, ...days.map((d) => d.value))}
 	<figure class="flex min-w-0 flex-col gap-2">
 		<figcaption class="text-xs font-bold uppercase tracking-wide opacity-80">{label}</figcaption>
-		<div class="flex h-28 items-end gap-0.5 border-b-2 border-ink/40" role="img" aria-label={label}>
+		<div
+			class="flex h-28 items-end gap-0.5 border-b-2 border-ink/40"
+			role="img"
+			aria-label={`${label}. ${m.admin_peak({ value: number(top) })}`}
+		>
 			{#each days as d (d.day)}
 				<div
 					class="group relative flex h-full min-w-0 flex-1 items-end"
 					title={`${d.day}: ${number(d.value)}`}
 				>
 					<div
-						class="w-full rounded-t-[4px] bg-flag-blue transition-colors group-hover:bg-ink"
+						class="w-full rounded-t-[4px] bg-banner-slate transition-colors group-hover:bg-ink dark:bg-flag-blue"
 						style:height={`${(d.value / top) * 100}%`}
 						style:min-height={d.value ? '2px' : '0'}
 					></div>
 				</div>
 			{/each}
 		</div>
-		<div class="flex justify-between gap-2 text-[10px] font-semibold tabular-nums opacity-75">
-			<span>{days[0]?.day.slice(5)}</span>
+		<div
+			class="flex justify-between gap-2 text-[11px] font-semibold tabular-nums opacity-75"
+			aria-hidden="true"
+		>
+			<span dir="ltr">{days[0]?.day.slice(5)}</span>
 			<span>{m.admin_peak({ value: number(top) })}</span>
-			<span>{days.at(-1)?.day.slice(5)}</span>
+			<span dir="ltr">{days.at(-1)?.day.slice(5)}</span>
 		</div>
+		<ul class="sr-only" aria-label={label}>
+			{#each days as d (d.day)}
+				<li>{d.day}: {number(d.value)}</li>
+			{/each}
+		</ul>
 	</figure>
 {/snippet}
 
 {#snippet adTable(stats: AdStats, network: boolean)}
 	<div class="grid grid-cols-2 gap-2 text-sm">
 		{#each ['7', '30'] as const as span (span)}
-			<div class="panel-muted p-2.5">
+			<div class="panel-muted min-w-0 p-2.5">
 				<div class="text-[11px] font-bold uppercase tracking-wide opacity-80">
 					{span === '7' ? m.admin_days_7() : m.admin_days_30()}
 				</div>
-				<div class="font-display text-2xl leading-none font-bold tabular-nums">
-					{number(stats.totals[span].view)} <span class="text-base" aria-hidden="true">👁</span>
+				<div class="font-display text-2xl leading-none font-bold tabular-nums break-words">
+					{number(stats.totals[span].view)} <span class="text-base">👁</span>
 				</div>
 				<div
 					class="mt-1 flex flex-wrap items-center gap-x-1 text-xs leading-snug tabular-nums opacity-80"
@@ -265,14 +277,15 @@
 			</div>
 		{/each}
 	</div>
-	<div class="overflow-x-auto">
+	<div class="min-w-0 overflow-x-auto">
 		<table class="w-full text-sm tabular-nums">
+			<caption class="sr-only">{m.admin_advert()}</caption>
 			<thead class="text-xs uppercase opacity-75">
 				<tr>
-					<th class="py-1.5 pe-2 text-start">{m.admin_advert()}</th>
-					<th class="py-1.5 ps-2 text-end">👁</th>
-					<th class="py-1.5 ps-2 text-end">👆</th>
-					<th class="py-1.5 ps-2 text-end">🎁</th>
+					<th scope="col" class="py-1.5 pe-2 text-start">{m.admin_advert()}</th>
+					<th scope="col" class="py-1.5 ps-2 text-end">👁</th>
+					<th scope="col" class="py-1.5 ps-2 text-end">👆</th>
+					<th scope="col" class="py-1.5 ps-2 text-end">🎁</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -283,9 +296,13 @@
 				{:else}
 					{#each stats.ads as ad (ad.id)}
 						<tr class="border-t border-ink/20">
-							<td class="max-w-44 truncate py-1.5 pe-2" title={ad.title ?? `#${ad.id}`}>
+							<th
+								scope="row"
+								class="max-w-44 truncate py-1.5 pe-2 text-start font-normal"
+								title={ad.title ?? `#${ad.id}`}
+							>
 								{ad.live === false ? '⏸ ' : ''}{ad.title ?? `#${ad.id}`}
-							</td>
+							</th>
 							<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(ad.view)}</td>
 							<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(ad.click)}</td>
 							<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(ad.reward)}</td>
@@ -296,14 +313,15 @@
 		</table>
 	</div>
 	{#if network && stats.placements}
-		<div class="overflow-x-auto">
+		<div class="min-w-0 overflow-x-auto">
 			<table class="w-full text-sm tabular-nums">
+				<caption class="sr-only">{m.admin_placement()}</caption>
 				<thead class="text-xs uppercase opacity-75">
 					<tr>
-						<th class="py-1.5 pe-2 text-start">{m.admin_placement()}</th>
-						<th class="py-1.5 ps-2 text-end">👁</th>
-						<th class="py-1.5 ps-2 text-end">👆</th>
-						<th class="py-1.5 ps-2 text-end">🎁</th>
+						<th scope="col" class="py-1.5 pe-2 text-start">{m.admin_placement()}</th>
+						<th scope="col" class="py-1.5 ps-2 text-end">👁</th>
+						<th scope="col" class="py-1.5 ps-2 text-end">👆</th>
+						<th scope="col" class="py-1.5 ps-2 text-end">🎁</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -314,9 +332,13 @@
 					{:else}
 						{#each stats.placements as p (p.id)}
 							<tr class="border-t border-ink/20">
-								<td class="max-w-44 truncate py-1.5 pe-2" title={`${p.name} (${p.kind})`}>
+								<th
+									scope="row"
+									class="max-w-44 truncate py-1.5 pe-2 text-start font-normal"
+									title={`${p.name} (${p.kind})`}
+								>
 									{p.blocked ? '⛔ ' : ''}{p.name} <span class="opacity-75">({p.kind})</span>
-								</td>
+								</th>
 								<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(p.view)}</td>
 								<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(p.click)}</td>
 								<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(p.reward)}</td>
@@ -341,7 +363,7 @@
 					aria-label={m.admin_retry()}
 					title={m.admin_retry()}
 				>
-					<IconRefresh class="size-4" aria-hidden="true" />
+					<IconRefresh class="size-4 shrink-0" aria-hidden="true" />
 				</button>
 			{/if}
 		{/snippet}
@@ -362,7 +384,7 @@
 				class="btn-chunky min-h-9 bg-flag-blue px-4 py-1.5 text-sm"
 				onclick={load}
 			>
-				<IconRefresh class="size-4" aria-hidden="true" />
+				<IconRefresh class="size-4 shrink-0" aria-hidden="true" />
 				{m.admin_retry()}
 			</button>
 		</section>
@@ -378,11 +400,13 @@
 					<dt class="text-[11px] leading-tight font-bold uppercase tracking-wide opacity-75">
 						{label}
 					</dt>
-					<dd class="font-display text-2xl leading-none font-bold tabular-nums sm:text-3xl">
+					<dd
+						class="font-display text-2xl leading-none font-bold tabular-nums break-words sm:text-3xl"
+					>
 						{number(value)}
 					</dd>
 					{#if note}
-						<dd class="text-xs leading-snug opacity-75">{note}</dd>
+						<dd class="text-xs leading-snug opacity-75 break-words">{note}</dd>
 					{/if}
 				</div>
 			{/each}
@@ -398,17 +422,20 @@
 				{#if report.ww3.group_games.length}
 					<div class="min-w-0 overflow-x-auto">
 						<table class="w-full text-sm tabular-nums">
+							<caption class="sr-only">{m.admin_group_game()}</caption>
 							<thead class="text-xs uppercase opacity-75">
 								<tr>
-									<th class="py-1.5 pe-2 text-start">{m.admin_group_game()}</th>
-									<th class="py-1.5 ps-2 text-end">{m.admin_chats()}</th>
-									<th class="py-1.5 ps-2 text-end">{m.admin_players()}</th>
+									<th scope="col" class="py-1.5 pe-2 text-start">{m.admin_group_game()}</th>
+									<th scope="col" class="py-1.5 ps-2 text-end">{m.admin_chats()}</th>
+									<th scope="col" class="py-1.5 ps-2 text-end">{m.admin_players()}</th>
 								</tr>
 							</thead>
 							<tbody>
 								{#each report.ww3.group_games as g (g.game)}
 									<tr class="border-t border-ink/20">
-										<td class="py-1.5 pe-2 break-words">{g.game}</td>
+										<th scope="row" class="py-1.5 pe-2 text-start font-normal break-words"
+											>{g.game}</th
+										>
 										<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(g.chats)}</td>
 										<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(g.players)}</td>
 									</tr>
@@ -426,7 +453,7 @@
 									class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-sm first:pt-0 last:pb-0"
 								>
 									<span aria-hidden="true">🎁</span>
-									<code class="font-mono text-xs font-bold">{gift.code}</code>
+									<code class="min-w-0 font-mono text-xs font-bold break-all">{gift.code}</code>
 									<span class="opacity-80">
 										{m.admin_gift({
 											redeemed: number(gift.redeemed),
@@ -448,20 +475,25 @@
 					{@render bars(m.admin_daily_play(), playDays)}
 				{/if}
 				{#if (report.ww3.mode_stats?.length ?? 0) > 0}
-					<div class="overflow-x-auto">
+					<div class="min-w-0 overflow-x-auto">
 						<table class="w-full text-sm tabular-nums">
+							<caption class="sr-only">{m.admin_mode_stats()}</caption>
 							<thead class="text-xs uppercase opacity-75">
 								<tr>
-									<th class="py-1.5 pe-2 text-start">{m.admin_mode()}</th>
-									<th class="py-1.5 ps-2 text-end">{m.admin_time()}</th>
-									<th class="py-1.5 ps-2 text-end">{m.admin_play_sessions()}</th>
-									<th class="py-1.5 ps-2 text-end">{m.admin_users()}</th>
+									<th scope="col" class="py-1.5 pe-2 text-start">{m.admin_mode()}</th>
+									<th scope="col" class="py-1.5 ps-2 text-end">{m.admin_time()}</th>
+									<th scope="col" class="py-1.5 ps-2 text-end">{m.admin_play_sessions()}</th>
+									<th scope="col" class="py-1.5 ps-2 text-end">{m.admin_users()}</th>
 								</tr>
 							</thead>
 							<tbody>
 								{#each report.ww3.mode_stats ?? [] as row (row.mode)}
 									<tr class="border-t border-ink/20">
-										<td class="py-1.5 pe-2 font-mono text-xs break-words">{row.mode}</td>
+										<th
+											scope="row"
+											class="py-1.5 pe-2 font-mono text-xs text-start font-normal break-words"
+											>{row.mode}</th
+										>
 										<td class="py-1.5 ps-2 text-end whitespace-nowrap">{formatMs(row.total_ms)}</td>
 										<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(row.sessions)}</td>
 										<td class="py-1.5 ps-2 text-end whitespace-nowrap">{number(row.users)}</td>
