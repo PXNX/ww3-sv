@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { slide } from 'svelte/transition';
 	import { resolve } from '$app/paths';
+	import { prefersReducedMotion } from '#lib/game/loop.js';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import Avatar from './Avatar.svelte';
@@ -18,21 +19,38 @@
 	import IconUser from '~icons/lucide/user-round';
 
 	const avatarState = avatar();
+	const uid = $props.id();
 	let open = $state(false);
 </script>
 
-<section class="sticker flex flex-col gap-3 bg-paper p-3" style:--tilt="0.4deg">
+<section
+	class="sticker flex flex-col gap-3 bg-paper p-3"
+	style:--tilt="0.4deg"
+	aria-labelledby="{uid}-title"
+>
 	<div class="flex items-center gap-3">
-		<button
-			type="button"
-			class="shrink-0 -rotate-3 rounded-[12px_6px_10px_8px] border-3 border-ink bg-flag-blue/25 p-0.5 transition-transform hover:rotate-2 active:scale-90"
-			onclick={() => (open = !open && !avatarState.anonymous)}
-			aria-label={m.avatar_edit()}
-		>
-			<Avatar size={52} expression={open ? 'surprised' : 'happy'} />
-		</button>
+		{#if avatarState.anonymous}
+			<span
+				class="shrink-0 -rotate-3 rounded-[12px_6px_10px_8px] border-3 border-ink bg-flag-blue/25 p-0.5"
+			>
+				<Avatar size={52} expression="happy" />
+			</span>
+		{:else}
+			<button
+				type="button"
+				class="shrink-0 -rotate-3 rounded-[12px_6px_10px_8px] border-3 border-ink bg-flag-blue/25 p-0.5 transition-transform hover:rotate-2 active:scale-90 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tie-red focus-visible:outline-dashed motion-reduce:transition-none"
+				onclick={() => (open = !open)}
+				aria-label={open ? m.avatar_done() : m.avatar_edit()}
+				aria-expanded={open}
+				aria-controls="{uid}-editor"
+			>
+				<Avatar size={52} expression={open ? 'surprised' : 'happy'} />
+			</button>
+		{/if}
 		<div class="min-w-0 flex-1">
-			<h2 class="font-display text-lg leading-tight font-bold">{m.avatar_title()}</h2>
+			<h2 id="{uid}-title" class="font-display text-lg leading-tight font-bold">
+				{m.avatar_title()}
+			</h2>
 			<p class="text-sm leading-snug opacity-80">
 				{#if avatarState.anonymous}
 					{m.avatar_anonymous()}
@@ -59,6 +77,7 @@
 						? 'bg-paper'
 						: 'bg-explosion-yellow'}"
 					aria-expanded={open}
+					aria-controls="{uid}-editor"
 					onclick={() => (open = !open)}
 				>
 					{#if open}
@@ -72,7 +91,7 @@
 			{/if}
 			<a
 				href={resolve('/profile')}
-				class="inline-flex items-center gap-1 text-xs font-bold underline"
+				class="inline-flex min-h-8 items-center gap-1 text-xs font-bold underline"
 			>
 				<IconUser class="size-3.5" aria-hidden="true" />
 				{m.profile_link()}
@@ -81,7 +100,7 @@
 	</div>
 
 	{#if open && !avatarState.anonymous}
-		<div transition:slide={{ duration: 220 }}>
+		<div id="{uid}-editor" transition:slide={{ duration: prefersReducedMotion() ? 0 : 220 }}>
 			<AvatarEditor showUnlocks={false} />
 		</div>
 	{/if}

@@ -266,9 +266,14 @@
 								aria-valuemin={0}
 								aria-valuemax={100}
 								aria-valuenow={share(row)}
-								aria-label={`${row.name}: ${m.stats_share({ percent: share(row) })}`}
+								aria-label={row.name}
+								aria-valuetext={m.stats_share({ percent: share(row) })}
 							>
-								<div class="h-full bg-khaki" style:width="{share(row)}%"></div>
+								<div
+									class="h-full bg-banner-slate dark:bg-khaki"
+									style:width="{share(row)}%"
+									aria-hidden="true"
+								></div>
 							</div>
 							<span class="text-xs tabular-nums opacity-70">
 								{m.stats_share({ percent: share(row) })}

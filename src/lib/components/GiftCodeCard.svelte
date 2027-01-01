@@ -119,7 +119,9 @@
 			</span>
 			{m.shop_gift_title()}
 		</h2>
-		<p class="text-sm leading-snug opacity-80">{m.shop_gift_body()}</p>
+		<p id="shop-gift-description" class="text-sm leading-snug opacity-80">
+			{m.shop_gift_body()}
+		</p>
 	</header>
 	<form class="flex flex-col gap-2 sm:flex-row" onsubmit={redeem}>
 		<input
@@ -127,6 +129,7 @@
 			class="input min-h-10 w-full min-w-0 font-display text-base tracking-widest uppercase sm:w-auto sm:flex-1"
 			placeholder={m.shop_gift_placeholder()}
 			aria-label={m.shop_gift_title()}
+			aria-describedby="shop-gift-description"
 			autocomplete="off"
 			autocapitalize="characters"
 			spellcheck="false"
@@ -137,19 +140,21 @@
 			type="submit"
 			class="btn-chunky min-h-10 bg-explosion-yellow px-4 disabled:cursor-not-allowed disabled:opacity-55"
 			disabled={busy || code.trim() === ''}
+			aria-busy={busy}
 		>
 			{m.shop_gift_redeem()}
 		</button>
 	</form>
-	{#if notice}
-		<p
-			role="status"
-			class="pop-in rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold {notice.ok
-				? 'bg-khaki text-paper'
-				: 'bg-tie-red text-paper'}"
-			dir="auto"
-		>
-			{notice.text}
-		</p>
-	{/if}
+	<p
+		role="status"
+		aria-live="polite"
+		class={notice
+			? `pop-in rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold ${
+					notice.ok ? 'bg-khaki text-paper' : 'bg-tie-red text-paper'
+				}`
+			: 'sr-only'}
+		dir="auto"
+	>
+		{notice?.text ?? ''}
+	</p>
 </section>

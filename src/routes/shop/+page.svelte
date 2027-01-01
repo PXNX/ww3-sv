@@ -166,16 +166,17 @@
 		</div>
 	</section>
 
-	{#if notice}
-		<p
-			role="status"
-			class="pop-in flex items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2 text-center text-sm font-bold {notice.ok
-				? 'bg-khaki text-paper'
-				: 'bg-tie-red text-paper'}"
-		>
-			{notice.text}
-		</p>
-	{/if}
+	<p
+		role="status"
+		aria-live="polite"
+		class={notice
+			? `pop-in flex items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2 text-center text-sm font-bold ${
+					notice.ok ? 'bg-khaki text-paper' : 'bg-tie-red text-paper'
+				}`
+			: 'sr-only'}
+	>
+		{notice?.text ?? ''}
+	</p>
 
 	<div class="grid gap-5 lg:grid-cols-12 lg:items-start">
 		<!-- Revival tokens: described once, every way to get them in one card -->
@@ -206,6 +207,7 @@
 						type="button"
 						class="btn-chunky ms-auto max-w-full bg-khaki px-3 py-1.5 text-start text-sm whitespace-normal disabled:cursor-not-allowed disabled:opacity-55"
 						disabled={!singleAffordable}
+						aria-describedby={!singleAffordable ? 'shop-revive-unaffordable' : undefined}
 						onclick={() => buy(1)}
 					>
 						<IconNewspaper class="size-4 shrink-0" aria-hidden="true" />
@@ -222,6 +224,7 @@
 						type="button"
 						class="btn-chunky ms-auto max-w-full bg-explosion-yellow px-3 py-1.5 text-start text-sm whitespace-normal disabled:cursor-not-allowed disabled:opacity-55"
 						disabled={!packAffordable}
+						aria-describedby={!singleAffordable ? 'shop-revive-unaffordable' : undefined}
 						onclick={() => buy(REVIVE_PACK_SIZE)}
 					>
 						<IconNewspaper class="size-4 shrink-0" aria-hidden="true" />
@@ -259,7 +262,9 @@
 			</ul>
 
 			{#if !singleAffordable}
-				<p class="text-xs font-semibold text-tie-red">{m.shop_not_enough()}</p>
+				<p id="shop-revive-unaffordable" class="text-xs font-semibold text-tie-red">
+					{m.shop_not_enough()}
+				</p>
 			{/if}
 		</section>
 
@@ -303,9 +308,13 @@
 			{:else}
 				<div class="panel-muted flex flex-col gap-3 p-3.5">
 					{#if account.status === 'checking'}
-						<p class="text-sm font-semibold opacity-75">{m.profile_telegram_checking()}</p>
+						<p class="text-sm font-semibold opacity-75" role="status">
+							{m.profile_telegram_checking()}
+						</p>
 					{:else if account.inTelegram}
-						<p class="text-sm font-semibold text-tie-red">{m.stars_unavailable()}</p>
+						<p class="text-sm font-semibold text-tie-red" role="alert">
+							{m.stars_unavailable()}
+						</p>
 						<button
 							type="button"
 							class="btn-chunky self-start bg-paper px-3 py-1.5 text-sm"

@@ -7,6 +7,7 @@
 	import { resolve } from '$app/paths';
 	import { APP_NAME } from '#lib/config.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { avatar } from '#lib/game/avatar/store.svelte.js';
 	import { telegram } from '#lib/stores/telegram.svelte.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -35,7 +36,9 @@
 	});
 	const proUntil = $derived.by(() => {
 		const until = session.proUntil ? new Date(session.proUntil) : null;
-		return until && Number.isFinite(until.getTime()) ? until.toLocaleDateString() : null;
+		return until && Number.isFinite(until.getTime())
+			? until.toLocaleDateString(getLocale(), { dateStyle: 'medium' })
+			: null;
 	});
 </script>
 
@@ -185,10 +188,12 @@
 						{/if}
 					</div>
 				{:else if session.status === 'checking'}
-					<p class="panel-muted p-3 text-sm opacity-80">{m.profile_telegram_checking()}</p>
+					<p class="panel-muted p-3 text-sm opacity-80" role="status">
+						{m.profile_telegram_checking()}
+					</p>
 				{:else if session.status === 'rejected' || session.status === 'error'}
 					<div class="panel-muted flex flex-col gap-3 p-3">
-						<p class="text-sm">
+						<p class="text-sm" role="alert">
 							{session.status === 'rejected'
 								? m.profile_telegram_rejected()
 								: m.profile_telegram_offline()}

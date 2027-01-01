@@ -64,6 +64,7 @@
 
 	let { large = false, showUnlocks = true }: Props = $props();
 
+	const uid = $props.id();
 	const avatarState = avatar();
 	const careerState = career();
 
@@ -290,6 +291,53 @@
 		lockNote = '';
 		changed('ui-tap');
 	}
+
+	function onTabKeydown(event: KeyboardEvent) {
+		if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+		const tablist = event.currentTarget as HTMLElement;
+		const tabs = [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+		if (tabs.length === 0) return;
+		event.preventDefault();
+		const current = tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+		let next = current < 0 ? 0 : current;
+		if (event.key === 'Home') next = 0;
+		else if (event.key === 'End') next = tabs.length - 1;
+		else {
+			const rtl = getComputedStyle(tablist).direction === 'rtl';
+			const forward = event.key === 'ArrowRight' ? !rtl : event.key === 'ArrowLeft' ? rtl : false;
+			next = (next + (forward ? 1 : -1) + tabs.length) % tabs.length;
+		}
+		part = PARTS[next];
+		tabs[next]?.focus();
+	}
+
+	function onOptionKeydown(event: KeyboardEvent) {
+		if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key))
+			return;
+		const group = event.currentTarget as HTMLElement;
+		const radios = [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+		const target = event.target as HTMLElement | null;
+		const current = target?.closest<HTMLButtonElement>('[role="radio"]') ?? null;
+		const index = current ? radios.indexOf(current) : -1;
+		if (index < 0) return;
+		event.preventDefault();
+		let next = index;
+		if (event.key === 'Home') next = 0;
+		else if (event.key === 'End') next = radios.length - 1;
+		else {
+			const rtl = getComputedStyle(group).direction === 'rtl';
+			const forward =
+				event.key === 'ArrowDown' ||
+				(event.key === 'ArrowRight' && !rtl) ||
+				(event.key === 'ArrowLeft' && rtl);
+			next = (index + (forward ? 1 : -1) + radios.length) % radios.length;
+		}
+		const value = options[next];
+		if (value === undefined) return;
+		// Locked options take focus only; Space or Enter opens their hint or purchase panel
+		if (!isLocked(part, value)) pick(value);
+		radios[next]?.focus();
+	}
 </script>
 
 <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
@@ -328,13 +376,22 @@
 	</div>
 
 	<div class="flex min-w-0 flex-1 flex-col gap-2.5">
-		<div class="flex flex-wrap gap-1.5" role="tablist" aria-label={m.avatar_title()}>
+		<div
+			class="flex flex-wrap gap-1.5"
+			role="tablist"
+			tabindex="-1"
+			aria-label={m.avatar_title()}
+			onkeydown={onTabKeydown}
+		>
 			{#each PARTS as entry (entry)}
 				<button
 					type="button"
 					role="tab"
+					id="{uid}-tab-{entry}"
 					aria-selected={part === entry}
-					class="min-h-8 rounded-[8px_4px_7px_5px] border-2 border-ink px-2.5 py-1 text-xs font-bold transition-transform active:scale-95 {part ===
+					aria-controls="{uid}-panel"
+					tabindex={part === entry ? 0 : -1}
+					class="min-h-8 rounded-[8px_4px_7px_5px] border-2 border-ink px-2.5 py-1 text-xs font-bold transition-transform focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tie-red focus-visible:outline-dashed motion-reduce:transition-none active:scale-95 {part ===
 					entry
 						? '-rotate-2 bg-explosion-yellow'
 						: 'bg-paper'}"
@@ -348,13 +405,19 @@
 		{#if showUnlocks}
 			<div class="panel-muted flex items-center gap-2 px-2.5 py-2">
 				<IconSparkles class="size-4 shrink-0 text-mustard" aria-hidden="true" />
-				<p class="min-w-0 flex-1 text-xs leading-tight font-bold" aria-live="polite">
+				<p class="min-w-0 flex-1 text-xs leading-tight font-bold" role="status" aria-live="polite">
 					{collected === TOTAL_UNLOCKS
 						? m.avatar_unlocked_all()
 						: m.avatar_unlocked_progress({ done: collected, total: TOTAL_UNLOCKS })}
 				</p>
-				<div class="h-1.5 w-14 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-sand">
-					<div class="h-full bg-mustard" style:width="{(collected / TOTAL_UNLOCKS) * 100}%"></div>
+				<div
+					class="h-1.5 w-14 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-sand"
+					aria-hidden="true"
+				>
+					<div
+						class="h-full bg-banner-slate dark:bg-mustard"
+						style:width="{(collected / TOTAL_UNLOCKS) * 100}%"
+					></div>
 				</div>
 			</div>
 		{/if}
@@ -367,7 +430,7 @@
 						{@const blocked = firstLockedPart(preset.look, progress)}
 						<button
 							type="button"
-							class="flex min-h-8 items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink px-1.5 py-1 text-xs font-bold transition-transform active:scale-95 {wearing(
+							class="flex min-h-8 items-center gap-2 rounded-[10px_5px_9px_6px] border-2 border-ink px-1.5 py-1 text-xs font-bold transition-transform focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tie-red focus-visible:outline-dashed motion-reduce:transition-none active:scale-95 {wearing(
 								preset.look
 							)
 								? '-rotate-1 bg-explosion-yellow'
@@ -396,76 +459,82 @@
 			</div>
 		{/if}
 
-		<div
-			class="grid gap-2 {isColor
-				? 'grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]'
-				: 'grid-cols-[repeat(auto-fill,minmax(4rem,1fr))]'}"
-			role="radiogroup"
-			aria-label={PART_LABELS[part]()}
-		>
-			{#each options as value, index (value)}
-				{@const selected = avatarState.look[part] === value}
-				{@const locked = isLocked(part, value)}
-				{@const unlock = locked ? unlockFor(part, value) : undefined}
-				{@const requirement = unlock ? requirementText(unlock.requirement) : ''}
-				{@const label = m.avatar_option({
-					part: PART_LABELS[part](),
-					number: index + 1,
-					total: options.length
-				})}
-				{@const name = locked ? m.avatar_locked_option({ name: label, requirement }) : label}
-				{#if isColor}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={selected}
-						aria-disabled={locked}
-						aria-label={name}
-						title={name}
-						class="relative aspect-square rounded-full border-3 border-ink transition-transform hover:-rotate-6 active:scale-90 {selected
-							? 'scale-110 shadow-[2px_2px_0_var(--color-ink)] outline-3 outline-offset-2 outline-tie-red'
-							: ''} {locked ? 'opacity-45 grayscale' : ''}"
-						style:background={value}
-						onclick={() => pick(value)}
-					>
-						{#if locked}
-							<span class="absolute inset-0 grid place-items-center">
-								{#if paidSku(unlock)}
-									<IconStar class="size-4 fill-mustard text-ink drop-shadow" aria-hidden="true" />
-								{:else}
-									<IconLock class="size-4 text-paper drop-shadow" aria-hidden="true" />
-								{/if}
+		<div id="{uid}-panel" role="tabpanel" aria-labelledby="{uid}-tab-{part}">
+			<div
+				class="grid gap-2 {isColor
+					? 'grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))]'
+					: 'grid-cols-[repeat(auto-fill,minmax(4rem,1fr))]'}"
+				role="radiogroup"
+				tabindex="-1"
+				aria-label={PART_LABELS[part]()}
+				onkeydown={onOptionKeydown}
+			>
+				{#each options as value, index (value)}
+					{@const selected = avatarState.look[part] === value}
+					{@const locked = isLocked(part, value)}
+					{@const unlock = locked ? unlockFor(part, value) : undefined}
+					{@const requirement = unlock ? requirementText(unlock.requirement) : ''}
+					{@const label = m.avatar_option({
+						part: PART_LABELS[part](),
+						number: index + 1,
+						total: options.length
+					})}
+					{@const name = locked ? m.avatar_locked_option({ name: label, requirement }) : label}
+					{#if isColor}
+						<button
+							type="button"
+							role="radio"
+							aria-checked={selected}
+							aria-disabled={locked}
+							aria-label={name}
+							title={name}
+							tabindex={selected ? 0 : -1}
+							class="relative aspect-square rounded-full border-3 border-ink transition-transform focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tie-red focus-visible:outline-dashed motion-reduce:transition-none hover:-rotate-6 active:scale-90 {selected
+								? 'scale-110 shadow-[2px_2px_0_var(--color-ink)] outline-3 outline-offset-2 outline-tie-red'
+								: ''} {locked ? 'opacity-45 grayscale' : ''}"
+							style:background={value}
+							onclick={() => pick(value)}
+						>
+							{#if locked}
+								<span class="absolute inset-0 grid place-items-center">
+									{#if paidSku(unlock)}
+										<IconStar class="size-4 fill-mustard text-ink drop-shadow" aria-hidden="true" />
+									{:else}
+										<IconLock class="size-4 text-paper drop-shadow" aria-hidden="true" />
+									{/if}
+								</span>
+							{/if}
+						</button>
+					{:else}
+						<button
+							type="button"
+							role="radio"
+							aria-checked={selected}
+							aria-disabled={locked}
+							aria-label={name}
+							title={name}
+							tabindex={selected ? 0 : -1}
+							class="relative flex items-center justify-center overflow-hidden rounded-[10px_5px_9px_6px] border-2 border-ink p-0.5 transition-transform focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tie-red focus-visible:outline-dashed motion-reduce:transition-none hover:-rotate-3 active:scale-90 {selected
+								? 'bg-explosion-yellow shadow-[2px_2px_0_var(--color-ink)]'
+								: 'bg-paper'}"
+							onclick={() => pick(value)}
+						>
+							<span class="flex" class:opacity-40={locked}>
+								<Avatar look={withPart(avatarState.look, part, value)} size={56} />
 							</span>
-						{/if}
-					</button>
-				{:else}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={selected}
-						aria-disabled={locked}
-						aria-label={name}
-						title={name}
-						class="relative flex items-center justify-center overflow-hidden rounded-[10px_5px_9px_6px] border-2 border-ink p-0.5 transition-transform hover:-rotate-3 active:scale-90 {selected
-							? 'bg-explosion-yellow shadow-[2px_2px_0_var(--color-ink)]'
-							: 'bg-paper'}"
-						onclick={() => pick(value)}
-					>
-						<span class="flex" class:opacity-40={locked}>
-							<Avatar look={withPart(avatarState.look, part, value)} size={56} />
-						</span>
-						{#if locked}
-							<span class="absolute inset-0 grid place-items-center bg-paper/45">
-								{#if paidSku(unlock)}
-									<IconStar class="size-5 fill-mustard text-ink" aria-hidden="true" />
-								{:else}
-									<IconLock class="size-5 text-ink" aria-hidden="true" />
-								{/if}
-							</span>
-						{/if}
-					</button>
-				{/if}
-			{/each}
+							{#if locked}
+								<span class="absolute inset-0 grid place-items-center bg-paper/45">
+									{#if paidSku(unlock)}
+										<IconStar class="size-5 fill-mustard text-ink" aria-hidden="true" />
+									{:else}
+										<IconLock class="size-5 text-ink" aria-hidden="true" />
+									{/if}
+								</span>
+							{/if}
+						</button>
+					{/if}
+				{/each}
+			</div>
 		</div>
 
 		{#if offer && offerSku}
@@ -495,10 +564,12 @@
 			<div class="panel-muted flex flex-col gap-2 p-3">
 				<h3 class="font-display text-sm font-bold">{m.avatar_gift_pending_title()}</h3>
 				<ul class="flex flex-col gap-2">
-					{#each account.giftedLooks as gift (gift.code)}
+					{#each account.giftedLooks as gift, index (gift.code)}
 						<li class="flex flex-wrap items-center gap-2">
 							<span class="min-w-0 flex-1 text-xs leading-snug">
-								<span class="block font-bold">{giftName(gift.part, gift.value)}</span>
+								<span id="{uid}-gift-{index}" class="block font-bold">
+									{giftName(gift.part, gift.value)}
+								</span>
 								<span class="block opacity-70">
 									{m.avatar_gift_pending_from({ name: senderName(gift.from) })}
 								</span>
@@ -508,6 +579,7 @@
 								class="btn-chunky min-h-8 bg-explosion-yellow px-2.5 py-1 text-xs"
 								disabled={claiming !== null}
 								aria-busy={claiming === gift.code}
+								aria-describedby="{uid}-gift-{index}"
 								onclick={() => claim(gift)}
 							>
 								{m.avatar_gift_claim()}
@@ -518,16 +590,16 @@
 			</div>
 		{/if}
 
-		{#if account.giftClaimNotice}
-			<p
-				role="status"
-				class="text-xs leading-snug font-bold {account.giftClaimNotice.status === 'ok'
-					? 'text-khaki'
-					: 'text-tie-red'}"
-			>
-				{claimNoticeText(account.giftClaimNotice)}
-			</p>
-		{/if}
+		<p
+			role="status"
+			class={account.giftClaimNotice
+				? `text-xs leading-snug font-bold ${
+						account.giftClaimNotice.status === 'ok' ? 'text-khaki' : 'text-tie-red'
+					}`
+				: 'sr-only'}
+		>
+			{claimNoticeText(account.giftClaimNotice)}
+		</p>
 
 		{#if GIFT_LOOKS.length}
 			<div class="panel-muted flex flex-col gap-2 p-3">
@@ -542,6 +614,8 @@
 								? 'bg-explosion-yellow'
 								: 'bg-paper opacity-50'}"
 							disabled={!unlocked || account.status !== 'verified'}
+							aria-expanded={giftTarget?.id === look.id}
+							aria-controls={giftTarget?.id === look.id ? `${uid}-gift-targets` : undefined}
 							onclick={() => (giftTarget = look)}
 						>
 							{paidLookName(look.requirement.kind === 'gift' ? look.requirement.code : look.id)}
@@ -549,7 +623,12 @@
 					{/each}
 				</div>
 				{#if giftTarget}
-					<div class="flex flex-wrap gap-1.5" role="group" aria-label={m.avatar_gift_title()}>
+					<div
+						id="{uid}-gift-targets"
+						class="flex flex-wrap gap-1.5"
+						role="group"
+						aria-label={m.avatar_gift_title()}
+					>
 						<button
 							type="button"
 							class="btn-chunky min-h-8 bg-paper px-2.5 py-1 text-xs"

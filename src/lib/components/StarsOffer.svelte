@@ -79,7 +79,10 @@
 		onclick={buy}
 	>
 		{#if account.busy}
-			<IconLoader class="size-5 shrink-0 animate-spin" aria-hidden="true" />
+			<IconLoader
+				class="size-5 shrink-0 animate-spin motion-reduce:animate-none"
+				aria-hidden="true"
+			/>
 		{:else}
 			<IconStar class="size-5 shrink-0" aria-hidden="true" />
 		{/if}
@@ -90,15 +93,16 @@
 				: m.stars_buy({ stars: item.stars })}
 	</button>
 
-	{#if notice}
-		<p
-			role="status"
-			class="pop-in rounded-lg border-2 border-ink px-2 py-1 text-center text-xs leading-snug font-bold {notice.ok
-				? 'bg-khaki text-paper'
-				: 'bg-tie-red text-paper'}"
-			dir="auto"
-		>
-			{notice.text}
-		</p>
-	{/if}
+	<p
+		role="status"
+		aria-live="polite"
+		class={notice
+			? `pop-in rounded-lg border-2 border-ink px-2 py-1 text-center text-xs leading-snug font-bold ${
+					notice.ok ? 'bg-khaki text-paper' : 'bg-tie-red text-paper'
+				}`
+			: 'sr-only'}
+		dir="auto"
+	>
+		{notice?.text ?? ''}
+	</p>
 </div>
