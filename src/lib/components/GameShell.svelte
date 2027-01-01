@@ -313,7 +313,7 @@
 		<div class="game-bar-frame flex w-full shrink-0 justify-center">
 			<header
 				class="game-banner game-bar relative z-20 flex w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-3 border-ink bg-banner-slate text-paper shadow-(--shadow-hard) {compact
-					? 'gap-y-1.5 px-2 pt-2.5 pb-2 sm:gap-x-3 sm:px-3 sm:pt-3.5 sm:pb-2.5'
+					? 'game-bar-compact gap-y-1.5 px-2 pt-2.5 pb-2 sm:gap-x-3 sm:px-3 sm:pt-3.5 sm:pb-2.5'
 					: 'px-2.5 pt-3.5 pb-2.5 sm:gap-x-3 sm:px-4 sm:pt-4 sm:pb-3'} {wide && !compact
 					? 'game-bar-wide'
 					: ''}"
@@ -393,6 +393,12 @@
 	}
 
 	@media (max-height: 520px) {
+		.game-bar-compact {
+			padding-top: 0.375rem;
+			padding-bottom: 0.375rem;
+			row-gap: 0.25rem;
+		}
+
 		.game-bar-wide {
 			padding: 0;
 			border-width: 0;
