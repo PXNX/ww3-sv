@@ -31,3 +31,6 @@ vite.config.ts.timestamp-*
 
 # Local agent worktrees
 /.claude/worktrees
+
+# Test coverage
+/coverage
