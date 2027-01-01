@@ -58,7 +58,9 @@ describe('createStore', () => {
 		const storage = memoryStorage({ [`${STORAGE_PREFIX}score`]: '42' });
 		const store = createStore(storage);
 		expect(store.read('score', 0, isFiniteNumber)).toBe(42);
-		expect(store.read('score', 0, (value): value is string => typeof value === 'string')).toBe(0);
+		expect(store.read('score', 'none', (value): value is string => typeof value === 'string')).toBe(
+			'none'
+		);
 	});
 
 	it('returns false and does not throw when a write fails', () => {
