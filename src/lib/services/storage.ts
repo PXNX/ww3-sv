@@ -71,8 +71,9 @@ export function createStore(storage: KeyValueStorage | null): Store {
 			}
 		},
 		remove(key) {
+			if (!storage) return;
 			try {
-				storage?.removeItem(PREFIX + key);
+				storage.removeItem(PREFIX + key);
 				changed(key);
 			} catch {
 				// Nothing to do: storage is unavailable
