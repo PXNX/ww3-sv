@@ -77,6 +77,7 @@
 					<span class="block max-w-52 truncate text-xs font-semibold opacity-75">
 						{playerRank}
 					</span>
+					<span class="sr-only">{m.profile_link()}</span>
 				</span>
 				<IconChevronRight class="size-5 shrink-0 opacity-70 rtl:rotate-180" aria-hidden="true" />
 			</a>
@@ -106,6 +107,8 @@
 			<button
 				type="button"
 				class="btn-chunky rounded-full px-3 py-1 text-sm font-bold"
+				aria-haspopup="dialog"
+				aria-expanded={squadOpen}
 				onclick={() => (squadOpen = true)}
 			>
 				<IconUsers class="size-4" aria-hidden="true" />

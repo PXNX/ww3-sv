@@ -62,6 +62,7 @@
 	);
 
 	const contestModeId = $derived(careerState.profile.contest?.mode ?? null);
+	const activeLeaderName = $derived(leader === null ? '' : leaderById(leader).name());
 
 	function surprise() {
 		telemetry.track('surprise');
@@ -127,10 +128,10 @@
 			{#if progress && progress.best > 0}
 				<span
 					class="absolute start-2 top-2 inline-flex items-center gap-1 rounded-md border-2 border-ink bg-explosion-yellow px-1.5 py-0.5 text-xs font-bold tabular-nums"
-					aria-label={m.career_best({ score: progress.best })}
 				>
 					<IconTrophy class="size-3.5 text-white dark:text-white" aria-hidden="true" />
-					{progress.best}
+					<span aria-hidden="true">{progress.best}</span>
+					<span class="sr-only">{m.career_best({ score: progress.best })}</span>
 				</span>
 			{/if}
 			<span
@@ -144,6 +145,9 @@
 			>
 				{mode.name()}
 			</h4>
+			{#if mode.id === contestModeId}
+				<span class="sr-only">{m.contest_title()}</span>
+			{/if}
 		{/snippet}
 		{#if mode.status === 'playable'}
 			<a
@@ -202,6 +206,7 @@
 		{/each}
 	</div>
 {:else}
+	<h3 class="sr-only">{activeLeaderName}</h3>
 	<ul class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
 		{#each cards as { mode, tilt } (mode.id)}
 			{@render item(mode, tilt)}

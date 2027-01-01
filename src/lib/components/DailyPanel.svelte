@@ -6,7 +6,7 @@
 	after midnight, so the panel can stay open on a phone overnight and still show the right reward.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname, RouteId } from '$app/types';
 	import { DAILY_TRACK } from '#lib/game/career/config.js';
@@ -35,6 +35,7 @@
 
 	let now = $state(new Date());
 	let rewardNote = $state('');
+	let claimedNote: HTMLParagraphElement | undefined = $state();
 
 	// A slow tick keeps the midnight countdown honest without waking the phone more than twice a
 	// minute; coming back to the tab refreshes immediately.
@@ -73,7 +74,7 @@
 		claimedToday ? 'claimed' : careerState.profile.challenge.done ? 'ready' : 'play'
 	);
 
-	function claim() {
+	async function claim() {
 		const claim = careerState.claimDaily(new Date());
 		if (!claim) return;
 		soundManager().play('chime-big');
@@ -83,6 +84,8 @@
 						count: claim.revives
 					})}`
 				: m.daily_reward_coins({ count: claim.coins });
+		await tick();
+		claimedNote?.focus();
 	}
 </script>
 
@@ -125,17 +128,24 @@
 						: 'bg-paper/70'}"
 				aria-current={active ? 'step' : undefined}
 			>
-				<span class="text-[0.6rem] font-bold opacity-60">{index + 1}</span>
-				<span class="mt-0.5 flex items-center gap-0.5 text-[0.7rem] font-bold tabular-nums">
+				<span class="text-[0.6rem] font-bold opacity-60" aria-hidden="true">{index + 1}</span>
+				<span
+					class="mt-0.5 flex items-center gap-0.5 text-[0.7rem] font-bold tabular-nums"
+					aria-hidden="true"
+				>
 					<IconNewspaper class="size-3" aria-hidden="true" />
 					{reward.coins}
 				</span>
+				<span class="sr-only">{m.daily_reward_coins({ count: reward.coins })}</span>
 				{#if reward.revives > 0}
-					<span class="mt-0.5 flex items-center gap-0.5 text-[0.6rem] font-bold text-tie-red">
+					<span
+						class="mt-0.5 flex items-center gap-0.5 text-[0.6rem] font-bold text-tie-red"
+						aria-hidden="true"
+					>
 						<IconHeartPulse class="size-2.5" aria-hidden="true" />
 						{reward.revives}
-						<span class="sr-only">{m.daily_reward_revive({ count: reward.revives })}</span>
 					</span>
+					<span class="sr-only">{m.daily_reward_revive({ count: reward.revives })}</span>
 				{/if}
 			</li>
 		{/each}
@@ -155,7 +165,12 @@
 				{m.daily_challenge_goal({ mode: challenge.name() })}
 			</p>
 			{#if step === 'claimed' && rewardNote}
-				<p role="status" class="pop-in truncate text-[0.65rem] leading-tight font-bold text-khaki">
+				<p
+					bind:this={claimedNote}
+					role="status"
+					tabindex="-1"
+					class="pop-in truncate text-[0.65rem] leading-tight font-bold text-khaki"
+				>
 					{rewardNote}
 				</p>
 			{:else}
@@ -193,6 +208,9 @@
 				class="grid size-7 shrink-0 place-items-center rounded-full border-2 border-ink bg-khaki text-[#141414]"
 			>
 				<IconCheck class="size-4" aria-hidden="true" />
+				{#if rewardNote}
+					<span class="sr-only">{m.daily_claimed()}</span>
+				{/if}
 			</span>
 		{/if}
 	</div>

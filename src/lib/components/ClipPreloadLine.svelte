@@ -13,17 +13,20 @@
 {#if preload.state === 'loading'}
 	<p
 		class="pop-in flex min-w-0 flex-col gap-1 text-start text-[0.7rem] leading-tight font-bold {className}"
-		role="status"
-		aria-live="polite"
 	>
-		<span>{m.sound_preload({ percent: preload.percent, eta })}</span>
+		<span aria-hidden="true">{m.sound_preload({ percent: preload.percent, eta })}</span>
 		<span
 			class="block h-1.5 w-full overflow-hidden rounded-full border-2 border-ink bg-paper"
-			aria-hidden="true"
+			role="progressbar"
+			aria-label={m.sound_preload({ percent: preload.percent, eta })}
+			aria-valuemin={0}
+			aria-valuemax={100}
+			aria-valuenow={preload.percent}
 		>
 			<span
-				class="block h-full bg-khaki transition-[width] duration-200"
+				class="block h-full bg-khaki transition-[width] duration-200 motion-reduce:transition-none"
 				style:width="{preload.percent}%"
+				aria-hidden="true"
 			></span>
 		</span>
 	</p>

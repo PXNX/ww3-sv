@@ -5,6 +5,7 @@
 	content scrolls inside, so it fits a sideways phone too.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import RaidSquadSection from './RaidSquadSection.svelte';
 	import IconUsers from '~icons/lucide/users';
@@ -12,21 +13,71 @@
 
 	let { open = false, onclose }: { open?: boolean; onclose: () => void } = $props();
 
+	const uid = $props.id();
+
+	let overlay: HTMLDivElement | undefined = $state();
+
+	const FOCUSABLE =
+		'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+	$effect(() => {
+		if (!open) return;
+		const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		untrack(() => overlay?.focus());
+		return () => {
+			if (previous?.isConnected) previous.focus();
+		};
+	});
+
 	function onkeydown(event: KeyboardEvent) {
-		if (!open || event.key !== 'Escape') return;
-		event.preventDefault();
-		onclose();
+		if (!open) return;
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			onclose();
+			return;
+		}
+		if (event.key !== 'Tab' || !overlay) return;
+		const focusables = [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+			(element) => element.getClientRects().length > 0 && element.tabIndex >= 0
+		);
+		if (focusables.length === 0) {
+			event.preventDefault();
+			overlay.focus();
+			return;
+		}
+		const first = focusables[0];
+		const last = focusables[focusables.length - 1];
+		const active = document.activeElement;
+		if (
+			active === overlay ||
+			!active ||
+			!overlay.contains(active) ||
+			!focusables.includes(active as HTMLElement)
+		) {
+			event.preventDefault();
+			(event.shiftKey ? last : first).focus();
+			return;
+		}
+		if (event.shiftKey && active === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && active === last) {
+			event.preventDefault();
+			first.focus();
+		}
 	}
 </script>
 
-<svelte:window {onkeydown} />
-
 {#if open}
 	<div
-		class="fixed inset-0 z-60 flex items-center justify-center bg-ink/60 p-2"
+		bind:this={overlay}
+		class="fixed inset-0 z-60 flex items-center justify-center bg-ink/60 p-2 outline-none"
 		role="dialog"
 		aria-modal="true"
-		aria-label={m.squad_title()}
+		aria-labelledby="{uid}-title"
+		tabindex="-1"
+		{onkeydown}
 	>
 		<!-- The dimmed backdrop closes too -->
 		<button
@@ -46,6 +97,7 @@
 					<IconUsers class="size-3.5 text-ink" aria-hidden="true" />
 				</span>
 				<h2
+					id="{uid}-title"
 					class="min-w-0 flex-1 truncate font-display text-base leading-none font-black uppercase italic"
 				>
 					{m.squad_title()}

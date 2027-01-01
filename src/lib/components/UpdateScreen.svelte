@@ -207,6 +207,7 @@
 	bind:this={dialog}
 	class="modal modal-bottom"
 	aria-labelledby="update-screen-title"
+	aria-describedby="update-screen-body"
 	oncancel={(event) => event.preventDefault()}
 >
 	<div
@@ -230,7 +231,7 @@
 		<h2 id="update-screen-title" class="font-display text-lg leading-tight font-bold">
 			{m.update_fetch_title()}
 		</h2>
-		<p class="text-sm leading-snug opacity-80" aria-live="polite">
+		<p id="update-screen-body" class="text-sm leading-snug opacity-80" aria-live="polite">
 			{phase === 'fetching'
 				? m.update_fetch_body()
 				: phase === 'ready'
@@ -383,12 +384,26 @@
 			scale: 1;
 		}
 	}
+	@keyframes mascot-poke-soft {
+		40% {
+			scale: 1.06;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
-		/* The idle wobble stops; the poke is the answer to a tap, so it still plays */
+		/* The idle wobble stops; the poke is the answer to a tap, so it still plays, shorter and smaller */
 		.update-mascot,
 		.update-mascot.done,
 		.update-screen {
 			animation: none;
+		}
+		.update-fill {
+			transition: none;
+		}
+		:global(dialog.modal)::backdrop {
+			animation: none;
+		}
+		:global(.mascot-poke) {
+			animation: mascot-poke-soft 140ms ease-out;
 		}
 	}
 </style>
