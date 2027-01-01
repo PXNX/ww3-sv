@@ -2,8 +2,8 @@
 
 The changelog is a history of **days**, not of versions. `CHANGELOG.md` has one `## YYYY-MM-DD`
 section per UTC day, newest first, and no SemVer release headings, tags or GitHub releases. The
-in-app "what's new" sheet and the `/changelog` page are generated from that file
-(`src/lib/releases.ts`).
+`/changelog` page is generated from that file (`src/lib/releases.ts`). The app never opens it
+automatically after an update; players reach it from Settings or the About page.
 
 ## Writing entries
 

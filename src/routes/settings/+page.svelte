@@ -217,7 +217,7 @@
 				class="panel flex flex-col divide-y-2 divide-ink/10 md:col-span-2 xl:col-span-1"
 				aria-label={m.nav_menu()}
 			>
-				<!-- Version history: the page the automatic "what's new" nudge opens too -->
+				<!-- Version history: the release notes linked from settings -->
 				<a
 					href={resolve('/changelog')}
 					class="flex min-h-12 items-center gap-3 p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"

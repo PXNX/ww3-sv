@@ -1,7 +1,6 @@
 <!--
-	Public version history, the one place the release list opens: from the automatic "what's new"
-	nudge on the start screen, the settings, the About page and link previews. Opening it counts as
-	seeing the newest release, so the nudge comes back only with the next one.
+	Public version history, opened from the settings, the About page and link previews. The app
+	never opens it automatically after an update. Opening it marks the newest release as seen.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';

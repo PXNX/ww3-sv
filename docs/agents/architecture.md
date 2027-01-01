@@ -8,8 +8,8 @@ the only server-side piece of the game itself.
 
 - Pages are rendered in the browser only (`ssr = false`, prerendered shells), because the locale,
   the theme and the saved progress are only known on the device.
-- The root layout (`src/routes/+layout.svelte`) mounts the global overlays: the juice layer, the
-  "what's new" sheet, the cloud import dialog and the crossover toast.
+- The root layout (`src/routes/+layout.svelte`) mounts the global overlays: the juice layer,
+  the cloud import dialog, the crossover toast and the squad invite toast.
 - Static assets and the service worker (`src/service-worker.ts`) make the app installable and
   keep it working offline.
 

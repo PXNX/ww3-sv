@@ -1,6 +1,6 @@
 /*
  * Remembers the newest day the player has opened the version history for, per device. Uses the
- * app's defensive store, so a browser with storage disabled simply gets the sheet shown again.
+ * app's defensive store, so a browser with storage disabled simply starts with nothing seen.
  */
 import { localStore } from '#lib/services/storage.js';
 import { isDay } from './changelog.js';
