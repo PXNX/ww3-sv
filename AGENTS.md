@@ -18,7 +18,7 @@
 
 ## Running things
 
-- Use `bun run verify` for the full check sequence (sync, i18n, format check, lint, docs, script type check, svelte-check, tests): it takes a host-wide lock, gives every step a timeout and treats empty check output or lint warnings as failures. For individual steps use `bun --smol run test` / `bun --smol run check` with `timeout`; check `free -h` before a full run. On this host memory is shared with several always-on services.
+- Use `bun run verify` for the full check sequence (sync, i18n, format check, lint, docs, script type check, svelte-typecheck, tests): it takes a host-wide lock, gives every step a timeout and treats empty check output or lint warnings as failures. For individual steps use `bun --smol run test` / `bun --smol run check` with `timeout`; check `free -h` before a full run. On this host memory is shared with several always-on services.
 - Never run several full test/check/build jobs at once, not even across threads.
 - Dev server: fixed port **3021** (`server.port` + `strictPort` in `vite.config.ts`). Start it with `bun run dev` and wait with `bun run dev:ready` instead of sleeping or passing another port; if 3021 is taken, find and stop the old server first.
 - Format touched files with `bun fmt` and check with `bun fmt --check` before committing; lint with `bun lint`. `bun lint` does not check formatting, so run both (or `bun run verify`). The formatter's options live in `bunfig.toml` (`[fmt]`), and `.prettierignore` lists the paths it skips.

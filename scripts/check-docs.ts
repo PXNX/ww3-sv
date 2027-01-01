@@ -59,10 +59,13 @@ for (const required of [
 
 const vercel = JSON.parse(read('vercel.json')) as { buildCommand?: string };
 const buildCommand = vercel.buildCommand ?? '';
-if (!buildCommand.startsWith('bun fmt --check'))
+const bunCommand = '(?:bun|bunx bun@\\S+)';
+if (!new RegExp(`^${bunCommand} fmt --check\\b`, 'u').test(buildCommand))
 	failures.push('vercel.json buildCommand does not run bun fmt --check');
-if (!buildCommand.includes('bun lint'))
+if (!new RegExp(`(?:^|&&\\s*)${bunCommand} lint\\b`, 'u').test(buildCommand))
 	failures.push('vercel.json buildCommand does not run bun lint');
+if (!new RegExp(`(?:^|&&\\s*)${bunCommand} run build\\b`, 'u').test(buildCommand))
+	failures.push('vercel.json buildCommand does not run bun run build');
 if (readme.includes('bun fmt && bun lint && bun run build'))
 	failures.push('README still claims Vercel builds with `bun fmt` (fixing mode)');
 if (!readme.includes(buildCommand))

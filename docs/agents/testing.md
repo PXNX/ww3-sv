@@ -7,7 +7,7 @@ with a 30 s per-test timeout for the heavy suites. `~icons/*` imports are stubbe
 ## Commands
 
 ```sh
-bun run verify                           # full check under one lock: sync, i18n, fmt, lint, docs, scripts, svelte-check, tests
+bun run verify                           # full check under one lock: sync, i18n, fmt, lint, docs, scripts, svelte-typecheck, tests
 bun run verify --only=check,fmt          # selected steps plus their prerequisites
 bun run check:docs                       # README/config/script-table consistency
 bun run test:target src/lib/game/grove   # targeted tests; fails loudly if nothing matches
@@ -20,8 +20,8 @@ bun run test:watch                       # watch mode
 `bun run verify` is the preferred full check on this shared host: it takes a host-wide lock so
 two heavy jobs never run at once, gives every step a timeout and kills the whole process group on
 a timeout, saves each step's output under `<tmp>/ww3-sv-verify/<step>.log`, and treats an empty
-`svelte-check` result or a non-zero lint warning as a failure. Before `check`/`test` it guards
-available memory from `/proc/meminfo` (2000 MiB for svelte-check, 750 MiB for vitest); the
+`svelte-typecheck` result or a non-zero lint warning as a failure. Before `check`/`test` it guards
+available memory from `/proc/meminfo` (2000 MiB for svelte-typecheck, 750 MiB for vitest); the
 `--min-free-mb=<n>` override applies only to steps with a memory minimum (`0` disables it). Use
 `--no-lock` only when you really want to bypass the lock, `--lock-wait=<seconds>` to change how
 long it waits, and `--help` for usage.
@@ -79,7 +79,7 @@ pressure, build the static site with `bun run build:static` and point `bun run a
 It installs with `bun install --frozen-lockfile` (the bun package cache is restored from
 `actions/cache`, keyed on `bun.lock`), compiles the messages and runs the suite in three
 `--shard` jobs so the wall clock stays short, plus a `checks` job that runs formatting, lint,
-docs/script consistency, script type checks and svelte-check. A red suite blocks nothing
+docs/script consistency, script type checks and svelte-typecheck. A red suite blocks nothing
 automatically, but pushing is only done when it is green.
 
 The Rust crates have their own pipeline: `.github/workflows/rust.yml` runs `cargo fmt --check`, `cargo test --locked`
@@ -110,7 +110,7 @@ image.
 
 `bun run verify` runs the full sequence in one pass: `svelte-kit sync`, message compile,
 `bun fmt --check`, `bun lint --no-script`, docs consistency, script type checking,
-`svelte-check` and `vitest`. `bun run check` runs only sync/compile/`svelte-check`;
+`svelte-typecheck` and `vitest`. `bun run check` runs only sync/compile/`svelte-typecheck`;
 `bun run check:scripts` type-checks `scripts/` with `tsconfig.scripts.json`; `bun run lint` runs
 Bun's built-in linter (it does not check formatting, so use `bun fmt --check` or `verify` for
 that). The lint baseline is zero warnings: `verify` fails on any lint warning.

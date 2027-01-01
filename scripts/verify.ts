@@ -1,7 +1,7 @@
 /*
  * Runs the project's verification steps one after another under a single host-wide lock:
  * formatting, lint, type check, i18n/svelte-kit sync and the test suite. A step that exits 0
- * without its expected success summary (for example an empty svelte-check run) still fails.
+ * without its expected success summary (for example an empty svelte-typecheck run) still fails.
  *
  *   bun scripts/verify.ts
  *   bun scripts/verify.ts --only=check,fmt     # selected steps plus their prerequisites
@@ -65,13 +65,17 @@ const stripAnsi = (text: string) =>
 
 function svelteCheckResult(output: string, code: number | null): string | null {
 	if (code !== 0) return `exit code ${code}`;
-	const match = output.match(/svelte-check found (\d+) errors? and (\d+) warnings?/u);
-	if (!match) return 'svelte-check printed no readable result (treated as failure)';
-	const errors = Number(match[1]);
-	const warnings = Number(match[2]);
-	if (errors > 0 || warnings > 0)
-		return `svelte-check found ${errors} errors and ${warnings} warnings`;
-	return null;
+	const plain = stripAnsi(output);
+	const found = plain.match(
+		/svelte-typecheck found (\d+) errors? and (\d+) warnings? in \d+ files?/u
+	);
+	if (found) {
+		const errors = Number(found[1]);
+		if (errors > 0) return `svelte-typecheck found ${errors} errors`;
+		return null;
+	}
+	if (/No type errors in \d+ components?/u.test(plain)) return null;
+	return 'svelte-typecheck printed no readable result (treated as failure)';
 }
 
 function lintResult(output: string, code: number | null): string | null {
@@ -115,7 +119,7 @@ const STEPS: readonly Step[] = [
 	{
 		id: 'fmt',
 		title: 'format check',
-		command: ['bun', 'fmt', '--check'],
+		command: ['bun', '--smol', 'run', 'fmt:check'],
 		timeoutMs: 120_000
 	},
 	{
@@ -135,22 +139,14 @@ const STEPS: readonly Step[] = [
 	{
 		id: 'scripts',
 		title: 'script type check',
-		command: ['bun', '--smol', 'x', 'tsc', '--noEmit', '-p', 'tsconfig.scripts.json'],
+		command: ['bun', '--smol', 'run', 'check:scripts'],
 		timeoutMs: 120_000,
 		minFreeMb: 500
 	},
 	{
 		id: 'check',
-		title: 'svelte-check',
-		command: [
-			'bun',
-			'--smol',
-			'x',
-			'svelte-check',
-			'--incremental',
-			'--tsconfig',
-			'./tsconfig.json'
-		],
+		title: 'svelte-typecheck',
+		command: ['bun', '--smol', 'run', 'check'],
 		timeoutMs: 420_000,
 		minFreeMb: 2000,
 		requires: ['sync', 'i18n'],

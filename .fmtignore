@@ -13,5 +13,8 @@ bun.lockb
 /project.inlang/README.md
 /node_modules
 
+# Rust build output
+**/target/
+
 # The Telegram bot is Python with its own tests (see bot/README.md)
 /bot/

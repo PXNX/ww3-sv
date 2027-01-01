@@ -15,7 +15,7 @@ save mirrors progress to the bot's database. Local diagnostics never leave the d
 - **Vitest** for unit tests; optional **Playwright** smoke test under `e2e/` (not installed by
   default; `@playwright/test` must be added separately to run it)
 - **planck** for the shared rigid-body physics wrapper
-- **Bun 1.4.4** as package manager and runtime
+- **Bun 1.5.0** as package manager and runtime
 - Self-hosted **Baloo 2** display font (SIL Open Font License) under `static/fonts/`
 - A **Rust** Telegram bot and Mini App API in `bot/` (tokio, axum, sqlx/PostgreSQL)
 
@@ -60,7 +60,7 @@ timeouts built in) or `bun --smol run test` / `bun --smol run check` under a `ti
 ## Quality gates
 
 CI (`.github/workflows/test.yml`) runs a `checks` job (message compile, `bun fmt --check`, lint,
-`svelte-check`) and three sharded Vitest jobs on every push and pull request. Locally, before
+`svelte-typecheck`) and three sharded Vitest jobs on every push and pull request. Locally, before
 pushing:
 
 ```sh
@@ -70,8 +70,9 @@ bun run build
 
 Or run the steps individually: `bun fmt --check`, `bun lint`, `bun --smol run check`,
 `bun --smol run test`. `vercel.json` builds with
-`bun fmt --check && bun lint && bun run build`, so a deploy fails on formatting, lint or build
-errors. Use `bun fmt` to fix formatting and `bun lint --fix` for the linter's own fixes.
+`bunx bun@1.5.0 fmt --check && bunx bun@1.5.0 lint && bunx bun@1.5.0 run build`, so a deploy
+fails on formatting, lint or build errors. Use `bun fmt` to fix formatting and `bun lint --fix`
+for the linter's own fixes.
 
 ## Project layout
 
