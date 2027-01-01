@@ -22,6 +22,54 @@ export function firstPlay(mode: string): boolean {
 	return !seen;
 }
 
+export type TutorialFrame = {
+	width: number;
+	height: number;
+	/** Frame origin in viewport coordinates. */
+	x?: number;
+	y?: number;
+};
+
+export type TutorialSpotRect = { left: number; top: number; width: number; height: number };
+
+export type TutorialPlacement = { width: number; left: number; top: number };
+
+/**
+ * Where the callout card goes inside the tutorial overlay frame. The frame is the fixed
+ * inset-0 root (which can be offset or transformed), so frame-relative coordinates are used
+ * even though the target's spot rect is measured in viewport coordinates.
+ */
+export function tutorialPlacement(
+	frame: TutorialFrame,
+	spot: TutorialSpotRect | null,
+	cardHeight: number
+): TutorialPlacement {
+	const width = Math.min(360, Math.max(240, frame.width - 24));
+	if (!spot) {
+		return {
+			width,
+			left: Math.round((frame.width - width) / 2),
+			top: Math.max(12, frame.height - cardHeight - 20)
+		};
+	}
+	const pad = 6;
+	const spotLeft = spot.left - (frame.x ?? 0);
+	const spotTop = spot.top - (frame.y ?? 0);
+	const left = Math.min(
+		Math.max(12, spotLeft + spot.width / 2 - width / 2),
+		Math.max(12, frame.width - width - 12)
+	);
+	const below = spotTop + spot.height + pad + 12;
+	const above = spotTop - cardHeight - pad - 12;
+	const top =
+		below + cardHeight < frame.height - 12
+			? below
+			: above >= 12
+				? above
+				: Math.max(12, frame.height - cardHeight - 12);
+	return { width, left, top };
+}
+
 export type TutorialRect = { left: number; top: number; right: number; bottom: number };
 
 /**

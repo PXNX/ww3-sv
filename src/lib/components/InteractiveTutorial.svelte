@@ -8,7 +8,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { soundManager } from '#lib/sound/soundManager.svelte.js';
-	import { tutorialTapHits, type TutorialStep } from '#lib/services/tutorial.js';
+	import { tutorialPlacement, tutorialTapHits, type TutorialStep } from '#lib/services/tutorial.js';
 
 	let {
 		open,
@@ -69,32 +69,13 @@
 
 	// Keep the callout beside the spotlight, never off-screen and never covering the control if
 	// there is room above or below it. The measured height keeps this working for RTL and long text.
-	const placement = $derived.by(() => {
-		const width = Math.min(360, Math.max(240, viewport.w - 24));
-		if (!spot) {
-			return {
-				width,
-				left: Math.round((viewport.w - width) / 2),
-				top: Math.max(12, viewport.h - cardHeight - 20)
-			};
-		}
-		const pad = 6;
-		const spotLeft = spot.left - viewport.x;
-		const spotTop = spot.top - viewport.y;
-		const left = Math.min(
-			Math.max(12, spotLeft + spot.width / 2 - width / 2),
-			Math.max(12, viewport.w - width - 12)
-		);
-		const below = spotTop + spot.height + pad + 12;
-		const above = spotTop - cardHeight - pad - 12;
-		const top =
-			below + cardHeight < viewport.h - 12
-				? below
-				: above >= 12
-					? above
-					: Math.max(12, viewport.h - cardHeight - 12);
-		return { width, left, top };
-	});
+	const placement = $derived.by(() =>
+		tutorialPlacement(
+			{ width: viewport.w, height: viewport.h, x: viewport.x, y: viewport.y },
+			spot,
+			cardHeight
+		)
+	);
 
 	function finish() {
 		soundManager().play('ui-tap');
