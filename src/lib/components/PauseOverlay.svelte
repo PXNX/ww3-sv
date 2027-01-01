@@ -37,14 +37,24 @@
 		children?: Snippet;
 	} = $props();
 
+	const uid = $props.id();
+
 	let resumeButton: HTMLButtonElement | undefined = $state();
 	let overlay: HTMLDivElement | undefined = $state();
 
-	// Focus lands on Resume while paused, and goes back where it was once the game resumes
+	const FOCUSABLE =
+		'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+	// Focus lands on Resume while paused, and goes back where it was once the game resumes.
+	// Another dialog (the rotate hint) on top keeps focus until it closes.
 	$effect(() => {
-		const previous = document.activeElement as HTMLElement | null;
-		resumeButton?.focus();
-		return () => previous?.focus?.();
+		const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		if (!document.querySelector('[role="alertdialog"][aria-modal="true"]')) {
+			resumeButton?.focus();
+		}
+		return () => {
+			if (previous?.isConnected) previous.focus();
+		};
 	});
 
 	// The card behaves like a real dialog: Tab stays inside it, Escape resumes
@@ -56,18 +66,26 @@
 			return;
 		}
 		if (event.key !== 'Tab' || !overlay) return;
-		const focusables = [
-			...overlay.querySelectorAll<HTMLElement>(
-				'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
-			)
-		].filter((el) => el.getClientRects().length > 0);
-		if (focusables.length === 0) return;
+		const focusables = [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+			(el) => el.getClientRects().length > 0 && el.tabIndex >= 0
+		);
+		if (focusables.length === 0) {
+			event.preventDefault();
+			overlay.focus();
+			return;
+		}
 		const first = focusables[0];
 		const last = focusables[focusables.length - 1];
-		if (event.shiftKey && document.activeElement === first) {
+		const active = document.activeElement;
+		if (active === overlay || !active || !overlay.contains(active)) {
+			event.preventDefault();
+			(event.shiftKey ? last : first).focus();
+			return;
+		}
+		if (event.shiftKey && active === first) {
 			event.preventDefault();
 			last.focus();
-		} else if (!event.shiftKey && document.activeElement === last) {
+		} else if (!event.shiftKey && active === last) {
 			event.preventDefault();
 			first.focus();
 		}
@@ -85,7 +103,7 @@
 			: 'bg-ink/40'}"
 	role="dialog"
 	aria-modal="true"
-	aria-labelledby="pause-overlay-title"
+	aria-labelledby="{uid}-title"
 	tabindex="-1"
 	onkeydown={onKeyDown}
 >
@@ -100,7 +118,7 @@
 			<IconPause class="size-5" />
 		</span>
 		<h2
-			id="pause-overlay-title"
+			id="{uid}-title"
 			dir="auto"
 			class="font-display text-2xl leading-tight font-bold sm:text-3xl"
 		>

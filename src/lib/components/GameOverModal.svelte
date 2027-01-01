@@ -102,6 +102,8 @@
 		children?: Snippet;
 	} = $props();
 
+	const uid = $props.id();
+
 	const isCameoId = (id: string | undefined): id is CameoId =>
 		CAMEOS.some((candidate) => candidate.id === id);
 
@@ -143,6 +145,11 @@
 		// A plain tap is left to the click handler; a drag settles on whichever end is nearer
 		if (dragMoved) peeked = dragOffset > peekDistance() / 2;
 		dragOffset = null;
+	}
+
+	function cancelDrag() {
+		dragOffset = null;
+		dragMoved = false;
 	}
 
 	function togglePeek() {
@@ -371,7 +378,7 @@
 <dialog
 	bind:this={dialog}
 	class="modal modal-bottom sm:modal-middle {terminal ? 'hk-theme' : ''}"
-	aria-labelledby="game-over-title"
+	aria-labelledby="{uid}-title"
 	style:background-color={offset > 0 ? `oklch(0% 0 0 / ${backdropAlpha})` : undefined}
 	oncancel={(event) => event.preventDefault()}
 >
@@ -390,10 +397,11 @@
 				class="group flex h-8 w-full cursor-grab touch-none items-center justify-center rounded-md border-0 bg-transparent p-0 active:cursor-grabbing"
 				aria-label={peeked ? m.gameover_peek_show() : m.gameover_peek_hide()}
 				aria-expanded={!peeked}
+				aria-controls="{uid}-content"
 				onpointerdown={startDrag}
 				onpointermove={moveDrag}
 				onpointerup={endDrag}
-				onpointercancel={endDrag}
+				onpointercancel={cancelDrag}
 				onclick={togglePeek}
 			>
 				<span
@@ -420,7 +428,7 @@
 			</span>
 		{/if}
 
-		<div class="flex w-full flex-col items-center gap-3" inert={peeked}>
+		<div id="{uid}-content" class="flex w-full flex-col items-center gap-3" inert={peeked}>
 			{#if isNewBest && !terminal}
 				<Confetti />
 			{/if}
@@ -428,7 +436,7 @@
 			<!-- One hero block: how it went, how much it scored, and who reacts to it -->
 			<header class="flex w-full flex-col items-center gap-1.5">
 				<h2
-					id="game-over-title"
+					id="{uid}-title"
 					dir="auto"
 					class="font-display text-lg leading-tight font-extrabold opacity-75 sm:text-xl"
 				>

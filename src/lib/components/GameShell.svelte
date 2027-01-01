@@ -117,8 +117,11 @@
 		confirmTimer = setTimeout(() => (confirmingLeave = false), CONFIRM_MS);
 	}
 
-	// A running game is only left on the second tap within a few seconds
+	// A running game is only left on the second tap within a few seconds; modified clicks
+	// (new tab, download, ...) keep their normal browser behaviour
 	function onBack(event: MouseEvent) {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+			return;
 		if (!confirmLeave || confirmingLeave) return;
 		event.preventDefault();
 		askAgain();
@@ -294,6 +297,7 @@
 		? 'juice-shake fixed inset-0 overflow-hidden [--hud-left:calc(0.5rem+var(--top-left-inset))] [--hud-right:calc(0.5rem+var(--top-right-inset))] [--hud-top:calc(3.25rem+var(--top-inset))]'
 		: `juice-shake mx-auto flex h-dvh w-full ${wide ? 'max-w-none' : 'max-w-3xl'} flex-col gap-2 overflow-hidden pt-[calc(0.5rem+var(--top-inset))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] [--hud-left:0.5rem] [--hud-right:0.5rem] [--hud-top:0.5rem] sm:gap-3 sm:pt-[calc(0.75rem+var(--top-inset))] sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(0.75rem,env(safe-area-inset-right))]`}
 >
+	<span class="sr-only" role="status">{confirmingLeave ? m.game_back_confirm() : ''}</span>
 	{#if immersive}
 		<div
 			class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-2 pt-[calc(0.5rem+var(--top-inset))] pr-(--hud-right) pl-(--hud-left) *:pointer-events-auto"

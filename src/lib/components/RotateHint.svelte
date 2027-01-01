@@ -7,7 +7,7 @@
 	where a tall window is a choice and not a held phone, are left alone.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import IconArrowLeft from '~icons/lucide/arrow-left';
@@ -24,7 +24,72 @@
 		onportrait?: (portrait: boolean) => void;
 	} = $props();
 
+	const uid = $props.id();
+	const FOCUSABLE =
+		'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 	let portrait = $state(false);
+	let overlay: HTMLDivElement | undefined = $state();
+	let backLink: HTMLAnchorElement | undefined = $state();
+	let previousFocus: HTMLElement | null = null;
+
+	// The card is a modal alert: focus moves to its back link, Tab stays inside it, and focus
+	// returns to where it was (or to a dialog waiting behind it) once the phone turns sideways
+	$effect(() => {
+		if (!portrait) return;
+		let cancelled = false;
+		void tick().then(() => {
+			if (!cancelled) backLink?.focus();
+		});
+		return () => {
+			cancelled = true;
+			const active = document.activeElement;
+			const focusWasHere =
+				!active ||
+				active === document.body ||
+				!active.isConnected ||
+				(overlay?.contains(active) ?? false);
+			if (!focusWasHere) return;
+			const previous = previousFocus;
+			previousFocus = null;
+			const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+			if (dialog) {
+				const target = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+					(el) => el.getClientRects().length > 0 && el.tabIndex >= 0
+				);
+				(target ?? dialog).focus();
+			} else if (previous?.isConnected) {
+				previous.focus();
+			}
+		};
+	});
+
+	function onKeyDown(event: KeyboardEvent) {
+		if (!portrait || event.key !== 'Tab' || !overlay) return;
+		const focusables = [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+			(el) => el.getClientRects().length > 0 && el.tabIndex >= 0
+		);
+		if (focusables.length === 0) {
+			event.preventDefault();
+			overlay.focus();
+			return;
+		}
+		const first = focusables[0];
+		const last = focusables[focusables.length - 1];
+		const active = document.activeElement;
+		if (!active || active === overlay || !overlay.contains(active)) {
+			event.preventDefault();
+			(event.shiftKey ? last : first).focus();
+			return;
+		}
+		if (event.shiftKey && active === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && active === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
 
 	onMount(() => {
 		const orientation = screen.orientation as
@@ -36,6 +101,10 @@
 		const update = () => {
 			const now = touch.matches && upright.matches;
 			if (now === portrait) return;
+			if (now) {
+				previousFocus =
+					document.activeElement instanceof HTMLElement ? document.activeElement : null;
+			}
 			portrait = now;
 			onportrait?.(now);
 		};
@@ -54,14 +123,18 @@
 	});
 </script>
 
+<svelte:window onkeydown={onKeyDown} />
+
 {#if portrait}
 	<div
+		bind:this={overlay}
 		class="fixed inset-0 z-100 overflow-y-auto overscroll-contain bg-banner-slate pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(1rem+var(--top-inset))] pb-[calc(1rem+env(safe-area-inset-bottom))]"
 		style:touch-action="none"
 		role="alertdialog"
 		aria-modal="true"
-		aria-labelledby="rotate-hint-title"
-		aria-describedby="rotate-hint-body"
+		aria-labelledby="{uid}-title"
+		aria-describedby="{uid}-body"
+		tabindex="-1"
 	>
 		<div class="flex min-h-full flex-col items-center justify-center gap-4">
 			<div
@@ -74,12 +147,16 @@
 				>
 					<IconRotate class="rotate-hint size-9" />
 				</span>
-				<h2 id="rotate-hint-title" dir="auto" class="font-display text-2xl leading-tight font-bold">
+				<h2 id="{uid}-title" dir="auto" class="font-display text-2xl leading-tight font-bold">
 					{title}
 				</h2>
-				<p id="rotate-hint-body" dir="auto" class="text-sm leading-snug">{body}</p>
+				<p id="{uid}-body" dir="auto" class="text-sm leading-snug">{body}</p>
 			</div>
-			<a href={resolve('/')} class="btn-chunky min-h-10 shrink-0 bg-paper px-4 py-2 text-sm">
+			<a
+				bind:this={backLink}
+				href={resolve('/')}
+				class="btn-chunky min-h-10 shrink-0 bg-paper px-4 py-2 text-sm"
+			>
 				<IconArrowLeft class="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
 				{m.game_back()}
 			</a>
