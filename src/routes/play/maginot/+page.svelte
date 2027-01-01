@@ -260,7 +260,7 @@
 <svelte:window onkeydown={onKey} />
 
 <GameShell title={modeName} score={hud.score} {best} compact>
-	<section class="mx-auto flex w-full max-w-xl flex-col gap-2">
+	<section class="relative mx-auto flex w-full max-w-xl flex-col gap-2">
 		<div
 			class="flex items-center justify-between gap-2 rounded-lg border-3 border-ink bg-paper px-3 py-1.5 font-display text-sm font-bold tabular-nums"
 		>
@@ -300,19 +300,20 @@
 					serve();
 				}}
 			></canvas>
-			{#if !started}
-				<div
-					class="absolute inset-0 z-20 flex items-center justify-center rounded-[18px_10px_16px_8px] bg-paper/70 p-3 backdrop-blur-[2px]"
-				>
-					<StartCard
-						title={m.maginot_start_title()}
-						body={m.maginot_start_body()}
-						button={m.maginot_start_button()}
-						onstart={() => (started = true)}
-					/>
-				</div>
-			{/if}
 		</div>
+
+		{#if !started}
+			<div
+				class="absolute inset-0 z-20 flex items-center justify-center overflow-y-auto rounded-[18px_10px_16px_8px] bg-paper/70 p-3 backdrop-blur-[2px]"
+			>
+				<StartCard
+					title={m.maginot_start_title()}
+					body={m.maginot_start_body()}
+					button={m.maginot_start_button()}
+					onstart={() => (started = true)}
+				/>
+			</div>
+		{/if}
 
 		{#if !showResult}
 			<p id="maginot-hint" class="text-center text-xs leading-snug font-bold opacity-70" dir="auto">
