@@ -154,6 +154,7 @@
 							max="100"
 							step="1"
 							value={percent}
+							aria-valuetext={`${percent}%`}
 							oninput={onVolume}
 							onchange={onVolumeDone}
 						/>
@@ -219,7 +220,7 @@
 				<!-- Version history: the page the automatic "what's new" nudge opens too -->
 				<a
 					href={resolve('/changelog')}
-					class="flex min-h-12 items-center gap-3 p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+					class="flex min-h-12 items-center gap-3 p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
 				>
 					<span
 						class="grid size-10 shrink-0 place-items-center rounded-[12px_6px_10px_7px] border-2 border-ink/20 bg-sand/60"
@@ -237,7 +238,7 @@
 				<!-- Local-only diagnostics -->
 				<a
 					href={resolve('/telemetry')}
-					class="flex min-h-12 items-center gap-3 p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+					class="flex min-h-12 items-center gap-3 p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
 				>
 					<span
 						class="grid size-10 shrink-0 place-items-center rounded-[12px_6px_10px_7px] border-2 border-ink/20 bg-sand/60"
@@ -254,7 +255,7 @@
 				{#if account.admin}
 					<a
 						href={resolve('/admin')}
-						class="flex min-h-12 items-center gap-3 p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+						class="flex min-h-12 items-center gap-3 p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
 					>
 						<span
 							class="grid size-10 shrink-0 place-items-center rounded-[12px_6px_10px_7px] border-2 border-ink/20 bg-sand/60"
@@ -287,7 +288,7 @@
 						<li>
 							<a
 								href={LEGAL_HREFS[page.id]}
-								class="flex min-h-12 items-center gap-3 py-2.5 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+								class="flex min-h-12 items-center gap-3 py-2.5 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
 							>
 								<!-- English-only titles read left to right, also in a right-to-left UI -->
 								<span class="flex min-w-0 flex-1 flex-col" lang="en" dir="ltr">

@@ -145,12 +145,12 @@
 			</span>
 
 			{#if signedIn && account.user}
-				<p class="font-display text-xl leading-tight font-bold" dir="auto">
+				<p class="font-display text-xl leading-tight font-bold" dir="auto" role="status">
 					{m.login_signed_in({ name: account.user.firstName })}
 				</p>
 				<a
 					href={resolve('/')}
-					class="btn-chunky min-h-11 bg-explosion-yellow px-5 py-2 text-base font-bold"
+					class="btn-chunky min-h-11 max-w-full bg-explosion-yellow px-5 py-2 text-base font-bold"
 				>
 					{m.login_continue()}
 				</a>
@@ -171,14 +171,14 @@
 						href={login.link}
 						target="_blank"
 						rel="noopener"
-						class="btn-chunky min-h-11 items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414]"
+						class="btn-chunky min-h-11 max-w-full items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414]"
 					>
-						<IconSend class="size-4" aria-hidden="true" />
+						<IconSend class="size-4 shrink-0" aria-hidden="true" />
 						{m.login_open_again()}
 					</a>
 					<button
 						type="button"
-						class="btn-chunky min-h-11 px-4 py-2 text-base font-bold"
+						class="btn-chunky min-h-11 max-w-full px-4 py-2 text-base font-bold"
 						onclick={cancel}
 					>
 						{m.login_cancel()}
@@ -210,15 +210,15 @@
 						target="_blank"
 						rel="noopener"
 						onclick={opened}
-						class="btn-chunky min-h-11 items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414]"
+						class="btn-chunky min-h-11 max-w-full items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414]"
 					>
-						<IconSend class="size-4" aria-hidden="true" />
+						<IconSend class="size-4 shrink-0" aria-hidden="true" />
 						{m.login_telegram()}
 					</a>
 				{:else if phase === 'expired' || phase === 'failed'}
 					<button
 						type="button"
-						class="btn-chunky min-h-11 bg-explosion-yellow px-4 py-2 text-base font-bold"
+						class="btn-chunky min-h-11 max-w-full bg-explosion-yellow px-4 py-2 text-base font-bold"
 						onclick={() => void prepare()}
 					>
 						{m.login_retry()}
@@ -227,11 +227,11 @@
 					<button
 						type="button"
 						disabled
-						aria-busy={phase === 'preparing'}
-						class="btn-chunky min-h-11 items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414] opacity-60 disabled:cursor-wait"
+						aria-busy="true"
+						class="btn-chunky min-h-11 max-w-full items-center gap-2 bg-[#22c3b0] px-4 py-2 text-base font-bold text-[#141414] opacity-60 disabled:cursor-wait"
 					>
 						<IconLoaderCircle
-							class="size-4 animate-spin motion-reduce:animate-none"
+							class="size-4 shrink-0 animate-spin motion-reduce:animate-none"
 							aria-hidden="true"
 						/>
 						{m.login_telegram()}

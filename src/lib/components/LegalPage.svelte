@@ -51,9 +51,9 @@
 							<a
 								href={LEGAL_HREFS[entry.id]}
 								aria-current={current ? 'page' : undefined}
-								class="flex min-h-10 items-center gap-2 rounded-[10px_6px_9px_7px] border-2 px-2.5 py-2 text-sm font-bold transition-colors {current
-									? 'border-ink bg-explosion-yellow text-[#141414]'
-									: 'border-transparent hover:bg-sand/60 focus-visible:bg-sand/60'}"
+								class="flex min-h-10 items-center gap-2 rounded-[10px_6px_9px_7px] border-2 px-2.5 py-2 text-sm font-bold transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-dashed {current
+									? 'border-ink bg-explosion-yellow text-[#141414] focus-visible:outline-current'
+									: 'border-transparent hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-tie-red'}"
 							>
 								<IconFileText class="size-4 shrink-0 opacity-70" aria-hidden="true" />
 								<span class="min-w-0">{entry.title()}</span>
@@ -64,7 +64,7 @@
 				<div class="mt-2 border-t-2 border-dashed border-ink/15 pt-2">
 					<a
 						href={resolve('/settings')}
-						class="flex min-h-10 items-center gap-2 rounded-[10px_6px_9px_7px] border-2 border-transparent px-2.5 py-2 text-sm font-bold transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+						class="flex min-h-10 items-center gap-2 rounded-[10px_6px_9px_7px] border-2 border-transparent px-2.5 py-2 text-sm font-bold transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
 					>
 						<IconSettings class="size-4 shrink-0 opacity-70" aria-hidden="true" />
 						{m.settings_title()}
@@ -100,7 +100,7 @@
 				</p>
 				<a
 					href={resolve('/settings')}
-					class="inline-flex min-h-8 items-center gap-1.5 text-xs font-bold underline decoration-2 underline-offset-2 lg:hidden"
+					class="inline-flex min-h-8 items-center gap-1.5 text-xs font-bold underline decoration-2 underline-offset-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-current focus-visible:outline-dashed lg:hidden"
 				>
 					<IconSettings class="size-4" aria-hidden="true" />
 					{m.settings_title()}
@@ -114,7 +114,7 @@
 						<li>
 							<a
 								href={LEGAL_HREFS[entry.id]}
-								class="flex min-h-12 flex-col gap-1 rounded-[14px_8px_12px_9px] border-2 border-ink/20 bg-paper p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+								class="flex min-h-12 flex-col gap-1 rounded-[14px_8px_12px_9px] border-2 border-ink/20 bg-paper p-4 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
 							>
 								<span class="font-bold underline decoration-2 underline-offset-2">
 									{entry.title()}

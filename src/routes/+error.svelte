@@ -42,18 +42,18 @@
 				<div class="page-intro-actions pt-1">
 					<a
 						href={resolve('/')}
-						class="btn-chunky min-h-11 bg-flag-blue px-4 py-2 text-base font-bold"
+						class="btn-chunky min-h-11 max-w-full bg-flag-blue px-4 py-2 text-base font-bold"
 					>
-						<IconHome class="size-5" aria-hidden="true" />
+						<IconHome class="size-5 shrink-0" aria-hidden="true" />
 						{m.error_home()}
 					</a>
 					{#if !lost}
 						<button
 							type="button"
-							class="btn-chunky min-h-11 px-4 py-2 text-base font-bold"
+							class="btn-chunky min-h-11 max-w-full px-4 py-2 text-base font-bold"
 							onclick={() => location.reload()}
 						>
-							<IconRotate class="size-5" aria-hidden="true" />
+							<IconRotate class="size-5 shrink-0" aria-hidden="true" />
 							{m.error_retry()}
 						</button>
 					{/if}

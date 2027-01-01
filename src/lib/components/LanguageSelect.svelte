@@ -24,9 +24,7 @@
 		if (!open) return;
 
 		function onPointerDown(event: PointerEvent) {
-			const target = event.target as HTMLElement;
-			const inside = target.closest('.dropdown');
-			if (inside && !target.closest('summary') && !target.closest('.dropdown-content')) {
+			if (!(event.target instanceof Element) || !event.target.closest('.dropdown')) {
 				open = false;
 			}
 		}
@@ -58,7 +56,9 @@
 			<span class="truncate" lang={current}>{LOCALE_NAMES[current]}</span>
 		</span>
 		<IconChevronDown
-			class="size-4 shrink-0 transition-transform duration-200 {open ? 'rotate-180' : ''}"
+			class="size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none {open
+				? 'rotate-180'
+				: ''}"
 			aria-hidden="true"
 		/>
 	</summary>
@@ -72,9 +72,9 @@
 			<li>
 				<button
 					type="button"
-					class="flex min-h-9 w-full items-center justify-between gap-2 rounded-[10px_6px_9px_7px] px-3 py-2 text-start font-display text-base font-bold transition-colors {selected
-						? 'bg-explosion-yellow hover:bg-explosion-yellow'
-						: 'hover:bg-sand/60'}"
+					class="flex min-h-9 w-full items-center justify-between gap-2 rounded-[10px_6px_9px_7px] px-3 py-2 text-start font-display text-base font-bold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-dashed {selected
+						? 'bg-explosion-yellow hover:bg-explosion-yellow focus-visible:outline-current'
+						: 'hover:bg-sand/60 focus-visible:outline-tie-red'}"
 					lang={locale}
 					aria-current={selected ? 'true' : undefined}
 					onclick={() => choose(locale)}

@@ -85,7 +85,7 @@
 							<a
 								href={`#${dayAnchor(day.date)}`}
 								onclick={() => openDay(day.date)}
-								class="flex flex-col gap-0.5 px-4 py-2.5 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60"
+								class="flex flex-col gap-0.5 px-4 py-2.5 transition-colors hover:bg-sand/60 focus-visible:bg-sand/60 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-tie-red focus-visible:outline-dashed"
 								lang="en"
 								dir="ltr"
 							>
