@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 import Icons from 'unplugin-icons/vite';
 import vercelAdapter from '@sveltejs/adapter-vercel';
 import staticAdapter from '@sveltejs/adapter-static';
+import bunAdapter from '@sveltejs/adapter-bun';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 export default defineConfig({
@@ -25,7 +26,9 @@ export default defineConfig({
 			adapter:
 				process.env.ADAPTER === 'static'
 					? staticAdapter({ pages: 'build', assets: 'build', strict: true })
-					: vercelAdapter({ runtime: 'bun1.x' })
+					: process.env.VERCEL
+						? vercelAdapter({ runtime: 'bun1.x' })
+						: bunAdapter({ buildOptions: { compile: { aot: true } } })
 		}),
 		paraglideVitePlugin({
 			project: './project.inlang',
